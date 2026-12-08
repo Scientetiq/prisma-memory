@@ -1,0 +1,25 @@
+{
+  "name": "@memory/edge-core",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "Shared runtime of the edge processes: anchors and refusal to start without them, coded log lines; edge-pg pools per role, bounded edge_meta, HTTP hygiene. No outgoing connections",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.3",
+    "@memory/wire": "workspace:*",
+    "hono": "^4.13.16",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

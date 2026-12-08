@@ -1,0 +1,19 @@
+{
+  "name": "@memory/edge-logpump",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "The edge-logpump process on the edge: the edge OS log into edge-pg, for the bridge to pull. Does not start without anchors",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": { "@memory/edge-core": "workspace:*", "@memory/wire": "workspace:*" },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

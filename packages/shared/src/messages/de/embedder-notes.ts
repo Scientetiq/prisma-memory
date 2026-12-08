@@ -1,0 +1,37 @@
+// German texts of ../embedder-notes.ts: the notes of the worker's reconciliation of the embedding registry, the failures of the dimension probe and why a registry row has no usable connection. Setting keys, model names, embedder ids, row states and HTTP statuses in the placeholders stay as written; several entries are pieces that code joins into others ({name}, {error}, {fix}, {back}), so each piece needs no agreement with its frame.
+import { overlay } from "../../i18n-overlay.ts";
+import type { EMBEDDER_NOTE } from "../embedder-notes.ts";
+
+export default overlay<typeof EMBEDDER_NOTE>()({
+  connection_current: "Verbindung des aktuellen Modells ({prefix}*)",
+  connection_next: "Verbindung des nächsten Modells ({prefix}*)",
+  slot_mismatch: "{name} nennt ein anderes Modell oder Profil als {id}",
+  no_model: "nur Stichwortsuche: Kein Modell für semantische Suche eingerichtet",
+  probe_failed: "{name}: Die Prüfung von {model} ist fehlgeschlagen: {error}",
+  no_answer: "keine Antwort",
+  probe_repeat: "{error}; die Prüfung wird nach zehn Minuten oder bei einer Änderung der Verbindung wiederholt",
+  already_registered: "{name}: {id} ist bereits in der Registry",
+  not_made_active_again: "{name}: {id} hat den Zustand {state} und wird durch ein erneutes Laden der Einstellungen nicht wieder aktiviert{back}",
+  closed_keyword_only: "; die Suche bleibt bei reiner Stichwortsuche – ein geschlossenes Modell kommt nur mit einem anderen Profil zurück, etwa mit einem neuen space_tag in models.embeddings_params",
+  switched_off: "{name} ist ausgeschaltet (provider none); {id} bleibt das Modell für die Suche, bis die Verbindung erneut gewählt wird oder ein anderes Modell es ablöst",
+  known_space: "{name}: {model} gehört zu {other}, das den Zustand {state} hat; {id} bleibt das Modell für die Suche (ein geschlossenes Modell kommt nur mit einem anderen Profil zurück, etwa mit einem neuen space_tag in params)",
+  other_model_with_vectors: "{name} nennt ein anderes Modell als {id}; es wird nicht genutzt, solange {id} Vektoren hat",
+  next_not_usable: "{name} ist derzeit nicht nutzbar; {id} bleibt erhalten, bis die Verbindung repariert oder geleert wird",
+  probe_connection_profile_invalid: "das Profil der Verbindung ist ungültig: {problems}",
+  probe_profile_invalid: "das Prüfprofil ist ungültig: {problems}",
+  probe_policy_denied: "die Datenrichtlinie erlaubt dieses Modell nicht",
+  probe_unreachable: "das Modell für semantische Suche ist nicht erreichbar",
+  probe_key_refused: "das Modell für semantische Suche hat den Schlüssel abgelehnt (HTTP {status})",
+  probe_not_found: "das Modell für semantische Suche oder seine Adresse wurde nicht gefunden (HTTP 404)",
+  probe_busy: "das Modell für semantische Suche ist ausgelastet (HTTP 429); die Prüfung wird später wiederholt",
+  probe_http: "das Modell für semantische Suche antwortete mit HTTP {status}",
+  probe_answer_unusable: "die Antwort ist nicht verwertbar",
+  probe_answer_unusable_because: "die Antwort ist nicht verwertbar: {error}",
+  probe_answer_other_length: "die Antwort ist nicht verwertbar: {error} – das Modell lieferte {got} Zahlen pro Vektor; setzen Sie in params dims_param (der Anbieter reduziert die Dimension) oder truncate (der Client kürzt) oder setzen Sie dims auf {got}",
+  row_switched_off: "die Verbindung von {id} zum Dienst für semantische Suche ist ausgeschaltet (provider none)",
+  row_not_usable: "die Verbindung von {id} zum Dienst für semantische Suche ist nicht nutzbar",
+  row_not_usable_because: "die Verbindung von {id} zum Dienst für semantische Suche ist nicht nutzbar: {fix}",
+  row_set: "{keys} setzen",
+  row_refused: "Werte abgelehnt für {keys}",
+  row_other_model: "die Verbindung zum Dienst für semantische Suche nennt ein anderes Modell als {id}",
+});

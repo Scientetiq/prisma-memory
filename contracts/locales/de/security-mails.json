@@ -1,0 +1,25 @@
+{
+  "format": "prisma-json-texts/1",
+  "$comment": [
+    "German texts of contracts/edge/security-mails.json, keyed by JSON pointer into it; packages/shared/src/json-texts.ts reads them. A pointer left out or an empty text is shown in English.",
+    "Placeholders stay as written; no links."
+  ],
+  "texts": {
+    "/mails/factor_locked/subject": "{product}: Anmeldung per Code gesperrt",
+    "/mails/factor_locked/body": "Beim Anmelden am Gedächtnis aus dem Internet wurden zu viele falsche Codes des zweiten Faktors hintereinander eingegeben. Die Anmeldung per Code ist bis {time} gesperrt.\n\nWenn Sie das waren, warten Sie und geben Sie einen neuen Code aus der App ein. Wenn nicht, versucht jemand, sich unter Ihrem Namen anzumelden: Wenden Sie sich an den Support.",
+    "/mails/factor_locked_inside/subject": "{product}: Telefonwechsel gesperrt",
+    "/mails/factor_locked_inside/body": "Am Arbeitsplatz des Gedächtnisses wurden zu viele falsche Codes des zweiten Faktors hintereinander eingegeben. Nach {time} können Sie das Telefon wechseln und neue Wiederherstellungscodes ausstellen. Die Anmeldung von außen wird dadurch nicht gesperrt.\n\nWenn Sie das waren, warten Sie und geben Sie einen neuen Code aus der App ein. Wenn nicht, arbeitet jemand unter Ihrem Namen am Arbeitsplatz: Beenden Sie alle Sitzungen auf einmal und wenden Sie sich an den Support.",
+    "/mails/recovery_used/subject": "{product}: Wiederherstellungscode verwendet",
+    "/mails/recovery_used/body": "Einer Ihrer Wiederherstellungscodes wurde verwendet, um sich aus dem Internet am Gedächtnis anzumelden ({time}). Übrige unbenutzte Codes: {count}.\n\nWenn Sie das nicht waren, wenden Sie sich sofort an den Support. Neue Codes können Sie am Arbeitsplatz des Gedächtnisses ausstellen: „Externer Zugriff“, dann „Zweiter Faktor“.",
+    "/mails/factor_enrolled/subject": "{product}: zweiter Faktor eingerichtet",
+    "/mails/factor_enrolled/body": "Sie haben einen zweiten Faktor für die Anmeldung am Gedächtnis aus dem Internet eingerichtet ({time}).\n\nWenn Sie das nicht waren, öffnen Sie den Arbeitsplatz des Gedächtnisses aus dem Unternehmensnetz und wenden Sie sich an den Support.",
+    "/mails/factor_replaced/subject": "{product}: Telefon für Codes gewechselt",
+    "/mails/factor_replaced/body": "Der zweite Faktor für die Anmeldung am Gedächtnis aus dem Internet wurde auf ein anderes Telefon übertragen ({time}). Codes vom bisherigen Telefon funktionieren nicht mehr.\n\nWenn Sie das nicht waren, wenden Sie sich sofort an den Support.",
+    "/mails/recovery_reissued/subject": "{product}: neue Wiederherstellungscodes ausgestellt",
+    "/mails/recovery_reissued/body": "Sie haben neue Wiederherstellungscodes ausgestellt ({time}). Die bisherigen Codes sind nicht mehr gültig.\n\nWenn Sie das nicht waren, wenden Sie sich sofort an den Support.",
+    "/mails/factor_reset/subject": "{product}: zweiter Faktor zurückgesetzt",
+    "/mails/factor_reset/body": "Der Support hat Ihren zweiten Faktor für die Anmeldung am Gedächtnis aus dem Internet zurückgesetzt ({time}). Codes vom Telefon und die bisherigen Wiederherstellungscodes funktionieren nicht mehr, und Anmeldungen von außen sind beendet.\n\nRichten Sie den zweiten Faktor am Arbeitsplatz des Gedächtnisses erneut ein: „Externer Zugriff“, dann „Zweiter Faktor“. Wenn Sie kein Zurücksetzen verlangt haben, wenden Sie sich sofort an den Support.",
+    "/mails/recovery_reissue/subject": "{product}: neue Wiederherstellungscodes ausstellen",
+    "/mails/recovery_reissue/body": "Wir ändern die Schutzschlüssel des zweiten Faktors. Öffnen Sie den Arbeitsplatz des Gedächtnisses aus dem Unternehmensnetz, den Abschnitt „Externer Zugriff“, dann „Zweiter Faktor“, und stellen Sie neue Wiederherstellungscodes aus. Die bisherigen Codes funktionieren vorerst noch und werden später ungültig."
+  }
+}

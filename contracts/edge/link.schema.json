@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory/edge/link",
+  "title": "Sign-in link: the code, the path prefix and the row the edge receives",
+  "description": "contracts/edge/links.md. $defs.code is the secret part of a link as it stands in a path; $defs.prefix is the path prefix; $defs.row is one row of the export to the edge (the bridge call login_links and the replica table edge_login_links). The clear code is not part of a row: only its SHA-256.",
+  "$ref": "#/$defs/row",
+  "$defs": {
+    "code": {
+      "description": "32 random bytes, base64url without padding",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "prefix": {
+      "description": "Path prefix of a link: /k/<code> for a personal link, /t/<code> for a team link",
+      "type": "string",
+      "pattern": "^/[kt]/[A-Za-z0-9_-]{43}$"
+    },
+    "code_hash": {
+      "description": "SHA-256 of the 43 ASCII characters of the code, lower-case hexadecimal",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "kind": { "enum": ["personal", "team"] },
+    "state": {
+      "description": "active — the link answers; paused — a team link after its failure thresholds: new sign-ins through it are refused (the browser and registration routes, authorize, the sign-in and consent pages, the exchange of a code issued before the pause), MCP calls, token refresh, revoke and the account page of existing connections keep working; frozen — the link answers as a missing one, its connections are suspended; revoked — dead for good",
+      "enum": ["active", "paused", "frozen", "revoked"]
+    },
+    "client_kind": {
+      "description": "A client kind of the anchors (clients[].kind)",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,31}$"
+    },
+    "network": {
+      "description": "A network in CIDR form without host bits: IPv4 prefix 8…32, IPv6 prefix 16…128",
+      "type": "string",
+      "maxLength": 49,
+      "pattern": "^([0-9]{1,3}(\\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2])|[0-9a-f:]{2,39}/(1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-8]))$"
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["link_id", "kind", "code_hash", "state", "person_id", "client_kind", "source_networks", "generation"],
+      "properties": {
+        "link_id": { "type": "string", "format": "uuid" },
+        "kind": { "$ref": "#/$defs/kind" },
+        "code_hash": { "$ref": "#/$defs/code_hash" },
+        "state": { "$ref": "#/$defs/state" },
+        "person_id": { "type": ["string", "null"], "format": "uuid" },
+        "client_kind": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/client_kind" }] },
+        "source_networks": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "$ref": "#/$defs/network" } },
+        "generation": { "type": "integer", "minimum": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "personal" } } },
+          "then": { "properties": { "person_id": { "type": "string" }, "client_kind": { "type": "null" }, "source_networks": { "maxItems": 0 } } },
+          "else": { "properties": { "person_id": { "type": "null" }, "client_kind": { "$ref": "#/$defs/client_kind" } } }
+        }
+      ]
+    }
+  }
+}

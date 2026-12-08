@@ -1,0 +1,64 @@
+{
+  "format": "memory-external-notices/1",
+  "$comment": [
+    "Texts of the workspace banners and of the “External access” e-mails. The source for packages/shared/src/external-notices.ts: the code takes the text from here and inserts the row with the function external_notice; the function itself knows no texts.",
+    "There are no links at all: no addresses and no name of the sign-in page — the person is guided with the words “open the memory workspace”. An e-mail with a link is the best template for phishing.",
+    "The substitutions are only {program} (the name of the agent from the anchors), {time} (YYYY-MM-DD HH:MM UTC), {network} (the /24 network for IPv4, /56 for IPv6) and {product} (the name of the system: locale.product_name of the process that renders the text, else the software’s name; it stands only at the start of a subject, before the colon). There is nothing else in the text: no e-mail, no full name, no codes.",
+    "banner — a banner in the workspace (null — no banner); mail — an e-mail (null — no e-mail). A new kind goes into this file and into enums.json#/external_notices.kind in the same commit."
+  ],
+  "substitutions": ["program", "time", "network", "product"],
+  "notices": {
+    "optin_enabled": {
+      "banner": { "title": "External access enabled", "text": "You turned on access to the memory from the internet ({time}). You can connect agents from your own computer outside the office. If this wasn’t you, turn off access from outside in the memory workspace and tell support." },
+      "mail": { "subject": "{product}: access from outside turned on", "body": "You turned on access to the memory from the internet ({time}).\n\nIf this wasn’t you, open the memory workspace from the company network, turn off “External access” and tell support." }
+    },
+    "optin_disabled": {
+      "banner": { "title": "External access disabled", "text": "Access to the memory from the internet is turned off ({time}). Connections from outside are revoked. If you turned it off yourself, you can turn it on again in the memory workspace; otherwise ask your memory administrator." },
+      "mail": { "subject": "{product}: access from outside turned off", "body": "Access to the memory from the internet is turned off ({time}). All agent connections from outside are revoked.\n\nIf you turned it off yourself, you can turn it on again in the memory workspace; otherwise ask your memory administrator." }
+    },
+    "connection_new": {
+      "banner": { "title": "New connection from outside", "text": "The agent {program} connected to the memory from outside ({time}, network {network}). Wasn’t this you? Disconnect it in the memory workspace and tell support." },
+      "mail": { "subject": "{product}: new connection from outside", "body": "The agent {program} connected to the memory from the internet ({time}, network {network}).\n\nIf this wasn’t you, open the memory workspace, disconnect the connection and tell support." }
+    },
+    "connection_revoked_reuse": {
+      "banner": { "title": "Connection disconnected", "text": "The connection of the agent {program} was disconnected ({time}): its refresh key was used again — this happens if it was copied. Connect the agent again." },
+      "mail": null
+    },
+    "refresh_reuse_rejected": {
+      "banner": { "title": "Connection key reused", "text": "A repeated refresh key arrived for the connection of the agent {program} ({time}, network {network}); the request was rejected. If you don’t recognize this, disconnect the connection and tell support." },
+      "mail": { "subject": "{product}: connection key reused", "body": "A repeated refresh key arrived for the connection of the agent {program} ({time}, network {network}). The request was rejected.\n\nIf you don’t recognize this, open the memory workspace, disconnect the connection and tell support." }
+    },
+    "budget_exhausted": {
+      "banner": { "title": "Many wrong passwords from outside", "text": "In the past day there were many failed attempts to sign in from outside with your account (the last — {time}). Sign-in from outside is paused for it for now. If this wasn’t you, tell support." },
+      "mail": { "subject": "{product}: sign-in attempts from outside", "body": "In the past day there were many failed attempts to sign in to the memory from the internet with your account (the last — {time}). Sign-in from outside is paused for it for now.\n\nIf this wasn’t you, tell support." }
+    },
+    "idle_reminder": {
+      "banner": null,
+      "mail": { "subject": "{product}: access from outside will turn off soon", "body": "You haven’t signed in to the memory from the internet for a long time. In 7 days ({time}) access from outside will turn off by itself.\n\nIf you need it, sign in from outside before then. If not, there is nothing to do." }
+    },
+    "idle_off": {
+      "banner": { "title": "Access from outside turned off after inactivity", "text": "You haven’t signed in to the memory from the internet for a long time, and access from outside turned off by itself ({time}). You can turn it on again in the memory workspace from the company network." },
+      "mail": { "subject": "{product}: access from outside turned off", "body": "You haven’t signed in to the memory from the internet for a long time, and access from outside turned off by itself ({time}).\n\nYou can turn it on again in the memory workspace from the company network." }
+    },
+    "ad_revoked": {
+      "banner": { "title": "External access disabled", "text": "Access to the memory from the internet was turned off based on the company directory ({time}): the account is disabled, has expired or has left the allowed group. For questions, contact support." },
+      "mail": { "subject": "{product}: access from outside turned off", "body": "Access to the memory from the internet was turned off based on the company directory ({time}).\n\nFor questions, contact support." }
+    },
+    "link_frozen": {
+      "banner": { "title": "Your sign-in link is frozen", "text": "Too many wrong passwords came through your personal sign-in link (the last — {time}). The link no longer works. If you still need it, issue a new one in the workplace, on the page for connecting agents from outside, and set it up again in your agents. If this wasn’t you, tell support." },
+      "mail": { "subject": "{product}: your sign-in link is frozen", "body": "Too many wrong passwords came through your personal link for signing in to the memory from the internet (the last — {time}). The link no longer works.\n\nIf you still need it, issue a new one in the workplace, on the page for connecting agents from outside, and set it up again in your agents. If this wasn’t you, tell support." }
+    },
+    "external_paused": {
+      "banner": { "title": "Access from outside paused", "text": "Agents connected from outside deleted or changed many records in a short time ({time}). Access from outside is paused for your account; nothing more was run. An administrator lifts the pause after a check." },
+      "mail": { "subject": "{product}: access from outside paused", "body": "Agents connected from outside deleted or changed many records in a short time ({time}). Access from outside is paused for your account, and the call that would have gone over the limit was not run.\n\nAn administrator lifts the pause after a check. If this wasn’t you, tell support." }
+    },
+    "external_resumed": {
+      "banner": { "title": "Access from outside resumed", "text": "An administrator lifted the pause of access from outside ({time}). Your connected agents work again." },
+      "mail": { "subject": "{product}: access from outside resumed", "body": "An administrator lifted the pause of access from outside for your account ({time}). Your connected agents work again.\n\nIf you did not expect this, tell support." }
+    },
+    "agent_password_renewed": {
+      "banner": { "title": "New password for agents", "text": "A new password for agents was made in your workplace ({time}). Every agent connected from outside was disconnected: connect them again with the new password. If this wasn’t you, tell support." },
+      "mail": { "subject": "{product}: new password for agents", "body": "A new password for agents was made in the memory workplace ({time}). Every agent connected from outside was disconnected; connect them again with the new password.\n\nIf this wasn’t you, open the memory workplace, make a new password for agents and tell support." }
+    }
+  }
+}

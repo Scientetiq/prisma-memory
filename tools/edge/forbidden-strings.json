@@ -1,0 +1,43 @@
+{
+  "format": "memory-edge-forbidden-strings/1",
+  "$comment": [
+    "Strings that must not appear in the built files of the edge and the bridge (isolation layer 3): names of inner databases, keys, secret directories and services. Checked by tools/edge/check_isolation.mjs (pnpm edge:check) on every output file of the build.",
+    "Each stage adds to its own section (x-stage); strings are never removed. Matching is by case-sensitive substring. One string is Russian on purpose: the Russian label of the hidden_closed status must not leak into an edge build either.",
+    "Each stage section is on its own line after an empty one, so that changes of neighbouring stages merge without conflicts.",
+    "bridge_only: strings forbidden only in the bridge build (bridge/*): the edge needs them (edge-mcp reads k_link), the bridge does not.",
+    "skill_allowed: forbidden strings not searched for in the skill data edge/skill/*: it is the signed text of the rules for agents, and it names the tool memory_open (the status hidden_closed is only in the reference files, inside the archive). Other strings and secret patterns are searched for in the skill. tools/edge/release-strings.mjs applies the amendments."
+  ],
+  "sections": [
+    {
+      "x-stage": "P0",
+      "strings": [
+        "memory_control", "memory_closed", "memory_audit", "memory_open",
+        "PG_APP_PASSWORD", "derivePassword", "memory-settings", "ldaps://",
+        "authcheck-x25519", "mfa-key", "settings-key",
+        "hidden_closed", "Скрыто закрытым классом",
+        "mem_p_", "mem_sys_",
+        "mem_as_", "admin-auth", "memory_authcheck", "login_check_nonces", "edge_grants", "audit_spool"
+      ]
+    },
+
+    { "x-stage": "1a", "strings": ["memory_admin_plane", "admin_sessions", "admin_approvals", "admin_webauthn_credentials", "MEMORY_ADMIN_LISTEN", "memory_panel"] },
+
+    { "x-stage": "1b", "strings": ["edge_outbox", "v_edge_", "edge_canaries", "CANARY-", "memory_exporter"], "bridge_only": ["k_link"], "skill_allowed": ["memory_open"] },
+
+    { "x-stage": "1c", "strings": [] },
+
+    { "x-stage": "1d", "strings": [] },
+
+    { "x-stage": "1e", "strings": ["soft-authenticator", "v_authcheck_", "v_memory_admins", "auth_budget", "external_access_confirmations", "bind_password", "memory_intake"] },
+
+    { "x-stage": "1f", "strings": ["mfa-recovery-key", "memory-mfa-v1", "mfa_factors", "mfa_recovery_codes"] },
+
+    { "x-stage": "S2-3", "strings": [] },
+
+    { "x-stage": "4", "strings": ["callexec-x25519", "memory_callexec", "mem_cex_", "calls-token", "v_callexec_", "edge_call_counters", "MEMORY_CALLS_LISTEN"] },
+
+    { "x-stage": "E2", "strings": [] },
+
+    { "x-stage": "5", "strings": [] }
+  ]
+}

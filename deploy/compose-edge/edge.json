@@ -1,0 +1,7 @@
+{
+  "format": "memory-edge-config/1",
+  "listen": { "host": "0.0.0.0", "mcp_port": 8480, "auth_port": 8481 },
+  "pg": { "host": "/run/postgresql", "port": 5432, "database": "memory_edge", "pool_max": 8 },
+  "anchors_dir": "/etc/memory-edge/anchors",
+  "skill_dir": "/etc/memory-edge/skill"
+}

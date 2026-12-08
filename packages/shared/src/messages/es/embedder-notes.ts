@@ -1,0 +1,37 @@
+// Spanish texts of ../embedder-notes.ts. Placeholders ({name}, {prefix}, {model}, {id}, {state}, {back}, {error}, {status}, {got}, {keys}, {fix}, {problems}) stay as in the table; setting keys, model names, embedder ids, row states and HTTP statuses stay as written. Entries are fragments that code joins (a connection name, a probe failure), so each one needs no article or agreement with what it is put into.
+import { overlay } from "../../i18n-overlay.ts";
+import type { EMBEDDER_NOTE } from "../embedder-notes.ts";
+
+export default overlay<typeof EMBEDDER_NOTE>()({
+  connection_current: "conexión del modelo actual ({prefix}*)",
+  connection_next: "conexión del modelo siguiente ({prefix}*)",
+  slot_mismatch: "{name} nombra un modelo o un perfil distinto del de {id}",
+  no_model: "solo por palabras clave: no hay ningún modelo de búsqueda semántica configurado",
+  probe_failed: "{name}: la prueba de {model} falló: {error}",
+  no_answer: "sin respuesta",
+  probe_repeat: "{error}; la prueba se repite pasados diez minutos o cuando cambie la conexión",
+  already_registered: "{name}: {id} ya está en el registro de modelos",
+  not_made_active_again: "{name}: {id} está en estado {state} y recargar la configuración no lo vuelve a activar{back}",
+  closed_keyword_only: "; la búsqueda sigue solo por palabras clave: un modelo cerrado solo vuelve con otro perfil, por ejemplo con un space_tag nuevo en models.embeddings_params",
+  switched_off: "{name} está desactivada (provider none); {id} sigue siendo el modelo de búsqueda hasta que se elija de nuevo la conexión o lo sustituya otro modelo",
+  known_space: "{name}: {model} corresponde a {other}, que está en estado {state}; {id} sigue siendo el modelo de búsqueda (un modelo cerrado solo vuelve con otro perfil, por ejemplo con un space_tag nuevo en params)",
+  other_model_with_vectors: "{name} nombra un modelo distinto del de {id}; no se usa mientras {id} tenga vectores",
+  next_not_usable: "{name} no se puede usar ahora; {id} se conserva hasta que se corrija la conexión o se vacíe",
+  probe_connection_profile_invalid: "el perfil de la conexión no es válido: {problems}",
+  probe_profile_invalid: "el perfil de la prueba no es válido: {problems}",
+  probe_policy_denied: "la política de datos no permite este modelo",
+  probe_unreachable: "el modelo de búsqueda semántica no es accesible",
+  probe_key_refused: "el modelo de búsqueda semántica rechazó la clave (HTTP {status})",
+  probe_not_found: "no se encuentra el modelo de búsqueda semántica o su dirección (HTTP 404)",
+  probe_busy: "el modelo de búsqueda semántica está ocupado (HTTP 429); la prueba se repite más tarde",
+  probe_http: "el modelo de búsqueda semántica respondió con HTTP {status}",
+  probe_answer_unusable: "la respuesta no se puede usar",
+  probe_answer_unusable_because: "la respuesta no se puede usar: {error}",
+  probe_answer_other_length: "la respuesta no se puede usar: {error} — el modelo respondió con {got} números por vector; define dims_param (el proveedor reduce la dimensión) o truncate (la reduce el cliente) en params, o dims con el valor {got}",
+  row_switched_off: "la conexión de búsqueda semántica de {id} está desactivada (provider none)",
+  row_not_usable: "la conexión de búsqueda semántica de {id} no se puede usar",
+  row_not_usable_because: "la conexión de búsqueda semántica de {id} no se puede usar: {fix}",
+  row_set: "define {keys}",
+  row_refused: "se rechazan {keys}",
+  row_other_model: "la conexión de búsqueda semántica nombra un modelo distinto del de {id}",
+});

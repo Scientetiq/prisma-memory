@@ -1,0 +1,15 @@
+import { localized } from "../../i18n/runtime";
+import * as en from "./en";
+import * as ru from "./ru";
+import * as de from "./de";
+import * as es from "./es";
+import * as fr from "./fr";
+export const DISABLED_CODE_TEXT = localized({ en: en.DISABLED_CODE_TEXT, ru: ru.DISABLED_CODE_TEXT, de: de.DISABLED_CODE_TEXT, es: es.DISABLED_CODE_TEXT, fr: fr.DISABLED_CODE_TEXT });
+export const NOT_ALLOWED_TEXT = localized({ en: en.NOT_ALLOWED_TEXT, ru: ru.NOT_ALLOWED_TEXT, de: de.NOT_ALLOWED_TEXT, es: es.NOT_ALLOWED_TEXT, fr: fr.NOT_ALLOWED_TEXT });
+export const ENABLE_CONFIRM = localized({ en: en.ENABLE_CONFIRM, ru: ru.ENABLE_CONFIRM, de: de.ENABLE_CONFIRM, es: es.ENABLE_CONFIRM, fr: fr.ENABLE_CONFIRM });
+export const DISABLE_CONFIRM = localized({ en: en.DISABLE_CONFIRM, ru: ru.DISABLE_CONFIRM, de: de.DISABLE_CONFIRM, es: es.DISABLE_CONFIRM, fr: fr.DISABLE_CONFIRM });
+export const REVOKE_ALL_CONFIRM = localized({ en: en.REVOKE_ALL_CONFIRM, ru: ru.REVOKE_ALL_CONFIRM, de: de.REVOKE_ALL_CONFIRM, es: es.REVOKE_ALL_CONFIRM, fr: fr.REVOKE_ALL_CONFIRM });
+export const CLOSED_REASON_TEXT = localized({ en: en.CLOSED_REASON_TEXT, ru: ru.CLOSED_REASON_TEXT, de: de.CLOSED_REASON_TEXT, es: es.CLOSED_REASON_TEXT, fr: fr.CLOSED_REASON_TEXT });
+export const PAUSE_CONFIRM = localized({ en: en.PAUSE_CONFIRM, ru: ru.PAUSE_CONFIRM, de: de.PAUSE_CONFIRM, es: es.PAUSE_CONFIRM, fr: fr.PAUSE_CONFIRM });
+export const LIFT_CONFIRM = localized({ en: en.LIFT_CONFIRM, ru: ru.LIFT_CONFIRM, de: de.LIFT_CONFIRM, es: es.LIFT_CONFIRM, fr: fr.LIFT_CONFIRM });
+export const EXTERNAL_ACCESS_MESSAGES = localized({ en: en.EXTERNAL_ACCESS_MESSAGES, ru: ru.EXTERNAL_ACCESS_MESSAGES, de: de.EXTERNAL_ACCESS_MESSAGES, es: es.EXTERNAL_ACCESS_MESSAGES, fr: fr.EXTERNAL_ACCESS_MESSAGES });

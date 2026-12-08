@@ -1,0 +1,66 @@
+// Audit export messages in Spanish. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const shipText: Messages<typeof en.shipText> = {
+  lead: "El historial de auditoría se exporta al almacenamiento externo de tu equipo de TI junto con los registros del perímetro externo y del puente. Solo se envían los metadatos de los eventos: quién hizo la operación, cuándo, qué operación fue y a cuántos registros afectó. Nunca se envían textos de registros, títulos, consultas ni contraseñas. Configura el modo con observability.audit_ship_mode y el destino con observability.audit_ship_target en Configuración, apartado «Observabilidad». Una vez al día se comparan con el historial los eventos exportados el día anterior y se vuelven a enviar los que falten.",
+  auditExport: "Exportación de auditoría",
+  auditExport2: "Exportación de auditoría",
+  auditExportStatus: "estado de la exportación de auditoría",
+  export: "Exportación",
+  mode: "Modo",
+  lag: "Retraso",
+  lastSuccessfulRun: "Última ejecución correcta",
+  noneYet: "aún ninguna",
+  error: "Error",
+  since: " · desde {value1}",
+  auditExportIsOffEnableObservabilityAudit: "La exportación de auditoría está desactivada. Configura observability.audit_ship_mode con el valor file para un despliegue de prueba o con syslog_tls para un servidor de producción cuando tu equipo de TI te proporcione un receptor.",
+  whileExportIsUnavailableEventsStayIn: "Mientras la exportación no esté disponible, los eventos se conservarán en el historial de auditoría de la memoria y se enviarán cuando se restablezca. Si el problema dura 30 minutos, se genera una alerta de gravedad alta.",
+  dailyReconciliation: "Conciliación diaria",
+  onceADayExportedEventsAreChecked: "Una vez al día se cotejan los eventos exportados con el historial de auditoría mediante el número de evento, en orden cronológico por día según UTC, incluidos los días omitidos. Si hay alguna discrepancia, se genera una alerta de gravedad alta y se vuelven a enviar los eventos que falten.",
+  lastReconciledDay: "Último día conciliado",
+  notReconciledYet: "aún sin conciliar",
+  result: "Resultado",
+  mismatchMissingEventsResent: "discrepancia: se reenviaron los eventos que faltaban",
+  matched: "sin discrepancias",
+  aMemoryAdministratorCanRunReconciliationOutside: "La administración de la memoria puede ejecutar la conciliación fuera del horario programado.",
+  reconcileNow: "Conciliar ahora",
+  queuing: "Añadiendo a la cola…",
+  reconciliationQueued: "Conciliación en cola",
+  theResultWillAppearHereInA: "El resultado aparecerá aquí en un minuto. Actualiza la página.",
+  notQueuedResponse: (value1: string | number): string => `No se añadió a la cola. Respuesta ${value1}`,
+  code: (value1: string | number): string => `Código ${value1}`,
+  unknownCouldNotReadTheAuditLog: "desconocido: no se pudo leer el historial de auditoría",
+  noneAllDueEventsSent: "sin retraso: se enviaron todos los eventos previstos",
+  lessThanAMinute: "menos de un minuto",
+  min: (value1: string | number): string => `${value1} min`,
+  dH: (value1: string | number, value2: string | number): string => `${value1} d ${value2} h`,
+  d: (value1: string | number): string => `${value1} d`,
+  hMin: (value1: string | number, value2: string | number): string => `${value1} h ${value2} min`,
+  h: (value1: string | number): string => `${value1} h`,
+  off: "desactivada",
+  error2: "error",
+  notStartedYet: "aún sin iniciar",
+  behind: "con retraso",
+  noRecentRuns: "sin ejecuciones recientes",
+  unknown: "desconocido",
+  running: "en curso",
+};
+
+export const MODE_TITLES: Messages<typeof en.MODE_TITLES> = {
+  off: "off",
+  file: "Archivos JSONL (despliegue de prueba)",
+  syslog_tls: "Receptor syslog mediante TLS",
+};
+
+export const SHIP_ERRORS: Messages<typeof en.SHIP_ERRORS> = {
+  target_invalid: "El destino de la exportación no es válido o es incompatible con el modo (observability.audit_ship_target)",
+  file_dir_unavailable: "El directorio del historial de auditoría no está disponible",
+  file_write_failed: "No se pudo escribir el archivo del historial de auditoría",
+  syslog_connect_failed: "No se pudo conectar con el receptor",
+  syslog_tls_failed: "No se pudo verificar el certificado del receptor (ca_cert, tls_server_name)",
+  syslog_write_failed: "Se interrumpió la escritura en el receptor",
+  syslog_timeout: "Se agotó el tiempo de espera del receptor",
+  syslog_closed: "El receptor cerró la conexión",
+  internal: "Error interno de exportación. Consulta el registro del worker para ver los detalles",
+};

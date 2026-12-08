@@ -1,0 +1,37 @@
+// French (fr) texts of ../morning-note.ts. Placeholders, setting keys, codes and file names stay as in the table.
+import { overlay } from "../../i18n-overlay.ts";
+import type { MORNING_NOTE } from "../morning-note.ts";
+
+export default overlay<typeof MORNING_NOTE>()({
+  subjectMeetings: { one: "{product} : votre note du matin — {count} réunion résumée", other: "{product} : votre note du matin — {count} réunions résumées" },
+  subjectDocuments: { one: "{product} : votre note du matin — {count} document traité", other: "{product} : votre note du matin — {count} documents traités" },
+  subjectFailed: { one: "{product} : votre note du matin — {count} document n’a pas pu être traité", other: "{product} : votre note du matin — {count} documents n’ont pas pu être traités" },
+  subjectWaiting: { one: "{product} : votre note du matin — {count} élément vous attend", other: "{product} : votre note du matin — {count} éléments vous attendent" },
+  greetingName: "Bonjour {name}.",
+  greetingPlain: "Bonjour.",
+  since: "Depuis {weekday} {time} :",
+  meetings: { one: "{count} réunion résumée", other: "{count} réunions résumées" },
+  eventsDecision: { one: "{count} décision", other: "{count} décisions" },
+  eventsAction: { one: "{count} tâche", other: "{count} tâches" },
+  eventsQuestionRisk: { one: "{count} question ouverte ou risque", other: "{count} questions ouvertes et risques" },
+  eventsFact: { one: "{count} fait", other: "{count} faits" },
+  documentsProcessed: { one: "{count} document traité", other: "{count} documents traités" },
+  documentsFailed: { one: "{count} document n’a pas pu être traité", other: "{count} documents n’ont pas pu être traités" },
+  waiting: "Ce qui vous attend : {list}",
+  waitingPlans: { one: "{count} modification groupée à appliquer", other: "{count} modifications groupées à appliquer" },
+  waitingDeletion: { one: "{count} demande de suppression de votre réunion", other: "{count} demandes de suppression de vos réunions" },
+  waitingHeld: { one: "{count} fiche gardée masquée par la vérification des secrets", other: "{count} fiches gardées masquées par la vérification des secrets" },
+  waitingKeys: { one: "{count} clé d’agent bientôt expirée", other: "{count} clés d’agent bientôt expirées" },
+  lineLink: "- {text} — {url}",
+  linePlain: "- {text}",
+  footer: "Les titres et le texte ne figurent pas dans cet e-mail.",
+  offLink: "Désactiver la note : {url} (carte « Note du matin »).",
+  offPlain: "Désactivez la note dans le portail : carte « Note du matin » de la Vue d’ensemble.",
+  weekdaySince1: "lundi",
+  weekdaySince2: "mardi",
+  weekdaySince3: "mercredi",
+  weekdaySince4: "jeudi",
+  weekdaySince5: "vendredi",
+  weekdaySince6: "samedi",
+  weekdaySince7: "dimanche",
+});

@@ -1,0 +1,18 @@
+# Link layer, two hosts (kit record "link address IPv4 PORT"): the internal server reaches edge-pg through one address
+# and port of this host, the values of the kit; setup writes them into .env as EDGE_LINK_ADDR and EDGE_LINK_PORT. edge-pg
+# is the only member of its own network, the bridge pm-edge-link: no outgoing NAT, so edge-pg cannot open a connection to
+# the internet; the published port is its only way in. Who may connect is decided three times: the host rule that setup
+# prints (only the internal server's address, README "Two hosts"), pg_hba (only the relay roles, only from that address,
+# TLS with a client certificate per role and SCRAM), and the relay's pin of edge-pg's certificate.
+networks:
+  link:
+    enable_ipv6: false
+    ipam: { config: [ { subnet: 172.31.252.0/24 } ] }
+    driver_opts:
+      com.docker.network.bridge.name: pm-edge-link
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"
+
+services:
+  edge-pg:
+    ports: [ "${EDGE_LINK_ADDR:-127.0.0.1}:${EDGE_LINK_PORT:-5432}:5432" ]

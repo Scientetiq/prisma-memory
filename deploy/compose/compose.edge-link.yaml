@@ -1,0 +1,202 @@
+# Prisma Memory — the inside half of the external-server link, an optional layer over compose.yaml. Only
+# `deploy/compose/setup edge-link …` (the helper deploy/compose/edge-link) uses it, always with one of the two link files:
+#   docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml -f deploy/compose/compose.edge-link.yaml \
+#     -f deploy/compose/compose.edge-link-network.yaml|compose.edge-link-address.yaml \
+#     --env-file deploy/compose/.env --env-file deploy/compose/.env.edge-link up -d …
+# compose.edge-link-network.yaml — one host: the link is an existing internal network shared with the external server's
+# database only. compose.edge-link-address.yaml — two hosts: the link is an internal network of this project whose
+# only other member, link-egress, joins the relay's connections to the one address and port of the external server.
+# An install that never runs `setup edge-link` does not read this file: no service, port, network or mount below exists.
+#
+# Services: authcheck (opens and answers the external server's sign-in checks), exporter (open records out), intake
+# (the external server's logs and back channel in), reconciler (inventory compare), memory-callexec (the executor of
+# calls from outside: pulls them through the relay and hands each to the gateway over the calls socket; idle while
+# edge.c2_enabled is off), memory-relay (the only process that talks to the external server's database; serves the
+# five over mTLS); profile edge-probe: probe.
+# Published: nothing. Every service: the same hardening as compose.yaml (read-only root, all capabilities dropped,
+# no-new-privileges, tmpfs /tmp, pids and memory limits), one uid:gid (the installing user), restart on-failure:5 so a
+# service that refuses to start without its keys (exit 78) does not loop. Secrets: the service's own folder under
+# MEMORY_HOME/secrets/edge-link/svc, read-only at /run/credentials; the public trust root and anchors read-only.
+# Networks: db-edge, db-auth, db-probe, db-callexec, relay-api and s3-edge are internal (no way out); the four db
+# networks have fixed subnets (172.31.254.16/28, .32/28, .48/28, .64/28) that db/pg_hba.conf names; auth-dc carries authcheck to the
+# directory servers (bridge EDGE_AUTH_DC_BRIDGE, for a host rule); the link (defined by the link file) holds only memory-relay and either the external server's
+# database (one host) or link-egress (two hosts). memory-relay joins no other network with a way out and resolves no
+# names (dns 192.0.2.1). Canary list: MEMORY_HOME/data/edge-link/relay-canaries, written by `setup edge-link canaries`.
+# The calls socket MEMORY_HOME/run/calls is mounted into the gateway (which listens on it) and memory-callexec only.
+x-edge-hardening: &edge-hardening
+  user: "${MEMORY_UID:?run deploy/compose/setup first}:${MEMORY_GID:?run deploy/compose/setup first}"
+  read_only: true
+  cap_drop: [ ALL ]
+  security_opt: [ "no-new-privileges:true" ]
+  tmpfs: [ /tmp ]
+  pids_limit: 128
+  restart: on-failure:5
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+x-inner: &inner
+  <<: *edge-hardening
+  image: prisma-memory-inner:${MEMORY_VERSION:?run deploy/compose/setup first}
+  depends_on: { db: { condition: service_healthy } }
+  mem_limit: ${MEMORY_MEM_EDGE_INNER:-512m}
+
+services:
+  db:
+    networks: [ db, db-edge, db-auth, db-probe, db-callexec ]
+
+  s3:
+    networks: [ s3, s3-edge ]
+
+  # the workplace's "External access" page reaches authcheck through this socket; read-only for the gateway. The
+  # gateway listens for the calls from outside on the calls socket only when its verifier calls-token-verifier is in
+  # its secrets folder (setup edge-link puts it there once the anchors carry the calls keys); without it, no listener.
+  # The edge document and its signers, read-only, in a folder of the gateway's own (MEMORY_EDGE_LINK_ANCHORS_DIR): the
+  # "Get a link" button, the reissue, the program list and the panel's team links read the MCP address and the client
+  # kinds from it. Not MEMORY_ANCHORS_DIR (inner anchors; a problem there can stop the gateway) and not
+  # /etc/memory/edge-anchors (that folder switches on the edge second-factor floor at start).
+  gateway:
+    environment:
+      MEMORY_CALLS_LISTEN: "unix:/run/memory-calls/calls.sock"
+      MEMORY_EDGE_LINK_ANCHORS_DIR: /etc/memory/edge-link-anchors
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/run/authcheck", target: /run/memory-authcheck, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/run/calls", target: /run/memory-calls, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory/edge-link-anchors/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory/edge-link-anchors/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+
+  authcheck:
+    <<: *inner
+    build: { context: ../.., dockerfile: deploy/compose/images/inner.Dockerfile }
+    command: [ "node", "--import", "tsx", "packages/authcheck/src/index.ts" ]
+    environment:
+      CREDENTIALS_DIRECTORY: /run/credentials
+      RUNTIME_DIRECTORY: /run/memory-authcheck
+      PG_HOST: db
+      HOME: /tmp
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/authcheck", target: /run/credentials, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/run/authcheck", target: /run/memory-authcheck, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/authcheck", target: /var/lib/memory-authcheck, bind: { create_host_path: false } }
+    networks: [ db-auth, relay-api, auth-dc ]
+
+  exporter:
+    <<: *inner
+    command: [ "node", "--import", "tsx", "packages/edge-sync/src/exporter.ts", "--config", "/run/credentials/edge-sync.json" ]
+    environment: { CREDENTIALS_DIRECTORY: /run/credentials, HOME: /tmp }
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/exporter", target: /run/credentials, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/exporter", target: /var/lib/memory/edge-sync, bind: { create_host_path: false } }
+    networks: [ db-edge, relay-api, s3-edge ]
+    mem_limit: ${MEMORY_MEM_EDGE_EXPORTER:-768m}
+
+  intake:
+    <<: *inner
+    command: [ "node", "--import", "tsx", "packages/edge-sync/src/intake.ts", "--config", "/run/credentials/edge-sync.json" ]
+    environment: { CREDENTIALS_DIRECTORY: /run/credentials, HOME: /tmp }
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/intake", target: /run/credentials, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/intake", target: /var/lib/memory/edge-sync, bind: { create_host_path: false } }
+    networks: [ db-edge, relay-api ]
+
+  reconciler:
+    <<: *inner
+    command: [ "node", "--import", "tsx", "packages/edge-sync/src/reconciler.ts", "--config", "/run/credentials/edge-sync.json" ]
+    environment: { CREDENTIALS_DIRECTORY: /run/credentials, HOME: /tmp }
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/reconciler", target: /run/credentials, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/reconciler", target: /var/lib/memory/edge-sync, bind: { create_host_path: false } }
+    networks: [ db-edge, relay-api ]
+
+  # The executor of calls from outside (contracts/edge/calls.md 7, 8). Started only once the anchors carry the calls
+  # keys (setup edge-link sign-anchors on a link made before them); it pulls nothing while edge.c2_enabled is off.
+  memory-callexec:
+    <<: *inner
+    command: [ "node", "--import", "tsx", "packages/callexec/src/index.ts" ]
+    environment:
+      CREDENTIALS_DIRECTORY: /run/credentials
+      MEMORY_CALLS_LISTEN: "unix:/run/memory-calls/calls.sock"
+      PG_HOST: db
+      HOME: /tmp
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/callexec", target: /run/credentials, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/run/calls", target: /run/memory-calls, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/callexec", target: /var/lib/memory-callexec, bind: { create_host_path: false } }
+    networks: [ db-callexec, relay-api ]
+
+  # Off unless `setup edge-link up --probe`: it looks at the external server from outside through its public address.
+  probe:
+    <<: *inner
+    profiles: [ edge-probe ]
+    command: [ "node", "--import", "tsx", "packages/edge-sync/src/probe/index.ts", "--config", "/run/credentials/probe.json" ]
+    environment: { CREDENTIALS_DIRECTORY: /run/credentials, HOME: /tmp }
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/probe", target: /run/credentials, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/probe", target: /var/lib/memory/edge-sync, bind: { create_host_path: false } }
+    networks: [ db-probe, probe-egress ]
+
+  # The only process that connects to the external server: to its database (link network, TLS with a client
+  # certificate per role, the server certificate pinned by the anchors). It listens only on its fixed address of
+  # relay-api, so the external server's database, the one other member of the link, has no route to its port.
+  memory-relay:
+    <<: *edge-hardening
+    build: { context: ../.., dockerfile: deploy/compose/images/relay.Dockerfile }
+    image: prisma-memory-relay:${MEMORY_VERSION:?run deploy/compose/setup first}
+    command: [ "node", "--disallow-code-generation-from-strings", "--disable-proto=throw", "--no-addons", "memory-relay.mjs" ]
+    environment: { CREDENTIALS_DIRECTORY: /run/credentials, HOME: /tmp }
+    dns: [ "192.0.2.1" ]
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/relay", target: /run/credentials, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/svc/relay/bridge.json", target: /etc/memory-bridge/bridge.json, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchors", target: /etc/memory-bridge/anchors, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/secrets/edge-link/etc/anchor-signers.pub", target: /etc/memory-bridge/anchor-signers.pub, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/relay", target: /var/lib/memory-bridge, bind: { create_host_path: false } }
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/data/edge-link/relay-canaries", target: /etc/memory-bridge/canaries, read_only: true, bind: { create_host_path: false } }
+    networks:
+      relay-api: { ipv4_address: "${EDGE_RELAY_API_IP:?run deploy/compose/setup edge-link init first}" }
+      edge-link: { ipv4_address: "${EDGE_RELAY_LINK_IP:?run deploy/compose/setup edge-link init first}" }
+    mem_limit: ${MEMORY_MEM_EDGE_RELAY:-512m}
+    cpus: 1
+
+networks:
+  # fixed subnets: db/pg_hba.conf admits each link role only from its own network's subnet (and refuses every other
+  # role there); reserved for the link, init and up refuse a Docker network of the host that overlaps them
+  db-edge:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [ { subnet: "172.31.254.16/28" } ] }
+  db-auth:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [ { subnet: "172.31.254.32/28" } ] }
+  db-probe:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [ { subnet: "172.31.254.48/28" } ] }
+  db-callexec:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [ { subnet: "172.31.254.64/28" } ] }
+  s3-edge: { internal: true, enable_ipv6: false }
+  relay-api:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [ { subnet: "${EDGE_RELAY_API_SUBNET:?run deploy/compose/setup edge-link init first}" } ] }
+  # authcheck's way to the directory servers: a fixed bridge name, so the host rule `setup edge-link up` prints
+  # (DOCKER-USER and INPUT) can narrow it to the configured servers and ports (docs/external-server.md)
+  auth-dc:
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: "${EDGE_AUTH_DC_BRIDGE:?run deploy/compose/setup edge-link init first}"
+  probe-egress: { enable_ipv6: false }
+  # edge-link: defined by compose.edge-link-network.yaml (one host) or compose.edge-link-address.yaml (two hosts)

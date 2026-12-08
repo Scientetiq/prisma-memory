@@ -1,0 +1,26 @@
+{
+  "name": "@memory/callexec",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "memory-callexec — the executor of calls from outside: pulls sealed calls through the relay, opens and checks them (@memory/wire/calls-inner), hands each to the gateway over its unix socket and seals the answer back. Holds no table right; does not start without its keys",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@memory/shared": "workspace:*",
+    "@memory/wire": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

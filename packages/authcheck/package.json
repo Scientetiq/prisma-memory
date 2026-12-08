@@ -1,0 +1,29 @@
+{
+  "name": "@memory/authcheck",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "memory-authcheck — password checks of external sign-in from the inside: sealed requests from the edge (HPKE), the directory channel allowed by the security mode (LDAPS in advanced), budgets, second factor, grant_id grants. Does not start without its keys",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.3",
+    "@memory/i18n": "workspace:*",
+    "@memory/shared": "workspace:*",
+    "@memory/wire": "workspace:*",
+    "hono": "^4.13.16",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

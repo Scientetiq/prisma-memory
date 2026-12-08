@@ -1,0 +1,66 @@
+// The audit export page of the admin panel in French. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const shipText: Messages<typeof en.shipText> = {
+  lead: "Le journal d’audit est exporté vers le stockage externe de votre équipe informatique, avec les journaux du périmètre externe et du pont. Seules les métadonnées des événements sont envoyées : qui, quand, quelle opération et combien de fiches. Le texte des fiches, les titres, les requêtes et les mots de passe ne sont jamais envoyés. Le mode se règle avec observability.audit_ship_mode et la destination avec observability.audit_ship_target (Paramètres, « Observabilité »). Une fois par jour, les événements exportés la veille sont comparés au journal et les événements manquants sont renvoyés.",
+  auditExport: "Export d’audit",
+  auditExport2: "Export d’audit",
+  auditExportStatus: "état de l’export d’audit",
+  export: "Export",
+  mode: "Mode",
+  lag: "Retard",
+  lastSuccessfulRun: "Dernière exécution réussie",
+  noneYet: "aucune pour l’instant",
+  error: "Erreur",
+  since: " · depuis {value1}",
+  auditExportIsOffEnableObservabilityAudit: "L’export d’audit est désactivé. Activez observability.audit_ship_mode : file pour un déploiement de test, ou syslog_tls pour un serveur de production une fois que votre équipe informatique a fourni un récepteur.",
+  whileExportIsUnavailableEventsStayIn: "Tant que l’export est indisponible, les événements restent dans le journal d’audit de la mémoire et seront envoyés au rétablissement. Une panne de 30 minutes déclenche une alerte de gravité élevée.",
+  dailyReconciliation: "Réconciliation quotidienne",
+  onceADayExportedEventsAreChecked: "Une fois par jour, les événements exportés sont comparés au journal d’audit par numéro d’événement, dans l’ordre des jours UTC, y compris les jours manqués. Un écart déclenche une alerte de gravité élevée et renvoie les événements manquants.",
+  lastReconciledDay: "Dernier jour réconcilié",
+  notReconciledYet: "pas encore réconcilié",
+  result: "Résultat",
+  mismatchMissingEventsResent: "écart ; événements manquants renvoyés",
+  matched: "concordance",
+  aMemoryAdministratorCanRunReconciliationOutside: "Une personne de l’équipe d’administration peut lancer la réconciliation en dehors du calendrier.",
+  reconcileNow: "Réconcilier maintenant",
+  queuing: "Mise en file d’attente…",
+  reconciliationQueued: "Réconciliation en file d’attente",
+  theResultWillAppearHereInA: "Le résultat apparaîtra ici dans une minute. Actualisez la page.",
+  notQueuedResponse: (value1: string | number): string => `Non mise en file d’attente : réponse ${value1}`,
+  code: (value1: string | number): string => `Code ${value1}`,
+  unknownCouldNotReadTheAuditLog: "inconnu : le journal d’audit n’a pas pu être lu",
+  noneAllDueEventsSent: "aucun : tous les événements dus ont été envoyés",
+  lessThanAMinute: "moins d’une minute",
+  min: (value1: string | number): string => `${value1} min`,
+  dH: (value1: string | number, value2: string | number): string => `${value1} j ${value2} h`,
+  d: (value1: string | number): string => `${value1} j`,
+  hMin: (value1: string | number, value2: string | number): string => `${value1} h ${value2} min`,
+  h: (value1: string | number): string => `${value1} h`,
+  off: "désactivé",
+  error2: "erreur",
+  notStartedYet: "pas encore démarré",
+  behind: "en retard",
+  noRecentRuns: "aucune exécution récente",
+  unknown: "inconnu",
+  running: "en cours",
+};
+
+export const MODE_TITLES: Messages<typeof en.MODE_TITLES> = {
+  off: "désactivé",
+  file: "fichiers JSONL (déploiement de test)",
+  syslog_tls: "récepteur syslog sur TLS",
+};
+
+export const SHIP_ERRORS: Messages<typeof en.SHIP_ERRORS> = {
+  target_invalid: "La destination de l’export n’est pas valide ou est incompatible avec le mode (observability.audit_ship_target)",
+  file_dir_unavailable: "Le répertoire du journal d’audit est indisponible",
+  file_write_failed: "Écriture du fichier du journal d’audit impossible",
+  syslog_connect_failed: "Connexion au récepteur impossible",
+  syslog_tls_failed: "Le certificat du récepteur n’a pas pu être vérifié (ca_cert, tls_server_name)",
+  syslog_write_failed: "L’écriture vers le récepteur a été interrompue",
+  syslog_timeout: "Le récepteur n’a pas répondu à temps",
+  syslog_closed: "Le récepteur a fermé la connexion",
+  internal: "Erreur interne d’export : voir le journal du worker pour les détails",
+};

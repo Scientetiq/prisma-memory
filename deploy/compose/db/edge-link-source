@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# edge-link-source — where the sign-in from outside will check passwords, for `deploy/compose/setup edge-link init` on a
+# new link: "directory" when the setting ldap.enabled is true for an instance (the company directory checks them),
+# otherwise "agents" (no directory: each person signs in from outside with their password for agents, shown in the
+# workplace). Run like edge-link-directory in a one-shot container of the `migrate` service (db image, no network, the
+# server's unix socket, user postgres with `trust` on the socket only):
+#   docker compose … run --rm -T --no-deps --entrypoint /bin/bash migrate -s < deploy/compose/db/edge-link-source
+# Output: one line, directory or agents. Nothing secret is read.
+# Exit codes: 0 done; 1 the query failed; 2 the database does not answer.
+set -euo pipefail
+for _v in $(compgen -e); do case "$_v" in PG*) unset "$_v" ;; esac; done
+unset PSQLRC _v
+export LC_ALL=C
+readonly SOCKET=/var/run/postgresql
+pg_isready -q -h "$SOCKET" -U postgres -d memory_control >/dev/null 2>&1 || { echo "edge-link-source: the database does not answer on $SOCKET" >&2; exit 2; }
+psql -X -q -A -t -v ON_ERROR_STOP=1 -U postgres -h "$SOCKET" -d memory_control <<'SQL' || { echo "edge-link-source: the query failed" >&2; exit 1; }
+SET log_statement = 'none';
+SELECT CASE WHEN EXISTS (SELECT 1 FROM settings s WHERE s.category = 'ldap' AND s.key = 'enabled' AND NOT s.secret
+                            AND COALESCE(s.value, s.default_value) = 'true'::jsonb)
+            THEN 'directory' ELSE 'agents' END;
+SQL

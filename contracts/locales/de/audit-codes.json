@@ -1,0 +1,1430 @@
+{
+  "format": "prisma-code-texts/1",
+  "$comment": "German texts of contracts/edge/audit-codes.json, keyed by code: title and hint, any subset. A code left out is shown in English. Placeholders and setting keys stay as written.",
+  "codes": {
+    "audit_spool_rejected": {
+      "title": "Dienstereignis nicht ins Protokoll übernommen",
+      "hint": "Das Protokoll hat ein Ereignis aus der Zwischenwarteschlange abgelehnt (der Ereignistyp ist nicht im Register enums.json eingetragen oder für diesen Dienst in audit_spool_types nicht erlaubt). Die Zeile blieb in der Warteschlange audit_spool, ist mit rejected_at markiert und wird nicht mehr abgeholt; nachdem das Register korrigiert ist, stellt die für das Schema verantwortliche Person sie wieder in die Warteschlange"
+    },
+    "audit_spool_backlog": {
+      "title": "Warteschlange der Dienstereignisse wächst",
+      "hint": "Ein Übertragungslauf hat das Stapellimit ausgeschöpft, und in audit_spool bleiben Zeilen übrig: Ein Dienst schreibt Ereignisse schneller, als der Worker sie weiterschiebt – möglicherweise wird ein Passwort erraten, oder ein Dienst ist fehlerhaft. Prüfen Sie die Quelle im Protokoll"
+    },
+    "breakglass_opened": {
+      "title": "Notfallzugriff geöffnet",
+      "hint": "Ein Break-Glass-Fenster wurde vom Bastion-Host aus geöffnet: Prüfen Sie, wer es geöffnet hat und warum, und schließen Sie das Fenster, wenn die Arbeit erledigt ist"
+    },
+    "breakglass_failed": {
+      "title": "Fehlgeschlagener Versuch eines Notfallzugriffs",
+      "hint": "Die Hälften des Notfallschlüssels passten nicht zusammen, oder die Anfrage kam nicht vom Bastion-Host. Behandeln Sie es als Vorfall, sofern es keine Übung ist"
+    },
+    "anchors_changed": {
+      "title": "Neue Vertrauensanker angewendet",
+      "hint": "Eine signierte Ankerdatei mit höherer Nummer wurde angenommen. Prüfen Sie Nummer und Unterzeichner anhand des Freigabeverfahrens. retire – das „Ausstiegsdokument“: Die internen Anker sind beendet, es gibt keine Untergrenze des Modus"
+    },
+    "anchors_rejected": {
+      "title": "Ankerdatei abgelehnt",
+      "hint": "Die Signatur passte nicht, oder die Nummer ist niedriger als die der angewendeten Datei: Die vorherige Datei bleibt bestehen. Prüfen Sie, wer die Datei in das Ankerverzeichnis gelegt hat. reason anchors_row_mismatch – die Ankerzeile in der Datenbank weicht vom signierten Dokument ab (sie wurde unter Umgehung des Gateway-Laders geschrieben, oder ein Rollback hat sie ohne Spalten hinterlassen): kind – inner oder edge, process workers – die Worker haben eine solche Zeile nicht bestätigt, die Untergrenze des Modus wird dadurch nicht aufgehoben; via – wer sie angewendet hat"
+    },
+    "pin_mismatch": {
+      "title": "Festgelegte Einstellung weicht von den Ankern ab",
+      "hint": "Der Wert in der Datenbank passte nicht zur Festlegung in den Ankern: Die Einstellung gilt als nicht gesetzt, und der Dienst, der sie braucht, ist ausgeschaltet. Stellen Sie den Wert wieder her oder signieren Sie die Anker erneut"
+    },
+    "policy_mismatch": {
+      "title": "Datei der Einstellungsrichtlinie passt nicht zu den Ankern",
+      "hint": "Eine Version hat settings-policy.json geändert, aber die Anker sind mit dem alten Hash signiert: Änderungen an Einstellungen sind gesperrt, bis die Anker erneut signiert sind"
+    },
+    "admin_login_failures": {
+      "title": "Serie fehlgeschlagener Anmeldungen der Administration",
+      "hint": "Fünf oder mehr Fehlversuche für einen Benutzernamen oder eine Adresse innerhalb von 15 Minuten. Prüfen Sie, ob jemand die Anmeldung zu erraten versucht"
+    },
+    "admin_disabled": {
+      "title": "Administration deaktiviert",
+      "hint": "Alle Sitzungen dieser Administration wurden durch die Aktion einer anderen Administration oder durch ein Vorfallswerkzeug widerrufen"
+    },
+    "admin_session_ended": {
+      "title": "Sitzung der Administration beendet",
+      "hint": "Eine andere Administration hat eine Sitzung dieser Administration beendet. Das einzelne Beenden von Sitzungen umgeht die Warnung zum Massenwiderruf admin_disabled nicht"
+    },
+    "admin_sso_login_disabled": {
+      "title": "Single Sign-on der Administration ausgeschaltet",
+      "hint": "admin.sso_login_enabled wurde auf false gesetzt: Es kann keine persönliche Sitzung gestartet werden, daher dürfen die übrigen Warnmeldungen der Stufen high und page von der lokalen Administration quittiert werden. Diese Warnmeldung wird unter dieser Ausnahme nie quittiert – nur aus einer persönlichen Sitzung. Ihre Zeile bleibt erhalten, solange das Ausschalten andauert, quittiert oder nicht; danach 180 Tage ab dem späteren der Zeitpunkte last_at und acked_at. Prüfen Sie, wer es ausgeschaltet hat und warum"
+    },
+    "webauthn_key_removed": {
+      "title": "Schlüssel der Administration entfernt",
+      "hint": "Ein WebAuthn-Schlüssel wurde von seiner Besitzerin oder seinem Besitzer oder von einer anderen Administration deaktiviert. Prüfen Sie, dass die Administration weiterhin mindestens admin.webauthn_min_keys Schlüssel hat"
+    },
+    "webauthn_clone": {
+      "title": "Sieht nach einer Kopie eines Administrationsschlüssels aus",
+      "hint": "Der Signaturzähler des Schlüssels ist nicht gestiegen: Der Schlüssel wurde möglicherweise kopiert. Der Schlüssel ist deaktiviert, eine Überprüfung ist nötig"
+    },
+    "admin_role_changed": {
+      "title": "Rolle der Administration erteilt oder entzogen",
+      "hint": "Die Rolle „Administration des Gedächtnisses“ oder „Sicherheitsaudit“ hat sich geändert. Prüfen Sie, ob es eine geplante Änderung ist. via cli – durch eine Wiederherstellung auf dem Server. action unverified – die Layoutüberwachung hat eine aktive Rollenzuweisung gefunden, die außerhalb der persönlichen Sitzung der Administration (oder vor dem Protokoll) erfolgte: Prüfen Sie sie und entfernen Sie sie im Zweifel"
+    },
+    "obo_key_registered": {
+      "title": "Dienstschlüssel „im Auftrag von“ registriert",
+      "hint": "Ein Dienst hat einen Schlüssel erhalten, mit dem er im Auftrag von Personen liest. Gleichen Sie ihn mit der Anfrage der für den Dienst verantwortlichen Person ab"
+    },
+    "settings_anchored_changed": {
+      "title": "Einstellung der Klasse „verankert“ geändert",
+      "hint": "Die Anker sind nicht in Kraft, daher hat eine einzelne Administration eine Einstellung für die Adresse oder die Zugangsdaten eines externen Systems geändert. Prüfen Sie, ob es eine geplante Änderung ist. Im Modus „Standard“ gilt die Stufe medium, außer bei Anmeldeschlüsseln, E-Mail, der Admin-Ebene, vertrauenswürdigen Proxys und Netzen von Systemschlüsseln; wird die E-Mail-Einstellung geändert, geht die Benachrichtigung auch an die bisherigen Empfänger"
+    },
+    "strict_mode_enabled": {
+      "title": "Strenger Modus der Administration eingeschaltet",
+      "hint": "Der frühere Code für das Einschalten von „Gehärtet“: Er wird für eine weitere Version zusammen mit security_mode_enabled ausgelöst, damit die dafür erstellten Regeln nicht verloren gehen. Die Flags der Admin-Ebene werden auf strenge Werte gesetzt, Systemschlüssel werden widerrufen. Erstellen Sie neue Regeln auf security_mode_enabled"
+    },
+    "audit_ship_failed": {
+      "title": "Das Protokoll erreicht den externen Empfänger nicht",
+      "hint": "Der Versand des Protokolls nach außen schlägt seit mehr als 30 Minuten fehl. Prüfen Sie den Empfänger und die Einstellung observability.audit_ship_target"
+    },
+    "audit_ship_mismatch": {
+      "title": "Anzahl der Protokollereignisse stimmt nicht mit dem Versendeten überein",
+      "hint": "Ein täglicher Abgleich hat Lücken gefunden; die fehlenden Ereignisse wurden erneut gesendet. Wenn es sich wiederholt, gehen Sie der Ursache nach"
+    },
+    "mail_transport_held": {
+      "title": "E-Mails gehen nicht hinaus: Verschlüsselung oder Anmeldung vom Mailserver abgelehnt",
+      "hint": "Der Mailserver hat den Aufbau der Verschlüsselung nicht zugelassen (STARTTLS oder TLS, Zertifikat) oder Benutzername und Passwort der Mail-Anmeldung abgelehnt (Code in error_code). Das ist ein Einrichtungs- oder Serverfehler, keine Ablehnung durch einen Empfänger: Die E-Mails warten in der Warteschlange und gehen nicht verloren, der Versand ist angehalten – Anmeldung höchstens einmal pro Stunde, ohne das Passwort erneut zu versuchen, Verschlüsselung mit wachsender Pause. Ohne Verschlüsselung werden keine E-Mails gesendet. Korrigieren Sie den Abschnitt „E-Mail (SMTP)“ – nach dem Speichern geht die Warteschlange sofort hinaus; wenn Sie den Mailserver selbst repariert haben, wählen Sie „Test-E-Mail senden“; bei Erfolg geht die Warteschlange ebenfalls sofort hinaus"
+    },
+    "audit_write_failed": {
+      "title": "Schreiben ins Audit-Protokoll fehlgeschlagen: Ereignisse warten im Audit-Ausgang",
+      "hint": "Das Gateway oder ein Worker konnte Audit-Ereignisse nicht in die Datenbank des Audit-Protokolls (memory_audit) schreiben. Sie werden im Audit-Ausgang der Steuerungsdatenbank aufbewahrt und ins Protokoll übertragen, sobald es antwortet; sie sind mit spooled und der ursprünglichen Zeit markiert. Prüfen Sie die Datenbank des Audit-Protokolls und ihre Verbindungen; solange sie ausfällt, wächst der Ausgang (siehe Zustandsprüfung audit_outbox)"
+    },
+    "audit_outbox_rejected": {
+      "title": "Das Audit-Protokoll hat Ereignisse aus dem Audit-Ausgang abgelehnt",
+      "hint": "Zeilen von audit_outbox, die das Protokoll nicht annimmt (unbekannter Ereignistyp, fehlerhafte Daten), bleiben mit einem Code als rejected markiert und werden nicht erneut versucht. Finden Sie sie mit SELECT id, reject_code FROM audit_outbox WHERE rejected_at IS NOT NULL; das ist ein Fehler der Version"
+    },
+    "audit_archive_failed": {
+      "title": "Audit-Archiv eines Monats fehlgeschlagen",
+      "hint": "Der Job audit_archive konnte einen Monat des Audit-Protokolls nicht exportieren, prüfen oder entfernen (die Fehlermeldung nennt den Schritt: Speicher, Prüfung, eine geänderte Zeilenzahl, Ereignisse einer anderen Instanz). Es wurde nichts entfernt: Der Monat bleibt im Audit-Protokoll und wird nach sechs Stunden erneut exportiert. Prüfen Sie den Speicher für geschlossene Daten und audit_archive_runs in der Audit-Datenbank"
+    },
+    "audit_archive_waiting": {
+      "title": "Monate des Audit-Protokolls warten seit mehr als sieben Tagen auf das Archiv",
+      "hint": "Monate, die älter als observability.audit_retention_months sind, wurden seit mehr als sieben Tagen nicht archiviert (Modus export) oder nach einem geprüften Archiv nicht entfernt (Modus export_and_drop): Der Speicher für geschlossene Daten ist nicht eingerichtet, der Export schlägt weiter fehl (siehe audit_archive_failed), oder das Entfernen wird vom Nachtfenster oder vom Audit-Versand aufgehalten. Es geht nichts verloren: Die Monate bleiben im Audit-Protokoll. Der Punkt audit_archive der Bereitschaft zeigt dasselbe; der Zustand jedes Monats steht in audit_archive_runs"
+    },
+    "system_key_used": {
+      "title": "Deaktivierter Systemschlüssel vorgelegt",
+      "hint": "admin.system_key_admin ist ausgeschaltet, doch jemand hat einen Systemschlüssel vorgelegt. Finden Sie das Skript oder die Person anhand der Adresse"
+    },
+    "directory_groups_stale": {
+      "title": "Mitgliedschaft in Verzeichnisgruppen abgelaufen",
+      "hint": "Mit Bereichen verknüpfte Verzeichnisgruppen wurden für ldap.group_stale_hours nicht geprüft (Verzeichnis nicht erreichbar oder ausgeschaltet, Gruppe gelöscht): Ihre Mitglieder haben die Mitgliedschaft über diese Gruppen verloren (groups, removed – Mitgliedschaften, hours – der Ablauf). Wird einmal pro Ausfall ausgelöst, wenn eine Mitgliedschaft entfernt wurde. Eine fehlgeschlagene Synchronisierung wird nach 1, 2, 5 … Minuten wiederholt; „Gruppen jetzt synchronisieren“ unter „Anmeldung und LDAP“ prüft sofort; eine erfolgreiche Synchronisierung stellt die Mitgliedschaft wieder her – außer bei einer Gruppe über ldap.group_max_members: Erhöhen Sie das Limit und synchronisieren Sie, oder lösen Sie die Verknüpfung (die Bereitschaft listet sie auf)"
+    },
+    "admin_route_unclassified": {
+      "title": "Route der Admin-API ohne Klasse",
+      "hint": "Eine Anfrage kam an eine Route, die nicht in contracts/admin/admin-routes.json steht, und wurde abgelehnt. Das ist ein Fehler der Version"
+    },
+    "identity_links_changed": {
+      "title": "Kontoverknüpfungen geändert",
+      "hint": "Ein Upload der Organisationstabelle oder eine Administration hat die Verknüpfung einer Person mit einem Konto geändert. Die Person hat eine E-Mail erhalten"
+    },
+    "admin_login": {
+      "title": "Anmeldung der Administration",
+      "hint": "Eine Administration hat sich an der Konsole angemeldet (Protokollereignis admin, op admin_login)"
+    },
+    "approval_requested": {
+      "title": "Neuer Antrag auf eine zweite Signatur",
+      "hint": "Eine andere Administration oder das Sicherheitsaudit muss den Antrag auf der Seite „Zweite Signaturen“ signieren oder ablehnen"
+    },
+    "approval_executed": {
+      "title": "Aktion mit zweiter Signatur ausgeführt",
+      "hint": "Der Antrag wurde signiert und von der Person ausgeführt, die ihn gestellt hat"
+    },
+    "webauthn_key_added": {
+      "title": "Schlüssel der Administration hinzugefügt",
+      "hint": "Eine Administration hat einen neuen WebAuthn-Schlüssel registriert. Beim Notfallzugriff ist dieselbe Warnmeldung high und sofort: Der Schlüssel wurde unter Umgehung der normalen Anmeldung hinzugefügt – prüfen Sie, wer das Fenster geöffnet hat"
+    },
+    "tool_session_issued": {
+      "title": "Sitzung für ein Werkzeug ausgestellt",
+      "hint": "Eine Administration hat auf dem Server selbst eine Sitzung für ein Werkzeug ausgestellt"
+    },
+    "obo_read_many_people": {
+      "title": "Dienst hat im Auftrag vieler Personen gelesen",
+      "hint": "Innerhalb eines Tages hat der Dienst im Auftrag von mehr Personen gelesen als access.obo_read_alert_people_day. Gleichen Sie es mit dem Zweck des Dienstes ab"
+    },
+    "obo_read_no_consent": {
+      "title": "Lesen im Auftrag ohne Einwilligung",
+      "hint": "Ein Dienst hat im Auftrag einer Person gehandelt, die keine Einwilligung erteilt hat: Das Lesen wird auf das beschränkt, was der Dienst selbst sieht (auch der Grund von auth_failure). Das Ereignis wird nur bei einer Ablehnung geschrieben"
+    },
+    "audit_ship_lag": {
+      "title": "Versand des Protokolls hinkt hinterher",
+      "hint": "Der Versand des Protokolls nach außen liegt mehr als 10 Minuten zurück"
+    },
+    "session_ip_changed": {
+      "title": "Sitzung der Administration kam von einer anderen Adresse",
+      "hint": "Die Sitzung wurde widerrufen: Die Adresse des Browsers hat sich geändert. Wenn die Administration das Netz nicht gewechselt hat, prüfen Sie es"
+    },
+    "admin_logout": {
+      "title": "Abmeldung der Administration",
+      "hint": "op admin_logout"
+    },
+    "admin_session_revoke": {
+      "title": "Sitzungen der Administration widerrufen",
+      "hint": "op admin_session_revoke; approvals_cancelled – wie viele offene Anträge auf zweite Signatur zusammen mit den Sitzungen zurückgezogen wurden"
+    },
+    "admin_session_end": {
+      "title": "Sitzung einer anderen Administration beendet",
+      "hint": "op admin_session_end: eine Sitzung nach ID; zusammen damit die Warnmeldung high admin_session_ended"
+    },
+    "admin_session_end_current": {
+      "title": "Administration hat ihre aktuelle Sitzung beendet",
+      "hint": "op admin_session_end_current: Abmeldung"
+    },
+    "admin_session_end_own": {
+      "title": "Administration hat eine weitere eigene Sitzung beendet",
+      "hint": "op admin_session_end_own: nur ein Protokolleintrag, keine Warnmeldung"
+    },
+    "alert_ack": {
+      "title": "Warnmeldung quittiert",
+      "hint": "op alert_ack: wer sie quittiert hat (by_kind: person, admin_local, system); Ausnahme – no_admin_listener oder sso_login_disabled, wenn eine Warnmeldung der Stufe high oder page von der lokalen Administration quittiert wurde"
+    },
+    "audit_archive_download": {
+      "title": "Download des Audit-Archivs gestartet",
+      "hint": "op audit_archive_download: ein striktes Ereignis, das vor dem ersten Byte eines Downloads eines Teils oder des Manifests eines archivierten Monats geschrieben wird; ein Journal, das nicht antwortet, verweigert den Download. Es hält den Start fest, nicht die Auslieferung: Auf Bytes, die das Manifest nicht bestehen, folgt audit_archive_download_mismatch, das dieses Ereignis in download_event_id nennt. part – eine Teilnummer oder manifest; bytes und sha256 – aus dem Manifest. Rollen memory_admin, security_auditor"
+    },
+    "audit_archive_download_mismatch": {
+      "title": "Heruntergeladene Bytes des Audit-Archivs weichen vom aufgezeichneten Hash ab",
+      "hint": "op audit_archive_download_mismatch und eine Warnmeldung high: Ein Teil des Audit-Archivs hat beim Herunterladen die Prüfung auf aufgezeichnete Größe oder SHA-256 nicht bestanden, und die Antwort wurde abgebrochen. Behandeln Sie den in download_event_id genannten Download als fehlgeschlagen und stellen Sie seine Bytes nicht wieder her; prüfen Sie den Bucket für geschlossene Daten und vergleichen Sie das Manifest mit audit_archive_runs, bevor Sie es erneut versuchen. reason: hash_mismatch, size_short, size_long. Eine einmalige Warnmeldung pro Download, aufbewahrt 180 Tage nach last_at"
+    },
+    "models_test": {
+      "title": "Modellverbindung getestet",
+      "hint": "op models_test: Eine Administration hat eine Modellverbindung in der Konsole getestet. Die Sonde sendet nur eingebaute synthetische Eingaben, speichert nichts und erteilt keine Berechtigung. role – chat, embeddings, rerank oder unknown; host – nur Host und Port: null, wenn vor dem Lesen des Inhalts abgelehnt wurde oder die Adresse fehlt oder nicht lesbar ist; invalid bei einem Host oder Port, der nicht angezeigt werden kann; code – das Ergebnis oder der Ablehnungscode; data_policy_bypassed – null, wenn der Test nicht gestartet wurde. Sechs Tests pro Minute und Sitzung; über dem Limit – code rate_limited. Nie ein Schlüssel, sein Fingerabdruck oder Text des Anbieters"
+    },
+    "webauthn_register": {
+      "title": "Registrierung eines WebAuthn-Schlüssels",
+      "hint": "op webauthn_register"
+    },
+    "webauthn_remove": {
+      "title": "Entfernen eines WebAuthn-Schlüssels",
+      "hint": "op webauthn_remove"
+    },
+    "webauthn_label": {
+      "title": "Neue Bezeichnung eines WebAuthn-Schlüssels",
+      "hint": "op webauthn_label: Der eigene Schlüssel der Person wurde umbenannt; das Ereignis enthält den Text der Bezeichnung nicht"
+    },
+    "stepup": {
+      "title": "Schlüssel erneut berührt",
+      "hint": "op stepup"
+    },
+    "tool_session": {
+      "title": "Sitzung für ein Werkzeug",
+      "hint": "op tool_session"
+    },
+    "approval_request": {
+      "title": "Antrag auf zweite Signatur",
+      "hint": "op approval_request"
+    },
+    "approval_approve": {
+      "title": "Antrag signiert",
+      "hint": "op approval_approve"
+    },
+    "approval_reject": {
+      "title": "Antrag abgelehnt",
+      "hint": "op approval_reject"
+    },
+    "approval_cancel": {
+      "title": "Antrag zurückgezogen",
+      "hint": "op approval_cancel"
+    },
+    "approval_execute": {
+      "title": "Antrag ausgeführt",
+      "hint": "op approval_execute"
+    },
+    "setting_change": {
+      "title": "Einstellung geändert",
+      "hint": "op setting_change: Der Wert richtet sich nach dem Audit-Modus der Richtliniendatei (value, fingerprint, keys_only)"
+    },
+    "strict_mode": {
+      "title": "Strenger Modus",
+      "hint": "op strict_mode"
+    },
+    "anchors_apply": {
+      "title": "Anker angewendet",
+      "hint": "op anchors_apply"
+    },
+    "anchors_reject": {
+      "title": "Anker abgelehnt",
+      "hint": "op anchors_reject; applied_via – wie die Datei eintraf (start – beim Prozessstart, sighup – per Signal, cli – von der Befehlszeile)"
+    },
+    "anchors_draft": {
+      "title": "Entwurf der Anker exportiert",
+      "hint": "op anchors_draft: Eine Administration hat den Entwurf einer Ankerdatei zum Signieren exportiert; changed_in_db – wie viele Schlüssel in der Datenbank von den angewendeten Ankern abweichen"
+    },
+    "first_admin": {
+      "title": "Erste Administration des Gedächtnisses eingesetzt",
+      "hint": "op first_admin: ein einmaliger Befehl mit dem Installationscode (zusammen mit der Warnmeldung high admin_role_changed)"
+    },
+    "identity_links_change": {
+      "title": "Kontoverknüpfung geändert",
+      "hint": "op identity_links_change: eine Zeile pro Verknüpfung (zusammen mit der Warnmeldung high identity_links_changed)"
+    },
+    "key_issue": {
+      "title": "Zugriffsschlüssel ausgestellt",
+      "hint": "op key_issue: Eine Administration hat einen Schlüssel ausgestellt; by_fingerprint – der Schlüssel wurde per Fingerabdruck registriert, das Geheimnis ist nie auf dem Server erschienen"
+    },
+    "breakglass_open": {
+      "title": "Fenster für Notfallzugriff geöffnet",
+      "hint": "op breakglass_open"
+    },
+    "breakglass_close": {
+      "title": "Fenster für Notfallzugriff geschlossen",
+      "hint": "op breakglass_close"
+    },
+    "alert": {
+      "title": "Warnmeldung ausgelöst",
+      "hint": "op alert: eine Zeile von admin_alerts"
+    },
+    "obo_consent_grant": {
+      "title": "Einwilligung zum Lesen im Auftrag erteilt",
+      "hint": "op obo_consent_grant"
+    },
+    "obo_consent_revoke": {
+      "title": "Einwilligung zum Lesen im Auftrag widerrufen",
+      "hint": "op obo_consent_revoke"
+    },
+    "audit_ship_reconcile": {
+      "title": "Abgleich des Protokollversands",
+      "hint": "op audit_ship_reconcile"
+    },
+    "audit_ship_start": {
+      "title": "Versand des Protokolls gestartet",
+      "hint": "op audit_ship_start: Der Versand beginnt am aktuellen Ende des Protokolls; das Ereignis geht zuerst hinaus und eröffnet die Kette. reason: first_enable – erstes Einschalten, reanchor – eine früher begonnene Zeile (der versäumte Teil – „Verlauf senden“)"
+    },
+    "audit_ship_history": {
+      "title": "Versand des Protokollverlaufs angefordert",
+      "hint": "op audit_ship_history: alte Ereignisse in Stapeln, höchstens per_hour pro Stunde"
+    },
+    "audit_ship_history_cancel": {
+      "title": "Versand des Protokollverlaufs gestoppt",
+      "hint": "op audit_ship_history_cancel"
+    },
+    "audit_ship_history_done": {
+      "title": "Protokollverlauf versendet",
+      "hint": "op audit_ship_history_done"
+    },
+    "admin_token_on_main": {
+      "title": "Token der Administration am Haupt-Listener",
+      "hint": "reason: mem_as_ oder mem_adm_ wurde nicht am Admin-Listener vorgelegt"
+    },
+    "admin_sso_failed": {
+      "title": "Anmeldung der Administration über den Identitätsanbieter fehlgeschlagen",
+      "hint": "reason: Fehler im Anmeldeprotokoll (state, browser, code, token) – 401 „von vorn beginnen“; Identitätsanbieter nicht erreichbar – 503, wird nicht als Fehlversuch gezählt"
+    },
+    "admin_network": {
+      "title": "Anmeldung der Administration nicht aus dem Netz der Administration",
+      "hint": "reason: Adresse außerhalb von admin.networks"
+    },
+    "admin_guid_unknown": {
+      "title": "Konto-GUID im Verzeichnis nicht gefunden",
+      "hint": "reason"
+    },
+    "admin_guid_mismatch": {
+      "title": "Konto-GUID und Benutzername passen nicht zusammen",
+      "hint": "reason"
+    },
+    "admin_account_disabled": {
+      "title": "Konto der Administration im Verzeichnis deaktiviert",
+      "hint": "reason"
+    },
+    "admin_directory_unavailable": {
+      "title": "Verzeichnis bei der Anmeldung der Administration nicht erreichbar",
+      "hint": "reason: bei Unbekanntem geschlossen"
+    },
+    "admin_group": {
+      "title": "Keine Administrationsgruppe",
+      "hint": "reason: admin.ad_admin_group"
+    },
+    "admin_identity_unconfirmed": {
+      "title": "Verknüpfung mit dem Profil nicht bestätigt",
+      "hint": "reason"
+    },
+    "admin_role_missing": {
+      "title": "Keine Rolle der Administration",
+      "hint": "reason"
+    },
+    "admin_not_in_anchors": {
+      "title": "Administration steht nicht in den Ankern",
+      "hint": "reason"
+    },
+    "admin_webauthn_missing": {
+      "title": "Kein WebAuthn-Schlüssel",
+      "hint": "reason"
+    },
+    "webauthn_failed": {
+      "title": "Prüfung des WebAuthn-Schlüssels fehlgeschlagen",
+      "hint": "reason"
+    },
+    "session_expired": {
+      "title": "Sitzung der Administration ist nicht gültig",
+      "hint": "reason: expired, revoked, idle, address oder Rollenwechsel"
+    },
+    "system_key_disabled": {
+      "title": "Systemschlüssel deaktiviert",
+      "hint": "reason: admin.system_key_admin = false"
+    },
+    "local_login_closed": {
+      "title": "Anmeldung mit admin@local geschlossen",
+      "hint": "reason: admin.local_login"
+    },
+    "breakglass_halves_invalid": {
+      "title": "Hälften des Notfallschlüssels passten nicht zusammen",
+      "hint": "reason"
+    },
+    "breakglass_not_bastion": {
+      "title": "Notfallzugriff nicht vom Bastion-Host",
+      "hint": "reason: Adresse außerhalb von admin.bastion_cidrs"
+    },
+    "security_mode_enabled": {
+      "title": "Modus „Gehärtet“ eingeschaltet",
+      "hint": "Eine Administration mit frischer Berührung des Schlüssels hat „Gehärtet“ eingeschaltet: strenge Flags und Sitzungen mit 60/15, Systemschlüssel und fremde Sitzungen werden widerrufen. Es folgen die Schritte der „Vervollständigung“ in der „Bereitschaft“ (Anker durch Personen, Vertrauenswurzeln, Maschinenschlüssel, Host)"
+    },
+    "security_mode_incomplete": {
+      "title": "„Gehärtet“ eingeschaltet, „Vervollständigung“ nicht erledigt",
+      "hint": "Täglich, bis die Punkte der „Vervollständigung“ in der „Bereitschaft“ erledigt sind (Anker durch Personen mit der Untergrenze „Gehärtet“, Vertrauenswurzeln der Personen, Vernichtung von Maschinenschlüsseln, ein Host ohne docker und sudo). Nach 14 Tagen – eine Warnmeldung der Stufe page"
+    },
+    "security_admins_short": {
+      "title": "Weniger als zwei Administrationen mit Schlüsseln",
+      "hint": "Im Modus „Gehärtet“ gibt es weniger als zwei Administrationen des Gedächtnisses mit der erforderlichen Anzahl von WebAuthn-Schlüsseln: Die Rückkehr zu „Standard“ und das Signieren werden unmöglich. Fügen Sie eine Administration oder Schlüssel hinzu"
+    },
+    "external_gate_refused": {
+      "title": "Schwächung des geöffneten externen Perimeters abgelehnt",
+      "hint": "Ein Einstellungspaket hätte eine Bedingung der Schranke des geöffneten externen Perimeters (Anmeldung, Export oder Schreiben von außen) geschwächt und wurde für alle abgelehnt. Um die Bedingung zu schwächen, wird der Perimeter zuerst geschlossen"
+    },
+    "security_mode_downgrade_requested": {
+      "title": "Antrag auf Rückkehr zu „Standard“ gestellt",
+      "hint": "Eine Administration hat die Rückkehr zum Modus „Standard“ beantragt. Die Rückkehr wird erst ausgeführt, nachdem eine weitere Person signiert hat und nach einer Wartezeit. Wenn der Antrag nicht von Ihnen oder nicht wie geplant gestellt wurde, ziehen Sie ihn in der Konsole oder mit dem Befehl security-mode cancel-downgrade zurück"
+    },
+    "security_mode_downgrade_pending": {
+      "title": "Antrag auf Rückkehr zu „Standard“ offen",
+      "hint": "Täglich, solange der Antrag auf Rückkehr zu „Standard“ auf eine Signatur oder auf seine Zeit wartet. Jede Administration kann ihn zurückziehen"
+    },
+    "security_mode_downgrade_cancelled": {
+      "title": "Antrag auf Rückkehr zu „Standard“ zurückgezogen",
+      "hint": "Der Antrag auf Rückkehr wurde in der Konsole oder in der Befehlszeile zurückgezogen; der Modus blieb „Gehärtet“"
+    },
+    "security_mode_disabled": {
+      "title": "Rückkehr zu „Standard“ ausgeführt",
+      "hint": "Der Modus ist auf Antrag zweier Personen nach einer Wartezeit zu „Standard“ zurückgekehrt: Die Schicht der strengen Flags wurde entfernt, die Flags erhielten ihre Werte von vor dem Einschalten zurück, offene Anträge auf zweite Signatur wurden zurückgezogen"
+    },
+    "security_mode_floor_mismatch": {
+      "title": "Moduseinstellung schwächer als die Untergrenze der Anker",
+      "hint": "Die Datenbank sagt „Standard“, aber die signierten internen Anker verlangen „Gehärtet“: „Gehärtet“ gilt. Prüfen Sie, wer den Modus in der Datenbank geändert hat und wie"
+    },
+    "admin_listener_absent": {
+      "title": "Gateway ohne Admin-Listener nach der Vorbereitung",
+      "hint": "MEMORY_ADMIN_LISTEN ist nicht gesetzt, obwohl der Edge-Server bereits vorbereitet war (Anzeichen: die Markierung „Edge vorbereitet“, Zeilen der internen Anker, Modusverlauf): Es gibt keine persönlichen Sitzungen, die Gruppe „immer“, E-Mails zu Warnmeldungen und Rollen „nur Menschen“ gelten nicht. Stellen Sie das Layout mit dem Admin-Listener wieder her (täglich)"
+    },
+    "edge_prepared_unverified": {
+      "title": "Markierung „Edge vorbereitet“ nicht geprüft",
+      "hint": "Beim Start konnte das Gateway mehrmals hintereinander das Protokoll nicht lesen und die Markierung nicht setzen: Bis die Prüfung bestanden ist, kann die E-Mail zu Warnmeldungen nur von einer Person in einer persönlichen Sitzung ausgeschaltet werden. Prüfen Sie die Verbindung des Gateways zur Protokolldatenbank (täglich)"
+    },
+    "security_mode_watch_failed": {
+      "title": "Überwachung des Sicherheitsmodus konnte die Datenbank nicht lesen",
+      "hint": "Ein Überwachungslauf konnte einen Teil der Daten nicht lesen (failed – welchen): Es gilt die strenge Seite, und die Prüfung wiederholt sich in einer Stunde. Prüfen Sie die Verbindung der Worker zur Datenbank (täglich)"
+    },
+    "external_weakened": {
+      "title": "Externer Perimeter geschwächt",
+      "hint": "Im Modus „Standard“ wurde ein Schlüssel geschwächt oder eine Aktion aus der Liste des externen Perimeters ausgeführt (Öffnen, Kern der Anmeldung, Entfernen des Notaus, Zurücksetzen des Faktors). Im Modus „Standard“ gibt es keine zweite Signatur – prüfen Sie, ob es geplant war"
+    },
+    "external_login_ldap_plain": {
+      "title": "Anmeldung von außen offen bei unverschlüsseltem Verzeichnis",
+      "hint": "Im Modus „Standard“ ist die Anmeldung von außen (edge.login_enabled oder edge.c2_enabled) eingeschaltet, während Anmeldepasswörter unverschlüsselt an den Domänencontroller gehen (ldap.tls_mode = none), oder der Kanal wurde so, während die Anmeldung offen ist. Das Passwort kann auf der Strecke Gedächtnisserver → Controller gelesen werden, und die Antwort des Controllers lässt sich fälschen, um sich unter einem anderen Namen anzumelden, solange der zweite Faktor ausgeschaltet ist. Prüfen Sie, ob das beabsichtigt ist; nur Verschlüsselung zum Verzeichnis (LDAPS oder StartTLS) beseitigt das Risiko"
+    },
+    "alert_channel_changed": {
+      "title": "Kanal der E-Mails zu Warnmeldungen geändert",
+      "hint": "E-Mail-Einstellungen oder Empfänger von Warnmeldungen haben sich geändert. Eine Benachrichtigung darüber geht sowohl an die bisherigen als auch an die neuen Empfänger (sie ersetzt im Modus „Standard“ die zweite Signatur). Wenn Sie den Kanal nicht geändert haben, prüfen Sie das Protokoll und stellen Sie die bisherigen Werte wieder her"
+    },
+    "system_key_issued": {
+      "title": "Systemschlüssel ausgestellt",
+      "hint": "Ein Befehl auf dem Server hat einen Systemschlüssel ausgestellt oder ersetzt (die bisherigen werden widerrufen). Der Schlüssel wurde vom Host-Wrapper in eine Zustandsdatei geschrieben; das Protokoll enthält nur den Fingerabdruck"
+    },
+    "anchors_signers_root_changed": {
+      "title": "Vertrauenswurzel der Anker geändert",
+      "hint": "Im Heartbeat des Edge-Servers, der Brücke, der Anmeldeprüfung oder des Exporters hat sich der Fingerabdruck der Vertrauenswurzel anchor-signers.pub geändert. Prüfen Sie es anhand des Verfahrens: Nur root darf die Wurzel ändern, und nur wie geplant"
+    },
+    "security_mode": {
+      "title": "Änderung des Sicherheitsmodus",
+      "hint": "op security_mode: von welchem Modus in welchen, durch wen, der Grund, Flags vorher und nachher, wie viele Schlüssel, Sitzungen und Anträge widerrufen wurden"
+    },
+    "host_mode_facts": {
+      "title": "Host-Fakten zum Modus",
+      "hint": "Betriebsereignis aus der Prüfung des Host-Modus: wer in den Gruppen docker und sudo ist, wer sudo ohne Passwort hat, ob ein Runner existiert, wie viele eigene Regeln in der Kette DOCKER-USER stehen, wessen Datei die Vertrauenswurzel ist; die Brücke im Modus „Standard“: ob sie hier beschrieben ist und läuft, ob ihre Egress-Regel zum Live-Netz und zur Edge-Adresse passt, wie viele Pakete verworfen wurden, ob ihre Schlüssel und die Notaus-Markierung existieren; die Adressen des Hosts; Ablauf des TLS-Zertifikats des Edge-Servers je Prozess und wann es bezogen wurde, aus dem Edge-Status (unknown: keine Antwort); Ablauf von Blatt- und Wurzelzertifikat (pki_*). Ein Hinweis für die Bereitschaft, kein Beweis."
+    },
+    "security_attest": {
+      "title": "Bestätigung einer Person",
+      "hint": "op security_attest: Eine Administration hat einen geschwächten Kernschlüssel, die Bindung eines Schlüssels an ein Gerät oder einen IT-Punkt bestätigt („Bereitschaft“)"
+    },
+    "security_mode_downgrade_approve": {
+      "title": "Rückkehrantrag signiert",
+      "hint": "op security_mode_downgrade_approve: Eine weitere Person hat den Antrag auf Rückkehr zu „Standard“ signiert, oder er wurde (über retire) von einem angewendeten Ausstiegsdokument mit der Nummer anchors_serial signiert"
+    },
+    "security_mode_downgrade_request": {
+      "title": "Antrag auf Rückkehr zu „Standard“",
+      "hint": "op security_mode_downgrade_request: wer den Antrag gestellt hat und wann er ausgeführt werden kann"
+    },
+    "security_mode_downgrade_cancel": {
+      "title": "Rückzug des Antrags auf Rückkehr zu „Standard“",
+      "hint": "op security_mode_downgrade_cancel: wer zurückgezogen hat (Konsole oder Befehlszeile) und wie viele Anträge"
+    },
+    "recovery_settings": {
+      "title": "Wiederherstellung des Servers: geschützte Einstellungen",
+      "hint": "op recovery_settings: Die Befehlszeile auf dem Server hat geschützte Einstellungen ohne persönliche Sitzung geschrieben – welche Schlüssel; die SSH-Adresse steht in ip des Ereignisses, die Werte stehen in den daneben liegenden Ereignissen setting_change"
+    },
+    "system_key_issue": {
+      "title": "Systemschlüssel per Befehlszeile ausgestellt",
+      "hint": "op system_key_issue: der Fingerabdruck des neuen Schlüssels, Ersetzung oder erste Ausstellung, wie viele bisherige Schlüssel widerrufen wurden; der Schlüssel selbst wird nicht ins Protokoll geschrieben"
+    },
+    "edge_opened_by_installer": {
+      "title": "Zugriff von außen vom Installationsprogramm geöffnet",
+      "hint": "Der Befehl memory-admin edge on auf dem Server hat den Export offener Einträge, die Anmeldung von außen oder das Schreiben von außen ohne persönliche Sitzung geöffnet (nur im Modus basic, über die Bereitschaftsprüfung und die Bestätigungen). Prüfen Sie, dass das Öffnen geplant war; das Ereignis edge_open daneben nennt, was geöffnet wurde und was geschlossen blieb, die SSH-Adresse steht in seinem ip"
+    },
+    "edge_open": {
+      "title": "Installationsprogramm: Öffnen des Zugriffs von außen",
+      "hint": "op edge_open: die Befehlszeile auf dem Server hat memory-admin edge on ausgeführt — ob es ein Probelauf war, welche Schalter geöffnet wurden, welche mit welchen Grundcodes geschlossen blieben, wie viele Standard-Unternehmenslinks erstellt wurden oder warum der Aufruf abgelehnt wurde; die SSH-Adresse steht im ip des Ereignisses, die Werte in den setting_change-Ereignissen daneben"
+    },
+    "instance_export": {
+      "title": "Export des gesamten Gedächtnisses der Instanz gestartet",
+      "hint": "Ein Serverjob (run-job.ts export_instance) schreibt Einträge beider Klassen, auch geschlossene, in eine Archivdatei im Exportverzeichnis des Servers. Stellen Sie sicher, dass die startende Betriebsperson das beabsichtigt hat: Wer die Datei besitzt, liest jeden Eintrag. Die Journalereignisse instance_export_started und instance_export_done desselben Laufs enthalten das Verzeichnis, den Archivnamen, die Zahlen und den SHA-256"
+    },
+    "instance_export_started": {
+      "title": "Export der gesamten Instanz gestartet",
+      "hint": "op instance_export_started: wird streng vor dem Lesen des ersten Eintrags geschrieben; ohne es startet der Export nicht"
+    },
+    "instance_export_done": {
+      "title": "Export der gesamten Instanz beendet",
+      "hint": "op instance_export_done: vollständig oder nicht (reason), der Archivname, Zahlen, Bytes und SHA-256 des Archivs; keine Eintrags-IDs"
+    },
+    "edge_anchors_seen_failed": {
+      "title": "Edge-Server hat seine Anker nicht gemeldet",
+      "hint": "Der Prozess edge-mcp konnte die Nummer der Anker und den Fingerabdruck der Vertrauenswurzel nicht in edge_meta schreiben (reason: db_error – die Edge-Datenbank antwortete nicht, refused – es wurde eine höhere Nummer als die des Prozesses selbst geschrieben, invalid – Nummer oder Fingerabdruck haben die falsche Form). Die Meldung wiederholt sich alle 30 s; solange sie fehlschlägt, wird die Zeile „edge“ in den Heartbeats veraltet, und die Schranken des externen Perimeters sind geschlossen (anchors_unknown). refused ohne Neustart des Edge-Servers – prüfen Sie, wer edge_meta geschrieben hat"
+    },
+    "local_admin_no_factor": {
+      "title": "Lokale Administration ohne zweiten Faktor angemeldet",
+      "hint": "Eine lokale Administration (admin_users) hat sich nur mit einem Passwort angemeldet: Für das Konto ist keine Authenticator-App eingerichtet; sie wird in der Konsole auf der Seite „Zweistufige Anmeldung“ (/admin/factor-local) eingerichtet (höchstens einmal pro Tag und Konto, und nur in einer Version, in der ein Faktor eingerichtet werden kann). Sobald jede lokale Administration einen hat, lässt sich admin.local_totp_required einschalten"
+    },
+    "admin_login_otp": {
+      "title": "Zweiter Faktor bei der Anmeldung abgelehnt",
+      "hint": "auth_failure, reason admin_login_otp: Das Passwort war richtig, es besteht keine Sitzung. why: bad_code – falsch oder bereits verwendet; locked – fünf falsche Codes, 15 Minuten; enrollment_required – ein Faktor ist erforderlich, keiner eingerichtet; unavailable – der Faktor lässt sich nicht prüfen; busy – die Anmeldesperre ist belegt; interrupted – gestoppt, nachdem der Code angenommen wurde (spent, repeat_with_fresh_code); clock_skew – die Uhren von Datenbank und Gateway weichen ab (skew_sec); audit_unavailable – das Journal war ausgefallen oder lehnte den Eintrag ab (spent, recovery_codes_left, held_sec; nicht strikt, über den Journal-Ausgang). spent null – nichts verbraucht"
+    },
+    "mcp_call": {
+      "title": "Werkzeugaufruf von außen",
+      "hint": "Ein Aufruf eines C1-Werkzeugs am Edge-Server: Werkzeugname, Ergebnis, Dauer, Anzahl der Funde. Ohne Suchanfrage, Pfade und Texte"
+    },
+    "mcp_refused": {
+      "title": "Aufruf von außen abgelehnt",
+      "hint": "Ein Werkzeugaufruf am Edge-Server wurde mit einem Text abgelehnt (der Code stammt aus error-codes.json): edge_stale, edge_off, tool_unavailable, not_found, rate_limited, invalid_argument"
+    },
+    "auth_401": {
+      "title": "Aufruf von außen ohne gültige Verbindung",
+      "hint": "Antwort 401 vor der Datenbank oder nach edge_call_gate. Klasse: missing, prefix_mem (ein Gedächtnisschlüssel mem_* von außen), malformed, unknown, expired, revoked. Ein Anstieg von prefix_mem bedeutet, dass jemand einen internen Schlüssel von außen ausprobiert"
+    },
+    "original_served": {
+      "title": "Original von außen ausgeliefert",
+      "hint": "Der Download des Originals über einen signierten Edge-Link wurde abgeschlossen"
+    },
+    "original_refused": {
+      "title": "Original von außen nicht ausgeliefert",
+      "hint": "Der Link hat die Prüfung nicht bestanden, ist abgelaufen, der Eintrag wurde zurückgezogen, oder die Kopie ist veraltet (404 oder 503)"
+    },
+    "host_404": {
+      "title": "Anfrage für einen fremden Namen",
+      "hint": "Der Host der Anfrage gehört nicht zu den Ankern: Der Build selbst antwortet mit 404"
+    },
+    "route_404": {
+      "title": "Anfrage für einen unbekannten Pfad",
+      "hint": "Wird nicht mehr geschrieben: Eine Anfrage für einen unbekannten Pfad erhält das einheitliche 404 und wird unter link_refused gezählt (Grund route oder no_link). Der Code bleibt, damit gespeicherte Ereignisse ihren Titel behalten"
+    },
+    "link_refused": {
+      "title": "Anfragen ohne gültigen Anmeldelink",
+      "hint": "Der Edge-Server hat mit dem einheitlichen 404 geantwortet, weil der Pfad keinen gültigen Link enthielt (contracts/edge/links.md, Abschnitt 6). Im Speicher gezählt und einmal pro Minute je Grund gemeldet: no_link, unknown, state (eingefroren oder widerrufen), source (außerhalb der Netze eines Team-Links), client (andere Programmart oder Rücksprungadresse), resource, route, token_link (ein Token unter einem fremden Link). Ein stetiger Anstieg von unknown bedeutet, dass jemand Links errät"
+    },
+    "stale_on": {
+      "title": "Der Edge-Server ist verstummt: keine Verbindung zum inneren Perimeter",
+      "hint": "Das Watermark ist älter als θ (edge.deadman_theta_sec), oder die Widerrufsspur hängt: Der Edge-Server antwortet mit edge_stale. Prüfen Sie den Exporter und die Brücke"
+    },
+    "stale_off": {
+      "title": "Verbindung des Edge-Servers zum inneren Perimeter wiederhergestellt",
+      "hint": "Ein frisches Watermark wurde empfangen: Der Edge-Server liefert wieder Daten aus"
+    },
+    "edge_off_on": {
+      "title": "Der Edge-Server ist aus",
+      "hint": "edge_meta.enabled = false (Export ist aus, ein Canary hat ausgelöst, oder eine Wiederherstellung aus einer Kopie) oder die Schemaversion passte nicht: Der Edge-Server antwortet mit edge_off"
+    },
+    "edge_off_off": {
+      "title": "Der Edge-Server ist wieder an",
+      "hint": "edge_meta.enabled = true, und die Schemaversion passt"
+    },
+    "anchors_loaded": {
+      "title": "Die Anker des Edge-Servers sind geladen",
+      "hint": "Der Edge-Prozess hat das Ankerdokument angenommen: 2 von 3 Signaturen sind gültig, die Seriennummer ist nicht niedriger als die vorherige"
+    },
+    "edge_anchors_rejected": {
+      "title": "Die Anker des Edge-Servers wurden abgelehnt",
+      "hint": "Das Ankerdokument hat die Prüfung nicht bestanden (Signaturen, Format, Rückfall der Seriennummer): Der Edge-Prozess startet nicht. Die Datei wurde möglicherweise manipuliert – vergleichen Sie sie mit der signierten Kopie"
+    },
+    "skill_sig_bad": {
+      "title": "Die Signatur des Skills am Edge-Server stimmt nicht",
+      "hint": "Die Skill-Dateien am Edge-Server passen nicht zum signierten Manifest: Der Skill wird mit 503 ausgeliefert. Die Dateien am Edge-Server wurden möglicherweise manipuliert"
+    },
+    "meta_out_of_bounds": {
+      "title": "Eine Edge-Einstellung liegt außerhalb der Grenzen der Anker",
+      "hint": "Ein Wert aus edge_meta.settings liegt außerhalb der edge_bounds der Anker: Der Edge-Server hat die Grenze übernommen. Prüfen Sie die Einstellung auf der inneren Seite und die Signaturen der Anker. Der Exporter begrenzt den Wert vor dem Senden und schreibt eine Zeile in sein eigenes Protokoll (reason – below, above, not_integer, not_allowed). edge-auth schreibt bound = format, wenn sich der Wert nicht lesen lässt (eine Anmeldepause dieser Art ist unbefristet, die Anmeldung ist geschlossen); einmal, solange der Wert so bleibt"
+    },
+    "concurrency_refused": {
+      "title": "Zu viele gleichzeitige Aufrufe",
+      "hint": "Die Verbindung hat edge.max_concurrent_per_connection überschritten: Ablehnung rate_limited"
+    },
+    "schema_mismatch": {
+      "title": "Die Schemaversion des Edge-Servers ist falsch",
+      "hint": "Die schema_version der Edge-Datenbank ist nicht gleich der erwarteten (expected_schema_version): Der Edge-Server antwortet mit edge_off, bis das benötigte Schema bereitgestellt ist. Der Abgleich sieht dasselbe über GET /v1/health der Brücke und schreibt die Warnmeldung edge_alarm (höchstens einmal in 15 Minuten). Die Brücke vergleicht schema_version beim Start, bei GET /v1/health und alle 30 s mit ihrem eigenen Build: Weicht sie ab, erhalten Publish-Aufrufe 409 schema_mismatch (Widerruf, Watermark, Löschen von Originalen, Protokolle und Abgleich arbeiten weiter)"
+    },
+    "config_invalid": {
+      "title": "Der Edge-Prozess konnte seine Einstellungen nicht lesen",
+      "hint": "Die Einstellungsdatei fehlt (/etc/memory-edge/edge.json oder die mit --config genannte), ist nicht lesbar oder nicht im Format memory-edge-config/1: Der Prozess startet nicht (Exit-Code 78). Eine fehlende Standarddatei schlägt nach der Ankerprüfung fehl; eine genannte fehlerhafte Datei sofort. problem sagt, was (missing, json, format, <field>), ohne Werte aus der Datei. Innere Dienste (Exporter, intake, Abgleich) verwenden eine Datei memory-edge-sync-config/1 und Argumente des Unterbefehls. Die Brücke verwendet /etc/memory-bridge/bridge.json, Format memory-bridge-config/1."
+    },
+    "relay_call": {
+      "title": "Aufruf der Brücke",
+      "hint": "Ein Aufruf der Brücken-API: der Name des Aufrufs, das CN des Clients, das Ergebnis, die Dauer"
+    },
+    "relay_cn_denied": {
+      "title": "Die Brücke hat ein Zertifikat abgelehnt",
+      "hint": "Das Clientzertifikat stammt nicht aus den Ankern, oder sein CN darf den Aufruf nicht ausführen (bridge.client_certs[].calls)"
+    },
+    "relay_purged": {
+      "title": "Die Brücke hat Zurückgezogenes vom Edge-Server entfernt",
+      "hint": "Bereinigung von edge_purge_queue: Textabschnitte, Inhalt und Originale zurückgezogener Einträge wurden physisch gelöscht"
+    },
+    "relay_stale_rejected": {
+      "title": "Die Brücke hat Veraltetes verworfen",
+      "hint": "Ein Stapel mit einer Generation, die nicht höher als die Löschmarke oder die aktuelle ist, wurde vom Edge-Server verworfen (skipped_stale)"
+    },
+    "relay_listening": {
+      "title": "Die Brücke nimmt Aufrufe an",
+      "hint": "memory-relay hat die Anker, Einstellungen, Schlüssel und edge-pg geprüft und lauscht am Port der Brücken-API (mTLS)"
+    },
+    "relay_tls_rejected": {
+      "title": "Die Brücke hat eine TLS-Verbindung nicht angenommen",
+      "hint": "Der TLS-Handshake ist fehlgeschlagen: Es gibt kein Clientzertifikat, es stammt nicht von der CA der Brücke, oder es ist abgelaufen. Der Aufruf hat die Brücke nie erreicht"
+    },
+    "relay_canaries_missing": {
+      "title": "Die Brücke hat keine Canary-Liste",
+      "hint": "Der Abgleich fordert eine Canary-Suche an, aber /etc/memory-bridge/canaries.json fehlt oder hat nicht das richtige Format (problem missing, json, format, markers), oder ihr fehlen einige der gesendeten Fingerabdrücke (stale – keiner davon, partial – einige davon; count – wie viele nicht gefunden wurden): Die Suche wird nicht ausgeführt (503), und der Abgleich vermerkt keine saubere Suche. Stellen Sie die Liste erneut bereit."
+    },
+    "relay_edge_pg_error": {
+      "title": "Die Brücke konnte einen Aufruf in edge-pg nicht ausführen",
+      "hint": "edge-pg hat nicht geantwortet, oder eine Edge-Funktion ist aus unbekanntem Grund fehlgeschlagen: Der Aufruf erhielt 503, und der innere Dienst wiederholt ihn mit demselben Stapel. error_code ist ein SQLSTATE oder ein Netzwerkcode, ohne Text der Abfrage"
+    },
+    "relay_purge_failed": {
+      "title": "Bereinigung zurückgezogener Einträge am Edge-Server fehlgeschlagen",
+      "hint": "Der Zyklus der Brücke (alle 30 s) hat einen edge-pg-Fehler erhalten: Aufruf edge_purge – das physische Löschen zurückgezogener Einträge wird auf die nächste Runde verschoben, Aufruf log_gc – das Löschen von Edge-Protokolleinträgen, die älter als 7 Tage sind; dadurch wird die Auslieferung nicht geöffnet"
+    },
+    "relay_log_gc": {
+      "title": "Die Brücke hat das alte Edge-Protokoll gelöscht",
+      "hint": "log_gc hat Edge-Protokollereignisse gelöscht, die älter als 7 Tage waren und die der Empfänger nicht abgeholt hatte (rows – wie viele). Wenn es sich wiederholt, läuft der Empfänger (memory-intake) nicht oder erreicht die Brücke nicht"
+    },
+    "relay_pg_plain": {
+      "title": "Die Brücke verbindet sich ohne TLS mit edge-pg",
+      "hint": "In bridge.json ist pg.tls = false: Das ist nur für die Adresse einer Testinstallation erlaubt (der Dienst edge-pg, localhost, *.localhost, *.test, 127.0.0.0/8); bei jeder anderen Adresse startet die Brücke nicht (config_invalid, problem pg_tls). Diese Zeile darf im Produktivbetrieb nicht erscheinen"
+    },
+    "export_enabled": {
+      "title": "Export zum Edge-Server ist an",
+      "hint": "edge.export_enabled = true: Die Warteschlangen sind eingeschaltet, und eine vollständige Synchronisierung läuft. Eine Warnmeldung, wenn das Einschalten nicht erwartet war"
+    },
+    "export_disabled": {
+      "title": "Edge-Export ist aus",
+      "hint": "edge.export_enabled = false oder der Notaus (reason = killed): Die Veröffentlichungswarteschlangen sind ausgeschaltet, dem Edge-Server wurde die Markierung enabled = false gesendet (alle 5 s wiederholt, bis er sie annimmt); die Widerrufsspur arbeitet weiter"
+    },
+    "export_killed": {
+      "title": "Export wurde automatisch ausgeschaltet",
+      "hint": "edge_kill: Ein Canary hat ausgelöst, oder der Abgleich hat ein überzähliges Element gefunden, das sich nicht entfernen lässt. Der Abgleich schreibt auch über den Notaus des Exporters (canary_pre_send – ein Köder in einem Stapel kurz vor dem Senden): einmal pro Abschaltung. Um ihn aufzuheben, verwenden Sie „Export wieder einschalten“ in der Konsole mit einer zweiten Signatur"
+    },
+    "full_sync_done": {
+      "title": "Vollständige Synchronisierung des Edge-Servers abgeschlossen",
+      "hint": "Nach dem Einschalten des Exports oder nach einer Wiederherstellung wurden alle Einträge, die das Tor passiert haben, an den Edge-Server gesendet; das erste Watermark kommt nach einem sauberen Abgleich gegen diese Synchronisierung"
+    },
+    "revoke_lag_warn": {
+      "title": "Widerruf am Edge-Server verzögert",
+      "hint": "Die älteste Zeile der Widerrufsspur ist älter als edge.revoke_lag_warn_sec (der Abgleich zählt sie mit einer eigenen Abfrage an die Warteschlangen beider Datenbanken; der Exporter schreibt dasselbe in sein Protokoll). Prüfen Sie den Exporter und die Brücke"
+    },
+    "login_links_undelivered": {
+      "title": "Anmeldelinks erreichen den Edge-Server nicht",
+      "hint": "Die Aufrufe login_links des Exporters schlagen seit fünf Minuten fehl, während Änderungen an Links warten (delivery failing), oder die Brücke oder der Edge-Server hat Links abgelehnt (delivery refused; sie werden mit wachsender Pause erneut gesendet). Bis sie ankommen, gilt auf dem Edge-Server weder ein Einfrieren noch ein Pausenende noch eine Neuausstellung. Prüfen Sie die Brücke und den Edge-Server; das Protokoll des Exporters nennt die Links (login_link_refused)"
+    },
+    "revoke_lag_alarm": {
+      "title": "Widerruf am Edge-Server hängt",
+      "hint": "Die älteste Zeile der Widerrufsspur ist älter als edge.revoke_lag_alarm_sec: Der Edge-Server verstummt bald („Totmannschalter“). Prüfen Sie den Exporter und die Brücke"
+    },
+    "reconcile_ok": {
+      "title": "Abgleich des Edge-Servers ohne Abweichungen",
+      "hint": "Leichter oder nächtlicher Abgleich: Der Edge-Server enthält genau das, was er enthalten soll"
+    },
+    "reconcile_extra": {
+      "title": "Auf dem Edge-Server liegt etwas Überzähliges",
+      "hint": "Der Abgleich hat auf dem Edge-Server einen Eintrag gefunden, der dort nicht sein darf: Er wurde sofort entfernt. Finden Sie die Ursache (Tor, Trigger, Warteschlange)"
+    },
+    "reconcile_missing": {
+      "title": "Veröffentlichte Einträge fehlen auf dem Edge-Server",
+      "hint": "Der Abgleich hat einen Eintrag gefunden, der das Tor passiert hat, aber nicht auf dem Edge-Server liegt: Er wurde zur Veröffentlichung eingereiht"
+    },
+    "canary_trip": {
+      "title": "Canary auf dem Edge-Server",
+      "hint": "Ein Köder-Eintrag aus einer geschlossenen oder verborgenen Klasse wurde auf dem Edge-Server gefunden: Der Export wurde automatisch ausgeschaltet (edge_kill). Vor dem Einschalten ist eine Überprüfung nötig"
+    },
+    "bridge_unreachable": {
+      "title": "Die Brücke ist nicht erreichbar",
+      "hint": "Die inneren Dienste konnten die Brücke nicht erreichen: Der Edge-Server verstummt bald („Totmannschalter“)"
+    },
+    "hold_released": {
+      "title": "Der Eintrag wird wieder nach außen gezeigt",
+      "hint": "Eine Person hat „Wieder nach außen zeigen“ gewählt: Die Gründe der Einschränkung wurden aufgehoben (auch für Nachfahren, die aus denselben Gründen zurückgehalten wurden – descendants), und der Eintrag durchläuft das Tor"
+    },
+    "edge_canaries_requested": {
+      "title": "Neue Canaries angefordert",
+      "hint": "op edge_canaries_requested des Admin-Protokolls: Die Administration hat auf der Seite „Export zum Edge-Server“ „Canaries neu anlegen“ gewählt; innerhalb einer Minute entfernt der Worker die bisherigen Markierungen und setzt neue; requested_at ist die Zeit der Anforderung"
+    },
+    "restore_rebase": {
+      "title": "Abgleich nach einer Wiederherstellung aus einer Kopie",
+      "hint": "reconciler restore-rebase: Die Löschmarken des Edge-Servers, die später als der Zeitpunkt der Kopie liegen, wurden zu Gründen restore_tomb im Inneren"
+    },
+    "edge_forwarded": {
+      "title": "Ein Edge-Ereignis wurde angenommen",
+      "hint": "Der Empfänger hat ein Ereignis des Edge-Protokolls abgeholt; der Edge-Code steht in details.code, die übrigen Schlüssel sind wie beim Edge-Code"
+    },
+    "export_whitelist_violation": {
+      "title": "Der Export hat sich geweigert, etwas Überzähliges zu senden",
+      "hint": "Der Serialisierer sah ein Feld außerhalb von export-whitelist.json und hat den Eintrag nicht gesendet. Das ist ein Fehler im Exportcode oder in der Sicht – klären Sie ihn, bevor Sie fortfahren. Der Exporter schreibt eine Protokollzeile (kind, key, record_id) und die Zeit in den Exportzustand; der Abgleich schreibt die Warnmeldung ins Audit-Protokoll (count – Verstöße seit dem Start des Exporters)"
+    },
+    "canary_pre_send": {
+      "title": "Ein Köder in einem Stapel kurz vor dem Senden",
+      "hint": "Eine Canary-Markierung wurde in einem Stapel gefunden, bevor er an den Edge-Server gesendet wurde: Der Stapel ging nicht hinaus, und der Export wurde durch den Notaus ausgeschaltet (der Abgleich schreibt die Warnmeldung export_killed). Eine Überprüfung ist nötig: Das Tor hat einen Eintrag aus einer geschlossenen oder verborgenen Klasse durchgelassen"
+    },
+    "full_sync_failed": {
+      "title": "Vollständige Synchronisierung fehlgeschlagen",
+      "hint": "Die vollständige Synchronisierung nach dem Einschalten des Exports wurde unterbrochen (Brücke, Datenbank): Der Exporter wiederholt sie im nächsten Durchlauf des Einschaltzyklus. Bis sie abgeschlossen ist, gibt es kein Watermark – der Edge-Server antwortet nicht"
+    },
+    "bridge_not_configured": {
+      "title": "Die Adresse der Brücke ist nicht gesetzt",
+      "hint": "Der Export ist an, aber die „Adresse der Brücke“ (edge.bridge_url) ist leer: Der Export startet nicht, die Edge-Protokolle werden nicht abgeholt. Setzen Sie die Adresse im Abschnitt „Externer Zugriff“"
+    },
+    "run_mode_user_refused": {
+      "title": "Export lässt sich unter einer Benutzer-Unit nicht einschalten",
+      "hint": "Der Exporter läuft als systemd-Benutzer-Unit – der Export zum Edge-Server lässt sich in einem solchen Modus nicht einschalten. Starten Sie den Dienst als System-Unit oder in einem Container"
+    },
+    "watermark_failed": {
+      "title": "Das Watermark wurde nicht gesendet",
+      "hint": "Die Brücke hat das Watermark nicht angenommen. Die Markierung „aus“ wird alle 5 s wiederholt, bis der Edge-Server sie annimmt (ins Protokoll höchstens einmal pro Minute); ohne Markierungen verstummt der Edge-Server nach θ von selbst"
+    },
+    "watermark_rejected": {
+      "title": "Der Edge-Server hat das Watermark nicht angewendet",
+      "hint": "Die Antwort applied = false: Der Edge-Server hat bereits eine Markierung, die nicht älter als diese ist (Uhr zurückgestellt, Neustart). Die nächste Markierung geht eine Sekunde höher; wenn es sich wiederholt, prüfen Sie die Uhr des inneren Servers"
+    },
+    "awaiting_reconcile": {
+      "title": "Der Export wartet auf den ersten Abgleich",
+      "hint": "Die vollständige Synchronisierung ist beendet; das erste Watermark geht nach dem sauberen Abgleich des Abgleichdienstes dagegen hinaus (Edge-Inventar → Widerruf des Überzähligen). Wenn es lange wartet, prüfen Sie, ob der Abgleichdienst läuft"
+    },
+    "original_put_failed": {
+      "title": "Das Original wurde nicht an den Edge-Server gesendet",
+      "hint": "Die Datei des Eintrags konnte nicht aus dem Speicher gelesen werden oder wurde von der Brücke nicht angenommen: Der Eintrag liegt auf dem Edge-Server, seine Datei aber nicht; ein neuer Versuch kommt mit der nächsten Veröffentlichung des Eintrags"
+    },
+    "originals_source_missing": {
+      "title": "Originale werden nicht an den Edge-Server gesendet",
+      "hint": "In der Startdatei mit den Einstellungen fehlen der Speicher der Originale oder der Leseschlüssel: Einträge gehen ohne Dateien hinaus"
+    },
+    "enable_failed": {
+      "title": "Der Durchlauf zum Einschalten des Exports ist fehlgeschlagen",
+      "hint": "Der Einschaltzyklus (Einstellungen, Notaus, die Markierung enabled = false) konnte die Datenbank nicht lesen oder die Brücke nicht erreichen; neuer Versuch in 5 s"
+    },
+    "revoke_failed": {
+      "title": "Der Widerruf hat den Edge-Server nicht erreicht",
+      "hint": "Der Durchlauf der Widerrufsspur ist fehlgeschlagen: Die Zeilen blieben in der Warteschlange (die Transaktion wurde zurückgerollt), neuer Versuch in einer Sekunde. Wenn es sich hinzieht – revoke_lag_warn und revoke_lag_alarm"
+    },
+    "publish_failed": {
+      "title": "Veröffentlichung auf dem Edge-Server fehlgeschlagen",
+      "hint": "Der Veröffentlichungsstapel ging nicht hinaus: Die Zeilen der Warteschlange werden erneut genommen"
+    },
+    "refresh_failed": {
+      "title": "Projektion oder Einstellungen des Edge-Servers wurden nicht aktualisiert",
+      "hint": "Der geplante Austausch der Rechteprojektion oder das Senden der Einstellungen ist fehlgeschlagen; neuer Versuch nach Plan"
+    },
+    "status_failed": {
+      "title": "Der Exportzustand wurde nicht geschrieben oder nicht geprüft",
+      "hint": "Der Exporter hat edge_export_status nicht geschrieben, oder der Abgleichdienst hat ihn nicht geprüft (Notaus, Whitelist, Lebendigkeit des Exporters, Widerrufsspur); neuer Versuch in 10 s und in einer Minute"
+    },
+    "heartbeat_failed": {
+      "title": "Der Heartbeat des Dienstes wurde nicht geschrieben",
+      "hint": "Der Dienst hat service_heartbeat nicht geschrieben: Die Konsole zeigt ihn als veraltet an, und das Einschalten des Exports wird abgelehnt"
+    },
+    "gc_failed": {
+      "title": "Bereinigung der Exportwarteschlangen fehlgeschlagen",
+      "hint": "edge_outbox_gc ist fehlgeschlagen: Verarbeitete Zeilen, die älter als eine Woche sind, blieben bestehen; neuer Versuch in einer Stunde"
+    },
+    "intake_failed": {
+      "title": "Die Edge-Protokolle wurden nicht abgeholt",
+      "hint": "Der Durchlauf des Empfängers ist fehlgeschlagen (Brücke, Audit-Protokoll, eine Antwort ohne Array events); neuer Versuch in 10 s, bereits aufgezeichnete und unbestätigte Ereignisse werden nicht dupliziert"
+    },
+    "edge_event_dropped": {
+      "title": "Edge-Ereignisse wurden verworfen",
+      "hint": "Ein Ereignis ohne positive ganzzahlige id oder mit einem Code im falschen Format wurde nicht aufgezeichnet (und, ohne id, nicht bestätigt): Der Edge-Server sendet etwas, das nicht dem Vertrag entspricht"
+    },
+    "reconcile_failed": {
+      "title": "Abgleich des Edge-Servers fehlgeschlagen",
+      "hint": "Der Lauf des Abgleichdienstes wurde unterbrochen (Datenbank, Brücke): Das Überzählige auf dem Edge-Server wurde diesmal nicht entfernt; neuer Versuch in 30 s"
+    },
+    "reconcile_revoke_failed": {
+      "title": "Der Abgleich hat das Überzählige nicht vom Edge-Server entfernt",
+      "hint": "Der Widerruf des gefundenen Überzähligen hat den Edge-Server nicht erreicht. Das Ergebnis des Laufs ist revoke: failed; der nächste Lauf wiederholt es, und Überzähliges zum zweiten Mal in Folge löst den Notaus aus"
+    },
+    "exporter_stale": {
+      "title": "Der Exporter schweigt",
+      "hint": "Der Export ist an, aber der Exporter hat seinen Zustand seit mehr als 2 Minuten nicht geschrieben: Widerruf und Watermark gehen nicht hinaus, und der Edge-Server verstummt bald von selbst. Prüfen Sie den Dienst memory-exporter"
+    },
+    "edge_enabled_mismatch": {
+      "title": "Der Edge-Server ist an, während der Export aus ist",
+      "hint": "Der Export ist aus oder der Notaus gesetzt, aber länger als θ plus eine Minute antwortet die Brücke, dass der Edge-Server an ist: Die Markierung enabled = false ist nicht angekommen, und der „Totmannschalter“ hat nicht ausgelöst. Prüfen Sie die Brücke und die Uhr des Edge-Servers"
+    },
+    "alarm_write_failed": {
+      "title": "Die Warnmeldung des Abgleichdienstes wurde nicht aufgezeichnet",
+      "hint": "Der Abgleichdienst konnte die Warnmeldung nicht ins Audit-Protokoll schreiben (memory_audit ist nicht erreichbar): Sie existiert nur im Protokoll des Dienstes"
+    },
+    "bridge_plain_http": {
+      "title": "Die Brücke ohne TLS",
+      "hint": "In der Startdatei mit den Einstellungen steht bridge_plain_http = true (Testinstallation): Einfaches http ist nur zur Adresse einer Testinstallation erlaubt (localhost, *.test, der Dienst der Brücke). Das Flag ist im Produktivbetrieb nicht gesetzt"
+    },
+    "pg_pool_error": {
+      "title": "Die Datenbankverbindung des Dienstes ist abgebrochen",
+      "hint": "Der Verbindungspool des inneren Dienstes hat von einer ruhenden Verbindung einen Fehler erhalten; die nächsten Abfragen öffnen eine neue (kind – die Datenbank)"
+    },
+    "listen_failed": {
+      "title": "Das Abonnement der Exportwarteschlangen ist abgebrochen",
+      "hint": "LISTEN edge_outbox_* hält nicht: Der Exporter arbeitet im Polling (Widerruf – einmal pro Sekunde), und das Abonnement wird alle 5 s wiederhergestellt (kind – die Datenbank)"
+    },
+    "anchors_accepted": {
+      "title": "Der Prozess hat die Anker angenommen",
+      "hint": "Das Ankerdokument wurde beim Start des Prozesses gelesen und geprüft"
+    },
+    "anchors_missing": {
+      "title": "Die Ankerdatei fehlt",
+      "hint": "Der Prozess hat das Ankerdokument oder die Datei der Unterzeichner nicht gefunden und startet nicht."
+    },
+    "anchors_unreadable": {
+      "title": "Die Ankerdatei lässt sich nicht lesen",
+      "hint": "Das Ankerdokument existiert, ließ sich aber nicht lesen (Berechtigungen, E/A): Der Prozess startet nicht"
+    },
+    "anchors_json": {
+      "title": "Die Anker sind kein JSON",
+      "hint": "Das Ankerdokument lässt sich nicht als JSON-Objekt parsen: Der Prozess startet nicht"
+    },
+    "anchors_kind": {
+      "title": "Falsche Art von Ankern",
+      "hint": "Das Format des Dokuments passt nicht zum erwarteten (ein Edge-Dokument statt eines inneren oder umgekehrt): Der Prozess startet nicht"
+    },
+    "anchors_format": {
+      "title": "Die Anker passen nicht zum Schema",
+      "hint": "Das Ankerdokument besteht anchors.schema.json oder die semantischen Prüfungen nicht: Der Prozess startet nicht"
+    },
+    "anchors_signers_root": {
+      "title": "Die Vertrauenswurzel der Anker ist ungültig",
+      "hint": "Die Datei der Unterzeichner fehlt, ist leer oder passt nicht zur Liste der Unterzeichner im Dokument: Der Prozess startet nicht"
+    },
+    "anchors_signatures": {
+      "title": "Zu wenige gültige Signaturen der Anker",
+      "hint": "Weniger als zwei von drei Signaturen sind gültig: Der Prozess startet nicht. Das Dokument wurde möglicherweise manipuliert"
+    },
+    "anchors_signature_rejected": {
+      "title": "Eine Signatur der Anker passte nicht",
+      "hint": "Das Dokument wurde aufgrund der anderen Signaturen angenommen, aber eine Signatur ist ungültig oder der Unterzeichner steht nicht auf der Liste: Signieren Sie das Dokument erneut"
+    },
+    "anchors_rollback": {
+      "title": "Rückfall der Anker",
+      "hint": "Die Seriennummer des Dokuments ist niedriger als eine bereits gesehene: Der Prozess startet nicht. Das Dokument wurde möglicherweise durch ein älteres ersetzt"
+    },
+    "anchors_serial_reused": {
+      "title": "Dieselbe Seriennummer für ein anderes Dokument",
+      "hint": "Die Seriennummer gleicht einer bereits gesehenen, aber der Inhalt unterscheidet sich: Der Prozess startet nicht"
+    },
+    "anchors_state": {
+      "title": "Die Seriennummer der Anker lässt sich nicht schreiben",
+      "hint": "Die Zustandsdatei der Seriennummer wurde vor Arbeitsbeginn nicht geschrieben: Der Prozess startet nicht"
+    },
+    "process_not_implemented": {
+      "title": "Rohbau-Prozess",
+      "hint": "Der Prozess ist gebaut und hat die Anker geprüft, aber seine Arbeit ist noch nicht implementiert: Er beendet sich, ohne zu bedienen"
+    },
+    "credentials_missing": {
+      "title": "Die Dienstschlüssel fehlen",
+      "hint": "Das Verzeichnis der Dienstschlüssel (CREDENTIALS_DIRECTORY) ist leer oder nicht gesetzt: Der Dienst startet nicht (Dark Launch)"
+    },
+    "relay_edge_reply_invalid": {
+      "title": "Die Antwort der Edge-Datenbank passt nicht zum Vertrag",
+      "hint": "Die Antwort der Edge-Datenbank verletzt den Vertrag, ein Zeichen für einen übernommenen Edge-Server; die Brücke hat sie nicht weitergegeben, und der Aufruf erhielt 502 edge_reply_invalid. reason, ohne Werte: ein Schemaschlüssel aus bridge-api.yaml, mehr Zeilen als angefordert, ein Feld oder eine Protokollnachricht über dem Limit, malformed (Nachricht nicht nach Protokoll), handler (Ausnahme im Parser oder im Brücken-Handler bei einer geprüften Nachricht, wahrscheinlich ein Fehler im Code der Brücke). Die Brücke protokolliert {call, reason}; die Warnmeldung (kind ist der Aufruf) kommt vom Dienst, der die Ablehnung erhielt, höchstens alle 10 Minuten."
+    },
+    "authcheck_ldap_insecure": {
+      "title": "Der Kanal zum Verzeichnis ist vom Modus nicht erlaubt",
+      "hint": "Der Dienst der Anmeldeprüfung verwendet diesen Kanal zum Verzeichnis nicht (die Ursache steht in reason): im Modus „Gehärtet“ – nicht LDAPS (plain_in_advanced oder ldaps_required); im Modus „Standard“ – unverschlüsselt ohne die Markierung „Ich verstehe das Risiko“ (plain_unacknowledged) oder nicht LDAPS, während „Nur LDAPS“ edge.ldap_require_ldaps an ist (ldaps_required). Der Dienst startet nicht, und im Betrieb hört er auf, Passwörter zu prüfen – die Anmeldung von außen ist geschlossen. Korrigieren Sie den Abschnitt „Anmeldung und LDAP“ (im Modus „Gehärtet“ – LDAPS) oder schalten Sie im Modus „Standard“ „Nur LDAPS“ aus"
+    },
+    "backup_unencrypted": {
+      "title": "Die Datenbanksicherung ist nicht verschlüsselt",
+      "hint": "Die Sicherung wurde ohne Verschlüsselung erstellt: Es sind keine age-Empfänger gesetzt. Jeder mit Zugriff auf den Speicher der Sicherungen kann die Kopie lesen"
+    },
+    "restore_mode_mismatch": {
+      "title": "Der Modus in der wiederhergestellten Kopie passt nicht",
+      "hint": "Nachdem die Datenbank aus einer Kopie wiederhergestellt wurde, passte der Modus darin (from) nicht zum Zeugen „wie es war“ (check – womit verglichen wurde, to – was dort steht): sink und floor – der Sicherheitsmodus gegenüber dem letzten Modusereignis im externen Empfänger und gegenüber der Untergrenze der internen Anker; mfa_sink und mfa_floor – der Modus des zweiten Faktors gegenüber dem letzten Ereignis seiner Änderung im Empfänger und gegenüber der Untergrenze der Edge-Anker (mfa_mode_min). Schalten Sie den externen Zugriff nicht ein, bevor eine Person der Sache nachgegangen ist: Prüfen Sie zuerst den Modus und die Anmeldung"
+    },
+    "disk_low": {
+      "title": "Das Gedächtnis ist fast voll: Dateiannahme geschlossen",
+      "hint": "Auf dem Datenträger der Datenbank oder des Originalspeichers sind weniger als 10 % frei (reason low, count – der freie Anteil in Prozent), oder ein Pfad aus der Liste MEMORY_DISK_GUARD_PATHS ist nicht lesbar (reason unreadable) oder beginnt nicht mit „/“ (reason invalid – korrigieren Sie die Liste bei der Bereitstellung). Neue Dateien werden nicht angenommen; Lesen und Suche funktionieren. Schaffen Sie Platz oder erweitern Sie den Datenträger; die Annahme öffnet sich von selbst wieder, sobald mehr als 10 % frei sind"
+    },
+    "open_recheck_held": {
+      "title": "Die erneute Freigabeprüfung hat Einträge vor Agenten verborgen",
+      "hint": "Die Liste der Kunden mit strengem NDA wurde erweitert (oder die Administration hat die Prüfung erneut ausgeführt, oder ein Durchlauf über auf einem Mac gespeicherte Einträge lief – reason nfd), und in Einträgen, die Agenten gesehen hatten, wurden Treffer gefunden: Die Einträge wurden in die geschlossene Klasse mit einer Fundmarkierung verschoben, und Personen können sie sehen. count umfasst auch Einträge, die in allen drei Versuchen belegt waren: Sie sind für Agenten weiterhin sichtbar, führen Sie daher später „Alles erneut prüfen“ aus. Das Ergebnis steht auf der Seite „Freigabeprüfung“: Lassen Sie sie verborgen, oder präzisieren Sie den Listeneintrag und prüfen Sie die verborgenen Einträge erneut"
+    },
+    "upload_daily_exceeded": {
+      "title": "Eine Person hat das tägliche Upload-Volumen ausgeschöpft",
+      "hint": "Eine Person hat das tägliche Upload-Limit erreicht (limits.upload_daily): nach Anzahl der Dateien (kind files) oder nach Volumen (kind mib). Neue Dateien werden heute nicht mehr angenommen; morgen beginnt die Zählung neu. Wenn das Limit die Arbeit behindert, heben Sie es in den Einstellungen „Limits“ an"
+    },
+    "relay_egress_denied": {
+      "title": "Die Brücke hat versucht, sich mit etwas anderem als dem Edge-Server zu verbinden",
+      "hint": "Die Brücke memory-relay ist nicht zur Edge-Datenbank gegangen: Der Host hat Pakete verworfen (drops, count), oder die Brücke lief ohne eine für ihr Netz und die Edge-Adresse gültige Egress-Regel (rule_missing; der Wächter stoppt die Brücke). Prüfen Sie das Image und das Protokoll der Brücke; die Regel setzt der Egress-Wächter des Hosts. Bei project_unknown (der Compose-Projektname in .env lässt sich nicht parsen) wird die Brücke gestoppt, und die Warnmeldung erreicht weder diesen Ort noch die E-Mail (der Schreiber der Host-Ereignisse hat abgelehnt: Code 75 oder eine fremde Datenbank); siehe das Protokoll des Relay-Wächters auf dem Host; korrigieren Sie COMPOSE_PROJECT_NAME oder .env und stellen Sie neu bereit."
+    },
+    "backup_pruned": {
+      "title": "Alte Sicherungen wurden gelöscht",
+      "hint": "Die Bereinigung der Sicherungen auf dem Server hat Datenbankkopien gelöscht, die älter als die Frist „Wie viele Tage Sicherungen auf dem Server aufbewahrt werden“ (storage.backup_retention_days) waren: count – wie viele gelöscht wurden, service – wer sie gestartet hat (db-dump – nach einer neuen Kopie, deploy – eine Bereitstellung, daily – der nächtliche Timer, manual – eine Person). Die drei neuesten konsistenten Kopien werden nie gelöscht. Das Ergebnis steht im Bericht der Konsole, Abschnitt „Sicherungen“"
+    },
+    "backup_prune_failed": {
+      "title": "Bereinigung der Sicherungen oder nächtliche Sicherung fehlgeschlagen",
+      "hint": "Es wurde nichts oder nicht alles gelöscht, oder die nächtliche Sicherung wurde nicht erstellt (reason): no_fresh_consistent: keine konsistente Sicherung, die neuer als die Aufbewahrungsfrist ist, während ältere existieren; prüfen Sie den Job der nächtlichen Sicherung; invalid_setting: Aufbewahrung nicht gesetzt oder ungültig, setzen Sie sie in der Konsole; db_unavailable: Datenbank hat nicht geantwortet; delete_failed: einige Sicherungen nicht gelöscht (Berechtigungen, anderes Dateisystem); backups_link: Sicherungsverzeichnis ist ein Link; plan_failed: Skriptfehler; disk_low: nächtliche Sicherung übersprungen, nicht genug Platz. service ist, wer es ausgeführt hat. Vorherige Sicherungen sind unversehrt."
+    },
+    "backup_stale": {
+      "title": "Keine frische Sicherung",
+      "hint": "Auf dem Server gibt es keine konsistente Datenbankkopie, die jünger als 7 Tage ist (reason none – es gibt überhaupt keine konsistenten Kopien, old – die frischeste ist älter; count – ihr Alter in Tagen). Die nächtliche Sicherung schlägt fehl, oder der Timer memory-backup-prune läuft nicht: Sehen Sie in sein Protokoll und in die Ausgabe des Sicherungsjobs auf dem Server. Solange es keine frische Kopie gibt, lässt sich nichts wiederherstellen, was versehentlich gelöscht wurde"
+    },
+    "egress_attempt": {
+      "title": "Der Edge-Server hat versucht, ins Netz zu gelangen",
+      "hint": "Der Edge-Dienst hat versucht, sich mit einer Adresse außerhalb der erlaubten zu verbinden: Der Edge-Server wurde möglicherweise übernommen. Prüfen Sie den Edge-Server; im Zweifel verwenden Sie den Schalter des externen Perimeters"
+    },
+    "egress_pump_alive": {
+      "title": "Das Parsen des Edge-Kernelprotokolls funktioniert",
+      "hint": "Ein Lebenszeichen von edge-logpump alle paar Minuten: Das Edge-Kernelprotokoll ist offen und wird gelesen. Fehlt es länger als 15 Minuten, während der externe Perimeter an ist – die Warnmeldung „Dienst schweigt“ (Dienst edge-logpump): Dann sieht niemand die Versuche des Edge-Servers, ins Netz zu gelangen"
+    },
+    "service_silent": {
+      "title": "Dienst schweigt",
+      "hint": "Der Dienst hat lange keinen Heartbeat gesendet: Er ist gestoppt oder hängt. Die externen Flags dieses Dienstes lassen sich nicht einschalten, bis er antwortet"
+    },
+    "cert_expiring": {
+      "title": "Ein Verbindungszertifikat läuft bald ab",
+      "hint": "Das TLS-Zertifikat einer Verbindung läuft ab: bei Diensten laut Heartbeat – in weniger als 30 Tagen; bei den Blatt- und Wurzelzertifikaten des Edge-Servers, der Brücke und des Proxys – in Stufen bei 60 und 30 Tagen (step), auch bei ausgeschaltetem Perimeter. reason stale – der Ablauf wurde lange nicht bestätigt oder nie gelesen; reason unconfirmed – ein neues Zertifikat ist vorbereitet, aber die laufende Seite zeigt noch das alte (bis jede Seite geprüft ist, sehen alle Zertifikate aus Dateien so aus). Nach dem Ablauf stellt die Verbindung keine Verbindung mehr her"
+    },
+    "probe_failed": {
+      "title": "Die Sonde der externen Adresse ist fehlgeschlagen",
+      "hint": "Zwei Prüfungen der externen Adresse in Folge sind fehlgeschlagen: Der Edge-Server ist von außen nicht erreichbar oder antwortet falsch. Welche Prüfung – in check"
+    },
+    "synthetic_login_failed": {
+      "title": "Die synthetische Anmeldung ist fehlgeschlagen",
+      "hint": "Zwei synthetische Anmeldungen in Folge sind fehlgeschlagen: Die Anmeldung von außen ist auch für Personen gestört. In welchem Schritt – in step"
+    },
+    "probe_ok": {
+      "title": "Die Sonde wurde bestanden",
+      "hint": "Die Prüfung der externen Adresse wurde bestanden"
+    },
+    "synthetic_login_ok": {
+      "title": "Die synthetische Anmeldung wurde bestanden",
+      "hint": "Die synthetische Anmeldung wurde vollständig bestanden"
+    },
+    "quota_would_refuse": {
+      "title": "Kontingent: wäre abgelehnt worden",
+      "hint": "Im Beobachtungsmodus hat eine Person das Tageslimit für Anfragen von außen überschritten (die Art steht in kind): Bei eingeschalteten Ablehnungen wäre sie abgelehnt worden. Ein Ereignis pro Person, Art und Tag"
+    },
+    "quota_refused": {
+      "title": "Kontingent: abgelehnt",
+      "hint": "Eine Person hat das Tageslimit für Anfragen von außen ausgeschöpft (die Art steht in kind): Aufrufe erhalten bis zum Ende des Tages eine Ablehnung mit Text"
+    },
+    "connections_many_new": {
+      "title": "Viele neue Verbindungen",
+      "hint": "Eine Person hat an einem Tag mehr neue Verbindungen von außen als edge.max_new_connections_alert_day: Prüfen Sie, ob sie diese selbst hergestellt hat"
+    },
+    "connection_new_network": {
+      "title": "Verbindung aus einem neuen Netz",
+      "hint": "Eine Verbindung von außen kam zum ersten Mal aus einem anderen /16-Netz: Die Person hat ihren Arbeitsort gewechselt, oder die Verbindung wurde gekapert"
+    },
+    "connection_new_country": {
+      "title": "Verbindung aus einem neuen Land",
+      "hint": "Eine Verbindung von außen kam zum ersten Mal aus einem anderen Land"
+    },
+    "connection_new_asn": {
+      "title": "Verbindung von einem neuen Anbieter",
+      "hint": "Eine Verbindung von außen kam zum ersten Mal aus dem Netz eines anderen Anbieters (ASN)"
+    },
+    "auth_ip_throttled": {
+      "title": "Erraten von Token von einer Adresse",
+      "hint": "Mehr als 30 fehlgeschlagene Autorisierungen pro Minute beim Gedächtnis von außen von einer Adresse: Die Adresse wird bis zum Ende des Fensters abgelehnt"
+    },
+    "ops_test_page": {
+      "title": "Warnmeldungsprüfung: dringende Warnmeldung",
+      "hint": "Eine dringende Test-Warnmeldung aus der Konsole: eine Prüfung, dass die diensthabende Person sie erhält"
+    },
+    "ops_test_high": {
+      "title": "Warnmeldungsprüfung: Warnmeldung der Stufe high",
+      "hint": "Eine Test-Warnmeldung der Stufe high aus der Konsole: eine Zustellprüfung"
+    },
+    "ops_test_medium": {
+      "title": "Warnmeldungsprüfung: Warnmeldung der Stufe medium",
+      "hint": "Eine Test-Warnmeldung der Stufe medium aus der Konsole: Sie kommt in der Sammelmail an"
+    },
+    "meta_drift": {
+      "title": "Edge-Einstellungen weichen von den inneren ab",
+      "hint": "Der Abgleichdienst hat zweimal in Folge auf dem Edge-Server eine andere Pause der externen Anmeldung (reason login_paused_until) oder Liste deaktivierter Clients (reason disabled_clients) gesehen als im Inneren: Der Exporter hat die Einstellungen nicht geliefert (Brücke oder Exporter ausgefallen), oder sie wurden unter Umgehung der Brücke in der Edge-Datenbank geändert. Prüfen Sie den Exporter; wenn er läuft und die Warnmeldung sich wiederholt, wurde der Edge-Server möglicherweise verändert: Im Zweifel verwenden Sie den Notaus des externen Perimeters. Reason check_failed: Drei Durchläufe in Folge konnten die Edge-Einstellungen nicht lesen (keine Inventarfunktion auf dem Edge-Server, oder die Brücke meldet Fehler): Der Edge-Server lässt sich derzeit nicht prüfen."
+    },
+    "request_wrong_key": {
+      "title": "Anmeldeanfrage für den falschen Schlüssel",
+      "hint": "Die Anfrage der Anmeldeprüfung ist an einen Schlüssel verschlüsselt, den der Dienst nicht hat: Ein Schlüsselwechsel wurde nicht abgeschlossen, oder die Anfrage wurde gefälscht. Keine Antwort"
+    },
+    "request_undecryptable": {
+      "title": "Anmeldeanfrage ließ sich nicht entschlüsseln",
+      "hint": "Die Anfrage der Anmeldeprüfung ließ sich nicht öffnen: Manipulation in der Brücke oder in der Edge-Datenbank. Keine Antwort"
+    },
+    "request_unsigned": {
+      "title": "Anmeldeanfrage ohne Signatur des Edge-Servers",
+      "hint": "Die Anfrage ließ sich öffnen, aber die Signatur mit dem Edge-Schlüssel fehlt oder ist falsch: Die Anfrage wurde nicht vom Anmeldeprozess auf dem Edge-Server versiegelt – eine feindliche Brücke oder ein fremder Prozess. Keine Antwort, das Verzeichnis wurde nicht kontaktiert, Budgets unberührt"
+    },
+    "request_replay": {
+      "title": "Anmeldeanfrage wiederholt eingespielt",
+      "hint": "Eine Anfrage mit einer einmaligen Nummer, die bereits gesehen wurde: ein Replay durch die Brücke oder die Edge-Datenbank. Keine Antwort"
+    },
+    "request_bad_payload": {
+      "title": "Anmeldeanfrage passt nicht zum Vertrag",
+      "hint": "Eine signierte Anfrage mit einem zusätzlichen Feld, einem Feld anderer Art oder einem Wert außerhalb des Limits: Edge-Server und Dienst haben unterschiedliche Vertragsversionen, oder der Edge-Server wurde übernommen. Keine Antwort"
+    },
+    "request_unknown_kind": {
+      "title": "Anmeldeanfrage unbekannter Art",
+      "hint": "Eine Anfrageart, die der Dienst in dieser Version nicht verarbeitet (Passkey, Bestätigung in der App): Der Edge-Server ist neuer als der Dienst, oder es ist eine Fälschung. Keine Antwort"
+    },
+    "clock_skew": {
+      "title": "Uhrabweichung des Edge-Servers",
+      "hint": "Die Zeit der Anfrage ist älter als 30 Sekunden oder mehr als 5 Sekunden in der Zukunft: die Uhr des Edge-Servers oder eine Verzögerung der Brücke. Die Antwort lautet, es später erneut zu versuchen"
+    },
+    "login_answer_bad": {
+      "title": "Antwort der Anmeldeprüfung ließ sich nicht öffnen",
+      "hint": "Die Antwort des Prüfdienstes ließ sich nicht entschlüsseln, passt nicht zum Vertrag, oder die Erlaubnis wurde für eine andere Person ausgestellt (reason = person_mismatch): Manipulation in der Brücke. Die Person erhält „Versuchen Sie es später erneut“"
+    },
+    "ad_closed": {
+      "title": "Anmeldeprüfung geschlossen",
+      "hint": "Der Dienst prüft keine Passwörter: AD-Sperrschwelle oder -Fenster nicht gesetzt, kein primärer Controller, Verzeichniskanal vom Modus nicht erlaubt (tls_none), keine Schlüssel, edge.ad_pdc nicht aus ldap.servers (pdc_untrusted), PDC-Rolle anderswo oder nicht sichtbar (pdc_not_emulator, pdc_role_unknown), Anmeldegruppen nicht gelesen. Die Ursache steht in details. Die Anmeldung antwortet dann „Anmeldung nicht möglich“, ohne das Passwort zu prüfen (kein Bind der Person); der Dienst liest das Verzeichnis weiterhin als Dienstkonto. „Später erneut versuchen“ nur, wenn das Verzeichnis nicht antwortet (ldap_unreachable, ldap_timeout, ldap_dns_failed)."
+    },
+    "counter_unreadable": {
+      "title": "Zähler falscher Passwörter nicht lesbar",
+      "hint": "badPwdCount lässt sich vom primären Domänencontroller nicht lesen: Ohne ihn wird das Versuchsbudget nicht gezählt, und die Prüfung ist geschlossen"
+    },
+    "ad_policy_mismatch": {
+      "title": "AD-Sperrrichtlinie passt nicht zur Einstellung",
+      "hint": "Die Sperrschwelle oder das Sperrfenster im Verzeichnis (oder in der Passwortrichtlinie des Kontos) passt nicht zu edge.ad_lockout_threshold und edge.ad_lockout_window_min: Die Prüfung ist geschlossen, bis die Einstellung korrigiert ist"
+    },
+    "ad_state_stale": {
+      "title": "Verzeichnisdaten veraltet",
+      "hint": "Bei jemandem, der den Zugriff von außen eingeschaltet hat, sind die Verzeichnisdaten älter als 12 Stunden: Der Durchlauf läuft nicht. Nach edge.ad_state_max_age_hours stellt der Edge-Server von selbst keine Erlaubnisse mehr aus"
+    },
+    "group_list_failed": {
+      "title": "Die Zugriffsgruppe konnte nicht aufgelistet werden",
+      "hint": "Der Verzeichnisabgleich konnte die Mitglieder von edge.login_groups nicht auflisten (reason: Fehler des Verzeichnisses oder eine unbekannte, mehrdeutige oder zu große Gruppe). In diesem Durchlauf wurde niemandem Zugriff erteilt; die Anmeldung von außen und bereits eingeschaltete Zeilen sind nicht betroffen. Höchstens einmal pro Stunde"
+    },
+    "sweep_unavailable": {
+      "title": "Verzeichnisdurchlauf läuft nicht",
+      "hint": "Der Verzeichnisdurchlauf ist seit mehr als einer Stunde nicht gelaufen: Das Verzeichnis ist nicht erreichbar. Es wird nichts widerrufen, das manuelle Deaktivieren funktioniert"
+    },
+    "decoy_attempt": {
+      "title": "Anmeldung an einem Köderkonto",
+      "hint": "Jemand hat versucht, sich von außen mit einem Köderkonto anzumelden (edge.decoy_guids): ein Zeichen für Raten anhand einer Kontoliste; step – der Anmeldeschritt (Passwort oder Code)"
+    },
+    "spray_alert": {
+      "title": "Password Spraying",
+      "hint": "Fehlgeschlagene Anmeldungen von außen über viele verschiedene Konten innerhalb von 10 Minuten liegen über der Schwelle edge.spray_alert_accounts_10min"
+    },
+    "spray_pause": {
+      "title": "Externe Anmeldung wegen Sprayings angehalten",
+      "hint": "Fehlversuche über verschiedene Konten liegen über edge.spray_pause_accounts_10min: Die externe Anmeldung wird für 15 Minuten angehalten, ausgestellte Verbindungen funktionieren weiter"
+    },
+    "connection_without_grant": {
+      "title": "Verbindung von außen ohne Erlaubnis",
+      "hint": "Auf dem Edge-Server ist eine Verbindung erschienen, für die es im Inneren keine gültige Erlaubnis gibt: Fälschung in der Edge-Datenbank. Die Verbindung wird widerrufen"
+    },
+    "connection_after_revoke": {
+      "title": "Verbindung mit widerrufener Erlaubnis",
+      "hint": "Eine Verbindung kam unter einer Erlaubnis herein, die zuvor widerrufen wurde (die Person hat alles getrennt oder den Zugriff ausgeschaltet): ein Wettlauf oder ein Replay. Die Verbindung wird widerrufen"
+    },
+    "code_reuse": {
+      "title": "Autorisierungscode wiederverwendet",
+      "hint": "Der Autorisierungscode wurde ein zweites Mal vorgelegt: Die damit hergestellte Verbindung wird widerrufen (RFC 6749 §4.1.2)"
+    },
+    "refresh_reuse": {
+      "title": "Refresh-Schlüssel wiederverwendet",
+      "hint": "Der Refresh-Schlüssel wurde außerhalb des Fensters edge.refresh_reuse_grace_sec erneut vorgelegt: Die Verbindung wird widerrufen oder die Anfrage abgelehnt (edge.refresh_reuse_action)"
+    },
+    "budget_exhausted": {
+      "title": "Budget der Anmeldeversuche ausgeschöpft",
+      "hint": "Das Konto hat die Anmeldeversuche von außen für das Fenster oder für den Tag aufgebraucht: Von nun an lautet die Antwort „Später erneut versuchen“, ohne das Verzeichnis zu kontaktieren"
+    },
+    "link_binding": {
+      "title": "Anmeldelink entgegen seiner Bindung verwendet",
+      "hint": "Eine Anmeldeprüfung kam über einen Link einer anderen Art als angegeben oder über einen Team-Link von einem Programm einer anderen Client-Art. Ein ehrlicher Edge-Server tut das nie: Jemand signiert Anfragen an seinen Routen vorbei. Abgelehnt vor dem Verzeichnis"
+    },
+    "link_frozen": {
+      "title": "Persönlicher Anmeldelink eingefroren",
+      "hint": "Über den Link einer Person kamen zu viele falsche Passwörter: an einem Tag (scope day) oder seit der letzten erfolgreichen Anmeldung (scope total). Der Link antwortet nun wie ein fehlender; die Person hat eine Mitteilung und eine E-Mail erhalten und muss den Link im Arbeitsbereich neu ausstellen"
+    },
+    "team_link_paused": {
+      "title": "Team-Anmeldelink pausiert",
+      "hint": "Abgelehnte Anmeldungen über einen Team-Link überschritten edge.team_link_failures_per_hour (scope hour) oder edge.team_link_failures_per_day (scope day): Möglicherweise errät jemand mit dem Link Passwörter. Neue Anmeldungen über den Link werden bis until (edge.team_link_pause_min) abgelehnt; darüber hergestellte Verbindungen arbeiten weiter. Ein Administrator kann die Pause im Panel aufheben (auftauen) oder den Link neu ausstellen"
+    },
+    "ad_counter": {
+      "title": "Wenig Spielraum bis zur AD-Sperre",
+      "hint": "Der badPwdCount des Kontos liegt nahe an der Sperrschwelle: Die Passwortprüfung von außen wird nicht ausgeführt, um die Person nicht auszusperren"
+    },
+    "global_binds_cap": {
+      "title": "Globales Limit der Passwortprüfungen",
+      "hint": "Passwortprüfungen der externen Anmeldung pro Minute überschreiten edge.global_binds_per_min: Die übrigen erhalten „Später erneut versuchen“"
+    },
+    "person_revoke_all_burst": {
+      "title": "Häufiges „Alle trennen“",
+      "hint": "Mehr als 5 Befehle „Alle trennen“ von der Seite der Edge-Verbindungen innerhalb einer Stunde: Prüfen Sie, ob jemand Sitzungen nacheinander ausprobiert"
+    },
+    "check_timeout": {
+      "title": "Anmeldeprüfung hat nicht rechtzeitig geantwortet",
+      "hint": "Die Antwort des Prüfdienstes kam nicht innerhalb von edge.login_check_timeout_sec; die Person erhielt „Später erneut versuchen“"
+    },
+    "check_unhealthy_on": {
+      "title": "Anmeldeprüfung nicht gesund",
+      "hint": "Der Edge-Server antwortet allen „Später erneut versuchen“. reason: timeout: Prüfung hat nicht rechtzeitig geantwortet; answer_bad: Antwort nicht lesbar; retry_all: Prüfdienst bittet um Pause; stalled: Lebenszeichen-Ping (alle 3 s) länger als edge.login_step_floor_ms unbeantwortet; paused: Anmeldung angehalten; queue: Warteschlange größer als edge.check_unhealthy_queue; deadman: Kopie älter als θ; no_key: kein Signaturschlüssel für Anfragen oder kein Schlüssel memory-authcheck; listener: keine LISTEN-Verbindung; store: Anfrage oder Ping nicht aufgezeichnet (bis ein Schreibvorgang gelingt); db: Datenbank schweigt; start: vor der ersten Zählung. Wird nur geschrieben, solange die Anmeldung eingeschaltet ist."
+    },
+    "check_unhealthy_off": {
+      "title": "Anmeldeprüfung wieder gesund",
+      "hint": "Das Flag „nicht gesund“ ist gelöscht"
+    },
+    "login_check_slow": {
+      "title": "Anmeldeschritt länger als die Untergrenze",
+      "hint": "Der Anmeldeschritt dauerte länger als edge.login_step_floor_ms: Die Antwortzeit ist bei Erfolg und Misserfolg nicht mehr gleich"
+    },
+    "oauth_refused": {
+      "title": "Anmeldekern hat ein Programm abgelehnt",
+      "hint": "Eine Ablehnung nach OAuth-Regeln: error_code – der Antwortcode (invalid_grant, invalid_target, link_invalid, temporarily_unavailable und andere), reason – die Ursache (der Code ist unbekannt oder falsch, die Ressource, der Link, AD ist veraltet, die Schemaversion des Edge-Servers – schema, das auch <sign-in>/account schreibt, dann ohne client_id). Ein Zähler; bei einer Spitze prüfen Sie das Programm und die Adresse"
+    },
+    "oauth_limited": {
+      "title": "Limit für Anmeldeanfragen ausgelöst",
+      "hint": "Ein Edge-Limit nach Adresse oder nach Anmeldezeichenfolge: kind – authorize, token, revoke, login_ip (Fehlversuche von einer Adresse), login_string (die Anmeldezeichenfolge), account. Das Programm erhielt temporarily_unavailable, die Person „Später erneut versuchen“"
+    },
+    "oauth_store_failed": {
+      "title": "Anmeldung von außen wurde nicht in der Edge-Datenbank gespeichert",
+      "hint": "Das Schreiben in die oder das Lesen aus der Edge-Datenbank ist fehlgeschlagen – die Antwort lautet „Später erneut versuchen“ (503). kind: token, code, refresh, revoke, authorize, login, consent, account, register – Schritte; link – der Speicher der Anmeldelinks hat nicht geantwortet (die Anfrage erhält ein einfaches 503); check – eine Prüfanfrage (die Anmeldung ist „nicht gesund“, bis ein Probeschreiben gelingt); listen – die LISTEN-Verbindung; gc, gc_checks, gc_connections – Bereinigung. Prüfen Sie edge-pg und die Rechte der Rolle edge_auth"
+    },
+    "check_signer_missing": {
+      "title": "Kein Schlüssel für Anfragen der Anmeldeprüfung",
+      "hint": "Die Anmeldung von außen ist geschlossen: Jeder Schritt erhält „Später erneut versuchen“. kind = authcheck_key – in den Ankern gibt es keinen gültigen Schlüssel memory-authcheck; kind = signer – im Schlüsselverzeichnis des Dienstes gibt es keinen verwendbaren Schlüssel edge-auth-sign (count – wie viele Schlüsseldateien nicht zum Format passen). Wird einmal pro Verlust geschrieben und nur, solange die Anmeldung eingeschaltet ist"
+    },
+    "connection_created": {
+      "title": "Programmverbindung von außen hergestellt",
+      "hint": "Der Austausch des Codes hat eine neue Verbindung ergeben; das Ereignis ging an den Rückkanal"
+    },
+    "connection_revoked": {
+      "title": "Programmverbindung von außen widerrufen",
+      "hint": "reason: oauth_revoke – das Programm hat das Token widerrufen; evicted – die neunte Verbindung hat die früheste verdrängt; account_page – die Person auf <sign-in>/account; expired_idle – Bereinigung: Leerlaufzeit oder maximale Lebensdauer der Verbindung"
+    },
+    "group_admit": {
+      "title": "Zugriff von außen für die Zugriffsgruppe erteilt",
+      "hint": "Der Verzeichnisabgleich hat einem Mitglied von edge.login_groups den Zugriff von außen erteilt (why: group; first: die Person hatte vorher keine Zeile), nachdem das Konto dieselbe Prüfung wie bei einer Anmeldung bestanden hat. Geschrieben von der Datenbankfunktion selbst, nicht vom Dienst"
+    },
+    "login": {
+      "title": "Externe Anmeldung",
+      "hint": "Prüfung von Passwort oder Einwilligung von außen: das Urteil und die Stufe des Faktors, ohne Benutzername und Passwort"
+    },
+    "optin_enabled": {
+      "title": "Externer Zugriff eingeschaltet",
+      "hint": "Die Person hat den Zugriff von außen selbst am Arbeitsplatz eingeschaltet; first – das erste Mal (first_confirm – Büro, Support oder none)"
+    },
+    "optin_disabled": {
+      "title": "Externer Zugriff ausgeschaltet",
+      "hint": "Der Zugriff von außen ist ausgeschaltet: von der Person selbst, von einer Administration, vom Support oder automatisch (Durchlauf, Leerlaufzeit, Ausscheiden)"
+    },
+    "connection_accepted": {
+      "title": "Verbindung von außen angenommen",
+      "hint": "Eine Programmverbindung von außen wurde unter einer gültigen Erlaubnis angenommen"
+    },
+    "pause_manual": {
+      "title": "Externe Anmeldung manuell angehalten",
+      "hint": "Eine Administration hat die externe Anmeldung angehalten (until – bis wann) oder die manuelle Pause aufgehoben (lifted – wie viel aufgehoben wurde); op pause_manual des Admin-Protokolls"
+    },
+    "optin_confirm_requested": {
+      "title": "Antrag auf Bestätigung des ersten Einschaltens",
+      "hint": "Eine Person schaltet den Zugriff von außen zum ersten Mal ein, und nicht aus dem Büronetz: Die Anfrage ging an den Support – prüfen Sie die Identität außerhalb des Gedächtnisses und bestätigen Sie in der Konsole"
+    },
+    "revoke_all": {
+      "title": "Alles von außen getrennt",
+      "hint": "Die Person hat „Alle externen Verbindungen trennen“ gewählt: Ihre Verbindungen von außen sind widerrufen, der Zugriff bleibt eingeschaltet; revoked – wie viele widerrufen wurden"
+    },
+    "external_disable": {
+      "title": "Administration hat den Zugriff von außen ausgeschaltet",
+      "hint": "op external_disable des Admin-Protokolls: Der Zugriff von außen wurde für die Person aus der Konsole ausgeschaltet (Sitzungen, Erlaubnisse und Verbindungen von außen werden beendet); weder die Person noch die Verzeichnisprüfung schaltet ihn wieder ein, nur die Administration. Ohne Verzeichnis erhält eine Person ohne Zeile eine ausgeschaltete Zeile (no_row: true), damit die Zulassung nach Standard sie nicht einlässt"
+    },
+    "external_enable": {
+      "title": "Die Administration hat den Zugriff von außen wieder erlaubt",
+      "hint": "op external_enable des Admin-Protokolls: Eine Person der Administration hat in einer persönlichen Sitzung den Zugriff von außen für eine Person wieder eingeschaltet, die die Administration oder der Support ausgeschaltet hatte; ohne Verzeichnis auch eine Person zugelassen, die keine Zeile hatte oder deren Zeile die Prüfung ausgeschaltet hatte (admitted: true)"
+    },
+    "link_issued": {
+      "title": "Anmeldelink ausgestellt",
+      "hint": "Die Person hat im Arbeitsbereich ihren eigenen Anmeldelink ausgestellt (link_id – der Link); der Link selbst wird nie gespeichert"
+    },
+    "link_reissued": {
+      "title": "Anmeldelink neu ausgestellt",
+      "hint": "Die Person hat ihren Anmeldelink neu ausgestellt: Der alte Link und die darüber hergestellten Verbindungen sind widerrufen (revoked_connections – wie viele); link_id – der neue Link"
+    },
+    "team_link_create": {
+      "title": "Teamlink erstellt",
+      "hint": "op team_link_create des Admin-Protokolls: Eine Administration hat einen Team-Anmeldelink für eine Programmart erstellt (networks – wie viele Quellnetze)"
+    },
+    "default_link_create": {
+      "title": "Standard-Firmenlink erstellt",
+      "hint": "op default_link_create des Admin-Protokolls: Während die Anmeldung von außen eingeschaltet ist, hat das Produkt den Firmenlink für eine Programmart erstellt, deren Programm die Anmeldung unter dem Link findet (ausgestellt von product:default, für alle Mitarbeitenden sichtbar; networks – immer 0)"
+    },
+    "team_link_update": {
+      "title": "Teamlink geändert",
+      "hint": "op team_link_update des Admin-Protokolls: fields – die geänderten Felder; eine neue Programmart widerruft die über den Link hergestellten Verbindungen"
+    },
+    "team_link_reissue": {
+      "title": "Teamlink neu ausgestellt",
+      "hint": "op team_link_reissue des Admin-Protokolls: Der alte Link (old_link_id) und seine Verbindungen sind widerrufen (revoked_connections – wie viele); link_id – der neue Link"
+    },
+    "team_link_freeze": {
+      "title": "Teamlink eingefroren",
+      "hint": "op team_link_freeze des Admin-Protokolls: Der Link antwortet wie ein nicht vorhandener; seine Verbindungen sind ausgesetzt, nicht widerrufen"
+    },
+    "team_link_unfreeze": {
+      "title": "Teamlink aufgetaut",
+      "hint": "op team_link_unfreeze des Admin-Protokolls: Der Link antwortet wieder; seine Fehlerzähler sind zurückgesetzt"
+    },
+    "team_link_remove": {
+      "title": "Teamlink entfernt",
+      "hint": "op team_link_remove des Admin-Protokolls: Der Link und alles, was darüber hergestellt wurde, sind endgültig widerrufen"
+    },
+    "person_link_revoke": {
+      "title": "Persönlicher Link von der Administration widerrufen",
+      "hint": "op person_link_revoke des Admin-Protokolls: Der persönliche Anmeldelink der Person (link_id) und alles, was darüber hergestellt wurde, sind widerrufen (revoked_connections — wie viele); die Person stellt im Arbeitsbereich einen neuen Link aus"
+    },
+    "external_confirm": {
+      "title": "Support hat die Identität bestätigt",
+      "hint": "op external_confirm des Admin-Protokolls: Eine Administration hat in einer persönlichen Sitzung den Antrag auf erstes Einschalten bestätigt, nachdem sie die Identität außerhalb des Gedächtnisses geprüft hat; die Bestätigung gilt 24 Stunden"
+    },
+    "edge_unkill": {
+      "title": "Automatische Abschaltung des Exports aufgehoben",
+      "hint": "op edge_unkill des Admin-Protokolls: Eine Administration hat den Notaus des Exports zum Edge-Server nach einem sauberen Abgleich und einer frischen Köderprüfung aufgehoben (im Modus „Standard“ – mit der Warnmeldung high external_weakened, im Modus „Gehärtet“ – nach einer zweiten Signatur); reason – was geklärt wurde"
+    },
+    "edge_unkill_refused": {
+      "title": "Automatische Abschaltung ließ sich nicht aufheben",
+      "hint": "op edge_unkill_refused des Admin-Protokolls: Die Bedingung zum Aufheben ist nicht erfüllt (reasons – Codes von edge_unkill_ready), oder der Notaus wurde nach dem, was die Administration gesehen hat, erneut gesetzt (kill_changed)"
+    },
+    "canary_hold_released": {
+      "title": "Köderfund freigegeben",
+      "hint": "op canary_hold_released des Admin-Protokolls: Eine Administration hat die Zurückhaltung eines Eintrags aufgehoben, nachdem eine Köder-Markierung auf dem Edge-Server gefunden wurde (record_id – ein Eintrag, count und since – alle auf einmal); der Eintrag durchläuft vor dem Senden erneut das Tor und die Markierungsprüfung"
+    },
+    "canary_scan_failed": {
+      "title": "Markierungssuche auf dem Edge-Server fehlgeschlagen",
+      "hint": "Der Abgleichdienst konnte auf dem Edge-Server nicht nach Canary-Markierungen suchen: Die Brücke kennt den Fingerabdruck nicht (ihre Canary-Liste ist veraltet – canaries_stale) oder ist nicht erreichbar. Bis die Suche besteht, wird das erste Watermark nach einer vollständigen Synchronisierung nicht gesetzt und der Notaus nicht aufgehoben. Aktualisieren Sie die Canary-Liste der Brücke"
+    },
+    "canary_scan_suspicious": {
+      "title": "Markierungsfunde auf dem Edge-Server passen nicht zu seiner Kopie",
+      "hint": "Die Markierungssuche auf dem Edge-Server nannte Einträge, die nicht in seiner eigenen Liste stehen (count ist größer als seen), oder zu viele Einträge auf einmal: Ein übernommener Edge-Server kann so antworten. Der Notaus ist gesetzt. Einträge, die nicht aus der Liste des Edge-Servers stammen, bleiben unberührt, und bei einer zu großen Zahl von Funden werden die Einträge nur widerrufen, ohne Zurückhaltung. Untersuchen Sie den Edge-Server, bevor Sie den Notaus aufheben"
+    },
+    "relay_calls_lane_off": {
+      "title": "Brücke ohne Spur für Aufrufe von außen",
+      "hint": "Die Brücke hat keine Zugangsdaten für die Rolle edge_calls: Die vier inbox-Aufrufe antworten mit 503 calls_lane_off, der Rest der Brücke arbeitet. Das ist zu erwarten, solange das Schreiben von außen nicht eingerichtet ist"
+    },
+    "relay_login_lane_off": {
+      "title": "Brücke ohne Spur für die Anmeldeprüfung",
+      "hint": "Die Brücke hat keine Zugangsdaten für die Rolle edge_backchannel: Anmeldeprüfung und Rückkanal-Aufrufe antworten mit 503 login_lane_off, der Rest der Brücke arbeitet. Das ist zu erwarten, solange die Anmeldung von außen nicht eingerichtet ist"
+    },
+    "backchannel_lane_off": {
+      "title": "Rückkanal des Edge-Servers nicht verfügbar",
+      "hint": "Die Brücke hat geantwortet, dass sie keine Rückkanal-Spur (login_lane_off) oder keinen solchen Aufruf hat: Der Empfänger wartet und fragt erneut, die Zeile wird einmal geschrieben"
+    },
+    "backchannel_failed": {
+      "title": "Verbindungsereignisse nicht abgeholt",
+      "hint": "Der Durchlauf der Rückkanal-Annahme ist fehlgeschlagen (Brücke, Datenbank); unverarbeitete Ereignisse bleiben auf dem Edge-Server und werden nach 60 s erneut ausgegeben, verarbeitete werden nicht dupliziert"
+    },
+    "backchannel_event_dropped": {
+      "title": "Verbindungsereignisse verworfen",
+      "hint": "Ein Rückkanal-Ereignis, das nicht zum geschlossenen Schema seiner Art passt, auf eine unbekannte Verbindung verweist oder Daten enthält, die die Datenbank nicht annimmt, wird quittiert und nicht verarbeitet; eine so nicht angenommene Verbindung wird auf dem Edge-Server widerrufen"
+    },
+    "notice_failed": {
+      "title": "Verbindungshinweis nicht gesetzt",
+      "hint": "Der Hinweis oder die E-Mail zum „Externen Zugriff“ wurde nicht gespeichert (ein Link im Namen des Programms aus den Ankern, keine solche Person); das Ereignis selbst wurde verarbeitet"
+    },
+    "factor_reset": {
+      "title": "Zweiter Faktor vom Support zurückgesetzt",
+      "hint": "Der Support hat den zweiten Faktor der Person zurückgesetzt. kind – wie der Antrag genehmigt wurde: second_signature – durch die zweite Signatur einer anderen Administration oder des Sicherheitsaudits, basic_auto – durch eine einzelne Administration in einer persönlichen Sitzung über den Identitätsanbieter mit Markierungen für Identität und Führungskraft (nur im Modus „Standard“). Anmeldesitzungen von außen sind abgelaufen, die Person hat eine E-Mail erhalten. Prüfen Sie, ob die Person das Zurücksetzen selbst verlangt hat"
+    },
+    "mfa_mode_weakened": {
+      "title": "Zweiter Faktor geschwächt",
+      "hint": "Der Modus des zweiten Faktors wurde nach einer zweiten Signatur schwächer (erforderlich → optional → aus). Prüfen Sie, ob das beabsichtigt ist"
+    },
+    "mfa_mode_strengthened": {
+      "title": "Zweiter Faktor gestärkt",
+      "hint": "Der Modus des zweiten Faktors wurde strenger: Anmeldesitzungen ohne Faktor sind abgelaufen, Verbindungen haben eine Übergangsfrist"
+    },
+    "factor_locked": {
+      "title": "Anmeldung mit Code gesperrt",
+      "hint": "Zu viele falsche Codes des zweiten Faktors: Die Anmeldung der Person mit Code ist für edge.code_lock_min Minuten gesperrt"
+    },
+    "recovery_used": {
+      "title": "Wiederherstellungscode verwendet",
+      "hint": "Die Person hat sich mit einem Wiederherstellungscode angemeldet: Das Telefon mit der App ist möglicherweise verloren gegangen. Wie viele Codes übrig sind, steht in count"
+    },
+    "mfa_step_mismatch": {
+      "title": "Anmeldeschritt passt nicht zum Modus des zweiten Faktors",
+      "hint": "Der Edge-Server hat einen Anmeldeschritt gesendet, der nicht zum Modus des zweiten Faktors passt (zum Beispiel ein Passwort ohne Code bei „erforderlich“): Der Edge-Server hat die Änderung des Modus nicht erfahren oder wurde ersetzt. Die Anmeldung wird ohne Bindung an das Verzeichnis abgelehnt. Das Ereignis erscheint nur, wenn die Abweichung länger als 5 Minuten dauert: Ein ehrlicher Edge-Server erfährt den neuen Modus innerhalb von 1–4 Minuten"
+    },
+    "mfa_ticket_person": {
+      "title": "Code der einen Person, Passwort einer anderen",
+      "hint": "Im Passwortschritt kam ein Ticket des Codeschritts an, das für eine andere Person ausgestellt wurde: der Code des zweiten Faktors eines Kontos und das Passwort eines anderen in einem Anmeldeaustausch. Die Anmeldeseiten des Edge-Servers tun das nicht – jemand signiert Anfragen an ihnen vorbei (der Signaturschlüssel von edge-auth?). Die Anmeldung wird ohne Bindung an das Verzeichnis abgelehnt, das Ticket läuft ab; person_id – wessen Passwort eintraf"
+    },
+    "mfa_provider_unknown": {
+      "title": "Unbekannte Methode des zweiten Faktors",
+      "hint": "edge.mfa_provider enthält einen Wert, den der Dienst nicht kennt: Es wird die App mit Codes verwendet"
+    },
+    "mfa_grace_expired": {
+      "title": "Übergangsfrist ohne zweiten Faktor beendet",
+      "hint": "Verbindungen von außen ohne zweiten Faktor wurden nach der Übergangsfrist edge.mfa_required_grace_days widerrufen: Personen müssen sich erneut mit einem Code anmelden. edge-auth – eine Ablehnung, das Token einer Verbindung ohne Faktor zu erneuern (connection_id, person_id); memory-authcheck – Bereinigung nach der Übergangsfrist im Inneren (count – wie viele Verbindungen im Durchlauf widerrufen wurden)"
+    },
+    "mfa_grace_start_unknown": {
+      "title": "Unbekannt, wann der zweite Faktor verpflichtend wurde",
+      "hint": "Der Modus des zweiten Faktors ist „erforderlich“, aber das Modusprotokoll enthält keinen Eintrag zum Übergang: nach der Wiederherstellung einer Kopie oder bei beschädigtem Zustand. Der Edge-Server lehnt Verbindungen ohne Faktor bereits ab, und die Bereinigung im Inneren widerruft sie einen Tag nach der ersten Erkennung. Prüfen Sie die Einstellung edge.mfa_mode und das Modusprotokoll (mfa_mode_changes); Personen ohne Faktor müssen sich weiterhin erneut mit einem Code anmelden. Die E-Mail geht sofort hinaus, auch außerhalb der Arbeitszeit: Der Widerruf wartet nicht bis zum Morgen. Das Ereignis wiederholt sich einmal pro Tag, solange der Beginn unbekannt ist"
+    },
+    "mfa_floor_unrecorded": {
+      "title": "Untergrenze des zweiten Faktors aus den Edge-Ankern nicht aufgezeichnet",
+      "hint": "Die Anmeldeprüfung hat Edge-Anker mit der Untergrenze des zweiten Faktors (to) geprüft, während der Modus in der Datenbank länger als 10 Minuten (ms) schwächer war (from): Das Gateway hat die Zeile der Edge-Anker nicht geschrieben (applyEdgeFloor). Im Inneren wird die Anmeldung nach dem strengen Wert beurteilt, der Edge-Server und der Exporter nutzen den aufgezeichneten; es wurden keine Sitzungen ohne Faktor widerrufen. Gezählt nur bei Anmeldeanfragen (keine Warnmeldung, solange die Anmeldung geschlossen oder untätig ist); Hauptprüfung: Abgleich der Zeile bei der Bereitstellung. Laden Sie die Anker des Gateways neu (memory-admin-cli anchors reload) oder starten Sie es neu, prüfen Sie die Warnmeldung anchors_rejected (einmal pro Stunde)."
+    },
+    "setup_mode_opened": {
+      "title": "Einrichtungsmodus geöffnet",
+      "hint": "Die Administration hat den Einrichtungsmodus in der Konsole geöffnet: Solange er offen ist, können der Systemschlüssel und der Provisionierungsbefehl ändern, was sonst nur eine Person in einer persönlichen Sitzung ändert. Wenn das niemand geplant hat, schließen Sie ihn auf der Seite „Sicherheitsmodus“ oder mit dem Befehl setup-mode close"
+    },
+    "setup_mode_closed": {
+      "title": "Einrichtungsmodus geschlossen",
+      "hint": "Der Einrichtungsmodus wurde von der Administration, vom Systemschlüssel oder von der Befehlszeile geschlossen, seine Zeit war abgelaufen, oder der Sicherheitsmodus wurde advanced. Die Konfiguration über die API folgt wieder den üblichen Regeln"
+    },
+    "setup_mode_open": {
+      "title": "Öffnen des Einrichtungsmodus",
+      "hint": "op setup_mode_open: durch first_run (den Aufruf beim ersten Start, 72 Stunden) oder durch person (die Administration in einer persönlichen Sitzung), bis wann und für wie viele Stunden"
+    },
+    "setup_mode_close": {
+      "title": "Schließen des Einrichtungsmodus",
+      "hint": "op setup_mode_close: wer ihn geschlossen hat – system_key, cli, person, local_admin oder advanced (der Sicherheitsmodus wurde advanced); wenn im selben Schritt der Systemschlüssel widerrufen oder ersetzt wurde, wie viele Schlüssel widerrufen wurden"
+    },
+    "system_key_revoke": {
+      "title": "Systemschlüssel beim Schließen des Einrichtungsmodus widerrufen",
+      "hint": "op system_key_revoke: Das Schließen des Einrichtungsmodus über die Admin-API mit revoke_system_keys hat jeden Systemschlüssel widerrufen; ein neuer wird nur auf dem Server ausgestellt"
+    },
+    "setup_mode_expired": {
+      "title": "Einrichtungsmodus durch Zeitablauf beendet",
+      "hint": "op setup_mode_expired: Die Zeit des Einrichtungsmodus war abgelaufen; der Eintrag entsteht, wenn der Zustand das nächste Mal gelesen wird. Eine Änderung, die nur angenommen wurde, weil der Einrichtungsmodus offen war, trägt setup_mode: true in ihrem eigenen Ereignis"
+    },
+    "calls_key_missing": {
+      "title": "Kein verwendbarer Schlüssel für Aufrufe von außen",
+      "hint": "Schreiben von außen ist eingeschaltet, aber edge-mcp hat keinen verwendbaren Aufrufschlüssel (call_keys in den Ankern) oder Signaturschlüssel (die Zugangsdaten edge-mcp-sign-<skid>, passend zu edge_mcp_sign_keys in den Ankern). kind nennt, welcher fehlt. Kein Schreibwerkzeug wird angezeigt oder ausgeführt, bis die Schlüsselzeremonie der Verbindung zum externen Server die Schlüssel ergänzt und neue Anker angewendet sind"
+    },
+    "call_answer_bad": {
+      "title": "Antwort auf einen Aufruf von außen nicht lesbar",
+      "hint": "Eine Antwort auf einen Aufruf in der Warteschlange des externen Servers ließ sich mit dem Schlüssel dieses Aufrufs nicht öffnen oder verletzte das Antwortschema. Sie wurde dem Agenten nicht als Erfolg gegeben: Der Agent erfuhr, dass die Antwort verloren ging, und soll memory_status prüfen. Die Aufruflinie ist für 2 Minuten als gestört markiert. Mehrere in Folge deuten auf einen Eingriff in die Brücke oder die Datenbank des externen Servers"
+    },
+    "calls_lane_unhealthy": {
+      "title": "Linie der Aufrufe von außen als gestört markiert",
+      "hint": "Aufrufe von außen wurden nicht rechtzeitig abgeholt (3 in Folge nicht innerhalb von 10 s) oder eine Antwort ließ sich nicht öffnen. In den nächsten Sekunden antworten Schreibwerkzeuge, dass der Speicher nicht erreichbar ist, außer einem Probeaufruf alle 10 s; der erste abgeholte Aufruf hebt die Markierung auf. Prüfen Sie, ob die Brücke und memory-callexec laufen"
+    },
+    "calls_busy": {
+      "title": "Aufruf von außen abgelehnt: Speicher ausgelastet",
+      "hint": "Ein Schreibaufruf wurde abgelehnt, bevor etwas versiegelt oder gespeichert wurde: zu viele Aufrufe warten in edge-mcp auf eine Antwort, die Person hat bereits zwei Aufrufe mit einer Datei laufen, oder die versiegelten Dateien in der Warteschlange haben ihre Grenze erreicht. reason nennt den Grund"
+    },
+    "call_upload": {
+      "title": "Hochladen über den Einmal-Link eines Aufrufs",
+      "hint": "Die Datei eines Schreibaufrufs kam über ihren Einmal-Link zum Hochladen. bytes ist die empfangene Größe, outcome, wie es endete (queued, too_large, broken, refused). Der Inhalt wird nie protokolliert"
+    },
+    "external_resume": {
+      "title": "Administration hat die Pause der Aufrufe von außen aufgehoben",
+      "hint": "op external_resume des Admin-Protokolls: Die Pause, die Aufrufe von außen auf den Zugriff der Person gesetzt haben (calls.md 13.2), wurde aus der Konsole aufgehoben; die Verbindungen von außen funktionieren wieder, die Zähler beginnen bei null"
+    },
+    "call_replay_mismatch": {
+      "title": "Aufruf von außen mit anderem Umschlag wiederholt",
+      "hint": "Dieselbe Aufruf-ID kam erneut mit einem anderen Umschlag: Die Brücke oder der Edge wiederholt oder fälscht Aufrufe. Nichts wurde ausgeführt; die erste Antwort bleibt (calls.md 8.2 Regel 3)"
+    },
+    "call_answer_filtered": {
+      "title": "Antwort auf einen Aufruf von außen zurückgehalten",
+      "hint": "Der Ausgangsfilter fand in einer Werkzeugantwort eine interne Adresse, einen verbotenen Namen oder eine Form, die das Edge-Schema nicht erlaubt, und sendete stattdessen eine zurückgehaltene Antwort (calls.md 10)"
+    },
+    "edge_calls_account_paused": {
+      "title": "Aufrufe von außen haben ein Konto pausiert",
+      "hint": "Von außen verbundene Agenten haben mehr Datensätze gelöscht oder geändert, als die Schwellenwerte von edge.c2_pause erlauben: Der Zugriff der Person von außen ist pausiert, bis die Administration die Pause auf der Seite „Externer Zugriff“ aufhebt (calls.md 13.2)"
+    },
+    "edge_consent_mismatch": {
+      "title": "Verbindung von außen nennt eine andere Einwilligung",
+      "hint": "Der Edge meldete eine neue Verbindung mit einer Einwilligungsversion, die von der innen auf ihrer einmaligen Erlaubnis gespeicherten abweicht: Die Edge-Datenbank wurde verändert. Die Verbindung wird nicht angenommen (calls.md 12.3)"
+    },
+    "call_wrong_key": {
+      "title": "Aufruf von außen für einen unbekannten Schlüssel versiegelt",
+      "hint": "Der Ausführer erhielt einen Aufrufumschlag für eine Schlüssel-ID, die er nicht besitzt (calls.md 7 Schritt 1): ein alter oder gefälschter Edge. Es wurde keine Antwort gesendet. Gezählt im Lebenszeichen von memory-callexec; count – wie viele seit dem vorherigen Lebenszeichen"
+    },
+    "call_open_failed": {
+      "title": "Aufruf von außen ließ sich nicht öffnen",
+      "hint": "Der Umschlag eines Aufrufs ließ sich mit dem Schlüssel des Ausführers nicht entschlüsseln (calls.md 7 Schritt 2): Er wurde unterwegs verändert. Es wurde keine Antwort gesendet. Gezählt im Lebenszeichen von memory-callexec; count – wie viele seit dem vorherigen Lebenszeichen"
+    },
+    "call_unsigned": {
+      "title": "Aufruf von außen ohne gültige Signatur",
+      "hint": "Der Kopf des Aufrufs ist nicht mit einem Edge-Schlüssel aus den angewendeten Ankern signiert (calls.md 7 Schritt 3): gefälscht in der Edge-Datenbank oder auf der Brücke. Es wurde keine Antwort gesendet. Gezählt im Lebenszeichen von memory-callexec; count – wie viele seit dem vorherigen Lebenszeichen"
+    },
+    "call_bad_payload": {
+      "title": "Aufruf von außen mit fehlerhaftem Kopf",
+      "hint": "Der geöffnete Kopf eines Aufrufs verletzte das Aufrufschema (calls.md 7 Schritt 4). Es wurde keine Antwort gesendet. Gezählt im Lebenszeichen von memory-callexec; count – wie viele seit dem vorherigen Lebenszeichen"
+    },
+    "call_body_bad": {
+      "title": "Inhalt eines Aufrufs von außen beschädigt",
+      "hint": "Ein Inhaltsdatensatz eines Aufrufs fehlte, war vertauscht, wiederholt, abgeschnitten oder von einem fremden Anhang gefolgt (calls.md 7 Schritt 6). Es wurde keine Antwort gesendet. Gezählt im Lebenszeichen von memory-callexec; count – wie viele seit dem vorherigen Lebenszeichen"
+    },
+    "call_edge_clock": {
+      "title": "Aufruf von außen aus der Zukunft",
+      "hint": "Die Zeit eines Aufrufs liegt vor der internen Uhr (calls.md 7 Schritt 5): Die Uhr des Edge geht falsch. Der Gateway antwortete mit „erneut versuchen“ und verbrauchte die Aufruf-ID. Gezählt im Lebenszeichen von memory-callexec; count – wie viele seit dem vorherigen Lebenszeichen"
+    },
+    "agent_password_shown": {
+      "title": "Passwort für Agenten angezeigt",
+      "hint": "Ohne Verzeichnis: Die Person hat ihr Passwort für Agenten am Arbeitsplatz nach einer frischen Anmeldung angezeigt; first — diese Anzeige hat das erste erstellt. Der Wert selbst wird nirgends geschrieben"
+    },
+    "agent_password_renewed": {
+      "title": "Neues Passwort für Agenten erstellt",
+      "hint": "Ohne Verzeichnis: Die Person hat am Arbeitsplatz nach einer frischen Anmeldung ein neues Passwort für Agenten erstellt. Das alte gilt nicht mehr, und in derselben Transaktion endeten alle Sitzungen, Freigaben und Verbindungen der Person von außen; revoked_connections — wie viele Verbindungen von außen beendet wurden. Die Person erhält eine Benachrichtigung"
+    },
+    "default_admit": {
+      "title": "Externer Zugriff standardmäßig erteilt",
+      "hint": "Ohne Verzeichnis: Der lokale Abgleich hat ein aktives Konto von außen zugelassen, weil edge.agents_admit_default eingeschaltet ist (why: default; first: die Person hatte vorher keine Zeile). Geschrieben von der Datenbankfunktion selbst, nicht vom Dienst"
+    },
+    "factor_enrolled_no_directory": {
+      "title": "Zweiter Faktor ohne Verzeichnis eingerichtet",
+      "hint": "Ohne Verzeichnis gibt es für die erste Einrichtung weder das Büronetz noch eine Bestätigung durch den Support: Die Person hat den zweiten Faktor am Arbeitsplatz nach einer frischen Anmeldung eingerichtet, und dieser Alarm nennt sie (person_id). War sie es nicht, setzen Sie den Faktor zurück und schalten Sie ihren Zugriff von außen ab. Die Person erhält außerdem eine E-Mail"
+    },
+    "personal_admin_confirmed": {
+      "title": "Persönlicher Administrator bestätigt",
+      "hint": "Ohne Verzeichnis: Eine mit einer Person verknüpfte Anmeldung des Admin-Bereichs wurde als persönlicher Administrator bestätigt, über die Befehlszeile des Servers (via: cli) oder im Admin-Bereich durch einen anderen persönlichen Administrator (via: panel). Ab jetzt nimmt diese Anmeldung mit ihrem eigenen Code die Änderungen vor, die nur eine Person vornehmen darf. Hat niemand damit gerechnet, beenden Sie sie (memory-admin personal-admin end) und prüfen Sie, wer Zugang zum Server hat"
+    },
+    "personal_admin_ended": {
+      "title": "Persönlicher Administrator beendet",
+      "hint": "Ohne Verzeichnis: Die Bestätigung eines persönlichen Administrators wurde über die Befehlszeile des Servers oder im Admin-Bereich beendet. Die Anmeldung bleibt; die Änderungen, die nur eine Person vornehmen darf, nimmt sie nicht mehr vor"
+    },
+    "outside_factor_reset": {
+      "title": "Zweiter Faktor für die Anmeldung von außen auf dem Server zurückgesetzt",
+      "hint": "Ohne Verzeichnis: Der zweite Faktor der Person für die Anmeldung von außen wurde über die Befehlszeile des Servers zurückgesetzt (memory-admin outside-factor reset), und ihre Sitzungen von außen wurden beendet. Die Person richtet ihn am Arbeitsplatz nach einer frischen Anmeldung neu ein. Hat niemand damit gerechnet, prüfen Sie, wer Zugang zum Server hat"
+    },
+    "password_source_mismatch": {
+      "title": "Anmeldung von außen: Das Passwort wird unterschiedlich benannt",
+      "hint": "Das Lebenszeichen der Anmeldeprüfung, die vom Gateway geprüften Edge-Anker und die zuletzt angewendeten Edge-Anker nennen nicht dasselbe Passwort für die Anmeldung von außen (das des Verzeichnisses oder das Passwort für Agenten). Die Anmeldung von außen ist nicht bereit, bis sie übereinstimmen: Installieren Sie dieselben signierten Edge-Anker auf beiden Servern und starten Sie die Anmeldeprüfung neu"
+    },
+    "directory_switched_off": {
+      "title": "Verzeichnis ausgeschaltet: persönliche Administratoren werden auf dem Server bestätigt",
+      "hint": "ldap.enabled wurde von an auf aus gestellt. Ab jetzt ist, solange der Modus basic ist, eine mit einer Person verknüpfte Anmeldung des Admin-Bereichs erst dann persönlicher Administrator, wenn sie auf dem Server (memory-admin personal-admin confirm --login …) oder von einem anderen persönlichen Administrator im Admin-Bereich bestätigt wurde. Wenn das niemand erwartet hat, schalten Sie das Verzeichnis wieder ein und prüfen Sie, wer die Einstellung geändert hat"
+    },
+    "inside_signin_retired": {
+      "title": "Anmeldung von Agenten innerhalb des Netzes durch ein Update entfernt",
+      "hint": "Ein Update hat die Anmeldung von Agenten innerhalb des Netzes entfernt (über den Identitätsanbieter des Unternehmens oder die eingebaute Anmeldung des Gedächtnisses). Beim Start des Gateways wurde jede so hergestellte Agentenverbindung getrennt; count gibt an, wie viele. Die Personen verbinden ihre Agenten auf der Seite „Agent verbinden“ über den externen Teil neu. Schlüssel von Skripten und Diensten funktionieren weiter. Aus der Datenbank wurde nichts gelöscht"
+    }
+  }
+}

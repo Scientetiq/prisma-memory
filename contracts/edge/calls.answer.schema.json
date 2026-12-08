@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory/edge/calls-answer",
+  "title": "Plaintext of the answer to a call from outside",
+  "description": "contracts/edge/calls.md: the JSON the inner executor seals with the key exported from the HPKE context of the call. Strict: an unknown field or a field of another verdict — the edge treats the answer as bad (never as success). done — the call reached the tool: result is the tool answer after the outbound filter, a success or a tool refusal. refused — the lane did not run the call, for good (code). retry — the lane did not run the call, for now (code, retry_after_ms). status — the answer to a status request: state and, for a finished call, its stored result.",
+  "x-stage": "4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "verdict"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "verdict": {
+      "enum": [
+        "done",
+        "refused",
+        "retry",
+        "status"
+      ]
+    },
+    "result": {
+      "$ref": "#/$defs/Result"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "refused and retry: a code of the registry in calls.md (Refusals of the lane); the edge shows its own text for the code"
+    },
+    "retry_after_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600000
+    },
+    "state": {
+      "enum": [
+        "running",
+        "done",
+        "not_run",
+        "unknown",
+        "absent"
+      ],
+      "description": "status: running — taken and not finished; done — finished, result follows; not_run — recorded and refused before the tool ran; unknown — started and the outcome was lost; absent — no such call of this connection is recorded"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "done"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "result"
+        ],
+        "properties": {
+          "code": false,
+          "retry_after_ms": false,
+          "state": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "refused"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "code"
+        ],
+        "properties": {
+          "result": false,
+          "retry_after_ms": false,
+          "state": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "retry"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "code",
+          "retry_after_ms"
+        ],
+        "properties": {
+          "result": false,
+          "state": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "status"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "retry_after_ms": false
+        },
+        "if": {
+          "properties": {
+            "state": {
+              "const": "done"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "code": false
+          }
+        },
+        "else": {
+          "properties": {
+            "result": false
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "Result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok"
+      ],
+      "description": "The tool answer after the outbound filter. ok: true — text and structured (the edge output schema of the tool); ok: false — the tool refusal",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "structured": {
+          "type": "object"
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,63}$"
+            },
+            "message": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "retry_after": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 86400
+            },
+            "details": {
+              "type": "object",
+              "description": "Only the keys the outbound filter allows for the code (calls.md, Outbound filter)"
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "text",
+          "structured"
+        ],
+        "properties": {
+          "error": false
+        }
+      },
+      "else": {
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "text": false,
+          "structured": false
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "v": 1,
+      "verdict": "done",
+      "result": {
+        "ok": true,
+        "text": "Saved as open: /spaces/me/note/2026-10-23-018f6f1e",
+        "structured": {
+          "id": "018f6f1e-0000-7000-8000-0000000000b1",
+          "class": "open"
+        }
+      }
+    },
+    {
+      "v": 1,
+      "verdict": "done",
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "not_found",
+          "message": "Not found"
+        }
+      }
+    },
+    {
+      "v": 1,
+      "verdict": "refused",
+      "code": "consent_required"
+    },
+    {
+      "v": 1,
+      "verdict": "retry",
+      "code": "busy",
+      "retry_after_ms": 2000
+    },
+    {
+      "v": 1,
+      "verdict": "status",
+      "state": "running"
+    }
+  ]
+}

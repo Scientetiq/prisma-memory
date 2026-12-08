@@ -1,0 +1,876 @@
+#!/bin/sh
+# setup — install the external server of Prisma Memory on this host from an edge kit, with no network at all.
+#
+#   setup install --kit DIR --sums SHA256 --relay-addr CIDR --front-cert FILE --front-key FILE
+#                 [--publish ADDR] [--port N] [--upstream-proxy CIDR]… [--proxy-protocol] [--home DIR] [--check]
+#                 [--allow-database-on-front-address]
+#   setup upstream (--upstream-proxy CIDR… [--proxy-protocol] | --none) [--home DIR]
+#   setup upgrade --kit DIR [--home DIR] [--rollback]
+#   setup status [--home DIR]
+#   setup restart [--home DIR]
+#
+# The kit (format prisma-edge-kit/1) is made on the internal server by `deploy/compose/setup edge-link kit` and carried
+# here by the administrator. Nothing is built or pulled: the images come from the kit only (docker load) and every
+# compose call says --pull never and --no-build. What install does, in this order:
+#   1. checks, read-only: docker and compose, ssh-keygen, openssl, a SHA-256 tool, flock; the home; the kit (below);
+#      the front certificate and key; the address 172.31.250.0/24 of the network serve is free; in link mode
+#      "network" (one host) the link network exists, is internal and holds the edge-pg address; in link mode "address"
+#      (two hosts) the kit's link address is an address of this host and 172.31.252.0/24 (edge-pg's own network) is
+#      free; nothing listens on the front's port (ss), unless a container of the project prisma-edge runs.
+#      Any problem: exit 3, nothing changed;
+#   2. the kit, in this order, before anything is loaded (fail closed):
+#      a. the folder given: plain files and folders only, nothing that group or others can write, the files under
+#         secrets/ belong to the installing user and give group and others no access. Then the WHOLE kit, images
+#         included, is copied into a new folder of the home that only this user can read (EDGE_HOME/kit/.incoming.N);
+#         every later check and every later use reads that copy only. (--check reads the kit where it is.)
+#      b. structure of the copy: only the paths of the format, regular files, no symbolic link, no other name;
+#      c. KIT.sig verifies over SHA256SUMS (which lists KIT and every other file; it must end in a line feed) with the
+#         kit signing key: the one pinned in EDGE_HOME/state whenever it exists, never the kit's own copy (ssh-keygen -Y
+#         verify, namespace prisma-edge-kit). First install: the sum of SHA256SUMS must equal --sums (the value the
+#         internal server printed when it made the kit); kit-signing.pub and etc/anchor-signers.pub are pinned from
+#         that kit only. Upgrade: both must be byte-equal to the pinned copies;
+#      d. every line of SHA256SUMS matches its file, and the files listed are exactly the files of the kit (KIT.sig and
+#         SHA256SUMS excepted, at the root only);
+#      e. seq is greater than the installed one (equal only with a byte-identical SHA256SUMS: the same kit again);
+#         anchors-serial is not lower than the installed one; a stored seq or serial that is not a number is a refusal;
+#      f. anchors-sha256 and signers-sha256 match their files; each image archive holds exactly one image, under
+#         exactly the one name KIT gives it, with the id KIT names (manifest.json, index.json), and no other member;
+#      g. --relay-addr: one host, one address on the link network; two hosts, at most a /24 and no address of this host;
+#   3. the checked copy becomes the kit folder EDGE_HOME/kit/<seq>-<UTC time> (a rename); the images are loaded from it
+#      and their archives dropped from it; .env names the folder in use (EDGE_KIT_DIR). setup never deletes a kit
+#      folder (a refused copy is kept as EDGE_HOME/kit/refused-<time>): remove the ones you no longer need yourself;
+#   4. EDGE_HOME/.env (no secret in it), the placing step (keys into one volume per process, each with its own owner),
+#      edge-pg, the schema step, then edge-mcp, edge-auth and the front;
+#   5. the new seq, the sum of SHA256SUMS and the anchors serial are stored only after the start succeeded.
+# upgrade does the same with a newer kit and the settings of .env; if a step after the stop fails, the previous kit is
+# placed again and the previous images are started again (the database volume is kept as it is).
+# restart places the keys of the installed kit again and starts edge-pg, the schema step and the processes (after a
+# host restart that lost a volume, or after the edge database volume was removed on purpose to rebuild the copy).
+# install, upgrade and status print on one server (link mode network) the host rules that keep the front from this
+# host's own addresses (README "Egress log", step 1), and on two hosts the host rule of edge-pg's port.
+# status prints non-secret facts: version, seq, anchors serial, key fingerprints, link, and the state of each service;
+# when docker compose itself fails, status prints Compose's message and exits 1.
+#
+# Exit code: 0 done; 1 failed in the middle (run it again); 2 wrong call; 3 refused by a check, nothing changed.
+# The whole run uses a fresh process environment: no inherited COMPOSE_*, DOCKER_* or proxy variable reaches it.
+if [ "${EDGE_SETUP_CLEAN:-}" != 1 ]; then
+  exec env -i PATH="$PATH" HOME="${HOME:-}" TMPDIR="${TMPDIR:-/tmp}" EDGE_SETUP_CLEAN=1 /bin/sh "$0" "$@"
+fi
+set -eu
+umask 077
+LC_ALL=C
+export LC_ALL
+
+PROJECT=prisma-edge
+SERVE_SUBNET=172.31.250.0/24
+LINK_SUBNET=172.31.252.0/24        # two hosts: edge-pg's own network (compose.link-address.yaml)
+ADDR_PG_IP=172.31.252.10
+STAGE=""; COPY=""; LOCKED=0; CHECKING=0; STARTED_NEW=0; UPGRADING=0
+say() { printf 'setup: %s\n' "$*"; }
+refuse() { printf 'setup: refused: %s\n' "$*" >&2; keep_refused; exit 3; }
+keep_refused() { # a refusal after the kit was copied: the copy is kept (setup never deletes a kit folder) and named
+  if [ -n "$COPY" ] && [ -d "$COPY" ]; then
+    r="$H/kit/refused-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+    if mv -- "$COPY" "$r"; then COPY=""
+      printf 'setup: nothing was installed or loaded. The copy of the refused kit is kept in %s; it holds the kit'"'"'s secrets, like the kit itself: delete it when you no longer need it.\n' "$r" >&2
+    else printf 'setup: nothing was installed or loaded; the copy of the refused kit is in %s\n' "$COPY" >&2; COPY=""; fi
+  else printf 'setup: nothing was changed.\n' >&2
+  fi
+}
+fail() { CHECKING=0; printf 'setup: failed: %s\n' "$*" >&2; printf 'setup: run it again to continue.\n' >&2; exit 1; }
+usage() {
+  [ -z "${1:-}" ] || printf 'setup: %s\n' "$1" >&2
+  cat >&2 <<'EOF'
+usage: setup install --kit DIR --sums SHA256 --relay-addr CIDR --front-cert FILE --front-key FILE
+                     [--publish ADDR] [--port N] [--upstream-proxy CIDR]... [--proxy-protocol] [--home DIR] [--check]
+                     [--allow-database-on-front-address]
+       setup upstream (--upstream-proxy CIDR... [--proxy-protocol] | --none) [--home DIR]
+       setup upgrade --kit DIR [--home DIR] [--rollback]
+       setup status [--home DIR]
+       setup restart [--home DIR]
+  --kit DIR             the edge kit made on the internal server (deploy/compose/setup edge-link kit)
+  --rollback            upgrade only, to the kit of the version before: the installed version first takes the edge
+                        schema back one version (its rollback files), then that kit is installed as by an upgrade
+  --sums SHA256         first install only: the sum of the kit's SHA256SUMS as the internal server printed it
+  --relay-addr CIDR     the address the relay of the internal server connects from. One host: the relay's one
+                        address on the link network (A.B.C.D). Two hosts: the internal server's address as this
+                        host sees it, or its network up to a /24 (never an address of this host)
+  --front-cert FILE     the TLS certificate (PEM, full chain) of the external name, and --front-key its key
+  --publish ADDR        the IPv4 address the front is published on (default 127.0.0.1)
+  --port N              the published port of the front (default 443)
+  --upstream-proxy CIDR a company proxy in front of the front (repeat for each, at most 16, prefix /8 or longer):
+                        only its connections may name the client, by X-Forwarded-For (default: none believed;
+                        --trusted-proxy is the same option)
+  --proxy-protocol      the upstream proxies name the client with a PROXY protocol header instead (v1 or v2);
+                        their X-Forwarded-For is then ignored
+  --none                (setup upstream) believe no upstream proxy again
+  --home DIR            state, the checked kit and .env (default ~/prisma-memory-edge; as root /var/lib/prisma-memory-edge)
+  --check               only the checks of steps 1 and 2, on the kit where it is; nothing is written or loaded
+  --allow-database-on-front-address
+                        two hosts only: accept a kit that publishes edge-pg on the address the front is published
+                        on (the host rule is then all that keeps the database port from everyone who reaches the front)
+EOF
+  exit 2
+}
+on_exit() {
+  rc=$?
+  if [ -n "$STAGE" ]; then rm -f -- "$STAGE"/*; rmdir -- "$STAGE" 2>/dev/null || true; fi
+  if [ "$UPGRADING" = 1 ] && [ "$rc" != 0 ] && [ "$STARTED_NEW" = 1 ]; then upgrade_back || true; fi
+  [ "$CHECKING" = 1 ] || return 0
+  if [ "$rc" != 3 ]; then
+    printf 'setup: refused: a check stopped unexpectedly (status %s; the line above names it)\n' "$rc" >&2
+    keep_refused
+  fi
+  exit 3
+}
+trap on_exit 0
+trap 'CHECKING=0; exit 1' 1 2 15
+
+# ---------------------------------------------------------------- helpers
+sum256() { # file (or stdin with -) -> 64 hex
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum ${1:+"$1"} | cut -c1-64
+  else shasum -a 256 ${1:+"$1"} | cut -c1-64
+  fi
+}
+meta() { stat -c '%u %a' -- "$1" 2>/dev/null || stat -f '%u %Lp' -- "$1"; }
+is_ipv4() { printf '%s\n' "$1" | grep -Eqx '((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'; }
+is_cidr() { case "$1" in */*) is_ipv4 "${1%/*}" && printf '%s\n' "${1#*/}" | grep -Eqx '3[0-2]|[12]?[0-9]' ;; *) is_ipv4 "$1" ;; esac; }
+is_port() { printf '%s\n' "$1" | grep -Eqx '[1-9][0-9]{0,4}' && [ "$1" -le 65535 ]; }
+ip_int() { # a.b.c.d (checked by is_ipv4: no leading zeros) -> the address as one number
+  set -- $(printf '%s' "$1" | tr . ' ')
+  echo $(( ($1 << 24) + ($2 << 16) + ($3 << 8) + $4 ))
+}
+nets_overlap() { # cidr cidr -> true when the two IPv4 ranges share an address
+  m="${1#*/}"; [ "${2#*/}" -ge "$m" ] || m="${2#*/}"
+  [ "$m" -gt 0 ] || return 0
+  [ $(( $(ip_int "${1%/*}") >> (32 - m) )) = $(( $(ip_int "${2%/*}") >> (32 - m) )) ]
+}
+env_get() { [ -f "$ENVF" ] && sed -n "s/^$1=//p" "$ENVF" | tail -n 1 | sed 's/^"//; s/"$//' || true; }
+# upstream proxies: UP_LIST (space-separated CIDRs) and UP_MODE none|header|proxy-protocol
+UP_LIST=""; UP_PROTO=0; UP_NONE=0
+upstream_problem() { # CIDR -> nothing when it may be an upstream proxy, else the reason (the option and .env alike)
+  is_cidr "$1" || { echo "$1 is not an IPv4 address or address/prefix"; return 0; }
+  case "$1" in */*) ;; *) echo "$1 has no prefix"; return 0 ;; esac
+  [ "${1#*/}" -ge 8 ] || { echo "$1 is too wide (a prefix of /8 or longer): every address in it could name any client"; return 0; }
+  case "$1" in 0.*|127.*|172.31.250.*|172.31.252.*|22[4-9].*|23[0-9].*|24[0-9].*|25[0-5].*)
+    echo "$1 cannot be a proxy in front of the front" ;; esac
+}
+add_upstream() { # CIDR — an operator's proxy in front of the front
+  c="$1"; case "$c" in */*) ;; *) c="$c/32" ;; esac
+  p="$(upstream_problem "$c")"; [ -z "$p" ] || usage "--upstream-proxy: $p"
+  case " $UP_LIST " in *" $c "*) return 0 ;; esac
+  UP_LIST="${UP_LIST:+$UP_LIST }$c"
+  [ "$(printf '%s\n' $UP_LIST | grep -c .)" -le 16 ] || usage "--upstream-proxy: at most 16 proxies"
+}
+upstream_mode() { # from the options: the mode, or a usage error
+  if [ "$UP_NONE" = 1 ]; then [ -z "$UP_LIST" ] && [ "$UP_PROTO" = 0 ] || usage "--none takes no --upstream-proxy or --proxy-protocol"; UP_MODE=none; return; fi
+  [ "$UP_PROTO" = 0 ] || [ -n "$UP_LIST" ] || usage "--proxy-protocol needs --upstream-proxy"
+  if [ -z "$UP_LIST" ]; then UP_MODE=none; elif [ "$UP_PROTO" = 1 ]; then UP_MODE=proxy-protocol; else UP_MODE=header; fi
+}
+upstream_from_env() { # the installed values (an install from before the mode was recorded: header if a list is there)
+  UP_MODE="$(env_get EDGE_UPSTREAM_MODE)"
+  case "$UP_MODE" in
+    header) UP_LIST="$(env_get EDGE_TRUSTED_PROXIES)" ;;
+    proxy-protocol) UP_LIST="$(env_get EDGE_PROXY_PROTOCOL_FROM)" ;;
+    none) UP_LIST="" ;;
+    '') UP_LIST="$(env_get EDGE_TRUSTED_PROXIES)"; if [ -n "$UP_LIST" ]; then UP_MODE=header; else UP_MODE=none; fi ;;
+    *) refuse "$ENVF: EDGE_UPSTREAM_MODE $UP_MODE is not none, header or proxy-protocol" ;;
+  esac
+  n=0
+  for c in $UP_LIST; do
+    p="$(upstream_problem "$c")"; [ -z "$p" ] || refuse "$ENVF: the upstream proxy $p"
+    n=$((n + 1))
+  done
+  [ "$n" -le 16 ] || refuse "$ENVF: more than 16 upstream proxies"
+  [ "$UP_MODE" = none ] || [ "$n" -ge 1 ] || refuse "$ENVF: EDGE_UPSTREAM_MODE $UP_MODE without a list"
+}
+need_tool() { command -v "$1" >/dev/null 2>&1 || refuse "$1 is not installed: $2"; }
+dc() { # compose of the installed kit (or of the staged one while installing)
+  docker compose --project-directory "$APP" -p "$PROJECT" -f "$APP/compose.yaml" -f "$APP/compose.link-$LINK_MODE.yaml" \
+    --env-file "$ENVF" "$@"
+}
+kit_rec() { printf '%s' "$KIT_TEXT" | sed -n "s/^$1 //p"; }
+
+# ---------------------------------------------------------------- the home
+pick_home() {
+  ME_UID="$(id -u)" || refuse "id failed"
+  if [ "$ME_UID" = 0 ]; then DEF_HOME=/var/lib/prisma-memory-edge
+  else case "${HOME:-}" in /*) DEF_HOME="$HOME/prisma-memory-edge" ;; *) DEF_HOME="" ;; esac
+  fi
+  H="${OPT_HOME:-$DEF_HOME}"
+  [ -n "$H" ] || refuse "HOME is not set: pass --home DIR"
+  printf '%s\n' "$H" | grep -Eqx '(/[A-Za-z0-9._-]+)+' || refuse "the home ($H): an absolute path of letters, digits, . _ - and / only"
+  case "/$H/" in */./*|*/../*) refuse "the home ($H) must not contain . or .. parts" ;; esac
+  ENVF="$H/.env"
+}
+check_owned() { # path dir|file
+  [ ! -L "$1" ] || refuse "$1 is a symbolic link"
+  if [ "$2" = dir ]; then [ -d "$1" ] || refuse "$1 is not a directory"; else [ -f "$1" ] || refuse "$1 is not a regular file"; fi
+  m="$(meta "$1")" || refuse "cannot read the owner and mode of $1"
+  set -- "$1" "$2" $m
+  [ "$3" = "$ME_UID" ] || refuse "$1 belongs to uid $3, not to $ME_UID"
+  [ $((0$4 & 077)) -eq 0 ] || refuse "$1 has mode $4; group and others must have no access"
+}
+check_home() { # install|upgrade|status
+  if [ "$1" = install ]; then
+    if [ -e "$H" ] || [ -L "$H" ]; then
+      check_owned "$H" dir
+      for e in "$H"/* "$H"/.[!.]* "$H"/..?*; do
+        [ -e "$e" ] || [ -L "$e" ] || continue
+        case "${e##*/}" in .env|state|kit|front-tls|run|.lock) ;; *) refuse "the home $H holds ${e##*/}, which setup never makes there: choose a new or empty directory with --home DIR" ;; esac
+      done
+      [ ! -f "$H/state/seq" ] || refuse "$H holds an installed external server (state/seq): use setup upgrade"
+    else
+      [ -d "$(dirname -- "$H")" ] || refuse "the parent directory of $H does not exist"
+    fi
+  else
+    check_owned "$H" dir
+    for p in "$H/.env" "$H/state/seq" "$H/state/kit-signing.pub" "$H/state/anchor-signers.pub" "$H/state/sums.sha256" "$H/state/anchors-serial"; do
+      [ -f "$p" ] || refuse "$p is missing: this is not an installed external server (run setup install)"
+    done
+    check_owned "$H/.env" file
+    for d in "$H/state" "$H/kit"; do check_owned "$d" dir; done
+    KIT_DIR="$(env_get EDGE_KIT_DIR)"
+    case "$KIT_DIR" in "$H/kit/"[0-9]*) check_owned "$KIT_DIR" dir ;; *) refuse "$ENVF: EDGE_KIT_DIR does not name a kit folder under $H/kit" ;; esac
+  fi
+}
+lock_home() {
+  [ "$LOCKED" = 0 ] || return 0
+  command -v flock >/dev/null 2>&1 || refuse "flock is not installed (package util-linux)"
+  mkdir -m 0700 -p "$H" && mkdir -m 0700 -p "$H/.lock" || fail "cannot create $H/.lock"
+  exec 9>>"$H/.lock/holder"
+  flock -n 9 || refuse "another setup runs for $H"
+  LOCKED=1
+}
+
+# ---------------------------------------------------------------- the kit (checks on a private copy)
+KIT_PATH_RE='(KIT|KIT\.sig|SHA256SUMS|kit-signing\.pub|images/edge-(pg|mcp|auth|logpump|front)\.tar|etc/anchor-signers\.pub|etc/edge-tls-ca\.crt|etc/anchors/trust-anchors\.json(\.sig\.[1-9])?|skill/(prisma-memory\.zip|SKILL\.md|manifest\.json|manifest\.json\.sig)|secrets/edge-mcp/(tls\.crt|tls\.key|k_link|edge-mcp-sign-[1-9][0-9]{0,3})|secrets/edge-auth/(tls\.crt|tls\.key|edge-auth-sign-[1-9][0-9]{0,3}|k_rt-[1-9][0-9]{0,3}|k_dev)|secrets/edge-pg/(server\.crt|server\.key|bridge-clients-ca\.crt|roles\.verifiers|calls\.verifiers)|compose-edge/[A-Za-z0-9_][A-Za-z0-9._-]*(/[A-Za-z0-9_][A-Za-z0-9._-]*)*)'
+KIT_DIR_RE='(images|etc|etc/anchors|skill|secrets|secrets/edge-(mcp|auth|pg)|compose-edge(/[A-Za-z0-9_][A-Za-z0-9._-]*)*)'
+KIT_LINE_RE='format prisma-edge-kit/1|version [A-Za-z0-9][A-Za-z0-9_.-]{0,127}|commit [0-9a-f]{40}|seq [1-9][0-9]{0,15}|instance [a-z0-9][a-z0-9_-]{0,62}|created [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z|edge-name [a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+|anchors-serial [1-9][0-9]{0,15}|anchors-sha256 [0-9a-f]{64}|signers-sha256 [0-9a-f]{64}|link network [A-Za-z0-9][A-Za-z0-9_.-]{0,62} [0-9.]{7,15} [0-9]{1,5}|link address [0-9.]{7,15} [0-9]{1,5}|image prisma-memory-edge-(pg|mcp|auth|logpump|front):[A-Za-z0-9][A-Za-z0-9_.-]{0,127} images/edge-(pg|mcp|auth|logpump|front)\.tar sha256:[0-9a-f]{64}|front none'
+KIT_ORDER='format version commit seq instance created edge-name anchors-serial anchors-sha256 signers-sha256 link'
+NL='
+'
+
+kit_source() { # dir — the folder the operator gave: read once, to be copied; never used after the copy
+  [ -d "$1" ] && [ ! -L "$1" ] || refuse "the kit $1 is not a directory"
+  SRC="$(cd -- "$1" && pwd -P)" || refuse "the kit $1 is not a directory"
+  ! (cd "$SRC" && find . -mindepth 1 -name '*[!A-Za-z0-9._-]*') | grep -q . \
+    || refuse "the kit holds a name with characters outside letters, digits, . _ -: the kit is damaged or was changed"
+  (cd "$SRC" && find . ! -type f ! -type d) >"$STAGE/odd" || refuse "cannot read the kit $SRC"
+  [ ! -s "$STAGE/odd" ] || refuse "the kit holds $(head -n 1 "$STAGE/odd" | cut -c3-), which is not a plain file or folder: the kit is damaged or was changed"
+  (cd "$SRC" && find . \( -perm -020 -o -perm -002 \)) >"$STAGE/writable" || refuse "cannot read the kit $SRC"
+  [ ! -s "$STAGE/writable" ] || refuse "$SRC/$(head -n 1 "$STAGE/writable" | cut -c3-) can be written by group or others: keep the kit where only you can change it (chmod -R go-w $SRC)"
+  for f in $(cd "$SRC" && find secrets -type f 2>/dev/null); do
+    m="$(meta "$SRC/$f")" || refuse "cannot read the owner and mode of $SRC/$f"
+    set -- $m
+    [ "$1" = "$ME_UID" ] || refuse "$SRC/$f belongs to uid $1: the kit's secrets must belong to the installing user"
+    [ $((0$2 & 077)) -eq 0 ] || refuse "$SRC/$f has mode $2: the kit's secrets must give group and others no access (chmod -R go= $SRC/secrets)"
+  done
+}
+
+copy_kit() { # the whole kit, images included, into a new folder of the home that only we can read; every later step
+  # reads only that copy. --check reads the kit where it is (it loads and uses nothing).
+  if [ "${CHECK_ONLY:-0}" = 1 ]; then K="$SRC"; return 0; fi
+  lock_home
+  mkdir -m 0700 -p "$H/kit" || refuse "cannot create $H/kit"
+  mkdir -m 0700 "$H/kit/.incoming.$$" || refuse "cannot create $H/kit/.incoming.$$"
+  COPY="$H/kit/.incoming.$$"
+  cp -R -- "$SRC/." "$COPY/" || refuse "cannot copy the kit into $COPY"
+  chmod -R go= "$COPY" || refuse "cannot set the modes of $COPY"
+  K="$COPY"
+}
+
+kit_structure() { # on the copy: only the paths of the format, plain files and folders, no other name
+  (cd "$K" && find . -mindepth 1) | while IFS= read -r p; do
+    p="${p#./}"
+    if [ -L "$K/$p" ]; then echo "symbolic link: $p"
+    elif [ -d "$K/$p" ]; then printf '%s\n' "$p" | grep -Eqx "$KIT_DIR_RE" || echo "unexpected folder: $p"
+    elif [ -f "$K/$p" ]; then printf '%s\n' "$p" | grep -Eqx "$KIT_PATH_RE" || echo "unexpected file: $p"
+      case "/$p/" in */../*|*/./*) echo "dot part: $p" ;; esac
+    else echo "not a regular file: $p"
+    fi
+  done >"$STAGE/structure"
+  [ ! -s "$STAGE/structure" ] || refuse "the kit is not of format prisma-edge-kit/1 ($(head -n 1 "$STAGE/structure")); make it again on the internal server"
+  for f in KIT KIT.sig SHA256SUMS kit-signing.pub etc/anchor-signers.pub etc/edge-tls-ca.crt etc/anchors/trust-anchors.json \
+           etc/anchors/trust-anchors.json.sig.1 etc/anchors/trust-anchors.json.sig.2 compose-edge/compose.yaml compose-edge/setup \
+           compose-edge/compose.link-network.yaml; do
+    [ -f "$K/$f" ] || refuse "the kit has no $f"
+  done
+}
+
+kit_signature() { # first|pinned
+  need_tool ssh-keygen "the kit signature is checked with ssh-keygen -Y verify (package openssh-client)"
+  KIT_TEXT="$(cat "$K/KIT" && printf x)" || refuse "cannot read the kit's KIT"; KIT_TEXT="${KIT_TEXT%x}"
+  [ "$(printf '%s' "$KIT_TEXT" | sum256)" = "$(sum256 "$K/KIT")" ] || refuse "the kit's KIT holds a NUL byte"
+  grep -Eqx 'ssh-ed25519 [A-Za-z0-9+/]{68}( [ -~]*)?' "$K/kit-signing.pub" && [ "$(grep -c '' "$K/kit-signing.pub")" = 1 ] \
+    || refuse "the kit's kit-signing.pub is not one ssh-ed25519 public key"
+  # the key that decides: the one pinned at the first install whenever it exists, never the kit's own copy
+  PUB="$K/kit-signing.pub"
+  if [ -f "$H/state/kit-signing.pub" ]; then
+    PUB="$H/state/kit-signing.pub"
+    cmp -s "$K/kit-signing.pub" "$PUB" \
+      || refuse "the kit is signed by another key than the one pinned at install ($PUB); a new key is a manual step (README, \"Changing the trust root\")"
+  elif [ "$1" = pinned ]; then refuse "$H/state/kit-signing.pub is missing: this is not an installed external server"
+  fi
+  if [ -f "$H/state/anchor-signers.pub" ]; then
+    cmp -s "$K/etc/anchor-signers.pub" "$H/state/anchor-signers.pub" \
+      || refuse "the kit's anchor signers differ from the ones pinned at install; a new trust root is a manual step (README)"
+  elif [ "$1" = pinned ]; then refuse "$H/state/anchor-signers.pub is missing: this is not an installed external server"
+  fi
+  printf 'prisma-edge-kit namespaces="prisma-edge-kit" %s\n' "$(cut -d' ' -f1-2 "$PUB")" >"$STAGE/allowed_signers"
+  SUMS_TEXT="$(cat "$K/SHA256SUMS" && printf x)" || refuse "cannot read the kit's SHA256SUMS"; SUMS_TEXT="${SUMS_TEXT%x}"
+  [ "$(printf '%s' "$SUMS_TEXT" | sum256)" = "$(sum256 "$K/SHA256SUMS")" ] || refuse "the kit's SHA256SUMS holds a NUL byte"
+  printf '%s' "$SUMS_TEXT" | ssh-keygen -Y verify -f "$STAGE/allowed_signers" -I prisma-edge-kit -n prisma-edge-kit -s "$K/KIT.sig" >/dev/null 2>&1 \
+    || refuse "KIT.sig does not verify over SHA256SUMS with the kit signing key${PUB#"$K/kit-signing.pub"}: the kit is damaged or was changed"
+  SUMS_SUM="$(printf '%s' "$SUMS_TEXT" | sum256)"
+  if [ "$1" = first ]; then
+    [ -n "$OPT_SUMS" ] || refuse "first install: pass --sums with the sum of SHA256SUMS that the internal server printed (this kit: $SUMS_SUM)"
+    [ "$OPT_SUMS" = "$SUMS_SUM" ] || refuse "the sum of SHA256SUMS is $SUMS_SUM, not the --sums value: the kit is not the one made on the internal server"
+  fi
+}
+
+kit_sums() {
+  case "$SUMS_TEXT" in *"$NL") ;; *) refuse "the kit's SHA256SUMS does not end in a line feed: the kit is damaged" ;; esac
+  ! printf '%s' "$SUMS_TEXT" | grep -Evqx '[0-9a-f]{64}  [A-Za-z0-9._/-]+' || refuse "the kit's SHA256SUMS has a line that is not a sum of a kit file"
+  printf '%s' "$SUMS_TEXT" | awk '{ print $2 }' | sort >"$STAGE/listed"
+  (cd "$K" && find . -type f ! -path ./KIT.sig ! -path ./SHA256SUMS | sed 's#^\./##' | sort) >"$STAGE/present"
+  cmp -s "$STAGE/listed" "$STAGE/present" || refuse "the files of the kit and the files of SHA256SUMS differ: the kit is damaged or was changed"
+  [ "$(sort -u "$STAGE/listed" | grep -c '')" = "$(grep -c '' "$STAGE/listed")" ] || refuse "SHA256SUMS names a file twice"
+  printf '%s' "$SUMS_TEXT" | while read -r sum f; do
+    [ "$(sum256 "$K/$f")" = "$sum" ] || { echo "$f"; break; }
+  done >"$STAGE/bad"
+  [ ! -s "$STAGE/bad" ] || refuse "$(cat "$STAGE/bad") of the kit does not match its sum: the kit is damaged or was changed"
+  [ "$(printf '%s' "$SUMS_TEXT" | grep -c '')" = "$(grep -c '' "$STAGE/listed")" ] || refuse "SHA256SUMS: not every line was checked"
+  [ "$(printf '%s' "$KIT_TEXT" | sum256)" = "$(printf '%s' "$SUMS_TEXT" | sed -n 's/^\([0-9a-f]\{64\}\)  KIT$/\1/p')" ] \
+    || refuse "the kit's KIT is not the file SHA256SUMS lists"
+}
+
+state_number() { # file — a stored seq or serial; anything but a number of 1 to 16 digits is a refusal that names the file
+  v="$(cat "$1" 2>/dev/null)" || refuse "cannot read $1"
+  case "$v" in ''|0*|*[!0-9]*) refuse "$1 does not hold a number (it holds \"$(printf '%s' "$v" | head -c 40)\"): restore it from the kit folder named in $ENVF before an upgrade" ;; esac
+  [ "${#v}" -le 16 ] || refuse "$1 holds a number longer than 16 digits"
+  printf '%s' "$v"
+}
+
+kit_records() { # first|pinned
+  how="$1"
+  ! printf '%s' "$KIT_TEXT" | grep -Evqx "$KIT_LINE_RE" || refuse "the kit's KIT has a line that is not a record of prisma-edge-kit/1"
+  i=1
+  for want in $KIT_ORDER; do
+    [ "$(printf '%s' "$KIT_TEXT" | sed -n "${i}p" | cut -d' ' -f1)" = "$want" ] || refuse "the kit's KIT: line $i must be the record $want"
+    i=$((i + 1))
+  done
+  for r in $KIT_ORDER; do [ "$(printf '%s\n' "$KIT_TEXT" | grep -c "^$r ")" = 1 ] || refuse "the kit's KIT: record $r must appear once"; done
+  K_VERSION="$(kit_rec version)"; K_SEQ="$(kit_rec seq)"; K_NAME="$(kit_rec edge-name)"
+  K_SERIAL="$(kit_rec anchors-serial)"; K_LINK="$(kit_rec link)"
+  [ "$(kit_rec anchors-sha256)" = "$(sum256 "$K/etc/anchors/trust-anchors.json")" ] || refuse "anchors-sha256 of KIT does not match etc/anchors/trust-anchors.json"
+  [ "$(kit_rec signers-sha256)" = "$(sum256 "$K/etc/anchor-signers.pub")" ] || refuse "signers-sha256 of KIT does not match etc/anchor-signers.pub"
+  # the edge processes see every request from the front (172.31.250.2): anchors that trust X-Forwarded-For from any
+  # other address would make every client one client (init --front own); a proxy of yours goes in front of the front
+  tr -d ' \t\r\n' <"$K/etc/anchors/trust-anchors.json" | grep -q '"proxy_cidrs":\["172\.31\.250\.2/32"\]' \
+    || refuse "the anchors do not trust exactly the built-in front 172.31.250.2/32 (proxy_cidrs): make the keys with setup edge-link init --front builtin; put a proxy of yours in front of the front with --upstream-proxy"
+  ! printf '%s\n' "$KIT_TEXT" | grep -qx 'front none' || refuse "the kit has no front image: make the kit again after the internal server built prisma-memory-edge-front"
+  for n in pg mcp auth logpump front; do
+    [ "$(printf '%s\n' "$KIT_TEXT" | grep -Ec "^image prisma-memory-edge-$n:$K_VERSION images/edge-$n\.tar sha256:[0-9a-f]{64}\$")" = 1 ] \
+      || refuse "the kit's KIT has no single image prisma-memory-edge-$n:$K_VERSION"
+  done
+  [ "$(printf '%s\n' "$KIT_TEXT" | grep -c '^image ')" = 5 ] || refuse "the kit's KIT lists another image than the five of the external server"
+  set -- $K_LINK
+  LINK_NET=""; LINK_ADDR=""
+  case "$1" in
+    network) LINK_MODE=network; LINK_NET="$2"; PG_IP="$3"; LINK_PORT="$4"; is_ipv4 "$PG_IP" || refuse "KIT link: $PG_IP is not an IPv4 address"
+             is_port "$LINK_PORT" || refuse "KIT link: $LINK_PORT is not a port"
+             [ "$LINK_PORT" = 5432 ] || refuse "KIT link: on a shared network edge-pg listens on 5432" ;;
+    address) LINK_MODE=address; LINK_ADDR="$2"; LINK_PORT="$3"; PG_IP="$ADDR_PG_IP"
+             is_ipv4 "$LINK_ADDR" || refuse "KIT link: $LINK_ADDR is not an IPv4 address"
+             case "$LINK_ADDR" in 0.*|127.*|255.*|22[4-9].*|23[0-9].*|24[0-9].*|25[0-5].*)
+               refuse "KIT link: $LINK_ADDR cannot be the address the internal server connects to" ;; esac
+             is_port "$LINK_PORT" || refuse "KIT link: $LINK_PORT is not a port" ;;
+  esac
+  if [ "$how" = pinned ] || [ -f "$H/state/seq" ]; then
+    old_seq="$(state_number "$H/state/seq")"; old_serial="$(state_number "$H/state/anchors-serial")"
+    if [ "$K_SEQ" -lt "$old_seq" ]; then refuse "the kit's seq $K_SEQ is lower than the installed $old_seq: an older kit is never installed"
+    elif [ "$K_SEQ" = "$old_seq" ]; then
+      [ "$SUMS_SUM" = "$(cat "$H/state/sums.sha256")" ] || refuse "the kit's seq $K_SEQ is the installed one but its files differ: refused"
+      SAME_KIT=1
+    fi
+    [ "$K_SERIAL" -ge "$old_serial" ] || refuse "the kit's anchors serial $K_SERIAL is lower than the installed $old_serial"
+  fi
+}
+
+image_tar() { # ref file id — the archive holds exactly this one image under exactly this one name, and nothing else
+  ref="$1"; f="$K/$2"; hex="${3#sha256:}"; name="${ref%:*}"; tag="${ref##*:}"
+  tar -tf "$f" >"$STAGE/members" 2>/dev/null || refuse "$2 is not a tar archive"
+  ! grep -Evx 'blobs/?|blobs/sha256/?|blobs/sha256/[0-9a-f]{64}|index\.json|manifest\.json|oci-layout|repositories|[0-9a-f]{64}(\.json|/|/VERSION|/json|/layer\.tar)' "$STAGE/members" | grep -q . \
+    || refuse "$2 holds $(grep -Evx 'blobs/?|blobs/sha256/?|blobs/sha256/[0-9a-f]{64}|index\.json|manifest\.json|oci-layout|repositories|[0-9a-f]{64}(\.json|/|/VERSION|/json|/layer\.tar)' "$STAGE/members" | head -n 1 | cut -c1-80), which is not part of one saved image"
+  [ "$(grep -cx 'manifest\.json' "$STAGE/members")" = 1 ] || refuse "$2 has no single manifest.json"
+  man="$(tar -xOf "$f" manifest.json | tr -d ' \t\r\n')" || refuse "cannot read manifest.json of $2"
+  [ "$(printf '%s' "$man" | grep -o '"Config":' | grep -c .)" = 1 ] && [ "$(printf '%s' "$man" | grep -o '"RepoTags":' | grep -c .)" = 1 ] \
+    || refuse "$2 holds more than one image (manifest.json)"
+  [ "$(printf '%s' "$man" | sed -n 's/.*"RepoTags":\(\[[^]]*\]\).*/\1/p')" = "[\"$ref\"]" ] \
+    || refuse "$2 names other tags than exactly $ref (manifest.json RepoTags)"
+  cfg="$(printf '%s' "$man" | sed -n 's/.*"Config":"\(blobs\/sha256\/\)\{0,1\}\([0-9a-f]\{64\}\)\(\.json\)\{0,1\}".*/\2/p')"
+  dig=""
+  if grep -qx 'index\.json' "$STAGE/members"; then
+    idx="$(tar -xOf "$f" index.json | tr -d ' \t\r\n')" || refuse "cannot read index.json of $2"
+    [ "$(printf '%s' "$idx" | grep -o '"digest":' | grep -c .)" = 1 ] || refuse "$2 holds more than one image (index.json)"
+    dig="$(printf '%s' "$idx" | sed -n 's/.*"digest":"sha256:\([0-9a-f]\{64\}\)".*/\1/p')"
+    for v in $(printf '%s' "$idx" | grep -o '"io\.containerd\.image\.name":"[^"]*"' | cut -d'"' -f4); do
+      [ "$v" = "$ref" ] || [ "$v" = "docker.io/library/$ref" ] || refuse "$2 names the image $v, not $ref (index.json)"
+    done
+    for v in $(printf '%s' "$idx" | grep -o '"org\.opencontainers\.image\.ref\.name":"[^"]*"' | cut -d'"' -f4); do
+      [ "$v" = "$tag" ] || refuse "$2 names the tag $v, not $tag (index.json)"
+    done
+  fi
+  if grep -qx 'repositories' "$STAGE/members"; then
+    tar -xOf "$f" repositories | tr -d ' \t\r\n' | grep -Eqx "\\{\"$name\":\\{\"$tag\":\"[0-9a-f]{64}\"\\}\\}" \
+      || refuse "$2 names other tags than exactly $ref (repositories)"
+  fi
+  [ "$cfg" = "$hex" ] || [ "$dig" = "$hex" ] || refuse "the image in $2 is not the image $3 that KIT names"
+}
+
+check_kit() { # first|pinned
+  SAME_KIT=0
+  kit_source "$OPT_KIT"
+  copy_kit
+  kit_structure
+  kit_signature "$1"
+  kit_sums
+  kit_records "$1"
+  need_tool tar "the image archives are read before they are loaded"
+  printf '%s\n' "$KIT_TEXT" | grep '^image ' >"$STAGE/image-lines"
+  while read -r _ ref file id; do image_tar "$ref" "$file" "$id"; done <"$STAGE/image-lines"
+  say "kit: seq $K_SEQ, version $K_VERSION, anchors serial $K_SERIAL, name $K_NAME, link $LINK_MODE; SHA256SUMS sha256 $SUMS_SUM"
+}
+
+# ---------------------------------------------------------------- host checks
+subnet_free() { # subnet network-key — no other Docker network may use an address of the subnet
+  docker network ls -q | while read -r n; do
+    name="$(docker network inspect -f '{{.Name}}' "$n" 2>/dev/null || true)"
+    [ "$name" != "${PROJECT}_$2" ] || continue
+    for sn in $(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' "$n" 2>/dev/null); do
+      is_cidr "$sn" && case "$sn" in */*) nets_overlap "$sn" "$1" && echo "$name $sn" ;; esac
+    done
+  done >"$STAGE/subnet" || true
+  [ ! -s "$STAGE/subnet" ] || refuse "the Docker network $(head -n 1 "$STAGE/subnet" | cut -d' ' -f1) uses $(head -n 1 "$STAGE/subnet" | cut -d' ' -f2), which overlaps $1, which the external server needs for its network $2"
+}
+check_host() {
+  need_tool docker "install Docker Engine with the compose plugin"
+  docker info >/dev/null 2>&1 || refuse "cannot reach the Docker daemon: run setup as a user of the docker group, or as root"
+  docker compose version >/dev/null 2>&1 || refuse "the docker compose plugin is not installed"
+  need_tool openssl "the front certificate is checked with it"
+  # the network serve: its subnet must be ours or free (the anchors trust only the front's address in it)
+  subnet_free "$SERVE_SUBNET" serve
+  if [ "$LINK_MODE" = address ]; then
+    subnet_free "$LINK_SUBNET" link
+    need_tool ip "the link address of the kit is looked up among this host's addresses"
+    ip -4 -o addr show 2>/dev/null | grep -q " inet $LINK_ADDR/" \
+      || refuse "the kit links edge-pg through $LINK_ADDR, which is not an address of this host: make the kit with init --edge-address <an address of this host>"
+  fi
+  if [ "$LINK_MODE" = network ]; then
+    docker network inspect "$LINK_NET" >/dev/null 2>&1 \
+      || refuse "the link network $LINK_NET does not exist: create it (docker network create --internal --subnet 172.31.251.0/24 $LINK_NET)"
+    [ "$(docker network inspect -f '{{.Internal}}' "$LINK_NET")" = true ] || refuse "the link network $LINK_NET is not internal: it would give edge-pg a way out"
+    net="$(docker network inspect -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}' "$LINK_NET")"
+    [ "${PG_IP%.*}" = "$(printf '%s' "${net%/*}" | cut -d. -f1-3)" ] && [ "${net#*/}" = 24 ] \
+      || refuse "the edge-pg address $PG_IP of the kit is not in the /24 subnet $net of $LINK_NET"
+  fi
+}
+check_port() { # install: nothing else listens on the front's port (any address), unless this project already runs
+  running="$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" 2>/dev/null)" || refuse "docker ps failed while looking for a running $PROJECT"
+  [ -z "$running" ] || return 0
+  # fails closed: without ss, or when ss fails, nobody can say the port is free
+  need_tool ss "setup checks with it that the port of the front is free (package iproute2)"
+  listening="$(ss -Hltn 2>/dev/null)" || refuse "ss failed: setup cannot tell whether port $PORT is free"
+  ! printf '%s\n' "$listening" | awk '{ print $4 }' | grep -Eq "[:.]$PORT\$" \
+    || refuse "port $PORT is already in use on this host: free it, or publish the front on another port with --port N"
+}
+check_relay() { # source — the address the relay connects from, after the kit told the link mode
+  case "$RELAY" in */*) ;; *) RELAY="$RELAY/32" ;; esac
+  is_cidr "$RELAY" || refuse "$1 $RELAY is not an IPv4 address or address/prefix"
+  a="${RELAY%/*}"; pfx="${RELAY#*/}"
+  case "$a" in 0.*|127.*|22[4-9].*|23[0-9].*|24[0-9].*|25[0-5].*) refuse "$1 $RELAY cannot be the internal server's relay" ;; esac
+  if [ "$LINK_MODE" = network ]; then
+    # one host: the relay has exactly one address on the link network, next to edge-pg
+    [ "$pfx" = 32 ] || refuse "$1 $RELAY: on one host the relay has one address on the link network: give it as A.B.C.D"
+    [ "${a%.*}" = "${PG_IP%.*}" ] || refuse "$1 $a is not on the link network of edge-pg (${PG_IP%.*}.0/24)"
+    case "${a##*.}" in 0|255) refuse "$1 $a is not an address of a container" ;; esac
+    [ "$a" != "$PG_IP" ] || refuse "$1 $a is edge-pg's own address"
+  else
+    # two hosts: the internal server's address as this host sees it (or the NAT in front of it), at most a /24
+    [ "$pfx" -ge 24 ] || refuse "$1 $RELAY is too wide: at most a /24 (pg_hba and the host rule admit every address in it)"
+    need_tool ip "the relay address is compared with this host's own addresses"
+    for own in $(ip -4 -o addr show 2>/dev/null | awk '{ print $4 }'); do
+      nets_overlap "${own%/*}/32" "$RELAY" && refuse "$1 $RELAY holds ${own%/*}, an address of this host: name the internal server's address"
+    done
+  fi
+  return 0
+}
+check_db_address() { # ack — two hosts: edge-pg published on the front's own address only when the operator says so
+  [ "$LINK_MODE" = address ] || return 0
+  [ "$LINK_ADDR" = "$PUBLISH" ] || return 0
+  [ "$1" = acknowledged ] || refuse "the kit publishes edge-pg on $LINK_ADDR, the address the front is published on: give edge-pg an address that only the internal server reaches (init --edge-address on the internal server), or pass --allow-database-on-front-address and apply the host rule before anything else"
+}
+check_front_cert() {
+  [ -n "$OPT_CERT" ] && [ -n "$OPT_KEY" ] || usage "--front-cert and --front-key are needed"
+  for f in "$OPT_CERT" "$OPT_KEY"; do [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || refuse "$f is not a readable regular file"; done
+  openssl x509 -noout -in "$OPT_CERT" 2>/dev/null || refuse "$OPT_CERT is not a PEM certificate"
+  openssl x509 -noout -checkend 86400 -in "$OPT_CERT" >/dev/null 2>&1 || refuse "$OPT_CERT expires within a day or has expired"
+  [ "$(openssl x509 -noout -pubkey -in "$OPT_CERT" 2>/dev/null | sum256)" = "$(openssl pkey -pubout -in "$OPT_KEY" 2>/dev/null | sum256)" ] \
+    || refuse "$OPT_KEY is not the key of $OPT_CERT"
+  openssl x509 -noout -checkhost "$K_NAME" -in "$OPT_CERT" 2>/dev/null | grep -q 'does match' \
+    || refuse "$OPT_CERT is not valid for the external name $K_NAME of the kit"
+}
+
+# ---------------------------------------------------------------- doing
+adopt_kit() { # the checked private copy becomes the kit folder of this seq (a rename inside the home: no second copy)
+  mkdir -m 0700 -p "$H/kit" "$H/state" "$H/run" "$H/run/egress"
+  NEW_KIT="$H/kit/$K_SEQ-$(date -u +%Y%m%dT%H%M%SZ)"
+  [ ! -e "$NEW_KIT" ] || fail "$NEW_KIT exists"
+  mv -- "$COPY" "$NEW_KIT" || fail "cannot name the checked kit $NEW_KIT"
+  COPY=""; K="$NEW_KIT"
+  # the operator's front certificate and key, copied once into the home (only the placing step reads them)
+  mkdir -m 0700 -p "$H/front-tls"
+  if [ -n "$OPT_CERT" ]; then
+    cp "$OPT_CERT" "$H/front-tls/tls.crt.new" && cp "$OPT_KEY" "$H/front-tls/tls.key.new" && chmod 0400 "$H/front-tls/"*.new \
+      && mv -f "$H/front-tls/tls.crt.new" "$H/front-tls/tls.crt" && mv -f "$H/front-tls/tls.key.new" "$H/front-tls/tls.key" \
+      || fail "cannot copy the front certificate into $H/front-tls"
+  fi
+}
+load_images() { # from the checked copy only; the archives are dropped from it once Docker holds the images
+  printf '%s\n' "$KIT_TEXT" | grep '^image ' | while read -r _ ref file id; do
+    docker load -q -i "$K/$file" >/dev/null || { echo "load $ref"; break; }
+    [ "$(docker image inspect -f '{{.Id}}' "$ref" 2>/dev/null)" = "$id" ] || { echo "id $ref"; break; }
+  done >"$STAGE/images"
+  [ ! -s "$STAGE/images" ] || fail "image $(cat "$STAGE/images"): not loaded, or its id is not the one of KIT"
+  for n in pg mcp auth logpump front; do rm -f -- "$K/images/edge-$n.tar"; done
+  rmdir -- "$K/images" 2>/dev/null || true
+  say "images: five loaded, ids match KIT"
+}
+root_discovery() { # on — some client of the kit's anchors discovers the authorization server at the host root
+  if tr -d ' \t\r\n' <"$KIT_DIR/etc/anchors/trust-anchors.json" 2>/dev/null | grep -q '"discovery":"root"'; then echo on; else echo off; fi
+}
+write_env() { # .env of compose (no secret); upgrade keeps the operator's values
+  t="$H/.env.new"
+  { printf 'EDGE_VERSION=%s\n' "$K_VERSION"
+    printf 'EDGE_HOME=%s\n' "$H"
+    printf 'EDGE_KIT_DIR=%s\n' "$KIT_DIR"
+    printf 'EDGE_PUBLIC_HOST=%s\n' "$K_NAME"
+    printf 'EDGE_PG_IP=%s\n' "$PG_IP"
+    printf 'EDGE_RELAY_CIDR=%s\n' "$RELAY"
+    printf 'EDGE_PUBLISH_ADDR=%s\n' "$PUBLISH"
+    printf 'EDGE_PUBLISH_PORT=%s\n' "$PORT"
+    printf 'EDGE_UPSTREAM_MODE=%s\n' "$UP_MODE"
+    printf 'EDGE_ROOT_DISCOVERY=%s\n' "$(root_discovery)"
+    case "$UP_MODE" in
+      header) printf 'EDGE_TRUSTED_PROXIES="%s"\n' "$UP_LIST" ;;
+      proxy-protocol) printf 'EDGE_PROXY_PROTOCOL_FROM="%s"\n' "$UP_LIST" ;;
+    esac
+    [ "${ACK_DB_ON_FRONT:-}" != acknowledged ] || printf 'EDGE_DB_ON_FRONT_ADDRESS=acknowledged\n'
+    printf 'EDGE_LINK_MODE=%s\n' "$LINK_MODE"
+    if [ "$LINK_MODE" = network ]; then printf 'EDGE_LINK_NETWORK=%s\n' "$LINK_NET"
+    else printf 'EDGE_LINK_ADDR=%s\nEDGE_LINK_PORT=%s\n' "$LINK_ADDR" "$LINK_PORT"; fi
+  } >"$t" && chmod 0600 "$t" && mv -f "$t" "$ENVF" || fail "cannot write $ENVF"
+}
+swap_kit() {
+  KIT_DIR="$NEW_KIT"
+  APP="$KIT_DIR/compose-edge"
+}
+start_all() {
+  dc --profile place run --rm --no-deps --pull never edge-place || fail "the placing step failed (its last line names the file)"
+  dc up -d --no-build --pull never --wait edge-pg || fail "edge-pg did not become healthy (docker compose -p $PROJECT logs edge-pg)"
+  dc --profile schema run --rm --no-deps --pull never edge-schema || fail "the schema step failed"
+  dc up -d --no-build --pull never edge-mcp edge-auth front || fail "edge-mcp, edge-auth or the front did not start"
+  # the egress log pump runs when the host feeds its pipe (README, "Egress log"); without the pipe it stays off
+  pumped=""
+  if [ -p "$H/run/egress/kernel.fifo" ]; then
+    dc --profile logpump up -d --no-build --pull never edge-logpump || fail "edge-logpump did not start"
+    pumped=edge-logpump
+  fi
+  # a process that refuses its keys or anchors exits 78 within seconds; give them that time
+  sleep 15
+  for s in edge-pg edge-mcp edge-auth front $pumped; do
+    st="$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$(dc ps -aq "$s")" 2>/dev/null || echo missing)"
+    case "$st" in "running "*) ;; *) fail "service $s is $st: docker compose -p $PROJECT logs $s" ;; esac
+  done
+  # exactly one edge-mcp: the upload tickets and body reservations of calls from outside live in its memory (its fixed
+  # address on serve already keeps a second container from starting)
+  n_mcp="$(dc ps -aq edge-mcp | grep -c .)" || true
+  [ "$n_mcp" = 1 ] || fail "edge-mcp has $n_mcp containers; exactly one may run: docker compose -p $PROJECT up -d --scale edge-mcp=1 edge-mcp"
+}
+sync_file() { sync -- "$1" 2>/dev/null || sync; }
+put_state() { # name value-file-content
+  printf '%s\n' "$2" >"$H/state/$1.new" && sync_file "$H/state/$1.new" && mv -f "$H/state/$1.new" "$H/state/$1" || fail "cannot write $H/state/$1"
+}
+record_state() {
+  # the trust roots are pinned from the kit only at the very first install; later kits were checked against them
+  for f in kit-signing.pub etc/anchor-signers.pub; do
+    b="${f##*/}"
+    [ -f "$H/state/$b" ] && continue
+    cp "$KIT_DIR/$f" "$H/state/$b.new" && sync_file "$H/state/$b.new" && mv -f "$H/state/$b.new" "$H/state/$b" || fail "cannot pin $b"
+  done
+  put_state sums.sha256 "$SUMS_SUM"
+  put_state anchors-serial "$K_SERIAL"
+  # the seq last: it is what marks the install as done
+  put_state seq "$K_SEQ"
+  sync_file "$H/state"
+}
+host_rule_lines() { # print-function — two hosts: the guard rule and the warning, at install, upgrade and status
+  "$1" "WARNING: edge-pg's port $LINK_ADDR:$LINK_PORT is published past the host firewall. Only the host rule below narrows it to"
+  "$1" "  the internal server ($RELAY), and the rule does not survive a reboot unless you make it persistent (README \"Two hosts\")."
+  "$1" "  run as root: iptables -I DOCKER-USER -o pm-edge-link -p tcp --dport 5432 ! -s $RELAY -j DROP"
+}
+# one server (link mode network): the front's way to this host's own addresses, and the four rules of README "Egress
+# log", step 1, that close it (the bridge is the fixed pm-edge-public of compose.yaml)
+egress_rule_lines() { # print-function
+  "$1" "WARNING: on one server the front can open connections to this server's own addresses, the memory's published ports included, until these rules are applied (as root); they are lost at reboot unless saved (README \"Egress log\"):"
+  "$1" "  iptables -I DOCKER-USER -i pm-edge-public ! -o pm-edge-public -m conntrack --ctstate NEW -j DROP"
+  "$1" "  iptables -I DOCKER-USER -i pm-edge-public ! -o pm-edge-public -m conntrack --ctstate NEW -m limit --limit 10/min -j LOG --log-prefix \"memory-edge-egress: \""
+  "$1" "  iptables -I INPUT -i pm-edge-public -m conntrack --ctstate NEW -j DROP"
+  "$1" "  iptables -I INPUT -i pm-edge-public -m conntrack --ctstate NEW -m limit --limit 10/min -j LOG --log-prefix \"memory-edge-egress: \""
+}
+summary() { # install|upgrade
+  say "done: the external server $K_NAME runs version $K_VERSION (kit seq $K_SEQ, anchors serial $K_SERIAL)"
+  if [ "$LINK_MODE" = address ]; then
+    say "front: https://$K_NAME on $PUBLISH:$PORT; link: edge-pg on $LINK_ADDR:$LINK_PORT, relay from $RELAY"
+    host_rule_lines say
+  else
+    say "front: https://$K_NAME on $PUBLISH:$PORT; link: $LINK_MODE, edge-pg $PG_IP, relay from $RELAY"
+    egress_rule_lines say
+  fi
+  say "upstream proxies believed: $UP_MODE${UP_LIST:+ ($UP_LIST)}"
+  say "kit signing key: $(ssh-keygen -l -f "$H/state/kit-signing.pub" | cut -d' ' -f2)"
+  say "keep the kit folder like a key, or delete it: its secrets are now in $KIT_DIR and in the volumes"
+  # two servers: this server cannot call the memory, so the access is opened there, as the last step (after an upgrade
+  # it may be open already: the line says when it applies)
+  [ "$LINK_MODE" = address ] || return 0
+  if [ "$1" = upgrade ]; then
+    say "Last step, on the memory's server, if the external access is not open yet: deploy/compose/setup edge-link open opens it as far as the product allows, now that this server runs. Skip it to keep the access closed."
+  else
+    say "Last step, on the memory's server: deploy/compose/setup edge-link open opens the external access as far as the product allows, now that this server runs. Skip it to keep the access closed."
+  fi
+}
+
+# ---------------------------------------------------------------- commands
+cmd_install() {
+  OPT_KIT=""; OPT_SUMS=""; OPT_CERT=""; OPT_KEY=""; RELAY=""; PUBLISH=127.0.0.1; PORT=443; OPT_HOME=""; CHECK_ONLY=0; ACK_DB_ON_FRONT=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --kit|--sums|--relay-addr|--front-cert|--front-key|--publish|--port|--upstream-proxy|--trusted-proxy|--home)
+        [ $# -ge 2 ] && [ -n "$2" ] || usage "$1 needs a value" ;;
+    esac
+    case "$1" in
+      --kit) OPT_KIT="$2"; shift ;;
+      --sums) OPT_SUMS="$2"; shift ;;
+      --relay-addr) RELAY="$2"; shift ;;
+      --front-cert) OPT_CERT="$2"; shift ;;
+      --front-key) OPT_KEY="$2"; shift ;;
+      --publish) PUBLISH="$2"; shift ;;
+      --port) PORT="$2"; shift ;;
+      --upstream-proxy|--trusted-proxy) add_upstream "$2"; shift ;;
+      --proxy-protocol) UP_PROTO=1 ;;
+      --home) OPT_HOME="$2"; shift ;;
+      --check) CHECK_ONLY=1 ;;
+      --allow-database-on-front-address) ACK_DB_ON_FRONT=acknowledged ;;
+      -h|--help) usage ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  [ -n "$OPT_KIT" ] || usage "--kit is needed"
+  [ -n "$RELAY" ] || usage "--relay-addr is needed (the address the relay of the internal server connects from)"
+  [ -z "$OPT_SUMS" ] || printf '%s\n' "$OPT_SUMS" | grep -Eqx '[0-9a-f]{64}' || usage "--sums: 64 lowercase hex digits"
+  case "$RELAY" in */*) is_cidr "$RELAY" ;; *) is_ipv4 "$RELAY" ;; esac || usage "--relay-addr: an IPv4 address or address/prefix"
+  is_ipv4 "$PUBLISH" || usage "--publish: an IPv4 address"
+  is_port "$PORT" || usage "--port: 1-65535"
+  upstream_mode
+  CHECKING=1
+  pick_home
+  check_home install
+  STAGE="$(mktemp -d "${TMPDIR:-/tmp}/edge-setup.XXXXXX")" || refuse "cannot create a temporary folder"
+  check_kit first
+  check_relay "--relay-addr"
+  check_front_cert
+  check_host
+  check_port
+  check_db_address "$ACK_DB_ON_FRONT"
+  if [ "$CHECK_ONLY" = 1 ]; then CHECKING=0; say "checks passed; nothing was written"; exit 0; fi
+  CHECKING=0
+  adopt_kit
+  load_images
+  swap_kit
+  write_env
+  start_all
+  record_state
+  summary install
+}
+
+upgrade_back() { # the new start failed: the previous kit and images again (the database volume stays)
+  printf 'setup: upgrade failed; starting the previous kit (seq %s) again\n' "$old_seq" >&2
+  cp "$H/.env.previous" "$ENVF" || return 1
+  KIT_DIR="$(env_get EDGE_KIT_DIR)"; APP="$KIT_DIR/compose-edge"
+  # after a rollback step the previous version's own schema step lays its schema again
+  if [ "${ROLLED_DOWN:-0}" = 1 ]; then dc --profile schema run --rm --no-deps --pull never edge-schema >&2 || return 1; fi
+  dc --profile place run --rm --no-deps --pull never edge-place >&2 \
+    && dc up -d --no-build --pull never --force-recreate edge-pg edge-mcp edge-auth front >&2 \
+    && printf 'setup: the previous version runs again (kit %s); the failed kit stays in %s\n' "$KIT_DIR" "$NEW_KIT" >&2
+}
+cmd_upgrade() {
+  OPT_KIT=""; OPT_HOME=""; OPT_SUMS=""; OPT_CERT=""; OPT_KEY=""; ROLLBACK=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --kit) [ $# -ge 2 ] || usage "--kit needs a directory"; OPT_KIT="$2"; shift ;;
+      --home) [ $# -ge 2 ] || usage "--home needs a directory"; OPT_HOME="$2"; shift ;;
+      --rollback) ROLLBACK=1 ;;
+      -h|--help) usage ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  [ -n "$OPT_KIT" ] || usage "--kit is needed"
+  CHECKING=1
+  pick_home
+  check_home upgrade
+  STAGE="$(mktemp -d "${TMPDIR:-/tmp}/edge-setup.XXXXXX")" || refuse "cannot create a temporary folder"
+  check_kit pinned
+  [ "$SAME_KIT" = 0 ] || { CHECKING=0; say "the kit is the installed one (seq $K_SEQ): nothing to upgrade"; exit 0; }
+  RELAY="$(env_get EDGE_RELAY_CIDR)"; PUBLISH="$(env_get EDGE_PUBLISH_ADDR)"; PORT="$(env_get EDGE_PUBLISH_PORT)"
+  is_ipv4 "$PUBLISH" || refuse "$ENVF: EDGE_PUBLISH_ADDR $PUBLISH is not an IPv4 address"
+  is_port "$PORT" || refuse "$ENVF: EDGE_PUBLISH_PORT $PORT is not a port"
+  ACK_DB_ON_FRONT="$(env_get EDGE_DB_ON_FRONT_ADDRESS)"
+  CHECKING=1; upstream_from_env
+  [ "$(env_get EDGE_PUBLIC_HOST)" = "$K_NAME" ] || refuse "the kit is for $K_NAME, this server is $(env_get EDGE_PUBLIC_HOST): a new name needs a new front certificate (setup install on a new home)"
+  [ "$(env_get EDGE_LINK_MODE)" = "$LINK_MODE" ] || refuse "the kit changes the link mode: install again on a new home"
+  check_relay "$ENVF: EDGE_RELAY_CIDR"
+  check_host
+  check_db_address "$ACK_DB_ON_FRONT"
+  CHECKING=0
+  adopt_kit
+  load_images
+  cp "$ENVF" "$H/.env.previous" || fail "cannot keep the previous .env"
+  APP="$KIT_DIR/compose-edge"
+  dc stop front edge-mcp edge-auth edge-logpump || fail "cannot stop the edge processes"
+  UPGRADING=1; STARTED_NEW=1
+  if [ "$ROLLBACK" = 1 ]; then
+    # back to the version before: the installed version's rollback files take the edge schema one version down (calls
+    # from outside still queued here are dropped; the internal server keeps the record of each), then the kit of the
+    # earlier version is placed and started as by any upgrade (its schema step lays its own schema)
+    # (set first: a step that fails half way leaves the installed version to lay its schema again on the way back)
+    say "rollback: the edge schema of $(env_get EDGE_VERSION) goes back one version (edge-schema down)"
+    ROLLED_DOWN=1
+    dc --profile schema run --rm --no-deps --pull never edge-schema down || fail "the rollback of the edge schema failed (its last line names the file)"
+  fi
+  swap_kit
+  write_env
+  start_all
+  record_state
+  UPGRADING=0
+  summary upgrade
+}
+
+status_line() { printf '%s\n' "$*"; }
+cmd_status() {
+  OPT_HOME=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --home) [ $# -ge 2 ] || usage "--home needs a directory"; OPT_HOME="$2"; shift ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  pick_home
+  CHECKING=1; check_home status; CHECKING=0
+  LINK_MODE="$(env_get EDGE_LINK_MODE)"; APP="$KIT_DIR/compose-edge"
+  printf 'Version: %s\n' "$(env_get EDGE_VERSION)"
+  printf 'External name: %s\n' "$(env_get EDGE_PUBLIC_HOST)"
+  printf 'Kit seq: %s\n' "$(cat "$H/state/seq")"
+  printf 'Anchors serial (installed kit): %s\n' "$(cat "$H/state/anchors-serial")"
+  printf 'Kit signing key: %s\n' "$(ssh-keygen -l -f "$H/state/kit-signing.pub" 2>/dev/null | cut -d' ' -f2)"
+  printf 'Front: %s:%s\n' "$(env_get EDGE_PUBLISH_ADDR)" "$(env_get EDGE_PUBLISH_PORT)"
+  CHECKING=1; upstream_from_env; CHECKING=0
+  printf 'Upstream proxies: %s%s\n' "$UP_MODE" "${UP_LIST:+ ($UP_LIST)}"
+  if [ "$LINK_MODE" = address ]; then
+    printf 'Link: address, edge-pg on %s:%s, relay from %s\n' "$(env_get EDGE_LINK_ADDR)" "$(env_get EDGE_LINK_PORT)" "$(env_get EDGE_RELAY_CIDR)"
+    LINK_ADDR="$(env_get EDGE_LINK_ADDR)"; LINK_PORT="$(env_get EDGE_LINK_PORT)"; RELAY="$(env_get EDGE_RELAY_CIDR)"
+    host_rule_lines status_line
+  else
+    printf 'Link: %s, edge-pg %s, relay from %s\n' "$LINK_MODE" "$(env_get EDGE_PG_IP)" "$(env_get EDGE_RELAY_CIDR)"
+    egress_rule_lines status_line
+  fi
+  STAGE="$(mktemp -d "${TMPDIR:-/tmp}/edge-setup.XXXXXX")" || refuse "cannot create a temporary folder"
+  for s in edge-pg edge-mcp edge-auth front edge-logpump; do
+    # Capture Compose's status before taking the first line: a pipeline would turn a failed lookup into "not created".
+    if ids="$(dc ps -aq "$s" 2>"$STAGE/ps.err")"; then :; else
+      prc=$?
+      printf 'setup: failed: docker compose could not list the containers (exit %s), so the state of the services is unknown; Compose said:\n' "$prc" >&2
+      if [ -s "$STAGE/ps.err" ]; then sed 's/^/  /' "$STAGE/ps.err" >&2; else printf '  (nothing)\n' >&2; fi
+      exit 1
+    fi
+    id="$(printf '%s\n' "$ids" | head -n 1)"
+    if [ -z "$id" ]; then printf 'Service %s: not created\n' "$s"
+    else printf 'Service %s: %s\n' "$s" "$(docker inspect -f '{{.State.Status}} (exit {{.State.ExitCode}}, restarts {{.RestartCount}})' "$id" 2>/dev/null)"
+    fi
+  done
+}
+
+cmd_upstream() { # change the upstream proxies of an installed external server: .env, then the front only
+  OPT_HOME=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --upstream-proxy|--trusted-proxy|--home) [ $# -ge 2 ] && [ -n "$2" ] || usage "$1 needs a value" ;;
+    esac
+    case "$1" in
+      --upstream-proxy|--trusted-proxy) add_upstream "$2"; shift ;;
+      --proxy-protocol) UP_PROTO=1 ;;
+      --none) UP_NONE=1 ;;
+      --home) OPT_HOME="$2"; shift ;;
+      -h|--help) usage ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  [ "$UP_NONE" = 1 ] || [ -n "$UP_LIST" ] || usage "upstream needs --upstream-proxy CIDR (one or more) or --none"
+  upstream_mode
+  pick_home
+  CHECKING=1; check_home status; CHECKING=0
+  lock_home
+  K_VERSION="$(env_get EDGE_VERSION)"; K_NAME="$(env_get EDGE_PUBLIC_HOST)"; PG_IP="$(env_get EDGE_PG_IP)"
+  RELAY="$(env_get EDGE_RELAY_CIDR)"; PUBLISH="$(env_get EDGE_PUBLISH_ADDR)"; PORT="$(env_get EDGE_PUBLISH_PORT)"
+  LINK_MODE="$(env_get EDGE_LINK_MODE)"; LINK_NET="$(env_get EDGE_LINK_NETWORK)"; LINK_ADDR="$(env_get EDGE_LINK_ADDR)"; LINK_PORT="$(env_get EDGE_LINK_PORT)"
+  APP="$KIT_DIR/compose-edge"
+  cp "$ENVF" "$H/.env.previous" || fail "cannot keep the previous .env"
+  write_env
+  if ! dc up -d --no-build --pull never --force-recreate --no-deps front; then
+    cp "$H/.env.previous" "$ENVF" && dc up -d --no-build --pull never --force-recreate --no-deps front >&2 || true
+    fail "the front did not start with the new upstream proxies; the previous ones are back"
+  fi
+  say "upstream proxies: $UP_MODE${UP_LIST:+ ($UP_LIST)}; the front was recreated"
+}
+cmd_restart() {
+  OPT_HOME=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --home) [ $# -ge 2 ] || usage "--home needs a directory"; OPT_HOME="$2"; shift ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  pick_home
+  CHECKING=1; check_home status; CHECKING=0
+  lock_home
+  LINK_MODE="$(env_get EDGE_LINK_MODE)"; APP="$KIT_DIR/compose-edge"
+  start_all
+  say "restarted: kit seq $(cat "$H/state/seq") from $KIT_DIR"
+}
+
+[ $# -ge 1 ] || usage
+cmd="$1"; shift
+case "$cmd" in
+  install) cmd_install "$@" ;;
+  upgrade) cmd_upgrade "$@" ;;
+  status) cmd_status "$@" ;;
+  restart) cmd_restart "$@" ;;
+  upstream) cmd_upstream "$@" ;;
+  -h|--help) usage ;;
+  *) usage "unknown command: $cmd" ;;
+esac

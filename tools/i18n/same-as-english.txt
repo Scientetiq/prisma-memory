@@ -1,0 +1,55 @@
+# Terms that stay English in every language. One term per line; matching ignores case.
+# A text identical to English is not reported when it has at most three letters left after these terms are removed.
+Prisma Memory
+MCP
+REST
+API
+OK
+OAuth
+OIDC
+LDAP
+LDAPS
+SSO
+SMTP
+TLS
+URL
+HTTP
+HTTPS
+JSON
+CSV
+PDF
+ID
+IP
+DNS
+SQL
+PostgreSQL
+Docker
+Keycloak
+Active Directory
+Claude
+Codex
+ChatGPT
+Cursor
+GitHub
+GitLab
+Slack
+Telegram
+Jira
+Confluence
+Google Drive
+SharePoint
+Notion
+Outlook
+Microsoft 365
+WebAuthn
+TOTP
+QR
+UTC
+ms
+KB
+MB
+GB
+TB
+min
+s
+h

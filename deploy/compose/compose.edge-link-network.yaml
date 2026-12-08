@@ -1,0 +1,9 @@
+# Prisma Memory — the link file for ONE host (internal server and external server on the same Docker host), used with
+# compose.yaml and compose.edge-link.yaml by `deploy/compose/setup edge-link` when .env.edge-link says
+# EDGE_LINK_MODE=network. The link is an existing Docker network created with --internal (docs/external-server.md,
+# "One host"): its only members are memory-relay of this install and edge-pg of the external server; it has no way out.
+# `setup edge-link up` refuses a link network that is not internal.
+networks:
+  edge-link:
+    external: true
+    name: "${EDGE_LINK_NETWORK:?run deploy/compose/setup edge-link init first}"

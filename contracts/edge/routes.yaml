@@ -1,0 +1,41 @@
+version: 1
+x-source: "Edge process route definitions (contracts/edge/links.md, section 5)"
+# Every route lives under a secret link. forms — where a route is served:
+#   prefix — /k/<code><path> (personal link) and /t/<code><path> (team link);
+#   insert — the link inserted after the well-known name: /.well-known/<name>/<letter>/<code><rest of path>;
+#   root   — the path itself, the root fallback of team links whose client kind discovers at the host root (5.2): served
+#            only under its conditions, otherwise the uniform "not found".
+# Absent forms — prefix only. browser: true — a route opened by a person's browser (a team link's source networks do not
+# apply to it). Any other path, and a path whose link is missing, unknown, frozen or revoked, gets the build 404.
+# GET and DELETE of /mcp: without a valid token the 401 challenge, as POST; with one 405, Allow: POST (edge-mcp decides).
+# __Host-mll — the page language a person chose on the sign-in pages (one of five codes; links.md 5.4).
+cookies:
+  ours: ["__Host-mlx", "__Host-mls", "__Host-mld", "__Host-mll"]
+processes:
+  edge-auth:
+    routes:
+      - { methods: [GET], path: /.well-known/oauth-authorization-server, forms: [insert, prefix, root], body: none, cookies: strip_all }
+      - { methods: [GET], path: /.well-known/openid-configuration, forms: [insert, prefix, root], body: none, cookies: strip_all }
+      - { methods: [GET], path: /oauth/authorize, forms: [prefix, root], browser: true, body: query, body_max: 4096, cookies: ["__Host-mlx", "__Host-mls", "__Host-mld", "__Host-mll"] }
+      - { methods: [POST], path: /oauth/login, forms: [prefix, root], browser: true, body: form, body_max: 8192, cookies: ["__Host-mlx", "__Host-mls", "__Host-mld", "__Host-mll"] }
+      - { methods: [POST], path: /oauth/consent, forms: [prefix, root], browser: true, body: form, body_max: 8192, cookies: ["__Host-mlx", "__Host-mls", "__Host-mld", "__Host-mll"] }
+      - { methods: [POST], path: /oauth/token, forms: [prefix, root], body: form, body_max: 8192, cookies: strip_all }
+      - { methods: [POST], path: /oauth/revoke, forms: [prefix, root], body: form, body_max: 8192, cookies: strip_all }
+      - { methods: [POST], path: /oauth/register, body: json, body_max: 8192, cookies: strip_all }
+      - { methods: [GET], path: /account, browser: true, body: none, cookies: ["__Host-mlx", "__Host-mls", "__Host-mld", "__Host-mll"] }
+      - { methods: [POST], path: /account/login, browser: true, body: form, body_max: 8192, cookies: ["__Host-mlx", "__Host-mls", "__Host-mld", "__Host-mll"] }
+      - { methods: [POST], path: /account/revoke, browser: true, body: form, body_max: 8192, cookies: ["__Host-mlx", "__Host-mls", "__Host-mld", "__Host-mll"] }
+  edge-mcp:
+    routes:
+      - { methods: [POST], path: /mcp, body: json, body_max: { c1: 1048576, c2: 4456448 }, cookies: strip_all }
+      - { methods: [GET, DELETE], path: /mcp, body: none, cookies: strip_all }
+      - { methods: [GET], path: /.well-known/oauth-protected-resource/mcp, forms: [insert], body: none, cookies: strip_all }
+      - { methods: [GET, HEAD], path: /api/v1/skill/prisma-memory/SKILL.md, body: none, cookies: strip_all }
+      - { methods: [GET, HEAD], path: /api/v1/skill/prisma-memory.zip, body: none, cookies: strip_all }
+      - { methods: [GET, HEAD], path: /api/v1/skill/prisma-memory/manifest.json, body: none, cookies: strip_all }
+      - { methods: [GET, HEAD], path: /api/v1/skill/prisma-memory/manifest.json.sig, body: none, cookies: strip_all }
+      - { methods: [GET, HEAD], path_regex: '^/api/v1/originals/[A-Za-z0-9_-]{1,1024}\.[A-Za-z0-9_-]{43}$', body: none, cookies: strip_all }
+      - { methods: [PUT], path_regex: '^/api/v1/uploads/edge_upl_[A-Za-z0-9_-]{43}$', body: octet, body_max: 52428800, cookies: strip_all }
+proxy:
+  default: { status: 404, marker: true }
+  explicit_404: [/api/v1/health]

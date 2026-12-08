@@ -1,0 +1,6 @@
+# Link layer, one host: the relay of the internal install and edge-pg share one existing Docker network created with
+# --internal (deploy/compose-edge/README.md, "One server"). Nothing else of the external server joins it.
+networks:
+  link:
+    name: ${EDGE_LINK_NETWORK:?run deploy/compose-edge/setup}
+    external: true

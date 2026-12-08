@@ -1,0 +1,13 @@
+# Client authentication of edge-pg, written by edge-place from this template. @RELAY_CIDR@ is the address the relay of
+# the internal server connects from (setup --relay-addr; checked to be one IPv4 address or network).
+#  - the superuser: only over the socket, peer;
+#  - the edge processes: only over the socket, peer through the map "edge" (operating-system user = own role);
+#  - the relay roles (edge_calls: the lane of calls from outside): only from the relay address, only TLS with a client
+#    certificate whose CN is the role (clientcert=verify-full) and the SCRAM password;
+#  - everything else is rejected; there is no trust line.
+# TYPE   DATABASE     USER                                        ADDRESS          METHOD
+local    all          postgres                                                     peer
+local    memory_edge  edge_mcp,edge_auth,edge_logpump                              peer map=edge
+hostssl  memory_edge  edge_writer,edge_logship,edge_backchannel,edge_calls   @RELAY_CIDR@     scram-sha-256 clientcert=verify-full
+local    all          all                                                          reject
+host     all          all                                         all              reject

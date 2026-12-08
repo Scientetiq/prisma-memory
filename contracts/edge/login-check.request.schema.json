@@ -1,0 +1,416 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory/edge/login-check-request",
+  "title": "Plaintext sign-in check request (json after skid ‖ sig)",
+  "description": "contracts/edge/login-check.md: the fields of the kinds password and authorize, the field step and the ticket of the code step; the kind code only with step: code, a login and a code (without a step, or with fields of other kinds, it does not match the contract). This is the json part of the plaintext pt = skid ‖ sig ‖ json. Strict: an unknown field, a field of another kind or a value outside the limit — the request is rejected without a response, an alert. Checked in code by validateRequestPayload (@memory/wire); the vectors packages/wire/vectors/login-check-*.json pass this schema (test login-check.test.ts). Beyond the schema the code checks: secret ≤ 1024 bytes of UTF-8 (not characters), login is already normalized by normalizeLogin (normalizing again changes nothing), base64url is canonical, resource has no spaces. Sign-in links (links.md, section 9): password, code and authorize carry link_id and link_kind; ping carries neither; with link_kind personal the kinds password and code carry no login (the person is the link's), otherwise they carry one.",
+  "x-stage": "1e",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "kind",
+    "tx_id",
+    "client_id",
+    "ip",
+    "ts",
+    "nonce",
+    "host"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "kind": {
+      "enum": [
+        "code",
+        "password",
+        "authorize",
+        "passkey",
+        "passkey_challenge",
+        "push",
+        "ping"
+      ]
+    },
+    "step": {
+      "enum": [
+        "password",
+        "code",
+        "password_ticket",
+        "password_unenrolled"
+      ],
+      "x-stage": "1f",
+      "description": "Sign-in step: password — one e-mail-and-password screen (off mode); code — second factor code (first step in optional and required, code kind); password_ticket — password after a valid code, with a code-step ticket; password_unenrolled — password in optional when the person selected “second factor is not configured”. Absent means password (an edge of an earlier version). memory-authcheck checks the step against its own mode (mfa_policy) and returns fail on mismatch, as for any e-mail (mfa_step_mismatch event if the mismatch persists for more than 5 minutes)"
+    },
+    "login": {
+      "type": "string",
+      "maxLength": 254,
+      "pattern": "^[^@\\s\\x00-\\x1f\\x7f]{1,64}@[^@\\s\\x00-\\x1f\\x7f]{1,189}$",
+      "description": "Normalized: trimmed, NFC, lowercase, domain appended (login-check.md, “Login normalization”); no control characters (invisible Cf checked in code)"
+    },
+    "secret": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Password exactly as entered; code limit: 1024 UTF-8 bytes"
+    },
+    "purpose": {
+      "enum": [
+        "login",
+        "account"
+      ],
+      "x-stage": "1e"
+    },
+    "tx_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{16,128}$"
+    },
+    "ticket": {
+      "type": "string",
+      "pattern": "^[\\x21-\\x7e]{1,512}$",
+      "description": "Printable ASCII without spaces, ≤ 512"
+    },
+    "session": {
+      "type": "string",
+      "description": "For authorize: __Host-mls cookie secret, 43 base64url characters"
+    },
+    "client_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "resource": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^https://[^\\s]+$"
+    },
+    "challenge_hash": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$",
+      "description": "base64url SHA-256 of code_challenge"
+    },
+    "consent": {
+      "enum": [
+        1,
+        2
+      ],
+      "x-stage": "4",
+      "description": "authorize only, optional: the consent version the person was shown — 1 reading, 2 reading and writing (calls.md, Consent version 2)"
+    },
+    "ip": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f:.]{2,45}$"
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "ms, edge clock"
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22}$",
+      "description": "16 bytes, base64url without “=”"
+    },
+    "device": {
+      "type": "string",
+      "pattern": "^[\\x21-\\x7e]{1,512}$",
+      "description": "Device label of the client (printable ASCII)"
+    },
+    "host": {
+      "type": "string",
+      "maxLength": 260,
+      "pattern": "^(\\[[0-9a-f:]{2,39}\\]|[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?)(:\\d{1,5})?$"
+    },
+    "link_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "The sign-in link the request came through (contracts/edge/links.md): its id, never its code"
+    },
+    "link_kind": {
+      "enum": [
+        "personal",
+        "team"
+      ],
+      "description": "The prefix letter the edge saw: /k/ — personal, /t/ — team; inside it must equal the kind of the link"
+    }
+  },
+  "allOf": [
+    {
+      "description": "Sign-in link: link_id and link_kind come together or not at all; password, code and authorize carry both (the next rule).",
+      "if": {
+        "required": [
+          "link_id"
+        ]
+      },
+      "then": {
+        "required": [
+          "link_kind"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "link_kind"
+        ]
+      },
+      "then": {
+        "required": [
+          "link_id"
+        ]
+      }
+    },
+    {
+      "description": "Sign-in link: password, code and authorize come through a link and carry its id and kind.",
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "password",
+              "code",
+              "authorize"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "link_id",
+          "link_kind"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "password"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "secret",
+          "purpose"
+        ],
+        "properties": {
+          "session": false,
+          "resource": false,
+          "challenge_hash": false
+        }
+      },
+      "else": {
+        "properties": {
+          "purpose": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "authorize"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "session",
+          "resource",
+          "challenge_hash"
+        ],
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "description": "32 bytes, base64url without “=”"
+          },
+          "login": false,
+          "secret": false,
+          "purpose": false,
+          "ticket": false
+        }
+      },
+      "else": {
+        "properties": {
+          "consent": false
+        }
+      }
+    },
+    {
+      "$comment": "Sign-in step: code kind requires step: code, normalized login and code (login, secret), without fields of other kinds (ticket, session, resource, challenge_hash, purpose); no step violates the contract (@memory/wire: login_payload, memory-authcheck: request_bad_payload); password kind allows password, password_ticket or password_unenrolled; ticket is allowed only with password_ticket and is required then; other kinds have no step",
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "code"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "step",
+          "secret"
+        ],
+        "properties": {
+          "step": {
+            "const": "code"
+          },
+          "ticket": false,
+          "session": false,
+          "resource": false,
+          "challenge_hash": false,
+          "purpose": false
+        }
+      },
+      "else": {
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "password"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "step": {
+              "enum": [
+                "password",
+                "password_ticket",
+                "password_unenrolled"
+              ]
+            }
+          },
+          "if": {
+            "required": [
+              "step"
+            ],
+            "properties": {
+              "step": {
+                "const": "password_ticket"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "ticket"
+            ]
+          },
+          "else": {
+            "properties": {
+              "ticket": false
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "step": false
+          }
+        }
+      }
+    },
+    {
+      "$comment": "ping is the check-path liveness signal (login-check.md, “Liveness signal”): common fields only, without people or secrets",
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "ping"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "step": false,
+          "login": false,
+          "secret": false,
+          "purpose": false,
+          "ticket": false,
+          "session": false,
+          "resource": false,
+          "challenge_hash": false,
+          "device": false,
+          "link_id": false,
+          "link_kind": false
+        }
+      }
+    },
+    {
+      "$comment": "Sign-in link: with a personal link the person is the link's, so password and code carry no login; without one they carry it",
+      "if": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "password",
+              "code"
+            ]
+          }
+        }
+      },
+      "then": {
+        "if": {
+          "required": [
+            "link_kind"
+          ],
+          "properties": {
+            "link_kind": {
+              "const": "personal"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "login": false
+          }
+        },
+        "else": {
+          "required": [
+            "login"
+          ]
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "v": 1,
+      "kind": "password",
+      "login": "tester@example.test",
+      "secret": "TEST ONLY password",
+      "purpose": "login",
+      "tx_id": "tx-password-000000000001",
+      "client_id": "memory-claude-code",
+      "ip": "2001:db8::7",
+      "ts": 1792746000000,
+      "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "host": "edge.example.test",
+      "link_id": "0193a0c0-0000-7000-8000-00000000000b",
+      "link_kind": "team"
+    },
+    {
+      "v": 1,
+      "kind": "authorize",
+      "tx_id": "tx-authorize-00000000001",
+      "session": "REREREREREREREREREREREREREREREREREREREREREQ",
+      "client_id": "memory-codex",
+      "resource": "https://edge.example.test/mcp",
+      "challenge_hash": "ERERERERERERERERERERERERERERERERERERERERERE",
+      "ip": "198.51.100.7",
+      "ts": 1792746000000,
+      "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "host": "edge.example.test",
+      "link_id": "0193a0c0-0000-7000-8000-00000000000b",
+      "link_kind": "team"
+    },
+    {
+      "v": 1,
+      "kind": "password",
+      "secret": "TEST ONLY password",
+      "purpose": "login",
+      "tx_id": "tx-password-000000000002",
+      "client_id": "memory-claude-code",
+      "ip": "2001:db8::7",
+      "ts": 1792746000000,
+      "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "host": "edge.example.test",
+      "link_id": "0193a0c0-0000-7000-8000-00000000000a",
+      "link_kind": "personal"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+// German problems of the OIDC settings (oidc.ts) (table ../setting-problems-oidc.ts).
+import { overlay } from "../../i18n-overlay.ts";
+import type { SP_OIDC } from "../setting-problems-oidc.ts";
+
+export default overlay<typeof SP_OIDC>()({
+  theIssuerUrlMustBeHttps: "Die Aussteller-URL muss https://server/realms/name lauten, ohne ? oder # (Client-Geheimnisse und Token erfordern HTTPS)",
+  clientIdMustUseLatinLetters: "Die Client-ID darf nur lateinische Buchstaben, Ziffern und Zeichen ohne Leerzeichen enthalten, höchstens 255 Zeichen",
+  theReturnUrlMustBeAt: "Die Rücksprung-URL darf höchstens 500 Zeichen lang sein",
+  callbackUrlHttpSWorkspaceAddress: "Callback-URL: http(s)://Arbeitsplatzadresse{oidcCallbackPath}, ohne ? oder #",
+  callbackUrlPathHandledByThe: "Pfad der Callback-URL: {oidcCallbackPath} (wird vom Arbeitsplatz bearbeitet)",
+  openidIsRequiredInTheList: "openid muss in der Liste stehen; sonst stellt der Identitätsanbieter kein ID-Token aus",
+  atMost20Scopes: "höchstens 20 Scopes",
+  isNotAScopeNameSeparate: "„{s}“ ist kein Scope-Name (Namen durch Leerzeichen trennen: openid profile email)",
+  theRootCertificateMustBeAt: "Das Stammzertifikat darf höchstens 64000 Zeichen lang sein, mit höchstens 10 Zertifikaten in der Kette",
+  couldNotParseTheRootCertificate: "Das Stammzertifikat konnte nicht gelesen werden: {message}",
+  atMost20AccessGroups: "höchstens 20 Zugriffsgruppen",
+  eachGroupMustBeAName: "Jede Gruppe muss ein Name oder Pfad (/memory-users) in einer Zeile mit höchstens 255 Zeichen sein",
+  claimMustBeAClaimName: "Claim {k}: „{v}“ muss ein Claim-Name sein (lateinische Buchstaben, Ziffern, _ . : -)",
+  timeoutMustBe160Seconds: "Das Zeitlimit muss 1–60 Sekunden betragen",
+  atMost20PrivateNetworks: "höchstens 20 private Netze",
+  anIssuerUrlIsRequiredHttps: "Eine Aussteller-URL ist erforderlich (https://auth.example.com/realms/example)",
+  aClientIdIsRequiredThe: "Eine Client-ID ist erforderlich (der Client beim Identitätsanbieter, zum Beispiel memory)",
+  aClientSecretIsRequiredFor: "Für den vertraulichen Client beim Identitätsanbieter ist ein Client-Geheimnis erforderlich",
+  redirectUriRequiredHttpExampleCom: "Eine Redirect-URI ist erforderlich (http://example.com{oidcCallbackPath}), die mit der im Client beim Identitätsanbieter übereinstimmt",
+  anAccessGroupMemoryUsersIs: "Eine Zugriffsgruppe (memory-users) ist erforderlich; ohne sie kann sich niemand anmelden",
+  isNotAnIpAddressOr: "„{entry}“ ist weder eine IP-Adresse noch ein CIDR-Block (zum Beispiel 10.0.0.5/32)",
+  isNotAPrivateNetworkUse: "„{entry}“ ist kein privates Netz. Verwenden Sie einen Bereich innerhalb von 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7",
+  metadataIssuerDoesNotMatchThe: "Der Aussteller in den Metadaten „{logText}“ stimmt nicht mit dem konfigurierten Aussteller „{issuer}“ überein",
+  isNotAValidAddress: "{k} ist keine gültige Adresse: {logText}",
+  doesNotUseHttps: "{k} verwendet kein HTTPS: {logText}",
+  containsAUsernamePasswordOrIn: "{k} enthält in der Adresse einen Benutzernamen, ein Passwort oder #",
+  isOnHostAndTheIssuer: "{k} liegt auf dem Host „{logText}“, der Aussteller aber auf „{host}“. Anbieteradressen müssen auf dem Host des Ausstellers liegen",
+  providerDoesNotAdvertisePkceS256: "Der Anbieter kündigt PKCE S256 nicht an (code_challenge_methods_supported)",
+  providerDoesNotAcceptAClient: "Der Anbieter akzeptiert kein Client-Geheimnis (token_endpoint_auth_methods_supported enthält weder client_secret_basic noch client_secret_post)",
+  noSupportedIdTokenSigningAlgorithm: "kein unterstütztes Signaturverfahren für ID-Token (RS256, PS256, ES256…)",
+  issuerSlash: "Aussteller „{issuer}“ — auf „{published}“ setzen: Nur der abschließende „/“ unterscheidet sich von den Metadaten, und der Aussteller muss exakt übereinstimmen (OpenID Connect Discovery 1.0 §4.3)",
+  missingEndpoint: "{k} fehlt",
+});

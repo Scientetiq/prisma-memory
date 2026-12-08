@@ -1,0 +1,178 @@
+# Prisma Memory — the external server (deploy/compose-edge/README.md). Started only by deploy/compose-edge/setup, always
+# together with the link layer compose.link-network.yaml, with --env-file pointing at
+# the .env that setup writes under EDGE_HOME. Images come only from a checked kit: nothing is built or pulled here.
+#
+# What runs and what it can reach:
+#   edge-pg       the copy of the open records; on the link only (the relay of the internal server connects to it;
+#                 TLS, client certificate per role, SCRAM); the edge processes use its socket folder, read-only for them
+#   edge-mcp      /mcp for agents, the protected-resource metadata, the signed skill, originals by signed link
+#   edge-auth     sign-in for agents (OAuth), the sign-in and consent pages
+#   front         the only container with a published port; TLS with the operator's certificate; the route table of
+#                 contracts/edge/routes.yaml; to edge-mcp and edge-auth over HTTPS on the network serve
+#   edge-schema   one-shot (profile schema): the schema step over the socket, no network
+#   edge-place    one-shot (profile place): copies the checked kit into the volumes below, no network
+#   edge-logpump  off by default (profile logpump): the egress log of the host, no network (README, "Known limits")
+# Networks: serve is internal (no way out) and holds front, edge-mcp and edge-auth at fixed addresses — the signed
+# anchors trust X-Forwarded-For only from the front's address 172.31.250.2; public holds only the front, with NAT for
+# outgoing traffic switched off; link is defined by the link layer. No edge process is on a network with a way out,
+# none publishes a port, none is on the link.
+# Every service: read-only root, all capabilities dropped (edge-place gets back CHOWN, DAC_OVERRIDE and FOWNER only),
+# no new privileges, its own uid: edge-pg 999, edge-mcp 62001, edge-auth 62002, edge-logpump 62003, front 62004.
+# Keys: each process mounts only its own credentials volume, read-only, filled by edge-place with its own owner.
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ ALL ]
+  security_opt: [ "no-new-privileges:true" ]
+  tmpfs: [ /tmp ]
+  pids_limit: 128
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+x-proc: &proc
+  <<: *hardening
+  restart: on-failure:5            # exit 78 (no anchors, keys or settings) does not turn into a restart loop
+  mem_limit: ${EDGE_MEM_PROC:-1g}
+  depends_on: { edge-pg: { condition: service_healthy } }
+
+services:
+  edge-pg:
+    <<: *hardening
+    image: prisma-memory-edge-pg:${EDGE_VERSION:?run deploy/compose-edge/setup}
+    user: "999:999"
+    restart: unless-stopped
+    shm_size: 256m
+    pids_limit: 256
+    mem_limit: ${EDGE_MEM_PG:-2g}
+    volumes:
+      - edge_pg_data:/var/lib/postgresql/data
+      - edge_pg_socket:/var/run/postgresql
+      - { type: volume, source: edge_pg_conf, target: /var/lib/memory-edge-pg-conf, read_only: true }
+    networks:
+      link: { ipv4_address: "${EDGE_PG_IP:?run deploy/compose-edge/setup}" }
+    healthcheck:
+      test: [ "CMD", "pg_isready", "-q", "-h", "/var/run/postgresql", "-U", "postgres", "-d", "postgres" ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  edge-schema:
+    <<: *hardening
+    profiles: [ schema ]
+    image: prisma-memory-edge-pg:${EDGE_VERSION:?run deploy/compose-edge/setup}
+    entrypoint: [ "/usr/local/bin/edge-schema" ]
+    user: "999:999"
+    network_mode: none
+    restart: "no"
+    depends_on: { edge-pg: { condition: service_healthy } }
+    volumes:
+      - { type: volume, source: edge_pg_socket, target: /var/run/postgresql, read_only: true }
+      - { type: volume, source: edge_pg_conf, target: /var/lib/memory-edge-pg-conf, read_only: true }
+
+  edge-place:
+    <<: *hardening
+    profiles: [ place ]
+    image: prisma-memory-edge-pg:${EDGE_VERSION:?run deploy/compose-edge/setup}
+    entrypoint: [ "/usr/local/bin/edge-place" ]
+    user: "0:0"
+    cap_add: [ CHOWN, DAC_OVERRIDE, FOWNER ]
+    network_mode: none
+    restart: "no"
+    environment:
+      RELAY_CIDR: ${EDGE_RELAY_CIDR:?run deploy/compose-edge/setup}
+    volumes:
+      - { type: bind, source: "${EDGE_KIT_DIR:?run deploy/compose-edge/setup}", target: /kit, read_only: true, bind: { create_host_path: false } }
+      - { type: bind, source: "${EDGE_HOME:?run deploy/compose-edge/setup}/front-tls", target: /front-tls, read_only: true, bind: { create_host_path: false } }
+      - edge_etc:/out/etc
+      - cred_edge_mcp:/out/edge-mcp
+      - cred_edge_auth:/out/edge-auth
+      - edge_pg_conf:/out/edge-pg
+      - cred_front:/out/front
+
+  # one process only: the upload tickets and body reservations of calls from outside live in its memory; its fixed
+  # address keeps a second container from starting, and setup refuses a run with more than one
+  edge-mcp:
+    <<: *proc
+    image: prisma-memory-edge-mcp:${EDGE_VERSION:?run deploy/compose-edge/setup}
+    user: "62001:62001"
+    volumes:
+      - { type: volume, source: edge_etc, target: /etc/memory-edge, read_only: true }
+      - { type: volume, source: cred_edge_mcp, target: /run/credentials/edge-mcp, read_only: true }
+      - { type: volume, source: edge_pg_socket, target: /run/postgresql, read_only: true }
+      - state_edge_mcp:/var/lib/memory-edge
+    networks:
+      serve: { ipv4_address: 172.31.250.11 }
+
+  edge-auth:
+    <<: *proc
+    image: prisma-memory-edge-auth:${EDGE_VERSION:?run deploy/compose-edge/setup}
+    user: "62002:62002"
+    volumes:
+      - { type: volume, source: edge_etc, target: /etc/memory-edge, read_only: true }
+      - { type: volume, source: cred_edge_auth, target: /run/credentials/edge-auth, read_only: true }
+      - { type: volume, source: edge_pg_socket, target: /run/postgresql, read_only: true }
+      - state_edge_auth:/var/lib/memory-edge
+    networks:
+      serve: { ipv4_address: 172.31.250.12 }
+
+  edge-logpump:
+    <<: *proc
+    profiles: [ logpump ]
+    image: prisma-memory-edge-logpump:${EDGE_VERSION:?run deploy/compose-edge/setup}
+    user: "62003:62003"
+    network_mode: none
+    volumes:
+      - { type: volume, source: edge_etc, target: /etc/memory-edge, read_only: true }
+      - { type: volume, source: edge_pg_socket, target: /run/postgresql, read_only: true }
+      - { type: bind, source: "${EDGE_HOME:?run deploy/compose-edge/setup}/run/egress", target: /run/memory-edge-egress, read_only: true, bind: { create_host_path: false } }
+      - state_edge_logpump:/var/lib/memory-edge
+
+  front:
+    <<: *hardening
+    image: prisma-memory-edge-front:${EDGE_VERSION:?run deploy/compose-edge/setup}
+    user: "62004:62004"
+    restart: unless-stopped
+    pids_limit: 256
+    mem_limit: ${EDGE_MEM_FRONT:-256m}
+    tmpfs: [ /tmp, /data, /config ]
+    environment:
+      EDGE_PUBLIC_HOST: ${EDGE_PUBLIC_HOST:?run deploy/compose-edge/setup}
+      EDGE_TRUSTED_PROXIES: ${EDGE_TRUSTED_PROXIES:-255.255.255.255/32}
+      EDGE_PROXY_PROTOCOL_FROM: ${EDGE_PROXY_PROTOCOL_FROM:-255.255.255.255/32}
+      # the bare root paths (the root fallback of team links) are routed only when "on": setup writes it from the anchors
+      EDGE_ROOT_DISCOVERY: ${EDGE_ROOT_DISCOVERY:-off}
+      XDG_DATA_HOME: /data
+      XDG_CONFIG_HOME: /config
+      HOME: /tmp
+    depends_on: [ edge-mcp, edge-auth ]
+    ports:
+      - "${EDGE_PUBLISH_ADDR:-127.0.0.1}:${EDGE_PUBLISH_PORT:-443}:8443"
+    volumes:
+      - { type: volume, source: cred_front, target: /run/credentials/front, read_only: true }
+    networks:
+      serve: { ipv4_address: 172.31.250.2 }
+      public: {}
+
+volumes:
+  edge_pg_data: {}
+  edge_pg_socket: {}
+  edge_pg_conf: {}
+  edge_etc: {}
+  cred_edge_mcp: {}
+  cred_edge_auth: {}
+  cred_front: {}
+  # accepted anchors serial (no rollback): one volume per process, owned by that process
+  state_edge_mcp: {}
+  state_edge_auth: {}
+  state_edge_logpump: {}
+
+networks:
+  serve:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [ { subnet: 172.31.250.0/24 } ] }
+  public:
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: pm-edge-public   # a fixed name for the host's egress rule (README, "Egress log")
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.enable_icc: "false"

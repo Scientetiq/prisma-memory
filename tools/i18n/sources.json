@@ -1,0 +1,347 @@
+{
+  "$comment": [
+    "Config of check-sources.mjs. pending: per file and rule, how many English texts a producer of text for people may",
+    "still write outside the language mechanisms; the number may only go down (--tighten). A file or rule not listed",
+    "allows none. stays_english: files the producer rules skip, each with its reason. json_catalogues: a text of such a",
+    "file with no entry in contracts/locales/ru/<file> counts as English only. The waiting texts (ru equal to en, missing",
+    "overlays, code and JSON catalogue texts) have no allowance: they are warnings, and errors with --release.",
+    "agent_only_texts: in a file that also has refusals a person reads, the texts only an agent or a program reads, by",
+    "name (the literal's value, or the source of a template or a constant's name as written), each entry with its reason;",
+    "a listed text no refusal carries any more is the error agent-only-unused.",
+    "log_text_allowed: a site of the rule log-text (clientText(…), ….message or tr(…) inside a log call or an audit writer",
+    "outside logText(…)) allowed by its file and source text, each with its reason; an unused entry is the error log-text-unused.",
+    "check_detail_producers: the producers of the texts a person reads in the health answer (checks.*.detail) and in the",
+    "readiness answer (checks, gate failures, warnings and profile), and of the reasons of the built-in rules on the",
+    "open-check page: a file and its functions (\"*\" — the whole file). The rule check-detail counts every English text",
+    "of two words or more inside them and inside what they use of the same file by name (see check-sources.mjs).",
+    "check_detail_allowed: one site of that rule allowed by its file and text as written, each with its reason; an entry",
+    "that exempts nothing is the error check-detail-unused."
+  ],
+  "readiness_files": [
+    "packages/gateway/src/admin-plane/readiness.ts"
+  ],
+  "gate_files": [
+    "packages/shared/src/security-mode.ts",
+    "packages/gateway/src/admin-plane/security-mode.ts"
+  ],
+  "table_dirs": [
+    "packages/shared/src/messages",
+    "packages/gateway/src/messages"
+  ],
+  "code_catalogues": [
+    {
+      "file": "contracts/edge/audit-codes.json",
+      "fields": [
+        "title",
+        "hint"
+      ]
+    },
+    {
+      "file": "contracts/edge/error-codes.json",
+      "fields": [
+        "text"
+      ]
+    }
+  ],
+  "json_catalogues": [
+    {
+      "file": "contracts/edge/notices.json",
+      "keys": [
+        "title",
+        "body",
+        "banner",
+        "subject",
+        "text",
+        "action"
+      ]
+    },
+    {
+      "file": "contracts/edge/security-mails.json",
+      "keys": [
+        "subject",
+        "body",
+        "text",
+        "lines",
+        "action"
+      ]
+    }
+  ],
+  "stays_english": [
+    {"path": "packages/gateway/src/mcp-manage.ts", "rules": ["reader-refusal", "unsettled-answer"], "reason": "the refusals of the manage dispatchers of MCP (arguments, unknown action, destructive call): only an agent calls them"},
+    {"path": "packages/gateway/src/auth.ts", "rules": ["reader-refusal", "unsettled-answer"], "reason": "the authentication of a key or an access token and of X-On-Behalf-Of (deny(reason, …), AUTH_FAILED_TEXT, OAUTH_TOKEN_TEXT): read by the client program of an agent or a service; the web app signs in a person by its session and shows its own texts for a 401 (packages/admin/src/lib/mcp-parse.ts by code)"},
+    {"path": "packages/gateway/src/connectors/hooks.ts", "rules": ["reader-refusal", "unsettled-answer"], "reason": "the webhook intake of connectors (/hooks/…): the sending program of an outside system reads the answer (the contract’s body, Too many requests.); no page of the web app calls it"},
+    {"path": "packages/gateway/src/local-totp-routes.ts", "rules": ["reader-refusal", "unsettled-answer"], "reason": "the second factor of a local account: the panel's page shows its own text for every answer, by details.reason (bad_password, bad_code, code_expired, already_enrolled, required, factor_locked, factor_unavailable) and by status (404, 429) — packages/admin/src/app/admin/(panel)/factor-local/view.ts refusalText; the rest (a body too large, invalid_body) are shapes the page's own form never sends"},
+    {"path": "packages/gateway/src/corrections.ts", "rules": ["reader-refusal", "unsettled-answer"], "reason": "the refusals of memory_correct with details.reason (problem(reason, message), forbidden own_note_not_author / not_participant / preview): an agent reads the message; the web app decides by code and details.reason and shows its own texts, on the corrections pages (correctionFailState) and for “Wrong, not for everyone” on the review page (wrongFailText of packages/admin/src/app/(workspace)/review/actions.ts), both through correctionErrorText / REASON_TEXTS of packages/admin/src/lib/corrections.ts; the two reasons it has no words for reach no person: write_space (a service key) and not_planned (a planned bulk correction: packages/gateway/src/plans.ts drops the message for a skip code, the catch after applyPlannedCorrection); forbidden and class_denied without a reason are given only to a system key, a service or a caller that is not a person; crossDerived's Error is a program error. The refusals a person reads by their words (in_progress, the open-check refusals of a record shown to agents, the “How we work” refusal) are table texts (messages/corrections.ts)"},
+    {"path": "packages/gateway/src/connectors/admin.ts", "rules": ["reader-refusal", "unsettled-answer"], "reason": "the refusals of the connector admin routes (bad/conflict/forbidden with a reason): the admin panel decides by details.reason and shows its own texts (packages/admin/src/app/admin/(panel)/connectors/actions.ts, failure → explainConnectorError), never the message; a program calling the API reads the English"},
+    {
+      "path": "packages/mcp-core/src/texts/**",
+      "reason": "the catalogue of MCP answers, one file per language, chosen by locale.mcp_language"
+    },
+    {
+      "path": "packages/mocks/**",
+      "reason": "stand-ins of outside services for tests and the demo stand; nobody reads their texts"
+    },
+    {
+      "path": "packages/shared/src/due-words.ts",
+      "reason": "word lists of the due-date reader, one per language; matched against notes, never shown"
+    },
+    {
+      "path": "packages/connectors/src/run-codes.ts",
+      "reason": "the stored English form of the run error codes: the panel explains a code from its own catalogue connectorErrors (packages/admin/src/messages/connectors, every language; admin/test/connectors.test.ts fails when a code lacks an entry); no page, mail or answer reads this table"
+    },
+    {
+      "path": "packages/connectors/src/delivery-codes.ts",
+      "reason": "the stored English form of the item reason codes: the panel explains a code from its own catalogue connectorErrors (as run-codes.ts); no page, mail or answer reads this table"
+    },
+    {
+      "path": "packages/connectors/src/builtin/webhook/index.ts",
+      "reason": "the manifest of a built-in kind: the panel shows its title, description, field texts and secret titles from the area panel-connector-kinds in the reader's language (lib/connector-kind-text.ts); connectors/test/builtin-kind-texts.test.ts fails when a shown text leaves the catalogue; nested field texts are never shown"
+    },
+    {
+      "path": "packages/connectors/src/builtin/mcp-source/index.ts",
+      "reason": "the manifest of a built-in kind: shown through the area panel-connector-kinds, as the webhook manifest; nested field texts (lookup tools, authentication modes) are never shown, the form edits them as JSON"
+    },
+    {
+      "path": "packages/shared/src/export/job-messages.ts",
+      "reason": "the terminal output of the server operator's whole-instance export (workers run-job.ts export_instance), English like the installer's; no route or page reaches it"
+    },
+    {
+      "path": "packages/gateway/src/admin-plane/provision.ts",
+      "rules": ["request-answer", "reader-refusal"],
+      "reason": "the answer to the installer's own provisioning run (memory-admin provision, POST /cli/provision of admin-plane/cli.ts), printed on the operator's terminal like the rest of the installer's output; cli.ts runs it in English as a whole (withLocale), setting problems and object reports included; no page of the web app calls a /cli/ route (no /cli/ path in packages/admin/src; gateway/test/provision-english.test.ts)"
+    }
+  ],
+  "pending": {},
+  "page_files": [
+    "packages/edge-auth/src/pages/*.ts"
+  ],
+  "setting_problem_files": [
+    "packages/shared/src/**"
+  ],
+  "setting_problem_exempt": [
+    { "path": "packages/shared/src/secrets.ts", "reason": "the start-up checks of the secret files: the gateway's terminal and logs, before any request" },
+    { "path": "packages/shared/src/public-url.ts", "reason": "the start-up refusal of the gateway and the deploy guard: the installer's terminal and logs" },
+    { "path": "packages/shared/src/models/chat/gemini.ts", "functions": ["prepareGeminiChat"], "reason": "a runtime refusal of a model request (PlatformError): the log" },
+    { "path": "packages/shared/src/models/readiness.ts", "functions": ["connectionConfigurationProblems"], "reason": "its one text is an internal PlatformError; the problems it returns are codes, and health shows codes only" },
+    { "path": "packages/shared/src/models/embeddings/presets.ts", "functions": ["finishProfile"], "reason": "read only by models/embeddings/registry.ts inside inEnglish: the reconcile notes of the log" },
+    { "path": "packages/shared/src/models/embeddings/probe-body.ts", "functions": ["probeRequest"], "reason": "read by models/embeddings/probe.ts, whose failure is English (the log of the probe)" }
+  ],
+  "request_answer_files": [
+    "packages/gateway/src/**"
+  ],
+  "program_only_answers": [
+    {
+      "pattern": "^(?:The request body is not JSON)$",
+      "reason": "the body is not JSON: the web app sends every body as JSON.stringify of an object (packages/admin/src/lib/gateway.ts, call)"
+    },
+    {
+      "pattern": "^(?:Send a JSON request body: \\{\"participants\": \\[\\.\\.\\.\\]\\}|Send a JSON request body of \\{\"despite_findings\": true, \"consent\": \"…\"\\} or leave it empty|The request body must be empty or \\{\\})$",
+      "reason": "the same answer where an empty body is allowed or the body is a list: only a body that is not JSON gets it"
+    },
+    {
+      "pattern": "^(?:Expected JSON with \\{service_id\\})$",
+      "reason": "the body is not a JSON object: the web app sends an object built by the page"
+    },
+    {
+      "pattern": "^(?:The request body must be an object with owner_login, name, description, kind|Request body: \\{\"custodian\": custodian login or null \\(return to the default rule\\), \"reason\": reason\\}|The request body must be an object with \\{to_space, title, text, confirm\\}|The request body must be an object \\{\\}|The request body must be a JSON object|Request body: \\{\"group_dn\": group DN, \"role\": member \\| reader\\}|The request body is \\{\"login\": a colleague's email address, \"role\": member \\| reader\\}|The request body is \\{\"role\": member \\| reader\\}|The request body is \\{\"default_class\": open \\| closed, \"open_ack\": true\\}|The request body is a JSON object: name, slug, description, default_class, open_ack, members|The request body is \\{\"login\": the new owner's login\\}|The request body is a JSON object: name, description and/or readme|The request body is a JSON object: name and/or description)$",
+      "reason": "the body is not an object of the documented shape (not an object, an array, a field of another JSON type); no value a person types is checked in the same answer: the web app sends the object its page builds, with the fields of its form"
+    },
+    {
+      "pattern": "^(?:Unexpected fields: \\{\\}|Unexpected fields: \\{\\}\\. Allowed fields: \\{\\}|Extra fields: \\{\\} — login and role are allowed|Extra fields: \\{\\} — default_class and open_ack are allowed|Extra fields: \\{\\})$",
+      "reason": "fields the route does not take: the web app sends only the fields of its form"
+    }
+  ],
+  "reader_refusal_files": [
+    "packages/gateway/src/**",
+    "packages/shared/src/custody.ts",
+    "packages/shared/src/ldap.ts"
+  ],
+  "agent_only_texts": [
+    {
+      "path": "packages/gateway/src/mcp.ts",
+      "texts": [
+        "Could not decode content_base64"
+      ],
+      "reason": "the catch of Buffer.from(content_base64, \"base64\"), which does not throw for a string: only a program that passes past the tool's schema could meet it; the web app's own uploads build the value with toString(\"base64\") (packages/admin/src/app/api/upload/route.ts, preview/actions.ts)"
+    },
+    {
+      "path": "packages/gateway/src/mcp.ts",
+      "texts": [
+        "Origin is outside the allowlist"
+      ],
+      "reason": "only a request that carries an Origin header meets it, that is a browser-side MCP client; the web app posts its tool calls to /mcp from its server (packages/admin/src/lib/mcp.ts, gatewayFetch), with no Origin"
+    },
+    {
+      "path": "packages/gateway/src/org-review.ts",
+      "texts": [
+        "`Only the curator can ${what}, under “Company knowledge review” in the workspace: ${workplaceWhere(app, \"/review\", \"Company knowledge review\")}. The curator’s AI agent cannot do this`",
+        "Send the person the workspace link",
+        "`${what} from “Company knowledge”${state === \"deleted\" ? \" (a curator deleted it)\" : \"\"}. Only a person in the workspace can move ${of === \"self\" ? \"it\" : \"this record\"} there again: ${workplaceWhere(app, `/records/${recordId}`, \"Record\")}`",
+        "Send the person the link to the record",
+        " (a curator deleted it)",
+        "this record",
+        "it",
+        "Only records from test accounts (attrs.test) can have their deadline moved. This is an acceptance test hook. It cannot return a record"
+      ],
+      "reason": "orgWorkplaceOnly and reentryForbidden (with its inner words: a curator deleted it, it / this record) answer a caller that is not a person in the workspace (an agent's key; details.reason org_curator_workplace, org_reentry; the hint tells the agent to send the person the link); the deadline hook answers only the acceptance test program (attrs.test)"
+    },
+    {
+      "path": "packages/gateway/src/profile.ts",
+      "texts": [
+        "Tell the person. The memory administrator can grant permission"
+      ],
+      "reason": "the hint of class_denied for an agent writing the profile (Tell the person …): the person's workspace gets the message from the table and its own hint"
+    },
+    {
+      "path": "packages/gateway/src/space-people.ts",
+      "texts": [
+        "The members of a space are visible to its owner"
+      ],
+      "reason": "the member list asked by a caller that is not a person's workspace session and not a preview: an agent's key"
+    },
+    {
+      "path": "packages/gateway/src/space-guide-proposals.ts",
+      "texts": [
+        "The space owner edits the “How we work” guide in the workspace. Propose a correction with kind wrong and the full replacement guide text. The owner will see it on the guide page",
+        "Propose a guide correction with kind wrong and the full replacement guide text"
+      ],
+      "reason": "GUIDE_OWN_NOTE_REFUSAL: an agent tried own_note on the guide (details.reason space_guide_workplace_only); its hint names the agent's tool arguments"
+    },
+    {
+      "path": "packages/gateway/src/rest.ts",
+      "texts": [
+        "Origin is outside the allowlist",
+        "The installation is not serving requests (fail-closed): see /api/v1/health"
+      ],
+      "reason": "the REST entry's answers to the client program: Origin is outside the allowlist (a browser origin; the web app calls from its server) and fail-closed, which the web app maps by code and status (packages/admin/src/lib/mcp-parse.ts, retry.ts)"
+    },
+    {
+      "path": "packages/gateway/src/http.ts",
+      "texts": [
+        "The request body exceeds the size limit"
+      ],
+      "reason": "the body limit of /mcp: only an agent's MCP client sends to /mcp"
+    },
+    {
+      "path": "packages/gateway/src/oidc-login.ts",
+      "texts": [
+        "Sign-in through the identity provider is accepted only from the workspace server"
+      ],
+      "reason": "the sign-in routes answered to a caller that is not the web app's server (fromWorkplace): a program calling the gateway directly; the web app's own requests always pass this gate"
+    },
+    {
+      "path": "packages/gateway/src/limits.ts",
+      "texts": [
+        "Uploads can only be made on behalf of a person",
+        "Do not try again today. Tell the person they can continue tomorrow or ask the memory administrator to raise limits.upload_daily",
+        "Do not retry the upload. Tell the person to let the memory administrator know that memory is nearly full. Reading and search still work"
+      ],
+      "reason": "an upload without a person behind it (only a service key), and the hints of the upload limits addressed to the agent (Tell the person …)"
+    },
+    {
+      "path": "packages/gateway/src/links.ts",
+      "texts": [
+        "This key does not allow the read operation",
+        "The processing.links_test_hook test hook is off. Links cannot be created through this path"
+      ],
+      "reason": "a key without the read operation (an agent's key) and the test hook of links (processing.links_test_hook, a test program)"
+    },
+    {
+      "path": "packages/gateway/src/derivation.ts",
+      "texts": [
+        "`Some records in derived_from do not exist or are unavailable to you: positions ${positions.join(\", \")} (counting from zero). Remove them and try saving again.`",
+        "`Include only records you have read in derived_from (memory_read, memory_search). ${DERIVED_TAIL}`",
+        "Only a person can send confirm_wider in the workspace. They decide whether to move the record to a wider audience than its sources",
+        "`A person can move the record to a wider audience than its sources. Select “Move” on the record page — ${workplaceWhere(app, `/records/${recordId}`, \"Record\")}`"
+      ],
+      "reason": "derived_from positions and confirm_wider from a caller that is not a person: fields of the agents' tools; the workspace never sends derived_from and sends confirm_wider only as a person"
+    },
+    {
+      "path": "packages/gateway/src/write.ts",
+      "texts": [
+        "SERVICE_SPACE_ONLY",
+        "`The record is hidden from agents. It is processed automatically, and this key cannot process it. Only the author can show it to agents in the workspace: ${showAnywayWhere(id, workplaceUrl(app, showAnywayPath(id)))}`",
+        "`The open check closed the record: ${openCheckWhy(mark)}. It is processed automatically, and this key cannot process it. ${openCheckAdvice(mark, { tool: openByWordCaller(caller), byWord: view.by_word })}`",
+        "A T2 key cannot process closed records. Use a T0 service or ask the person to show the record to agents in the workspace"
+      ],
+      "reason": "a write of a service key outside its write space (SERVICE_SPACE_ONLY), a record this key cannot process and a closed record for a T2 key: a key's agent or program reads them"
+    },
+    {
+      "path": "packages/gateway/src/records.ts",
+      "texts": [
+        "This service writes only to its designated write space, as configured in the admin panel",
+        "A T1 service cannot write to a closed-class space"
+      ],
+      "reason": "SERVICE_SPACE_ONLY: the write of a service key outside its write space, and a closed record from a T1 service: read by the service"
+    },
+    {
+      "path": "packages/gateway/src/workplace.ts",
+      "texts": [
+        "`Only a person can perform this action in the workspace: ${what}. Workspace: ${workplaceWhere(app, where.path, where.section)}`",
+        "Send the person the workspace link"
+      ],
+      "reason": "requireHuman: the refusal of a caller that is not a person in the workspace (a key, on behalf of, a preview) and its hint — an agent or a program reads it"
+    },
+    {
+      "path": "packages/gateway/src/promote-confirmation.ts",
+      "texts": [
+        "`Only a person in the workplace can do this: ${w.text}. Nothing has been changed.`",
+        "Give the person this link; do not open it yourself.",
+        "This move needs a person's confirmation in the workplace. Nothing has been moved.",
+        "`A person confirms this move in the workplace: ${w.text}. Pass the link to the person, do not open it yourself; the request is valid until ${f.expiresAt}.`"
+      ],
+      "reason": "the refusals of a move that needs a person's confirmation: given to a caller that is not a person in the workplace, an agent (the hints tell it to pass the link on)"
+    },
+    {
+      "path": "packages/gateway/src/meetings.ts",
+      "texts": [
+        "A meeting is closed class. The T1 channel does not accept it"
+      ],
+      "reason": "a meeting sent through a T1 service key (caller.tier T1): the recorder or service program reads it; a person's workspace session is never T1"
+    },
+    {
+      "path": "packages/gateway/src/uploads.ts",
+      "texts": [
+        "A meeting is of the closed class: a T1 channel does not accept it"
+      ],
+      "reason": "an upload link asked for by a T1 service key (caller.tier T1): the service program reads it; a person's workspace session is never T1"
+    }
+  ],
+  "log_text_allowed": [
+    {
+      "path": "packages/gateway/src/oidc-login.ts",
+      "text": "p.message",
+      "reason": "oidc_login_failed records the problems of the sign-in configuration for the operator: they are rendered in English one line above (withLocale(\"en\", () => oidcProblems(cfg))) for this log line only"
+    }
+  ],
+  "check_detail_producers": [
+    {"path": "packages/gateway/src/health.ts", "functions": "*"},
+    {"path": "packages/gateway/src/health-fts.ts", "functions": "*"},
+    {"path": "packages/gateway/src/health-embedding.ts", "functions": "*"},
+    {"path": "packages/gateway/src/health-tls.ts", "functions": "*"},
+    {"path": "packages/gateway/src/health-models.ts", "functions": "*"},
+    {"path": "packages/gateway/src/health-secrets.ts", "functions": "*"},
+    {"path": "packages/gateway/src/health-schema.ts", "functions": "*"},
+    {"path": "packages/gateway/src/class-word.ts", "functions": "*"},
+    {"path": "packages/gateway/src/limits.ts", "functions": ["diskGuardHealth"]},
+    {"path": "packages/gateway/src/storage.ts", "functions": ["check", "storageIsolation"]},
+    {"path": "packages/gateway/src/ops-alerts-admin.ts", "functions": ["alertChannelCheck"]},
+    {"path": "packages/gateway/src/admin-plane/readiness.ts", "functions": "*"},
+    {"path": "packages/gateway/src/admin-plane/external-gate.ts", "functions": "*"},
+    {"path": "packages/shared/src/alerts.ts", "functions": ["alertMailOff"]},
+    {"path": "packages/shared/src/security-mode.ts", "functions": ["gateWarnings", "externalGate", "ldapPlainRiskText"]},
+    {"path": "packages/shared/src/platform.ts", "functions": ["rerankHealth"]},
+    {"path": "packages/shared/src/models/address.ts", "functions": ["baseUrlHints"]},
+    {"path": "packages/shared/src/s3.ts", "functions": ["timeoutText"]},
+    {"path": "packages/shared/src/open-check-texts.ts", "functions": ["builtinRuleReason"]}
+  ],
+  "check_detail_allowed": [
+    {"path": "packages/gateway/src/health-schema.ts", "text": "the schema is from another release: run `setup upgrade`", "reason": "SCHEMA_UPGRADE_HINT is kept for the tests that name the English; the check renders H.schemaUpgradeHint"},
+    {"path": "packages/gateway/src/limits.ts", "text": "disk space", "reason": "the label of the statfs timeout; its error becomes the reason unreadable, whose text is H.diskPathUnreadable"},
+    {"path": "packages/gateway/src/limits.ts", "text": "disk space", "reason": "the label of the statfs timeout (the path's first statfs); its error becomes the reason unreadable"},
+    {"path": "packages/gateway/src/limits.ts", "text": "statfs has not returned for the path yet", "reason": "an error that becomes the reason unreadable; its message is not shown"},
+    {"path": "packages/gateway/src/storage.ts", "text": "storage isolation probe: written by the gateway's health check with this bucket's own key; if it is removed, the next health check writes it again\n", "reason": "the content of the probe object written to the bucket, read by nobody in the panel"},
+    {"path": "packages/gateway/src/storage.ts", "text": "storage isolation probe", "reason": "the label of the probes' timeouts: reasonOf recognises it and shows STORAGE_CHECK.reason_no_answer instead"},
+    {"path": "packages/shared/src/s3.ts", "text": "`${label}: no response within ${ms} ms`", "reason": "the English message of a timeout for logs and for callers outside the health answer; a detail renders it with timeoutText (HEALTH_CHECK.no_response_within)"}
+  ]
+}

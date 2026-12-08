@@ -1,0 +1,10 @@
+# Prisma Memory — the overlay of the external-server link for the password source agents (no company directory: each
+# person signs in from outside with their password for agents). Used after compose.edge-link.yaml and the link file by
+# `deploy/compose/setup edge-link …` and `deploy/compose/setup` when .env.edge-link holds EDGE_PASSWORD_SOURCE=agents;
+# a directory link never names it, so its rendering is the layer's as it always was.
+# authcheck checks passwords in the database here and needs no directory: its networks are only db-auth and relay-api,
+# both internal, so it has no way out at all; the layer's network auth-dc (its way to the directory servers) is used by
+# nobody. !override replaces the layer's list instead of adding to it.
+services:
+  authcheck:
+    networks: !override [ db-auth, relay-api ]

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# edge-link-canaries — the relay's canary list (format memory-bridge-canaries/1) from edge_canaries of the control
+# database, run by `deploy/compose/setup edge-link canaries` (and by `up`) in a one-shot container of the `migrate`
+# service (db image, no network, the server's unix socket, user postgres with `trust` on the socket only):
+#   docker compose … run --rm -T --no-deps --entrypoint /bin/bash migrate -s < deploy/compose/db/edge-link-canaries
+# The list goes to stdout only; the helper writes it into the relay's canaries folder (0600) and prints only the number
+# of markers. The markers never travel over a network of the services (docs/external-server.md, "Canaries"). The newest
+# 256 (the relay's limit), newest first; ties by record_id — the same set the reconciler sends (v_edge_canary_scan_hashes).
+# Exit codes: 0 done (an empty list is a valid list); 1 the query failed; 2 the database does not answer.
+set -euo pipefail
+for _v in $(compgen -e); do case "$_v" in PG*) unset "$_v" ;; esac; done
+unset PSQLRC _v
+export LC_ALL=C
+readonly SOCKET=/var/run/postgresql
+pg_isready -q -h "$SOCKET" -U postgres -d memory_control >/dev/null 2>&1 || { echo "edge-link-canaries: the database does not answer on $SOCKET" >&2; exit 2; }
+psql -X -q -A -t -v ON_ERROR_STOP=1 -U postgres -h "$SOCKET" -d memory_control <<'SQL' || { echo "edge-link-canaries: the query failed (no edge_canaries table, or the database refused)" >&2; exit 1; }
+SET log_statement = 'none';
+SELECT json_build_object('format', 'memory-bridge-canaries/1', 'markers',
+  COALESCE((SELECT json_agg(c.marker ORDER BY c.created_at DESC, c.record_id)
+            FROM (SELECT marker, created_at, record_id FROM edge_canaries ORDER BY created_at DESC, record_id LIMIT 256) c), '[]'::json));
+SQL

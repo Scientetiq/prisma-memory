@@ -1,0 +1,27 @@
+{
+  "name": "@memory/edge-auth",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "The edge-auth process of the external server: the OAuth authorization server (own core behind AsCore), the sign-in and consent pages, the sign-in check request client and the <sign-in>/account page. Refuses to start without anchors",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@memory/edge-core": "workspace:*",
+    "@memory/wire": "workspace:*"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "pg": "^8.23.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

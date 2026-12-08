@@ -1,0 +1,25 @@
+{
+  "format": "prisma-json-texts/1",
+  "$comment": [
+    "French texts of contracts/edge/security-mails.json (the security e-mails), keyed by JSON pointer into it; packages/shared/src/json-texts.ts reads them. A pointer left out or an empty text is shown in English.",
+    "Placeholders stay as written; no links."
+  ],
+  "texts": {
+    "/mails/factor_locked/subject": "{product} : connexion par code verrouillée",
+    "/mails/factor_locked/body": "Trop de codes erronés du second facteur ont été saisis à la suite pour se connecter à la mémoire depuis Internet. La connexion par code est fermée jusqu’à {time}.\n\nSi c’était vous, patientez et saisissez un nouveau code de l’application. Sinon, quelqu’un tente de se connecter sous votre nom : prévenez l’assistance informatique.",
+    "/mails/factor_locked_inside/subject": "{product} : changement de téléphone verrouillé",
+    "/mails/factor_locked_inside/body": "Trop de codes erronés du second facteur ont été saisis à la suite dans le portail de la mémoire. Vous pourrez changer de téléphone et émettre de nouveaux codes de secours après {time}. La connexion depuis l’extérieur n’est pas verrouillée.\n\nSi c’était vous, patientez et saisissez un nouveau code de l’application. Sinon, quelqu’un travaille dans le portail sous votre nom : fermez toutes vos sessions d’un seul coup et prévenez l’assistance informatique.",
+    "/mails/recovery_used/subject": "{product} : code de secours utilisé",
+    "/mails/recovery_used/body": "L’un de vos codes de secours a été utilisé pour se connecter à la mémoire depuis Internet ({time}). Codes non utilisés restants : {count}.\n\nSi ce n’était pas vous, prévenez immédiatement l’assistance informatique. Vous pouvez émettre de nouveaux codes dans le portail de la mémoire : « Accès externe », puis « Second facteur ».",
+    "/mails/factor_enrolled/subject": "{product} : second facteur configuré",
+    "/mails/factor_enrolled/body": "Un second facteur a été configuré pour se connecter à la mémoire depuis Internet ({time}).\n\nSi ce n’était pas vous, ouvrez le portail de la mémoire depuis le réseau de l’entreprise et prévenez l’assistance informatique.",
+    "/mails/factor_replaced/subject": "{product} : téléphone des codes remplacé",
+    "/mails/factor_replaced/body": "Le second facteur pour se connecter à la mémoire depuis Internet a été déplacé vers un autre téléphone ({time}). Les codes de l’ancien téléphone ne fonctionnent plus.\n\nSi ce n’était pas vous, prévenez immédiatement l’assistance informatique.",
+    "/mails/recovery_reissued/subject": "{product} : nouveaux codes de secours émis",
+    "/mails/recovery_reissued/body": "De nouveaux codes de secours ont été émis ({time}). Les codes précédents ne sont plus valables.\n\nSi ce n’était pas vous, prévenez immédiatement l’assistance informatique.",
+    "/mails/factor_reset/subject": "{product} : second facteur réinitialisé",
+    "/mails/factor_reset/body": "L’assistance informatique a réinitialisé votre second facteur pour se connecter à la mémoire depuis Internet ({time}). Les codes du téléphone et les codes de secours précédents ne fonctionnent plus, et les connexions depuis l’extérieur sont fermées.\n\nConfigurez de nouveau le second facteur dans le portail de la mémoire : « Accès externe », puis « Second facteur ». Si vous n’aviez pas demandé de réinitialisation, prévenez immédiatement l’assistance informatique.",
+    "/mails/recovery_reissue/subject": "{product} : émettre de nouveaux codes de secours",
+    "/mails/recovery_reissue/body": "Les clés de protection du second facteur sont en cours de changement. Ouvrez le portail de la mémoire depuis le réseau de l’entreprise, rubrique « Accès externe », puis « Second facteur », et émettez de nouveaux codes de secours. Les codes précédents fonctionnent encore pour le moment et cesseront de fonctionner plus tard."
+  }
+}

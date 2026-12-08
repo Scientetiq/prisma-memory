@@ -1,0 +1,17 @@
+{
+  "format": "prisma-provision/1",
+  "$comment": "Demo profile (setup --demo): points the memory at the model simulator of the compose profile demo and names the three demo models. They are admitted as models running inside the installation: their names are in models.t0_aliases (the name list of earlier versions), and the pair of the simulator's address and each name is in models.allow_closed — the data policy of this version, which decides whether a model may receive records (a model in neither pair list receives nothing). The simulator is a container of this installation on its internal network models, which has no way out, so it is admitted as an installation's own model is: for every class (models.allow_closed), as the seed's upgrade step turns models.t0_aliases into pairs. On a fresh database every key here is unset or still equal to its default, so all are written. These seven model settings form one group: if an administrator changed any member, all seven are kept, preserving the configured connection and model gate. The simulator answers under any model name; to list these names in its GET /models (the gateway's model check) start it with MOCK_MODEL_IDS=demo-llm,demo-embeddings,demo-reranker. The key is not a secret: the simulator accepts any non-empty key. Apply: memory-admin provision apply deploy/compose/provision/demo-models.json",
+  "items": [
+    { "category": "models", "key": "gateway_base_url", "value": "http://demo-models:8700/v1" },
+    { "category": "models", "key": "gateway_api_key", "value": "demo-models-key" },
+    { "category": "models", "key": "llm_model", "value": "demo-llm" },
+    { "category": "models", "key": "t0_aliases", "value": ["demo-llm", "demo-embeddings", "demo-reranker"] },
+    { "category": "models", "key": "allow_closed", "value": [
+      { "base_url": "http://demo-models:8700/v1", "model": "demo-llm" },
+      { "base_url": "http://demo-models:8700/v1", "model": "demo-embeddings" },
+      { "base_url": "http://demo-models:8700/v1", "model": "demo-reranker" }
+    ] },
+    { "category": "retrieval", "key": "embeddings_model", "value": "demo-embeddings" },
+    { "category": "retrieval", "key": "rerank_model", "value": "demo-reranker" }
+  ]
+}

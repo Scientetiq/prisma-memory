@@ -1,0 +1,51 @@
+// System search messages in Spanish.
+import { SPACE_KIND_TITLES } from "../labels/es";
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const searchPage: Messages<typeof en.searchPage> = {
+  systemSearch: "Búsqueda en el sistema",
+  showingTheFirstRefineYourSearch: (value: string | number) => `Resultados iniciales: ${value}. Acota la búsqueda.`,
+  aRecordIdOrPathAPersonS: "En un solo campo puedes buscar por ID o ruta del registro, nombre de usuario, nombre del espacio o prefijo de la clave.",
+  whatToSearchFor: "Qué buscar",
+  search: "Buscar",
+  recordContentIsHiddenFromAdministratorsByDesign: "<strong1>El sistema oculta el contenido de los registros a la administración.</strong1> De cada registro puedes ver la ubicación, la titularidad, la clase de datos y la etapa de procesamiento. Solo quien tenga la titularidad y los agentes que actúen en su nombre pueden leer el texto.",
+  enterAtLeastTwoCharactersToSearch: "Introduce al menos dos caracteres para buscar.",
+  theGatewayDoesNotProvideSystemSearchYet: "<strong1>Esta puerta de enlace no responde a la búsqueda en el sistema.</strong1> Falta la ruta {value}: es posible que el panel y la puerta de enlace sean de versiones distintas. Mientras tanto, usa estos apartados: <link2>Personas</link2>, <link3>Espacios</link3>, <link4>Servicios</link4>, <link5>Procesamiento</link5> e <link6>Historial de auditoría</link6>.",
+  searchResults: "resultados de búsqueda",
+  nothingFoundSearchByFullRecordIdThe: "No se ha encontrado nada. Busca por el ID completo de un registro, el inicio de una ruta {path}, parte del nombre o nombre de usuario de una persona, parte del identificador corto o del nombre de un espacio, o parte del prefijo de una clave {value}.",
+  records: (value: string | number) => `Registros: ${value}`,
+  locationWithoutContentPathOwnerDataClassStages: "Ubicación sin contenido: ruta, titularidad, clase de datos y etapas de procesamiento.",
+  record: "Registro",
+  type: "Tipo",
+  owner: "Titular",
+  space: "Espacio",
+  class: "Clase",
+  processing: "Procesamiento",
+  received: "Recibido",
+  auditLogEvents: "Eventos del historial de auditoría",
+  people: (value: string | number) => `Personas: ${value}`,
+  inactive: "inactiva",
+  active: "activa",
+  spaces: (value: string | number) => `Espacios: ${value}`,
+  owner2: "titular: {value}",
+  noOwner: "sin titular",
+  keys: (value: string | number) => `Claves: ${value}`,
+  theKeyItselfIsNotStoredOrShown: "La clave en sí no se guarda ni se muestra. Solo están disponibles su prefijo y sus metadatos.",
+  prefix: "Prefijo",
+  kind: "Tipo",
+  owner3: "Titular",
+  expiry: "Caducidad",
+  status: "Estado",
+  noExpiry: "sin caducidad",
+  revoked: "revocada",
+  expired: "caducada",
+  active2: "activa",
+  lookupExample: "0199abcd-… · /spaces/dep-sales/note · user1@corp.test · dep-sales · mem_p_ab",
+  pathType: "type",
+
+  resultHint: (kind: "records" | "keys" | "other", count: number, limit: number): string => [kind === "records" ? searchPage.locationWithoutContentPathOwnerDataClassStages : kind === "keys" ? searchPage.theKeyItselfIsNotStoredOrShown : "", count >= limit ? searchPage.showingTheFirstRefineYourSearch(limit) : ""].filter(Boolean).join(" "),
+  spaceKindSuffix: (kind: string): string => kind ? ` · ${SPACE_KIND_TITLES[kind] ?? kind}` : "",
+  // Protocol example rendered as code.
+  lookupPath: (): string => "/spaces/<slug>[/<type>]",
+};

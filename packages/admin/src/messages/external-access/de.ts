@@ -1,0 +1,116 @@
+// External access texts in German. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const DISABLED_CODE_TEXT: Messages<typeof en.DISABLED_CODE_TEXT> = {
+    self: "Sie haben den Zugriff selbst ausgeschaltet",
+    admin: "Die Administration hat den Zugriff ausgeschaltet",
+    support: "Der Support hat den Zugriff ausgeschaltet",
+    idle: "Der Zugriff wurde lange nicht verwendet",
+    person_inactive: "Ihr Profil ist deaktiviert",
+    ad_disabled: "Ihr Konto im Unternehmensverzeichnis ist deaktiviert",
+    ad_deleted: "Ihr Konto ist nicht mehr im Unternehmensverzeichnis vorhanden",
+    ad_expired: "Ihr Konto im Unternehmensverzeichnis ist abgelaufen",
+    ad_group: "Sie gehören nicht zur Gruppe für den externen Zugriff",
+    ad_deny: "Sie gehören zu einer Gruppe, die vom externen Zugriff ausgeschlossen ist",
+    admin_no_webauthn: "Admin-Konten benötigen für den externen Zugriff einen WebAuthn-Schlüssel",
+    compromise: "Es bestand der Verdacht auf eine Kompromittierung",
+    ad_link_changed: "Die Verknüpfung zwischen Ihrem Profil und Ihrem Verzeichniskonto hat sich geändert",
+};
+export const NOT_ALLOWED_TEXT: Messages<typeof en.NOT_ALLOWED_TEXT> = {
+    closed: "Der Dienst zur Anmeldeprüfung kann Sie derzeit nicht überprüfen",
+    person_inactive: "Ihr Profil ist deaktiviert",
+    no_directory_link: "Ihr Profil ist nicht mit einem Konto im Unternehmensverzeichnis verknüpft",
+    not_in_login_groups: "Sie gehören nicht zur Gruppe für den externen Zugriff",
+    in_deny_groups: "Sie gehören zu einer Gruppe, die vom externen Zugriff ausgeschlossen ist",
+    admin_count: "Ihr Verzeichniskonto hat besondere Berechtigungen, die den externen Zugriff verhindern",
+    ad_disabled: "Ihr Verzeichniskonto ist deaktiviert",
+    ad_expired: "Ihr Verzeichniskonto ist abgelaufen",
+    ad_deleted: "Ihr Konto ist nicht im Verzeichnis vorhanden",
+    admin_no_webauthn: "Admin-Konten benötigen einen WebAuthn-Schlüssel",
+    directory_unavailable: "Das Unternehmensverzeichnis antwortet nicht",
+    not_in_group: "Sie sind noch nicht in der Gruppe für externen Zugriff",
+    switched_off: "der Zugriff wurde so ausgeschaltet, dass Sie ihn nicht selbst wieder einschalten können",
+    admin_off: "die Administration hat den Zugriff ausgeschaltet; nur sie kann ihn wieder erlauben",
+};
+export const ENABLE_CONFIRM: Messages<typeof en.ENABLE_CONFIRM> = {
+    question: "Externen Zugriff einschalten?",
+    change: "Ihre Agenten können die offenen Einträge, die Sie sehen können, von außerhalb des Unternehmensnetzes lesen, nachdem Sie Ihr Passwort auf der Anmeldeseite des Gedächtnisses eingegeben haben. Über jede neue Verbindung erhalten Sie eine E-Mail.",
+    verb: "Einschalten",
+} as const;
+export const DISABLE_CONFIRM: Messages<typeof en.DISABLE_CONFIRM> = {
+    question: "Externen Zugriff ausschalten?",
+    change: "Alle externen Verbindungen funktionieren sofort nicht mehr. Sie können den Zugriff hier wieder einschalten.",
+    verb: "Ausschalten",
+    danger: true,
+} as const;
+export const REVOKE_ALL_CONFIRM: Messages<typeof en.REVOKE_ALL_CONFIRM> = {
+    question: "Alle externen Verbindungen trennen?",
+    change: "Alle von außen verbundenen Agenten müssen erneut verbunden werden. Der externe Zugriff selbst bleibt eingeschaltet.",
+    verb: "Alle trennen",
+    danger: true,
+} as const;
+export const CLOSED_REASON_TEXT: Messages<typeof en.CLOSED_REASON_TEXT> = {
+    threshold_unknown: "Der Sperrschwellenwert des Verzeichnisses ist nicht festgelegt, daher werden externe Passwörter nicht geprüft",
+    window_unknown: "Das Zeitfenster für den Zähler falscher Passwörter ist nicht festgelegt",
+    pdc_unset: "Der primäre Domänencontroller ist nicht festgelegt",
+    pdc_unreachable: "Der primäre Domänencontroller antwortet nicht",
+    pdc_not_emulator: "Der primäre Domänencontroller stimmt mit keinem Controller unter „Anmeldung und LDAP“ überein, ist nicht der PDC-Emulator oder seine Rolle lässt sich nicht bestimmen",
+    counter_unreadable: "Der Zähler falscher Passwörter des Verzeichnisses lässt sich nicht lesen",
+    pso_unreadable: "Die Passwortrichtlinie des Verzeichnisses lässt sich nicht lesen",
+    tls_none: "Es gibt keine gesicherte Verbindung zum Verzeichnis",
+    no_keys: "Der Dienst hat keine Schlüssel",
+    anchors_invalid: "Die Edge-Anker haben die Prüfung nicht bestanden",
+    login_disabled: "Die externe Anmeldung ist in den Einstellungen ausgeschaltet",
+    settings_invalid: "Die Einstellungen des Dienstes sind ungültig",
+    groups_unreadable: "Die Gruppen für Anmeldung und Ausschluss lassen sich nicht aus dem Verzeichnis lesen",
+};
+export const PAUSE_CONFIRM: Messages<typeof en.PAUSE_CONFIRM> = {
+    question: "Externe Anmeldung pausieren?",
+    change: "Neue externe Anmeldungen werden blockiert, bis die Pause endet oder aufgehoben wird. Verbundene Agenten funktionieren weiter.",
+    verb: "Pausieren",
+} as const;
+export const LIFT_CONFIRM: Messages<typeof en.LIFT_CONFIRM> = {
+    question: "Manuelle Pause aufheben?",
+    change: "Die externe Anmeldung wird fortgesetzt. Eine automatische Pause nach falschen Passwörtern wird dadurch nicht aufgehoben; sie endet von selbst.",
+    verb: "Pause aufheben",
+} as const;
+export const EXTERNAL_ACCESS_MESSAGES: Messages<typeof en.EXTERNAL_ACCESS_MESSAGES> = {
+    foreverPauseText: "Die externe Anmeldung ist unbefristet pausiert, weil der Edge-Export automatisch ausgeschaltet wurde. Diese Pause lässt sich hier nicht aufheben und läuft nicht ab. Sie endet, wenn die automatische Abschaltung aufgehoben wird („Edge-Export“ → „Canaries und automatische Abschaltung“ → „Automatische Abschaltung aufheben“).",
+    itWasDisabled: "Er wurde ausgeschaltet",
+    supportHasMoreInformationAbout: "Der Support hat weitere Informationen zum Grund",
+    reason: (value1: string | number): string => `Grund: ${value1}.`,
+    externalSignInIsCurrently: "Die externe Anmeldung ist derzeit nicht verfügbar. Versuchen Sie es später erneut",
+    used: "verwendet",
+    confirmed: "bestätigt",
+    confirmationExpired: "Bestätigung abgelaufen",
+    awaitingSupport: "wartet auf den Support",
+    expired: "abgelaufen",
+    theColleagueThemselves: "die Person selbst",
+    automatically: "automatisch",
+    administrator: "Administration",
+    support: "Support",
+    disabledByText5: (value1: string | number, value2: string | number): string => `${value1} ${value2}`,
+    notResponding: "antwortet nicht",
+    theInternalSignInCheck: "Der interne Dienst zur Anmeldeprüfung antwortet nicht. Die externe Anmeldung ist nicht verfügbar.",
+    reasonUnknown: "Grund unbekannt",
+    closed: "gesperrt",
+    externalPasswordsAreNotChecked: (value1: string | number): string => `Externe Passwörter werden nicht geprüft: ${value1}.`,
+    theLastDirectoryCheckFailed: "Die letzte Prüfung des Verzeichnisses ist fehlgeschlagen. Der Dienst versucht es automatisch erneut.",
+    running: "läuft",
+    colleagues: "Kollegium",
+    confirmations: "Bestätigungen für den zweiten Faktor",
+    externalSignIn: "Externe Anmeldung",
+    disableExternalAccessFor: (value1: string | number): string => `Externen Zugriff für ${value1} ausschalten?`,
+    allTheirExternalConnectionsWill: "Alle externen Verbindungen der Person funktionieren sofort nicht mehr, und sie erhält eine E-Mail. Nur ein Administrator kann den Zugriff wieder erlauben, hier in der Admin-Konsole.",
+    disable: "Ausschalten",
+    allowExternalAccessAgainFor: (value1: string | number): string => `Externen Zugriff für ${value1} wieder erlauben?`,
+    theyCanSignInFromOutside: "Die Person kann sich wieder von außerhalb des Firmennetzes anmelden und muss ihre Agenten neu verbinden.",
+    allowAgain: "Wieder erlauben",
+    confirmThatTheRequestWas: (value1: string | number): string => `Bestätigen, dass die Anfrage von ${value1} stammt?`,
+    confirmOnlyAfterVerifyingIdentity: "Bestätigen Sie erst, nachdem Sie die Identität außerhalb des Gedächtnisses überprüft haben, telefonisch oder persönlich. Die Person hat dann 24 Stunden, um den zweiten Faktor einzurichten.",
+    confirm: "Bestätigen",
+    accessComesWithTheGroup: "Externer Zugriff ergibt sich aus der Mitgliedschaft in der Gruppe für externen Zugriff im Unternehmensverzeichnis. Sie sind noch nicht Mitglied; wenden Sie sich an die Administration des Gedächtnisses. Die Prüfung läuft regelmäßig, der Zugriff erscheint dann hier von selbst.",
+    keepItOff: "Ausgeschaltet lassen",
+    cannotSwitchOnYourself: "Sie können ihn nicht selbst wieder einschalten. Entfällt der Grund im Unternehmensverzeichnis, wird der Zugriff von selbst wieder eingeschaltet; andernfalls weiß der Support mehr.",
+};

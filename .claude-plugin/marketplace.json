@@ -1,0 +1,12 @@
+{
+  "name": "prisma-memory",
+  "owner": { "name": "Prisma Memory", "email": "prisma-memory@scientetiq.com" },
+  "metadata": { "description": "Agent skills that ship with Prisma Memory." },
+  "plugins": [
+    {
+      "name": "prisma-memory-setup",
+      "source": "./agent-skills/prisma-memory-setup",
+      "description": "Installs Prisma Memory on a Linux server with you, step by step: the server, SSH access, the installer, models, the first administrator and the first agent connection. Passwords and keys are typed into a window on your own computer and never enter the conversation."
+    }
+  ]
+}

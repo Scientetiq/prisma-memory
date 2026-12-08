@@ -1,0 +1,116 @@
+// External access in Spanish. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const DISABLED_CODE_TEXT: Messages<typeof en.DISABLED_CODE_TEXT> = {
+    self: "lo desactivaste tú",
+    admin: "lo desactivó la administración de la memoria",
+    support: "lo desactivó el soporte técnico",
+    idle: "llevaba mucho tiempo sin usarse",
+    person_inactive: "tu perfil profesional está desactivado",
+    ad_disabled: "tu cuenta del directorio de la empresa está desactivada",
+    ad_deleted: "tu cuenta ya no figura en el directorio de la empresa",
+    ad_expired: "tu cuenta del directorio de la empresa ha caducado",
+    ad_group: "no formas parte del grupo de acceso externo",
+    ad_deny: "perteneces a un grupo que tiene denegado el acceso externo",
+    admin_no_webauthn: "el rol de administración de la memoria requiere una llave de seguridad WebAuthn para el acceso externo",
+    compromise: "se sospechó que el acceso estaba en riesgo",
+    ad_link_changed: "cambió la vinculación entre tu perfil y tu cuenta del directorio",
+};
+export const NOT_ALLOWED_TEXT: Messages<typeof en.NOT_ALLOWED_TEXT> = {
+    closed: "el servicio de comprobación del inicio de sesión no puede verificar tu identidad en este momento",
+    person_inactive: "tu perfil profesional está desactivado",
+    no_directory_link: "tu perfil no está vinculado a ninguna cuenta del directorio de la empresa",
+    not_in_login_groups: "no formas parte del grupo de acceso externo",
+    in_deny_groups: "perteneces a un grupo que tiene denegado el acceso externo",
+    admin_count: "tu cuenta del directorio tiene privilegios especiales que impiden el acceso externo",
+    ad_disabled: "tu cuenta del directorio está desactivada",
+    ad_expired: "tu cuenta del directorio ha caducado",
+    ad_deleted: "tu cuenta no figura en el directorio",
+    admin_no_webauthn: "el rol de administración de la memoria requiere una llave de seguridad WebAuthn",
+    directory_unavailable: "el directorio de la empresa no responde",
+    not_in_group: "todavía no estás en el grupo de acceso externo",
+    switched_off: "el acceso se desactivó de forma que no puedes volver a activarlo tú",
+    admin_off: "la administración desactivó el acceso; solo ella puede volver a permitirlo",
+};
+export const ENABLE_CONFIRM: Messages<typeof en.ENABLE_CONFIRM> = {
+    question: "¿Activar el acceso externo?",
+    change: "Tras introducir tu contraseña en la página de inicio de sesión de la memoria, tus agentes podrán leer desde fuera de la red de la empresa los registros abiertos que tú puedes ver. Recibirás un correo electrónico por cada conexión nueva.",
+    verb: "Activar",
+} as const;
+export const DISABLE_CONFIRM: Messages<typeof en.DISABLE_CONFIRM> = {
+    question: "¿Desactivar el acceso externo?",
+    change: "Todas las conexiones externas dejarán de funcionar de inmediato. Puedes volver a activar el acceso aquí.",
+    verb: "Desactivar",
+    danger: true,
+} as const;
+export const REVOKE_ALL_CONFIRM: Messages<typeof en.REVOKE_ALL_CONFIRM> = {
+    question: "¿Desconectar todas las conexiones externas?",
+    change: "Tendrás que volver a conectar todos los agentes que se conectaron desde fuera. El acceso externo seguirá activado.",
+    verb: "Desconectar todo",
+    danger: true,
+} as const;
+export const CLOSED_REASON_TEXT: Messages<typeof en.CLOSED_REASON_TEXT> = {
+    threshold_unknown: "el umbral de bloqueo del directorio no está configurado, por lo que no se comprueban las contraseñas de los inicios de sesión externos",
+    window_unknown: "no se ha configurado el periodo de recuento de contraseñas incorrectas",
+    pdc_unset: "no se ha configurado el controlador de dominio principal",
+    pdc_unreachable: "el controlador de dominio principal no responde",
+    pdc_not_emulator: "el controlador de dominio principal no coincide con ningún controlador de «Inicio de sesión y LDAP», no es el emulador de PDC o no se ha podido determinar su rol",
+    counter_unreadable: "no se puede leer el contador de contraseñas incorrectas del directorio",
+    pso_unreadable: "no se puede leer la política de contraseñas del directorio",
+    tls_none: "no hay una conexión segura con el directorio",
+    no_keys: "el servicio no tiene claves",
+    anchors_invalid: "no se han podido validar las anclas de confianza del perímetro externo",
+    login_disabled: "el inicio de sesión externo está desactivado en la configuración",
+    settings_invalid: "la configuración del servicio no es válida",
+    groups_unreadable: "no se pueden leer en el directorio los grupos con permiso para iniciar sesión ni los grupos con acceso denegado",
+};
+export const PAUSE_CONFIRM: Messages<typeof en.PAUSE_CONFIRM> = {
+    question: "¿Pausar el inicio de sesión externo?",
+    change: "Se bloquearán los nuevos inicios de sesión externos hasta que termine la pausa o se levante. Los agentes conectados seguirán funcionando.",
+    verb: "Pausar",
+} as const;
+export const LIFT_CONFIRM: Messages<typeof en.LIFT_CONFIRM> = {
+    question: "¿Levantar la pausa manual?",
+    change: "Se reanudará el inicio de sesión externo. Si hay una pausa automática por contraseñas incorrectas, seguirá activa hasta que termine por sí sola.",
+    verb: "Levantar pausa",
+} as const;
+export const EXTERNAL_ACCESS_MESSAGES: Messages<typeof en.EXTERNAL_ACCESS_MESSAGES> = {
+    foreverPauseText: "El inicio de sesión externo está en pausa indefinida porque se desactivó automáticamente la exportación al perímetro externo. Esta pausa no se puede levantar aquí y no caduca. Termina al levantar la parada automática («Exportación al perímetro externo» → «Canaries y parada automática» → «Levantar parada automática»).",
+    itWasDisabled: "se desactivó",
+    supportHasMoreInformationAbout: "el soporte técnico tiene más información sobre el motivo",
+    reason: (value1: string | number): string => `Motivo: ${value1}.`,
+    externalSignInIsCurrently: "El inicio de sesión externo no está disponible en este momento. Inténtalo de nuevo más tarde",
+    used: "usada",
+    confirmed: "confirmada",
+    confirmationExpired: "confirmación caducada",
+    awaitingSupport: "pendiente de soporte técnico",
+    expired: "caducada",
+    theColleagueThemselves: "la propia persona",
+    automatically: "automáticamente",
+    administrator: "la administración",
+    support: "el soporte técnico",
+    disabledByText5: (value1: string | number, value2: string | number): string => `${value1} ${value2}`,
+    notResponding: "sin respuesta",
+    theInternalSignInCheck: "El servicio interno de comprobación del inicio de sesión no responde. El inicio de sesión externo no está disponible.",
+    reasonUnknown: "motivo desconocido",
+    closed: "bloqueado",
+    externalPasswordsAreNotChecked: (value1: string | number): string => `No se comprueban las contraseñas de los inicios de sesión externos: ${value1}.`,
+    theLastDirectoryCheckFailed: "La última comprobación del directorio dio error. El servicio lo intentará de nuevo automáticamente.",
+    running: "en funcionamiento",
+    colleagues: "Colegas",
+    confirmations: "Confirmaciones del segundo factor",
+    externalSignIn: "Inicio de sesión externo",
+    disableExternalAccessFor: (value1: string | number): string => `¿Desactivar el acceso externo de ${value1}?`,
+    allTheirExternalConnectionsWill: "Todas sus conexiones externas dejarán de funcionar de inmediato y la persona recibirá un correo electrónico. Solo un administrador puede volver a permitir el acceso, aquí en el panel.",
+    disable: "Desactivar",
+    allowExternalAccessAgainFor: (value1: string | number): string => `¿Volver a permitir el acceso externo de ${value1}?`,
+    theyCanSignInFromOutside: "La persona podrá volver a iniciar sesión desde fuera de la red de la empresa y tendrá que conectar de nuevo sus agentes.",
+    allowAgain: "Volver a permitir",
+    confirmThatTheRequestWas: (value1: string | number): string => `¿Confirmar que ${value1} hizo la solicitud?`,
+    confirmOnlyAfterVerifyingIdentity: "Confirma solo después de verificar la identidad fuera de la memoria, por teléfono o en persona. La persona tendrá 24 horas para configurar el segundo factor.",
+    confirm: "Confirmar",
+    accessComesWithTheGroup: "El acceso externo viene con la pertenencia al grupo de acceso externo del directorio de la empresa. Todavía no estás en él; consulta con la administración de la memoria. La comprobación se hace con regularidad y después el acceso aparecerá aquí por sí solo.",
+    keepItOff: "Mantener desactivado",
+    cannotSwitchOnYourself: "No puedes volver a activarlo tú. Si el motivo desaparece en el directorio de la empresa, el acceso se activará solo; si no, el soporte técnico tiene más información.",
+};

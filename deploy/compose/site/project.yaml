@@ -1,0 +1,7 @@
+# Prisma Memory — the networks of the site project prisma-site-<instance>, given by `deploy/compose/setup` after the
+# site folder's compose.site.yaml (docs/site-folder.md). site is the core's internal network on which only the gateway
+# waits; outbound is the site project's own network with a way out (no core service is on it). setup refuses a
+# compose.site.yaml that changes either of them or declares another one.
+networks:
+  site: { external: true, name: "prisma-memory-${MEMORY_INSTANCE_ID:?run deploy/compose/setup}_site" }
+  outbound: { enable_ipv6: false }

@@ -1,0 +1,175 @@
+{
+  "format": "memory-edge-error-codes/3",
+  "$comment": [
+    "Refusal codes of the external access programme and the texts for a person (identical sign-in screens, /mcp refusals as text). A code is {code, where, http?, ascii?, text}: text is the English text, the default. The other interface languages, Russian among them, come from contracts/locales/<lang>/error-codes.json, with the same placeholders ({support}, {program}); a code a language lacks is shown in English.",
+    "where: gateway — the internal gateway and the admin API; admin-plane — the admin listener; edge-auth, edge-mcp — the edge; relay — the bridge; authcheck — the sign-in check.",
+    "Sections keyed by x-stage; a section is edited on its own. A code is unique across the whole file.",
+    "Each section is on its own line after an empty one: edits of neighboring sections merge without conflicts."
+  ],
+  "sections": [
+    {
+      "x-stage": "P0",
+      "codes": [
+        { "code": "run_mode_user", "where": "gateway", "http": 409, "text": "Cannot switch on: the service this setting turns on runs in user mode or has not answered for a long time. Outside access is switched on only after the services run in containers" }
+      ]
+    },
+
+    { "x-stage": "1a", "$comment": "Admin plane. Refusals of administrator sign-in by GUID, role and anchors share one text, admin_login_denied; the exact code (admin_guid_*, admin_role_missing, admin_not_in_anchors) is only in the log (audit-codes.json).",
+      "codes": [
+        { "code": "listener_config_invalid", "where": "gateway", "text": "The gateway did not start: MEMORY_ADMIN_LISTEN, MEMORY_WORKPLACE_LISTEN or MEMORY_CLI_LISTEN is written wrongly. The format is a comma-separated list of unix:<path> and tcp:<address>:<port>" },
+        { "code": "anchors_invalid", "where": "gateway", "text": "The gateway or the workers did not start: the trust anchor file failed its check (it needs two signatures of different signers from anchor-signers.pub and the right format)" },
+        { "code": "anchors_rollback", "where": "gateway", "text": "The gateway or the workers did not start: the number of the anchor file is lower than the one already applied — it looks like an old file was put in its place" },
+        { "code": "anchors_state", "where": "gateway", "text": "The gateway or the workers did not start: the applied anchors could not be written to the database" },
+        { "code": "session_expired", "where": "admin-plane", "http": 401, "text": "The administrator session has ended. Sign in again" },
+        { "code": "system_key_disabled", "where": "gateway", "http": 401, "text": "The system key is switched off (admin.system_key_admin). For maintenance use an administrator session or the CLI on the server" },
+        { "code": "system_key_removed", "where": "admin-plane", "http": 400, "text": "System keys are no longer issued; for maintenance use an administrator session or the CLI" },
+        { "code": "admin_login_denied", "where": "admin-plane", "http": 403, "text": "This account is not allowed to sign in as an administrator" },
+        { "code": "admin_network_denied", "where": "admin-plane", "http": 403, "text": "The administrator panel opens only from the administrators' network" },
+        { "code": "admin_identity_unconfirmed", "where": "admin-plane", "http": 403, "text": "Sign in to the memory workplace first" },
+        { "code": "admin_directory_unavailable", "where": "admin-plane", "http": 503, "text": "The company directory does not answer — administrator sign-in is not possible for now" },
+        { "code": "admin_webauthn_missing", "where": "admin-plane", "http": 403, "text": "No security key is registered; recovery goes through the emergency access" },
+        { "code": "webauthn_failed", "where": "admin-plane", "http": 401, "text": "The security key did not confirm the sign-in. Try again" },
+        { "code": "stepup_required", "where": "admin-plane", "http": 403, "text": "Touch the key once more: this action needs a fresh confirmation" },
+        { "code": "setting_anchored", "where": "admin-plane", "http": 403, "text": "This setting is pinned by the trust anchors: it changes only with a new signed anchor file" },
+        { "code": "setting_not_whitelisted", "where": "admin-plane", "http": 403, "text": "This setting cannot be changed in the panel: it is not in the settings policy file" },
+        { "code": "policy_mismatch", "where": "admin-plane", "http": 403, "text": "The settings policy file does not match the trust anchors: settings cannot be changed until the anchors are signed again" },
+        { "code": "readiness_failed", "where": "admin-plane", "http": 409, "text": "Cannot switch on: the «Readiness» checks did not pass" },
+        { "code": "approval_required", "where": "admin-plane", "text": "The action waits for a second signature of another administrator or security auditor" },
+        { "code": "approval_not_found", "where": "admin-plane", "http": 404, "text": "Request not found" },
+        { "code": "approval_self", "where": "admin-plane", "http": 403, "text": "You cannot sign your own request: another person is needed" },
+        { "code": "approval_role", "where": "admin-plane", "http": 403, "text": "This request is signed by another role" },
+        { "code": "approval_state", "where": "admin-plane", "http": 409, "text": "The request is already signed, rejected, cancelled or carried out" },
+        { "code": "approval_expired", "where": "admin-plane", "http": 409, "text": "The request has expired — submit it again" },
+        { "code": "approval_mismatch", "where": "admin-plane", "http": 409, "text": "The request does not match the action being carried out" },
+        { "code": "breakglass_only", "where": "admin-plane", "http": 403, "text": "Emergency access allows only actions that narrow access" },
+        { "code": "role_forbidden", "where": "admin-plane", "http": 403, "text": "This action is not available to your role" },
+        { "code": "not_implemented", "where": "admin-plane", "http": 501, "text": "This function is not switched on in this release yet" },
+        { "code": "human_session_required", "where": "admin-plane", "http": 403, "text": "Only an administrator in a personal session through the identity provider makes this change: the system key, a tool session, emergency access and admin@local do not qualify" },
+        { "code": "external_gate_closed", "where": "admin-plane", "http": 409, "text": "The outside access cannot be opened: its gate is not green. The details say which conditions are not met" },
+        { "code": "external_gate_would_break", "where": "admin-plane", "http": 409, "text": "Not allowed: while the outside access is open, this change would weaken a condition of its gate. Close the outside access first" },
+        { "code": "external_profile_unconfirmed", "where": "admin-plane", "http": 409, "text": "Before opening, confirm the core keys of the outside access that are weaker than the reference: the list is in the details" },
+        { "code": "security_mode_same", "where": "admin-plane", "http": 409, "text": "The security mode is already this one" },
+        { "code": "downgrade_pending_exists", "where": "admin-plane", "http": 409, "text": "A request to return to basic already exists: sign it, cancel it or wait for it" },
+        { "code": "setup_mode_advanced", "where": "admin-plane", "http": 409, "text": "Setup mode exists only in the basic security mode" },
+        { "code": "setup_mode_extend_refused", "where": "admin-plane", "http": 409, "text": "Setup mode is open, and in this window the system key or provisioning set the administrators' sign-in or your administrator role, so it is not extended. Close setup mode first; then it can be opened again" },
+        { "code": "last_admin_role", "where": "admin-plane", "http": 409, "text": "This is the last memory administrator: without it the installation would have none and could then be recovered only on the server. Grant the role to another person first" },
+        { "code": "setup_mode_closed", "where": "admin-plane", "http": 409, "text": "Setup mode closed while the provisioning file was being applied: nothing more was written" },
+        { "code": "downgrade_not_ready", "where": "admin-plane", "http": 409, "text": "The return to basic cannot be carried out yet: it needs the signature of another person and the end of the delay" },
+        { "code": "attestation_stale", "where": "admin-plane", "http": 409, "text": "The value changed after you saw it: reload the page and confirm again" },
+        { "code": "floor_advanced", "where": "admin-plane", "http": 409, "text": "The internal anchors set the floor of the advanced mode: first a document signed by 2 of 3 with the floor basic, or a «leaving document»" },
+        { "code": "retire_missing", "where": "admin-plane", "http": 409, "text": "The last internal anchors applied are not a «leaving document»: sign it by 2 of 3 and apply it" },
+        { "code": "retire_stale", "where": "admin-plane", "http": 409, "text": "The leaving document was applied before the request: a new leaving document with a higher number is needed" },
+        { "code": "retire_used", "where": "admin-plane", "http": 409, "text": "This leaving document has already signed another request: a new document with a higher number is needed" },
+        { "code": "retire_not_needed", "where": "admin-plane", "http": 409, "text": "There is another memory administrator with a key: that person signs the request; a leaving document only when there is no second one" },
+        { "code": "retire_unverified", "where": "admin-plane", "http": 409, "text": "The leaving document in the database is not the one the gateway checked by its signatures: reload the anchors (anchors reload) and try again" },
+        { "code": "anchors_unverified", "where": "admin-plane", "http": 409, "text": "The database holds internal anchors the gateway has not checked by their signatures: reload the anchors (anchors reload) and try again; anchors removed by the anchors-disabled marker are finished with a leaving document signed by 2 of 3" },
+        { "code": "system_key_advanced", "where": "gateway", "text": "In the advanced mode the system key is not issued: for maintenance use the arbiter's narrow key, a tool session or an administrator in the panel" }
+      ]
+    },
+
+    { "x-stage": "1b",
+      "codes": [
+        { "code": "unauthorized", "where": "edge-mcp", "http": 401, "text": "Sign-in needed: the connection was not found, has expired or was revoked. Connect the memory again. The answer is 401 with WWW-Authenticate: Bearer resource_metadata=\"…/.well-known/oauth-protected-resource/mcp\"; a mem_* memory key is not accepted from outside" },
+        { "code": "edge_stale", "where": "edge-mcp", "text": "The memory is temporarily unavailable from outside: the link to the internal side is being restored. Try again in a minute" },
+        { "code": "edge_off", "where": "edge-mcp", "text": "Access to the memory from outside is switched off now. Work from inside or try again later" },
+        { "code": "tool_unavailable", "where": "edge-mcp", "text": "This tool is not available from outside" },
+        { "code": "not_found", "where": "edge-mcp", "text": "The record, path or space was not found or is not available" },
+        { "code": "rate_limited", "where": "edge-mcp", "text": "Too many requests at the same time — try again later" },
+        { "code": "invalid_argument", "where": "edge-mcp", "text": "Wrong call parameters — the same text as the internal gateway gives for this tool" },
+        { "code": "original_unavailable", "where": "edge-mcp", "http": 404, "text": "The original is not available: the link failed its check, has expired or the record was taken down. The body is the same as the 404 of the bundle itself" },
+        { "code": "original_stale", "where": "edge-mcp", "http": 503, "text": "The original is temporarily unavailable from outside: the link to the internal side is being restored. Retry-After: 60" }
+      ] },
+
+    { "x-stage": "1c", "codes": [
+        { "code": "external_login_ldap_tls", "where": "gateway", "http": 400, "text": "The mode does not allow this channel to the directory while outside sign-in is on: in advanced only LDAPS; in basic an unencrypted channel only with the «I understand the risk» mark and with «LDAPS only» off. Fix the «Sign-in and LDAP» section or switch outside sign-in off" }
+    ] },
+
+    { "x-stage": "1d", "codes": [
+        { "code": "quota_exceeded", "where": "edge-mcp", "text": "The daily limit of requests to the memory from outside is used up. It renews at the start of the next day; if the limit gets in the way of your work, write to the memory administrator" },
+        { "code": "probe_no_connect_addr", "where": "gateway", "http": 400, "text": "No outside address of the shared proxy: the probe and the synthetic sign-in cannot be switched on (and the address cannot be cleared while they are on) until the «Outside listener of the shared proxy» is set. Without it, outside probes run from an outside machine" }
+    ] },
+
+    { "x-stage": "1e", "codes": [
+        { "code": "login_fail", "where": "edge-auth", "text": "Could not sign in. Check your email and password. If it still does not work — {support}" },
+        { "code": "login_retry", "where": "edge-auth", "text": "Sign-in is not possible right now. Try again in a few minutes" },
+        { "code": "login_disabled", "where": "edge-auth", "text": "Sign-in from outside is switched off now. Connect the agent from the company network or contact support" },
+        { "code": "link_invalid", "where": "edge-auth", "http": 400, "text": "The sign-in link is wrong. Start connecting again from the agent" },
+        { "code": "consent_read", "where": "edge-auth", "text": "The agent {program} on this computer will get access to the memory on your behalf: to read the open data you see. It will not be able to write or delete. Allow?" },
+        { "code": "return_link", "where": "edge-auth", "text": "Done. Go back to the agent {program} — the connection is complete" },
+        { "code": "account_login", "where": "edge-auth", "text": "My connections from outside: sign in to see and disconnect agents" },
+        { "code": "account_revoked", "where": "edge-auth", "text": "All connections from outside are disconnected. The agents will have to connect again" },
+        { "code": "account_disabled", "where": "edge-auth", "http": 404, "text": "This page is not available outside the company network. Manage connections in the memory workplace" },
+        { "code": "external_access_off", "where": "edge-mcp", "http": 401, "text": "Access to the memory from outside is switched off. Switch it on in the memory workplace from the company network and connect the agent again" },
+        { "code": "ad_stale", "where": "edge-mcp", "http": 503, "text": "Sign-in from outside is paused for now: there is no link to the company directory" },
+        { "code": "client_disabled", "where": "edge-mcp", "http": 403, "text": "This agent is switched off for connections from outside. Contact support" },
+        { "code": "oauth_invalid_request", "where": "edge-auth", "http": 400, "ascii": true, "text": "The request is missing a parameter or has an invalid one" },
+        { "code": "oauth_invalid_client", "where": "edge-auth", "http": 401, "ascii": true, "text": "Unknown or disabled client" },
+        { "code": "oauth_invalid_grant", "where": "edge-auth", "http": 400, "ascii": true, "text": "The authorization code or refresh token is invalid, expired or already used" },
+        { "code": "oauth_invalid_target", "where": "edge-auth", "http": 400, "ascii": true, "text": "The resource is not served here" },
+        { "code": "oauth_unsupported_grant_type", "where": "edge-auth", "http": 400, "ascii": true, "text": "Only authorization_code and refresh_token grants are supported" },
+        { "code": "oauth_access_denied", "where": "edge-auth", "http": 400, "ascii": true, "text": "The user did not allow access" },
+        { "code": "oauth_temporarily_unavailable", "where": "edge-auth", "http": 503, "ascii": true, "text": "Login is temporarily unavailable, try again later" },
+        { "code": "oauth_invalid_token", "where": "edge-mcp", "http": 401, "ascii": true, "text": "The access token is invalid or expired" },
+        { "code": "fresh_login_required", "where": "gateway", "http": 409, "text": "To switch on access from outside, sign in to the workplace again: a fresh sign-in is needed" },
+        { "code": "first_confirm_required", "where": "gateway", "http": 409, "text": "Access from outside must be switched on for the first time from the office network or after support confirms who you are. The request has been sent to support" },
+        { "code": "factor_required", "where": "gateway", "http": 409, "text": "Access from outside needs a second factor, and it is not set up in the memory yet. Contact support" },
+        { "code": "external_not_allowed", "where": "gateway", "http": 403, "text": "Access from outside cannot be switched on for you now: the company rules do not allow it. Ask support" },
+        { "code": "external_unavailable", "where": "gateway", "http": 503, "text": "Outside sign-in is not available now. Try again later" },
+        { "code": "spray_thresholds", "where": "gateway", "http": 400, "text": "The auto-pause threshold of outside sign-in is below the alert threshold: the pause would come before the alert" },
+        { "code": "own_request", "where": "admin-plane", "http": 409, "text": "You cannot confirm your own request: another support employee checks who you are" },
+        { "code": "link_exists", "where": "gateway", "http": 409, "text": "You already have a sign-in link. To get a new one, reissue it: the old link stops working" },
+        { "code": "link_not_found", "where": "gateway", "http": 404, "text": "The sign-in link was not found: it was removed or reissued" },
+        { "code": "link_state", "where": "gateway", "http": 409, "text": "This cannot be done with the sign-in link in its present state. Refresh the page" },
+        { "code": "link_client_kind", "where": "gateway", "http": 400, "text": "Choose a program from the list: only programs allowed for connections from outside can use a team link" },
+        { "code": "link_networks", "where": "gateway", "http": 400, "text": "The list of source networks is not valid: at most 64 distinct networks such as 192.0.2.0/24 or 2001:db8::/32, without host bits" },
+        { "code": "link_name", "where": "gateway", "http": 400, "text": "The name of a team link is 1 to 100 characters" },
+        { "code": "team_link_staff_exists", "where": "admin-plane", "http": 409, "text": "Employees already see a company link for this program. Reissue or remove that link, or make this one for an organisation connector" },
+        { "code": "personal_links_off", "where": "gateway", "http": 403, "text": "Personal sign-in links are switched off in this memory. Connect your agent with the command on the “Connect an agent” page" },
+        { "code": "mfa_needed_for_root_links", "where": "admin-plane", "http": 409, "text": "This address was made by the product for a program that connects at the top of the host name, and it works only while a second factor is required for everyone. Make the second factor required first (Settings → External access → Second factor)" }
+    ] },
+
+    { "x-stage": "1f", "codes": [
+        { "code": "mfa_login_required", "where": "edge-mcp", "text": "A sign-in with a second factor code is needed. Sign in again: connect the memory in the agent once more" },
+        { "code": "login_code_fail", "where": "edge-auth", "text": "Could not sign in. Check your email and the code from the app. If it still does not work — {support}" },
+        { "code": "login_code_needed", "where": "edge-auth", "text": "A sign-in with a second factor code is needed. Sign in again" },
+        { "code": "factor_fresh_login_required", "where": "gateway", "http": 409, "text": "To set up the second factor, sign out of the workplace and sign in again: a fresh sign-in is needed" },
+        { "code": "factor_first_confirm_required", "where": "gateway", "http": 409, "text": "The second factor must be set up for the first time from the office network or after support confirms who you are. The request has gone to support: after the confirmation, repeat the setup" },
+        { "code": "proof_required", "where": "gateway", "http": 409, "text": "Confirm the action with a code from the app" },
+        { "code": "bad_code", "where": "gateway", "http": 400, "text": "The code was not accepted. Check the time on the phone and enter a new code" },
+        { "code": "code_expired", "where": "gateway", "http": 409, "text": "The time for the setup is over. Start again" },
+        { "code": "factor_locked", "where": "gateway", "http": 429, "text": "Too many wrong codes. Try again later" },
+        { "code": "factor_unavailable", "where": "gateway", "http": 503, "text": "The second factor is not available now. Try again later" },
+        { "code": "already_enrolled", "where": "gateway", "http": 409, "text": "The second factor is already set up. To change the phone, choose «Replace»" },
+        { "code": "reset_approval_invalid", "where": "gateway", "http": 409, "text": "The request to reset the second factor was not found, was not approved, has expired or was already used" },
+        { "code": "factor_self_reset", "where": "gateway", "http": 403, "text": "You cannot reset your own second factor: another administrator does that. You can replace the phone yourself with a recovery code in the workplace" }
+    ] },
+
+    { "x-stage": "S2-3", "codes": [] },
+
+    { "x-stage": "4", "codes": [
+        { "code": "c2_off", "where": "edge-mcp, gateway", "text": "Writing from outside is switched off for this memory." },
+        { "code": "action_off", "where": "edge-mcp, gateway", "text": "This action is not allowed from outside in this memory. Inside the company network it works as usual." },
+        { "code": "consent_required", "where": "edge-mcp, gateway", "text": "This connection was made for reading only. Connect the agent again and allow writing." },
+        { "code": "connection_invalid", "where": "edge-mcp, gateway", "text": "The connection is no longer valid. Connect the agent again." },
+        { "code": "access_off", "where": "edge-mcp, gateway", "text": "External access is switched off for this account." },
+        { "code": "account_paused", "where": "edge-mcp, gateway", "text": "External access for this account is paused after an unusual number of deletions or changes. A memory administrator lifts the pause." },
+        { "code": "too_large", "where": "edge-mcp, gateway", "text": "The file is larger than this memory accepts from outside ({limit} MiB)." },
+        { "code": "expired", "where": "edge-mcp, gateway", "text": "The call waited too long and was not run. Nothing was written. Repeat it." },
+        { "code": "busy", "where": "edge-mcp, gateway", "text": "The memory is busy. Nothing was written. Try again in a few seconds." },
+        { "code": "unreachable", "where": "edge-mcp, gateway", "text": "The memory is not reachable right now. Nothing was written. Try again later." },
+        { "code": "call_accepted", "where": "edge-mcp", "text": "The memory has taken the call and is still working on it. Call memory_status with call_id {id} in a minute. Do not repeat the call." },
+        { "code": "call_answer_lost", "where": "edge-mcp", "text": "The answer from the memory was lost. The call may have been carried out. Call memory_status with call_id {id} before repeating it." },
+        { "code": "status_unavailable", "where": "edge-mcp", "text": "The state of the call {id} could not be read right now. It may have been carried out. Call memory_status again in a minute; do not repeat the call." },
+        { "code": "consent_write", "where": "edge-auth", "text": "The agent {program} on this computer will get access to memory on your behalf: to read the open data you see and to write as you: {actions}. It writes only as you and only what this memory allows from outside: today that is the list above, and an administrator may change it. Allow?" }
+    ] },
+
+    { "x-stage": "E2", "codes": [] },
+
+    { "x-stage": "5", "codes": [
+        { "code": "personal_admin_self", "where": "admin-plane", "http": 409, "text": "You cannot confirm your own login as a personal administrator: another personal administrator does that, or the server's command line (memory-admin personal-admin confirm)" },
+        { "code": "personal_admin_not_ready", "where": "admin-plane", "http": 409, "text": "This login cannot be confirmed yet: it must be switched on, linked to an active person and have its own code set up (details.missing says what is missing)" },
+        { "code": "directory_present", "where": "admin-plane", "http": 409, "text": "Not available here: this works only without a company directory, in the basic security mode and, for the sign-in from outside, with the password for agents" },
+        { "code": "login_ambiguous", "where": "admin-plane", "http": 409, "text": "This login matches more than one person (their logins differ only in upper and lower case), so nothing was reset. Make the logins distinct first" }
+    ] }
+  ]
+}

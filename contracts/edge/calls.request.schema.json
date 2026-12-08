@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory/edge/calls-request",
+  "title": "Plaintext of a call from outside (json after skid ‖ sig)",
+  "description": "contracts/edge/calls.md: the json part of the plaintext pt = skid ‖ sig ‖ json of a call envelope that edge-mcp seals to the inner call key. Strict: an unknown field, a field of another kind or a value outside a limit — the call is rejected without an answer, with an alert. The arguments of a tool are checked a second time inside against the input schema of that tool (contracts/mcp-tools.json with the input rules of contracts/edge/mcp-tools-edge.json): this schema fixes only the frame. A field named in body.field is never inside arguments: it travels as the sealed body of the call.",
+  "x-stage": "4",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "kind",
+    "connection_id",
+    "ts",
+    "nonce",
+    "host"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "kind": {
+      "enum": [
+        "call",
+        "status"
+      ]
+    },
+    "connection_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "The connection whose token passed the edge gate. Inside it only selects a row: the person, the client and the consent come from the inner tables"
+    },
+    "tool": {
+      "enum": [
+        "memory_remember",
+        "memory_upload",
+        "memory_correct",
+        "memory_delete",
+        "memory_close",
+        "memory_project_create",
+        "memory_plan",
+        "memory_apply",
+        "memory_meeting_upload"
+      ]
+    },
+    "arguments": {
+      "type": "object",
+      "description": "The tool arguments as the agent sent them, after the edge input check, without the body field"
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field",
+        "by"
+      ],
+      "description": "The call has a sealed body (calls.md, Body): which argument it is and how it reached the edge",
+      "properties": {
+        "field": {
+          "enum": [
+            "content",
+            "text"
+          ],
+          "description": "content — the file bytes of memory_upload; text — the transcript of memory_meeting_upload (UTF-8)"
+        },
+        "by": {
+          "enum": [
+            "inline",
+            "link"
+          ],
+          "description": "inline — in the tool call itself; link — by a one-time upload link issued for this call"
+        }
+      }
+    },
+    "call_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "For status: the id of an earlier call of the same connection"
+    },
+    "expire": {
+      "const": true,
+      "description": "For status, when the edge has stopped waiting for the call: if no such call of this connection is recorded inside, its id is recorded as not run, so that the envelope cannot run later (calls.md, memory_status)"
+    },
+    "ts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "ms, edge clock, at sealing"
+    },
+    "nonce": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22}$",
+      "description": "16 bytes, base64url without “=”"
+    },
+    "host": {
+      "type": "string",
+      "maxLength": 260,
+      "pattern": "^(\\[[0-9a-f:]{2,39}\\]|[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?)(:\\d{1,5})?$",
+      "description": "The edge host the agent called (one of the anchors' hosts)"
+    },
+    "ip_prefix": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f:.]{2,45}/[0-9]{1,3}$",
+      "description": "The client network as the edge logs it (/24, /48); for the journal only"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "call"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "tool",
+          "arguments"
+        ],
+        "properties": {
+          "call_id": false,
+          "expire": false
+        }
+      },
+      "else": {
+        "required": [
+          "call_id"
+        ],
+        "properties": {
+          "tool": false,
+          "arguments": false,
+          "body": false
+        }
+      }
+    },
+    {
+      "$comment": "A body only where the tool has a body field: content for memory_upload, text for memory_meeting_upload; no other tool carries one",
+      "if": {
+        "required": [
+          "body"
+        ]
+      },
+      "then": {
+        "oneOf": [
+          {
+            "properties": {
+              "tool": {
+                "const": "memory_upload"
+              },
+              "body": {
+                "properties": {
+                  "field": {
+                    "const": "content"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "properties": {
+              "tool": {
+                "const": "memory_meeting_upload"
+              },
+              "body": {
+                "properties": {
+                  "field": {
+                    "const": "text"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "v": 1,
+      "kind": "call",
+      "connection_id": "018f6f1e-0000-7000-8000-000000000001",
+      "tool": "memory_remember",
+      "arguments": {
+        "text": "TEST ONLY note"
+      },
+      "ts": 1792746000000,
+      "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "host": "edge.example.test",
+      "ip_prefix": "198.51.100.0/24"
+    },
+    {
+      "v": 1,
+      "kind": "call",
+      "connection_id": "018f6f1e-0000-7000-8000-000000000001",
+      "tool": "memory_upload",
+      "arguments": {
+        "filename": "notes.md",
+        "mime": "text/markdown"
+      },
+      "body": {
+        "field": "content",
+        "by": "link"
+      },
+      "ts": 1792746000000,
+      "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "host": "edge.example.test"
+    },
+    {
+      "v": 1,
+      "kind": "status",
+      "connection_id": "018f6f1e-0000-7000-8000-000000000001",
+      "call_id": "018f6f1e-0000-7000-8000-00000000000a",
+      "ts": 1792746000000,
+      "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "host": "edge.example.test"
+    },
+    {
+      "v": 1,
+      "kind": "status",
+      "connection_id": "018f6f1e-0000-7000-8000-000000000001",
+      "call_id": "018f6f1e-0000-7000-8000-00000000000b",
+      "expire": true,
+      "ts": 1792746000000,
+      "nonce": "AAAAAAAAAAAAAAAAAAAAAA",
+      "host": "edge.example.test"
+    }
+  ]
+}

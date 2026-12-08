@@ -1,0 +1,28 @@
+{
+  "name": "@memory/edge-mcp",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "The edge-mcp process of the external server: /mcp read tools, protected resource metadata, the signed skill and originals by signed link. Refuses to start without anchors",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@memory/edge-core": "workspace:*",
+    "@memory/mcp-core": "workspace:*",
+    "@memory/wire": "workspace:*",
+    "@modelcontextprotocol/server": "2.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "pg": "^8.23.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

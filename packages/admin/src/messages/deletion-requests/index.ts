@@ -1,0 +1,10 @@
+import { localized } from "../../i18n/runtime";
+import * as en from "./en";
+import * as ru from "./ru";
+import * as de from "./de";
+import * as es from "./es";
+import * as fr from "./fr";
+export const DELETION_REASON_TITLES = localized({ en: en.DELETION_REASON_TITLES, ru: ru.DELETION_REASON_TITLES, de: de.DELETION_REASON_TITLES, es: es.DELETION_REASON_TITLES, fr: fr.DELETION_REASON_TITLES });
+export const DELETION_REQUESTS_TEXT = localized({ en: en.DELETION_REQUESTS_TEXT, ru: ru.DELETION_REQUESTS_TEXT, de: de.DELETION_REQUESTS_TEXT, es: es.DELETION_REQUESTS_TEXT, fr: fr.DELETION_REQUESTS_TEXT });
+export const REQUESTER_GONE = localized({ en: en.REQUESTER_GONE, ru: ru.REQUESTER_GONE, de: de.REQUESTER_GONE, es: es.REQUESTER_GONE, fr: fr.REQUESTER_GONE });
+export const DELETION_REQUESTS_MESSAGES = localized({ en: en.DELETION_REQUESTS_MESSAGES, ru: ru.DELETION_REQUESTS_MESSAGES, de: de.DELETION_REQUESTS_MESSAGES, es: es.DELETION_REQUESTS_MESSAGES, fr: fr.DELETION_REQUESTS_MESSAGES });

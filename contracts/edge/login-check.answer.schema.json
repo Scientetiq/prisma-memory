@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory/edge/login-check-answer",
+  "title": "Plaintext sign-in check response",
+  "description": "contracts/edge/login-check.md: retry_scope and verdict rules; next: login and mfa_level. person_id, session and authorization appear only with ok; retry_after_ms only with retry and fail; retry_scope only with retry, and retry_scope all requires retry_after_ms of at least 1 ms (otherwise the edge cannot determine how long to consider the check unhealthy). Validated in code by validateAnswerPayload (@memory/wire); vector responses pass this schema.",
+  "x-stage": "1e",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "verdict"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "verdict": {
+      "enum": [
+        "ok",
+        "fail",
+        "retry"
+      ]
+    },
+    "person_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secret",
+        "expires_at",
+        "mfa_level",
+        "auth_time"
+      ],
+      "properties": {
+        "secret": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "description": "__Host-mls cookie secret; the edge sends the same value in authorize"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "mfa_level": {
+          "enum": [
+            "none",
+            "totp",
+            "recovery",
+            "radius_otp",
+            "push",
+            "passkey"
+          ]
+        },
+        "auth_time": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "grant_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{22}$",
+      "description": "one-time grant"
+    },
+    "ticket": {
+      "type": "string",
+      "pattern": "^[\\x21-\\x7e]{1,512}$",
+      "description": "Printable ASCII without spaces, ≤ 512"
+    },
+    "mfa_level": {
+      "enum": [
+        "none",
+        "totp",
+        "recovery",
+        "radius_otp",
+        "push",
+        "passkey"
+      ],
+      "description": "Authentication factor level: the edge uses it to choose session expiry and writes the level into the authorization"
+    },
+    "next": {
+      "enum": [
+        "consent",
+        "code",
+        "password",
+        "login"
+      ],
+      "description": "Next screen: consent — consent; code — second factor code; password — password (after the code, with ticket); login — a new sign-in with a code is needed: the session has no factor but the mode requires one"
+    },
+    "retry_after_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 600000
+    },
+    "retry_scope": {
+      "enum": [
+        "one",
+        "all"
+      ],
+      "x-stage": "1e",
+      "description": "all: the service asks the edge to consider the check unhealthy for retry_after_ms (pause, global binding limit, directory unavailable)"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "retry_after_ms": false
+        }
+      },
+      "else": {
+        "properties": {
+          "person_id": false,
+          "session": false,
+          "grant_id": false
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "verdict": {
+            "const": "retry"
+          }
+        }
+      },
+      "then": {},
+      "else": {
+        "properties": {
+          "retry_scope": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "retry_scope"
+        ],
+        "properties": {
+          "retry_scope": {
+            "const": "all"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "retry_after_ms"
+        ],
+        "properties": {
+          "retry_after_ms": {
+            "minimum": 1
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "v": 1,
+      "verdict": "ok",
+      "person_id": "0193a0c0-0000-7000-8000-00000000a001",
+      "session": {
+        "secret": "REREREREREREREREREREREREREREREREREREREREREQ",
+        "expires_at": "2026-10-23T13:00:00Z",
+        "mfa_level": "none",
+        "auth_time": "2026-10-23T09:00:00Z"
+      },
+      "next": "consent"
+    },
+    {
+      "v": 1,
+      "verdict": "retry",
+      "retry_after_ms": 60000,
+      "retry_scope": "all"
+    },
+    {
+      "v": 1,
+      "verdict": "fail"
+    }
+  ]
+}

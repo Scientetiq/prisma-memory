@@ -1,0 +1,48 @@
+# Prisma Memory — the link file for TWO hosts (the external server is another host, its database published on an
+# address of that host), used with compose.yaml and compose.edge-link.yaml by `deploy/compose/setup edge-link` when
+# .env.edge-link says EDGE_LINK_MODE=address.
+#   edge-link        internal network of this project (no way out): memory-relay and link-egress, fixed addresses
+#   link-egress      the relay's only way out: it accepts connections from the relay's address only and joins each to
+#                    EDGE_LINK_ADDR:EDGE_LINK_PORT and nowhere else (deploy/compose/images/link-egress.mjs, relay image);
+#                    the TLS session runs end to end between the relay and edge-pg, link-egress holds no key
+#   link-egress-out  its network out (bridge EDGE_LINK_EGRESS_BRIDGE, no traffic between its members); a host rule can
+#                    narrow it to the same address and port (docs/external-server.md, "Two hosts")
+x-edge-hardening: &edge-hardening
+  user: "${MEMORY_UID:?run deploy/compose/setup first}:${MEMORY_GID:?run deploy/compose/setup first}"
+  read_only: true
+  cap_drop: [ ALL ]
+  security_opt: [ "no-new-privileges:true" ]
+  tmpfs: [ /tmp ]
+  pids_limit: 32
+  restart: on-failure:5
+  logging: { driver: json-file, options: { max-size: "20m", max-file: "5" } }
+
+services:
+  link-egress:
+    <<: *edge-hardening
+    image: prisma-memory-relay:${MEMORY_VERSION:?run deploy/compose/setup first}
+    command: [ "node", "--disallow-code-generation-from-strings", "--disable-proto=throw", "--no-addons", "link-egress.mjs" ]
+    environment:
+      LINK_LISTEN_IP: "${EDGE_LINK_EGRESS_IP:?run deploy/compose/setup edge-link init first}"
+      LINK_PEER_IP: "${EDGE_RELAY_LINK_IP:?run deploy/compose/setup edge-link init first}"
+      LINK_TARGET: "${EDGE_LINK_ADDR:?run deploy/compose/setup edge-link init first}:${EDGE_LINK_PORT:?run deploy/compose/setup edge-link init first}"
+    dns: [ "192.0.2.1" ]
+    networks:
+      edge-link: { ipv4_address: "${EDGE_LINK_EGRESS_IP:?run deploy/compose/setup edge-link init first}" }
+      link-egress-out: {}
+    mem_limit: 64m
+    cpus: 0.5
+
+  memory-relay:
+    depends_on: { link-egress: { condition: service_started } }
+
+networks:
+  edge-link:
+    internal: true
+    enable_ipv6: false
+    ipam: { config: [ { subnet: "${EDGE_LINK_SUBNET:?run deploy/compose/setup edge-link init first}" } ] }
+  link-egress-out:
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: "${EDGE_LINK_EGRESS_BRIDGE:?run deploy/compose/setup edge-link init first}"
+      com.docker.network.bridge.enable_icc: "false"

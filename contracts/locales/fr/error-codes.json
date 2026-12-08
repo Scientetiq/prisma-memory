@@ -1,0 +1,390 @@
+{
+  "format": "prisma-code-texts/1",
+  "$comment": "French texts of contracts/edge/error-codes.json, keyed by code: text. A code left out is shown in English. Placeholders ({support}, {program}) stay as written; a code marked ascii takes ASCII text only (written here without accents).",
+  "codes": {
+    "run_mode_user": {
+      "text": "Activation impossible : le service que ce paramètre active s’exécute en mode utilisateur ou ne répond plus depuis longtemps. L’accès externe ne s’active qu’une fois les services exécutés dans des conteneurs"
+    },
+    "listener_config_invalid": {
+      "text": "La passerelle n’a pas démarré : MEMORY_ADMIN_LISTEN, MEMORY_WORKPLACE_LISTEN ou MEMORY_CLI_LISTEN est mal écrit. Le format est une liste séparée par des virgules de unix:<path> et tcp:<address>:<port>"
+    },
+    "anchors_invalid": {
+      "text": "La passerelle ou les workers n’ont pas démarré : le fichier des ancres de confiance a échoué à la vérification (il exige deux signatures de signataires différents issus de anchor-signers.pub et le bon format)"
+    },
+    "anchors_rollback": {
+      "text": "La passerelle ou les workers n’ont pas démarré : le numéro du fichier d’ancres est inférieur à celui déjà appliqué ; un ancien fichier semble avoir été remis à la place"
+    },
+    "anchors_state": {
+      "text": "La passerelle ou les workers n’ont pas démarré : les ancres appliquées n’ont pas pu être écrites dans la base de données"
+    },
+    "session_expired": {
+      "text": "La session d’administration est terminée. Connectez-vous à nouveau"
+    },
+    "system_key_disabled": {
+      "text": "La clé système est désactivée (admin.system_key_admin). Pour la maintenance, utilisez une session d’administration ou la CLI sur le serveur"
+    },
+    "system_key_removed": {
+      "text": "Les clés système ne sont plus émises ; pour la maintenance, utilisez une session d’administration ou la CLI"
+    },
+    "admin_login_denied": {
+      "text": "Ce compte n’est pas autorisé à se connecter comme équipe d’administration"
+    },
+    "admin_network_denied": {
+      "text": "La console d’administration ne s’ouvre que depuis le réseau de l’équipe d’administration"
+    },
+    "admin_identity_unconfirmed": {
+      "text": "Connectez-vous d’abord au portail de la mémoire"
+    },
+    "admin_directory_unavailable": {
+      "text": "L’annuaire de l’entreprise ne répond pas : la connexion à la console d’administration est impossible pour le moment"
+    },
+    "admin_webauthn_missing": {
+      "text": "Aucune clé de sécurité n’est enregistrée ; la récupération passe par l’accès d’urgence"
+    },
+    "webauthn_failed": {
+      "text": "La clé de sécurité n’a pas confirmé la connexion. Réessayez"
+    },
+    "stepup_required": {
+      "text": "Touchez de nouveau la clé : cette action exige une confirmation récente"
+    },
+    "setting_anchored": {
+      "text": "Ce paramètre est figé par les ancres de confiance : il ne change qu’avec un nouveau fichier d’ancres signé"
+    },
+    "setting_not_whitelisted": {
+      "text": "Ce paramètre ne peut pas être modifié dans la console : il ne figure pas dans le fichier de politique des paramètres"
+    },
+    "policy_mismatch": {
+      "text": "Le fichier de politique des paramètres ne correspond pas aux ancres de confiance : les paramètres ne peuvent pas être modifiés tant que les ancres ne sont pas de nouveau signées"
+    },
+    "readiness_failed": {
+      "text": "Activation impossible : les vérifications de « État de préparation » n’ont pas réussi"
+    },
+    "approval_required": {
+      "text": "L’action attend la seconde signature d’une autre personne de l’équipe d’administration ou d’un auditeur de sécurité"
+    },
+    "approval_not_found": {
+      "text": "Demande introuvable"
+    },
+    "approval_self": {
+      "text": "Vous ne pouvez pas signer votre propre demande : une autre personne est nécessaire"
+    },
+    "approval_role": {
+      "text": "Cette demande est signée par un autre rôle"
+    },
+    "approval_state": {
+      "text": "La demande est déjà signée, refusée, annulée ou exécutée"
+    },
+    "approval_expired": {
+      "text": "La demande a expiré : envoyez-la de nouveau"
+    },
+    "approval_mismatch": {
+      "text": "La demande ne correspond pas à l’action en cours d’exécution"
+    },
+    "breakglass_only": {
+      "text": "L’accès d’urgence n’autorise que les actions qui restreignent l’accès"
+    },
+    "role_forbidden": {
+      "text": "Cette action n’est pas disponible pour votre rôle"
+    },
+    "not_implemented": {
+      "text": "Cette fonction n’est pas encore activée dans cette version"
+    },
+    "human_session_required": {
+      "text": "Seule une personne de l’équipe d’administration, dans une session personnelle via le fournisseur d’identité, peut faire cette modification : la clé système, une session d’outil, l’accès d’urgence et admin@local ne conviennent pas"
+    },
+    "external_gate_closed": {
+      "text": "L’accès externe ne peut pas être ouvert : son verrou n’est pas au vert. Les détails indiquent quelles conditions ne sont pas remplies"
+    },
+    "external_gate_would_break": {
+      "text": "Refusé : tant que l’accès externe est ouvert, cette modification affaiblirait une condition de son verrou. Fermez d’abord l’accès externe"
+    },
+    "external_profile_unconfirmed": {
+      "text": "Avant l’ouverture, confirmez les paramètres essentiels de l’accès externe qui sont plus faibles que la référence : la liste figure dans les détails"
+    },
+    "security_mode_same": {
+      "text": "Ce mode de sécurité est déjà en place"
+    },
+    "downgrade_pending_exists": {
+      "text": "Une demande de retour au mode basic existe déjà : signez-la, annulez-la ou attendez son issue"
+    },
+    "downgrade_not_ready": {
+      "text": "Le retour au mode basic ne peut pas encore être exécuté : il exige la signature d’une autre personne et la fin du délai"
+    },
+    "attestation_stale": {
+      "text": "La valeur a changé depuis que vous l’avez consultée : actualisez la page et confirmez à nouveau"
+    },
+    "floor_advanced": {
+      "text": "Les ancres internes imposent un plancher advanced : appliquez d’abord un document signé par 2 clés sur 3 avec un plancher basic, ou un « document de retrait »"
+    },
+    "retire_missing": {
+      "text": "Les dernières ancres internes appliquées ne sont pas un « document de retrait » : signez-en un avec 2 clés sur 3 et appliquez-le"
+    },
+    "retire_stale": {
+      "text": "Le document de retrait a été appliqué avant la demande : un nouveau document de retrait, avec un numéro supérieur, est requis"
+    },
+    "retire_used": {
+      "text": "Ce document de retrait a déjà signé une autre demande : un nouveau document, avec un numéro supérieur, est requis"
+    },
+    "retire_not_needed": {
+      "text": "Une autre personne de l’équipe d’administration de la mémoire possède une clé : c’est elle qui signe la demande ; un document de retrait ne sert que lorsqu’il n’y a personne d’autre"
+    },
+    "retire_unverified": {
+      "text": "Le document de retrait enregistré dans la base n’est pas celui que la passerelle a vérifié par ses signatures : rechargez les ancres (anchors reload) et réessayez"
+    },
+    "anchors_unverified": {
+      "text": "La base contient des ancres internes dont la passerelle n’a pas vérifié les signatures : rechargez les ancres (anchors reload) et réessayez ; les ancres retirées par le marqueur anchors-disabled se terminent par un document de retrait signé par 2 clés sur 3"
+    },
+    "system_key_advanced": {
+      "text": "En mode advanced, la clé système n’est pas émise : pour la maintenance, utilisez la clé restreinte de l’arbitre, une session d’outil ou une personne de l’équipe d’administration dans la console"
+    },
+    "unauthorized": {
+      "text": "Connexion requise : la connexion est introuvable, a expiré ou a été révoquée. Connectez de nouveau la mémoire. La réponse est 401 avec WWW-Authenticate: Bearer resource_metadata=\"…/.well-known/oauth-protected-resource/mcp\" ; une clé mem_* de la mémoire n’est pas acceptée depuis l’extérieur"
+    },
+    "edge_stale": {
+      "text": "La mémoire est momentanément indisponible depuis l’extérieur : la liaison avec le côté interne est en cours de rétablissement. Réessayez dans une minute"
+    },
+    "edge_off": {
+      "text": "L’accès à la mémoire depuis l’extérieur est désactivé pour le moment. Travaillez depuis l’intérieur ou réessayez plus tard"
+    },
+    "tool_unavailable": {
+      "text": "Cet outil n’est pas disponible depuis l’extérieur"
+    },
+    "not_found": {
+      "text": "La fiche, le chemin ou l’espace est introuvable ou n’est pas disponible"
+    },
+    "rate_limited": {
+      "text": "Trop de requêtes simultanées : réessayez plus tard"
+    },
+    "invalid_argument": {
+      "text": "Paramètres d’appel incorrects : même texte que celui de la passerelle interne pour cet outil"
+    },
+    "original_unavailable": {
+      "text": "L’original n’est pas disponible : le lien a échoué à la vérification, a expiré ou la fiche a été retirée. Le corps est le même que le 404 du lot lui-même"
+    },
+    "original_stale": {
+      "text": "L’original est momentanément indisponible depuis l’extérieur : la liaison avec le côté interne est en cours de rétablissement. Retry-After: 60"
+    },
+    "external_login_ldap_tls": {
+      "text": "Ce mode n’autorise pas ce canal vers l’annuaire tant que la connexion externe est activée : en mode advanced, uniquement LDAPS ; en mode basic, un canal non chiffré seulement avec la case de reconnaissance du risque cochée et « LDAPS uniquement » désactivé. Corrigez la rubrique « Connexion et LDAP » ou désactivez la connexion externe"
+    },
+    "quota_exceeded": {
+      "text": "La limite quotidienne de requêtes vers la mémoire depuis l’extérieur est atteinte. Elle se renouvelle au début de la journée suivante ; si cette limite gêne votre travail, contactez l’équipe d’administration de la mémoire"
+    },
+    "probe_no_connect_addr": {
+      "text": "Aucune adresse externe du proxy commun : la sonde et la connexion synthétique ne peuvent pas être activées (et l’adresse ne peut pas être effacée tant qu’elles le sont) tant que l’« Écouteur externe du proxy commun » n’est pas défini. Sans lui, les sondes externes s’exécutent depuis une machine extérieure"
+    },
+    "login_fail": {
+      "text": "Connexion impossible. Vérifiez votre e-mail et votre mot de passe. Si cela ne fonctionne toujours pas : {support}"
+    },
+    "login_retry": {
+      "text": "La connexion est impossible pour le moment. Réessayez dans quelques minutes"
+    },
+    "login_disabled": {
+      "text": "La connexion depuis l’extérieur est désactivée pour le moment. Connectez l’agent depuis le réseau de l’entreprise ou contactez l’assistance"
+    },
+    "link_invalid": {
+      "text": "Le lien de connexion est incorrect. Recommencez la connexion depuis l’agent"
+    },
+    "consent_read": {
+      "text": "L’agent {program} sur cet ordinateur obtiendra l’accès à la mémoire en votre nom, pour lire les données ouvertes que vous voyez. Il ne pourra ni écrire ni supprimer. Autoriser ?"
+    },
+    "return_link": {
+      "text": "Terminé. Retournez à l’agent {program} : la connexion est établie"
+    },
+    "account_login": {
+      "text": "Mes connexions externes : connectez-vous pour voir et déconnecter des agents"
+    },
+    "account_revoked": {
+      "text": "Toutes les connexions externes sont déconnectées. Les agents devront se reconnecter"
+    },
+    "account_disabled": {
+      "text": "Cette page n’est pas disponible hors du réseau de l’entreprise. Gérez vos connexions dans le portail de la mémoire"
+    },
+    "external_access_off": {
+      "text": "L’accès à la mémoire depuis l’extérieur est désactivé. Activez-le dans le portail de la mémoire depuis le réseau de l’entreprise, puis reconnectez l’agent"
+    },
+    "ad_stale": {
+      "text": "La connexion depuis l’extérieur est suspendue pour le moment : la liaison avec l’annuaire de l’entreprise est absente"
+    },
+    "client_disabled": {
+      "text": "Cet agent est désactivé pour les connexions externes. Contactez l’assistance"
+    },
+    "oauth_invalid_request": {
+      "text": "Il manque un parametre a la requete, ou l'un d'eux est invalide"
+    },
+    "oauth_invalid_client": {
+      "text": "Client inconnu ou desactive"
+    },
+    "oauth_invalid_grant": {
+      "text": "Le code d'autorisation ou le jeton d'actualisation est invalide, expire ou deja utilise"
+    },
+    "oauth_invalid_target": {
+      "text": "La ressource n'est pas servie ici"
+    },
+    "oauth_unsupported_grant_type": {
+      "text": "Seuls les types d'octroi authorization_code et refresh_token sont pris en charge"
+    },
+    "oauth_access_denied": {
+      "text": "La personne n'a pas autorise l'acces"
+    },
+    "oauth_temporarily_unavailable": {
+      "text": "La connexion est momentanement indisponible, reessayez plus tard"
+    },
+    "oauth_invalid_token": {
+      "text": "Le jeton d'acces est invalide ou expire"
+    },
+    "fresh_login_required": {
+      "text": "Pour activer l’accès externe, reconnectez-vous au portail : une connexion récente est nécessaire"
+    },
+    "first_confirm_required": {
+      "text": "La première activation de l’accès externe doit se faire depuis le réseau du bureau ou après que l’assistance a vérifié votre identité. La demande a été envoyée à l’assistance"
+    },
+    "factor_required": {
+      "text": "L’accès externe exige un second facteur, qui n’est pas encore configuré dans la mémoire. Contactez l’assistance"
+    },
+    "external_not_allowed": {
+      "text": "L’accès externe ne peut pas être activé pour vous pour le moment : les règles de l’entreprise ne l’autorisent pas. Demandez à l’assistance"
+    },
+    "external_unavailable": {
+      "text": "La connexion externe n’est pas disponible pour le moment. Réessayez plus tard"
+    },
+    "spray_thresholds": {
+      "text": "Le seuil de pause automatique de la connexion externe est inférieur au seuil d’alerte : la pause interviendrait avant l’alerte"
+    },
+    "own_request": {
+      "text": "Vous ne pouvez pas confirmer votre propre demande : une autre personne de l’assistance vérifie votre identité"
+    },
+    "link_exists": {
+      "text": "Vous avez déjà un lien de connexion. Pour en obtenir un nouveau, réémettez-le : l’ancien lien cessera de fonctionner"
+    },
+    "link_not_found": {
+      "text": "Le lien de connexion est introuvable : il a été supprimé ou réémis"
+    },
+    "link_state": {
+      "text": "Impossible avec le lien de connexion dans son état actuel. Actualisez la page"
+    },
+    "link_client_kind": {
+      "text": "Choisissez un programme dans la liste : seuls les programmes autorisés pour les connexions depuis l’extérieur peuvent utiliser un lien d’équipe"
+    },
+    "link_networks": {
+      "text": "La liste des réseaux source n’est pas valide : au plus 64 réseaux distincts comme 192.0.2.0/24 ou 2001:db8::/32, sans bits d’hôte"
+    },
+    "link_name": {
+      "text": "Le nom d’un lien d’équipe comporte de 1 à 100 caractères"
+    },
+    "team_link_staff_exists": {
+      "text": "Les employés voient déjà un lien d’entreprise pour ce programme. Réémettez ou supprimez ce lien, ou créez celui-ci pour un connecteur de toute l’organisation"
+    },
+    "mfa_needed_for_root_links": {
+      "text": "Le produit a créé cette adresse pour un programme qui se connecte à la racine du nom d’hôte, et elle ne fonctionne que tant que le second facteur est obligatoire pour tous. Rendez d’abord le second facteur obligatoire (Paramètres → Accès externe → Second facteur)"
+    },
+    "personal_links_off": {
+      "text": "Les liens de connexion personnels sont désactivés dans cette mémoire. Connectez votre agent avec la commande de la page « Connecter un agent »"
+    },
+    "mfa_login_required": {
+      "text": "Une connexion avec un code de second facteur est nécessaire. Connectez-vous à nouveau : reconnectez la mémoire dans l’agent"
+    },
+    "login_code_fail": {
+      "text": "Connexion impossible. Vérifiez votre e-mail et le code de l’application. Si cela ne fonctionne toujours pas : {support}"
+    },
+    "login_code_needed": {
+      "text": "Une connexion avec un code de second facteur est nécessaire. Connectez-vous à nouveau"
+    },
+    "factor_fresh_login_required": {
+      "text": "Pour configurer le second facteur, déconnectez-vous du portail puis reconnectez-vous : une connexion récente est nécessaire"
+    },
+    "factor_first_confirm_required": {
+      "text": "Le second facteur doit être configuré pour la première fois depuis le réseau du bureau ou après que l’assistance a vérifié votre identité. La demande a été envoyée à l’assistance : après la confirmation, recommencez la configuration"
+    },
+    "proof_required": {
+      "text": "Confirmez l’action avec un code de l’application"
+    },
+    "bad_code": {
+      "text": "Le code n’a pas été accepté. Vérifiez l’heure du téléphone et saisissez un nouveau code"
+    },
+    "code_expired": {
+      "text": "Le temps de configuration est écoulé. Recommencez"
+    },
+    "factor_locked": {
+      "text": "Trop de codes erronés. Réessayez plus tard"
+    },
+    "factor_unavailable": {
+      "text": "Le second facteur n’est pas disponible pour le moment. Réessayez plus tard"
+    },
+    "already_enrolled": {
+      "text": "Le second facteur est déjà configuré. Pour changer de téléphone, choisissez « Remplacer »"
+    },
+    "reset_approval_invalid": {
+      "text": "La demande de réinitialisation du second facteur est introuvable, n’a pas été approuvée, a expiré ou a déjà été utilisée"
+    },
+    "factor_self_reset": {
+      "text": "Vous ne pouvez pas réinitialiser votre propre second facteur : une autre personne de l’équipe d’administration s’en charge. Vous pouvez remplacer vous-même le téléphone avec un code de secours dans le portail"
+    },
+    "setup_mode_advanced": {
+      "text": "Le mode de configuration n’existe que dans le mode de sécurité basic"
+    },
+    "setup_mode_extend_refused": {
+      "text": "Le mode de configuration est ouvert, et dans cette période la clé système ou provision a défini la connexion de l’équipe d’administration ou votre rôle d’administration : il n’est donc pas prolongé. Fermez d’abord le mode de configuration ; il pourra ensuite être rouvert"
+    },
+    "last_admin_role": {
+      "text": "C’est le dernier compte d’administration de la mémoire : sans lui, l’installation n’en aurait plus aucun et ne pourrait être rétablie que sur le serveur. Attribuez d’abord le rôle à une autre personne"
+    },
+    "setup_mode_closed": {
+      "text": "Le mode de configuration s’est fermé pendant l’application du fichier provision : rien de plus n’a été écrit"
+    },
+    "c2_off": {
+      "text": "L’écriture depuis l’extérieur est désactivée pour cette mémoire."
+    },
+    "action_off": {
+      "text": "Cette action n’est pas autorisée depuis l’extérieur dans cette mémoire. Dans le réseau de l’entreprise, elle fonctionne comme d’habitude."
+    },
+    "consent_required": {
+      "text": "Cette connexion a été faite pour la lecture seule. Connectez à nouveau l’agent et autorisez l’écriture."
+    },
+    "connection_invalid": {
+      "text": "La connexion n’est plus valide. Connectez à nouveau l’agent."
+    },
+    "access_off": {
+      "text": "L’accès externe est désactivé pour ce compte."
+    },
+    "account_paused": {
+      "text": "L’accès externe de ce compte est suspendu après un nombre inhabituel de suppressions ou de modifications. Un administrateur de la mémoire lève la suspension."
+    },
+    "too_large": {
+      "text": "Le fichier est plus grand que ce que cette mémoire accepte depuis l’extérieur ({limit} Mio)."
+    },
+    "expired": {
+      "text": "L’appel a attendu trop longtemps et n’a pas été exécuté. Rien n’a été écrit. Répétez-le."
+    },
+    "busy": {
+      "text": "La mémoire est occupée. Rien n’a été écrit. Réessayez dans quelques secondes."
+    },
+    "unreachable": {
+      "text": "La mémoire n’est pas joignable pour le moment. Rien n’a été écrit. Réessayez plus tard."
+    },
+    "call_accepted": {
+      "text": "La mémoire a pris l’appel et y travaille encore. Appelez memory_status avec call_id {id} dans une minute. Ne répétez pas l’appel."
+    },
+    "call_answer_lost": {
+      "text": "La réponse de la mémoire a été perdue. L’appel a peut-être été exécuté. Appelez memory_status avec call_id {id} avant de le répéter."
+    },
+    "status_unavailable": {
+      "text": "L’état de l’appel {id} n’a pas pu être lu pour le moment. L’appel a peut-être été exécuté. Rappelez memory_status dans une minute ; ne répétez pas l’appel."
+    },
+    "consent_write": {
+      "text": "L’agent {program} sur cet ordinateur obtiendra l’accès à la mémoire en votre nom, pour lire les données ouvertes que vous voyez et pour écrire en votre nom : {actions}. Il n’écrit qu’en votre nom et seulement ce que cette mémoire autorise depuis l’extérieur : aujourd’hui, c’est la liste ci-dessus, et un administrateur peut la modifier. Autoriser ?"
+    },
+    "personal_admin_self": {
+      "text": "Vous ne pouvez pas confirmer votre propre identifiant comme administrateur personnel : un autre administrateur personnel le fait, ou la ligne de commande du serveur (memory-admin personal-admin confirm)"
+    },
+    "personal_admin_not_ready": {
+      "text": "Cet identifiant ne peut pas encore être confirmé : il doit être activé, lié à une personne active et avoir son propre code (details.missing indique ce qui manque)"
+    },
+    "directory_present": {
+      "text": "Indisponible ici : cela ne fonctionne que sans annuaire d’entreprise, en mode de sécurité basic et, pour la connexion depuis l’extérieur, avec le mot de passe pour les agents"
+    },
+    "login_ambiguous": {
+      "text": "Cet identifiant correspond à plusieurs personnes (leurs identifiants ne diffèrent que par les majuscules et les minuscules) : rien n’a été réinitialisé. Rendez d’abord les identifiants distincts"
+    }
+  }
+}

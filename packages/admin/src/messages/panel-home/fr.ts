@@ -1,0 +1,183 @@
+// The admin panel home page and navigation in French. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+import type { NavSection } from "../../components/shell";
+import { NAV_ICONS as I } from "../../lib/nav-icons";
+
+export const FULL: Messages<typeof en.FULL> = [
+    { items: [
+            { href: "/admin", title: "Vue d’ensemble", icon: I.panelOverview, exact: true },
+            { href: "/admin/search", title: "Trouver une fiche ou une personne", icon: I.search },
+            { href: "/admin/unprocessed", title: "Traitement", icon: I.processing },
+            { href: "/admin/deletion-requests", title: "Demandes de suppression", icon: I.deletionRequests },
+        ] },
+    { label: "Organisation", items: [
+            { href: "/admin/people", title: "Personnes", icon: I.people },
+            { href: "/admin/roles", title: "Rôles", icon: I.roles },
+            { href: "/admin/spaces", title: "Espaces", icon: I.spaces },
+            { href: "/admin/services", title: "Services", icon: I.services },
+            { href: "/admin/preview", title: "Voir en tant que", icon: I.preview },
+        ] },
+    { label: "Supervision", items: [
+            { href: "/admin/report", title: "Rapport", icon: I.report },
+            { href: "/admin/search-quality", title: "Qualité de la recherche", icon: I.searchQuality },
+            { href: "/admin/audit", title: "Journal d’audit", icon: I.audit },
+        ] },
+    { label: "Accès externe", items: [
+            { href: "/admin/external", title: "Accès externe", icon: I.external },
+            { href: "/admin/edge-export", title: "Export vers le périmètre externe", icon: I.edgeExport },
+        ] },
+    { label: "Système", items: [
+            { href: "/admin/settings", title: "Paramètres", icon: I.settings },
+            { href: "/admin/connectors", title: "Connecteurs", icon: I.services },
+            { href: "/admin/ldap", title: "Connexion et LDAP", icon: I.ldap },
+            { href: "/admin/sso", title: "Authentification unique", icon: I.sso },
+            { href: "/admin/smtp", title: "E-mail", icon: I.mail },
+            { href: "/admin/open-check", title: "Contrôle avant ouverture", icon: I.openCheck },
+            { href: "/admin/operator", title: "Accès de l’équipe d’administration", icon: I.operator },
+            { href: "/admin/factor-local", title: "Connexion en deux étapes", icon: I.localFactor },
+        ] },
+];
+
+export const AUDITOR: Messages<typeof en.AUDITOR> = [
+    { label: "Audit et rapports", items: [
+            { href: "/admin/audit", title: "Journal d’audit", icon: I.audit },
+            { href: "/admin/report", title: "Rapport", icon: I.report },
+            { href: "/admin/search-quality", title: "Qualité de la recherche", icon: I.searchQuality },
+        ] },
+];
+
+export const TEXT: Messages<typeof en.TEXT> = {
+  seeTheAdminServiceLogsForDetails: "Consultez les journaux du service d’administration pour le détail.",
+  adminPlane: "Plan d’administration",
+  signOutOfThePanel: "Se déconnecter de la console",
+  localAdministrator: "administrateur local",
+  auditorView: "vue auditeur",
+  securityAuditor: "auditeur de sécurité",
+  adminPanel: "console d’administration",
+  audit: "audit",
+  overview: "Vue d’ensemble",
+  reportsForOtherPeriods: "Rapports d’autres périodes →",
+  queued: "En file",
+  failed: "En échec",
+  processed: "Traitées",
+  received: "Reçues",
+  type: "Type",
+  queued2: "En file",
+  failed2: "En échec",
+  processed2: "Traitées",
+  received2: "Reçues",
+  type2: "Type",
+  noRecordsReceivedInTheLastHours: "Aucune fiche reçue au cours des dernières 24 heures.",
+  report: "rapport",
+  generated: "Généré : {value1}.",
+  lastHours: "Dernières 24 heures",
+  processing: "Traitement →",
+  stageStates: "États des étapes : {value1}",
+  stage: "Étape",
+  theQueueIsEmptyAllStagesAre: "La file d’attente est vide : toutes les étapes sont terminées.",
+  queue: "file d’attente",
+  stagesThatAreWaitingRunningOrHave: "Étapes en attente, en cours ou en échec.",
+  queueByStage: "File d’attente par étape",
+  failedSeeNeedsAttention: " : en échec, voir « À surveiller »",
+  theGatewayDidNotReturnTheList: "La passerelle n’a pas renvoyé la liste des vérifications.",
+  instance: (value1: string | number | null | undefined): string => `, instance ${value1}`,
+  text: (value1: string | number | null | undefined, value2: string | number | null | undefined): string => `${value1}${value2}`,
+  gatewayChecks: "Vérifications de la passerelle",
+  needsAttention: "À surveiller",
+  processedShare: "part traitée",
+  receivedInTheLastHours: "reçues au cours des dernières 24 heures",
+  failedStages: "étapes en échec",
+  queuedStages: "étapes en file",
+  gateway: "passerelle",
+  instanceStatusAtAGlanceGatewayChecks: "État de l’installation en un coup d’œil : vérifications de la passerelle, file de traitement, dernières 24 heures et tout ce qui demande l’attention de l’équipe d’administration.",
+  overview2: "Vue d’ensemble",
+  notResponding: "ne répond pas",
+  restricted: "restreint",
+  healthy: "en bon état",
+  unreachable: "injoignable",
+};
+
+export const LAUNCH: Messages<typeof en.LAUNCH> = {
+  title: "Lancer la mémoire",
+  lead: (left: number): string => left
+    ? `L’installation est terminée. Pour que le personnel puisse se connecter et que ses agents IA puissent chercher et enregistrer des fiches, ${left === 1 ? "il reste une étape obligatoire" : `il reste ${left} étapes obligatoires`}. Procédez de haut en bas : chaque étape ouvre la page où elle se règle.`
+    : "L’installation est terminée et les étapes obligatoires sont faites. Terminez la configuration quand tout vous semble en place.",
+  startTitle: "Par où commencer",
+  startLead: "La mémoire ne fonctionne pas sans les étapes obligatoires. Le reste peut attendre : cette liste reste ici.",
+  progress: (done: number, total: number): string => `${done} sur ${total} obligatoires`,
+  progressLabel: (done: number, total: number): string => `${done} sur ${total} étapes obligatoires terminées`,
+  groups: { required: "Obligatoires", first_day: "Recommandées le premier jour", when_ready: "Quand tout est prêt" },
+  stateDone: "fait",
+  statePartial: "en partie",
+  stateTodo: "pas encore fait",
+  stateUnknown: "lecture impossible",
+  optional: "facultatif",
+  steps: {
+    admin: { title: "Créer le compte d’administration", done: (login: string): string => `Vous êtes connecté avec ${login}. Le compte d’administration a été créé au premier démarrage de la mémoire.` },
+    models: {
+      title: "Connecter les modèles", action: "Connecter les modèles",
+      todo: "Les modèles lisent les nouvelles fiches, répondent aux questions et alimentent la recherche sémantique. Connectez au moins le modèle qui traite les fiches.",
+      models_no_address: "Les modèles lisent les nouvelles fiches, répondent aux questions et alimentent la recherche sémantique. Aucune adresse de modèle n’est encore définie : les fiches ne sont donc pas traitées.",
+      models_not_allowed: "Les modèles lisent les nouvelles fiches, répondent aux questions et alimentent la recherche sémantique. L’adresse est définie, mais le modèle ne peut pas encore recevoir de fiches : le traitement et la recherche sémantique attendent.",
+      models_failing: "Les modèles lisent les nouvelles fiches, répondent aux questions et alimentent la recherche sémantique. Le modèle peut recevoir des fiches, mais sa dernière vérification a échoué : ouvrez la page pour voir pourquoi.",
+      done: "Les modèles sont connectés et peuvent recevoir des fiches.",
+      unknown: "Les paramètres des modèles n’ont pas pu être lus : cette étape ne peut pas être vérifiée. Ouvrez la page pour les voir.",
+      open: "Ouvrir",
+    },
+    signin: {
+      title: "Configurer la connexion du personnel", action: "Configurer la connexion",
+      todo: "Pour l’instant, vous seul pouvez vous connecter. Choisissez comment le personnel se connecte : l’annuaire de l’entreprise (LDAP), l’authentification unique, ou des comptes créés à la main.",
+      done: (ways: readonly string[]): string => `La connexion est configurée : ${ways.length > 1 ? `${ways.slice(0, -1).join(", ")} et ${ways[ways.length - 1]}` : ways[0] ?? ""}.`,
+      ways: { ldap: "l’annuaire de l’entreprise (LDAP)", oidc: "l’authentification unique", local: "des comptes créés à la main" },
+    },
+    people: {
+      title: "Ajouter des personnes", action: "Ajouter des personnes", actionBind: "Lier votre compte",
+      people_none: "Importez la liste du personnel ou ajoutez les premières personnes à la main. Liez aussi votre propre compte à votre fiche de personne : sans cela, on ne peut pas accorder d’accès étendu à une personne de l’équipe d’administration.",
+      people_no_staff: "Votre compte est lié à votre fiche de personne. Importez maintenant la liste du personnel ou ajoutez des personnes à la main.",
+      people_not_bound: "La liste du personnel est en place. Liez votre propre compte à votre fiche de personne : sans cela, on ne peut pas accorder d’accès étendu à une personne de l’équipe d’administration.",
+      done: "La liste du personnel est en place et votre compte est lié à votre fiche de personne.",
+    },
+    address: {
+      title: "Définir l’adresse de la mémoire", action: "Définir l’adresse",
+      todo: "L’adresse à laquelle on ouvre la mémoire dans un navigateur. Sans elle, les liens des e-mails et des instructions pour les agents sont faux.",
+      done: "Les liens des e-mails et des instructions pour les agents utilisent l’adresse que vous avez définie.",
+    },
+    mail: {
+      title: "Activer l’e-mail", action: "Configurer l’e-mail",
+      todo: "Invitations au personnel et e-mails d’incident à l’équipe d’administration. Pour l’instant, aucun e-mail n’est envoyé.",
+      done: "La mémoire envoie les invitations et les e-mails d’incident.",
+    },
+    factor: {
+      title: "Ajouter une seconde étape à la connexion à la console", action: "Activer",
+      todo: "Pour l’instant, un mot de passe seul ouvre la console. Ajoutez un code d’application d’authentification : cela prend deux minutes.",
+      link: "Un code d’application d’authentification après le mot de passe. Ouvrez la page pour voir quels comptes d’administration locaux en ont un.",
+      open: "Ouvrir",
+    },
+    converter: {
+      title: "Connecter un convertisseur de documents", action: "Connecter",
+      todo: "Les fichiers PDF et bureautiques nécessitent un service de conversion de documents du type que prend en charge cette version, et un tel service n’est pas disponible publiquement dans cette version. Le texte et le Markdown fonctionnent sans lui.",
+      done: "Les fichiers PDF et bureautiques sont convertis.",
+    },
+    preview: {
+      title: "Voir comme le personnel", action: "Voir comme le personnel",
+      todo: "Ouvrez l’espace de travail tel que le voit le personnel et connectez un agent d’essai : vous verrez que tout fonctionne.",
+    },
+    finish: {
+      title: "Terminer la configuration",
+      todo: "Ferme le mode de configuration : ensuite, les paramètres protégés ne changent qu’avec une confirmation. Si vous oubliez, il se ferme tout seul : {value1}.",
+      todoNoTime: "Ferme le mode de configuration : ensuite, les paramètres protégés ne changent qu’avec une confirmation. Si vous oubliez, il se ferme tout seul.",
+      done: "Le mode de configuration est fermé : les paramètres protégés ne changent qu’avec une confirmation.",
+      unknown: "L’état du mode de configuration n’a pas pu être lu. Ouvrez la page Mode de sécurité pour le voir.",
+      open: "Ouvrir",
+      afterRequired: "disponible après les étapes obligatoires",
+      onlyAdmin: "Seule une personne de l’équipe d’administration de la mémoire peut terminer la configuration.",
+    },
+  },
+  complete: "Lancement terminé.",
+  showList: "Afficher la liste",
+  summaryTitle: "Résumé du travail",
+  summaryEmpty: "Vous verrez ici la file de traitement, les fiches reçues en une journée et la part traitée — dès que la mémoire aura ses premières fiches.",
+  failedSeeStep: (n: number): string => ` — échec ; voir l’étape ${n} de la liste de lancement`,
+  checksSummary: (ok: number, fail: number, off: number): string => `en ordre : ${ok} · à traiter : ${fail} · désactivées : ${off}`,
+};

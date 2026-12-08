@@ -1,0 +1,38 @@
+// French (fr) texts of ../setting-problems-oidc.ts. Placeholders, setting keys, codes and file names stay as in the table.
+import { overlay } from "../../i18n-overlay.ts";
+import type { SP_OIDC } from "../setting-problems-oidc.ts";
+
+export default overlay<typeof SP_OIDC>()({
+  theIssuerUrlMustBeHttps: "l’adresse de l’émetteur doit être https://server/realms/name, sans ? ni # (les secrets de client et les jetons exigent HTTPS)",
+  clientIdMustUseLatinLetters: "le Client ID doit utiliser des lettres latines, des chiffres et des symboles sans espace, 255 caractères au maximum",
+  theReturnUrlMustBeAt: "l’adresse de retour ne doit pas dépasser 500 caractères",
+  callbackUrlHttpSWorkspaceAddress: "l’adresse de retour doit être http(s)://hote-du-portail{oidcCallbackPath}, sans ? ni #",
+  callbackUrlPathHandledByThe: "le chemin de l’adresse de retour doit être {oidcCallbackPath} (traité par le portail)",
+  openidIsRequiredInTheList: "openid est obligatoire dans la liste ; sinon, le fournisseur d’identité n’émet aucun jeton d’identité",
+  atMost20Scopes: "20 scopes au maximum",
+  isNotAScopeNameSeparate: "« {s} » n’est pas un nom de scope (séparez les noms par des espaces : openid profile email)",
+  theRootCertificateMustBeAt: "le certificat racine ne doit pas dépasser 64000 caractères, avec 10 certificats au maximum dans la chaîne",
+  couldNotParseTheRootCertificate: "le certificat racine n’a pas pu être lu : {message}",
+  atMost20AccessGroups: "20 groupes d’accès au maximum",
+  eachGroupMustBeAName: "chaque groupe doit être un nom ou un chemin (/memory-users) sur une seule ligne, 255 caractères au maximum",
+  claimMustBeAClaimName: "claim {k} : « {v} » doit être un nom de claim (lettres latines, chiffres, _ . : -)",
+  timeoutMustBe160Seconds: "le délai d’attente doit être compris entre 1 et 60 secondes",
+  atMost20PrivateNetworks: "20 réseaux privés au maximum",
+  anIssuerUrlIsRequiredHttps: "une adresse d’émetteur est obligatoire (https://auth.example.com/realms/example)",
+  aClientIdIsRequiredThe: "un Client ID est obligatoire (le client chez le fournisseur d’identité, par exemple memory)",
+  aClientSecretIsRequiredFor: "un secret du client est obligatoire pour le client confidentiel chez le fournisseur d’identité",
+  redirectUriRequiredHttpExampleCom: "une adresse de retour est obligatoire (http://example.com{oidcCallbackPath}), identique à celle du client chez le fournisseur d’identité",
+  anAccessGroupMemoryUsersIs: "un groupe d’accès (memory-users) est obligatoire ; sans lui, personne ne peut se connecter",
+  isNotAnIpAddressOr: "« {entry} » n’est ni une adresse IP ni un bloc CIDR (par exemple 10.0.0.5/32)",
+  isNotAPrivateNetworkUse: "« {entry} » n’est pas un réseau privé. Utilisez une plage comprise dans 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7",
+  metadataIssuerDoesNotMatchThe: "l’émetteur des métadonnées « {logText} » ne correspond pas à l’émetteur configuré « {issuer} »",
+  isNotAValidAddress: "{k} n’est pas une adresse valide : {logText}",
+  doesNotUseHttps: "{k} n’utilise pas HTTPS : {logText}",
+  containsAUsernamePasswordOrIn: "{k} contient un nom d’utilisateur, un mot de passe ou un # dans l’adresse",
+  isOnHostAndTheIssuer: "{k} se trouve sur l’hôte « {logText} » alors que l’émetteur se trouve sur « {host} ». Les adresses du fournisseur doivent se trouver sur l’hôte de l’émetteur",
+  providerDoesNotAdvertisePkceS256: "le fournisseur n’annonce pas PKCE S256 (code_challenge_methods_supported)",
+  providerDoesNotAcceptAClient: "le fournisseur n’accepte pas de secret de client (token_endpoint_auth_methods_supported ne contient ni client_secret_basic ni client_secret_post)",
+  noSupportedIdTokenSigningAlgorithm: "aucun algorithme de signature de jeton d’identité pris en charge (RS256, PS256, ES256…)",
+  issuerSlash: "l’émetteur « {issuer} » doit être défini sur « {published} » : seule la barre oblique finale « / » diffère des métadonnées, et l’émetteur doit correspondre exactement (OpenID Connect Discovery 1.0 §4.3)",
+  missingEndpoint: "{k} manquant",
+});

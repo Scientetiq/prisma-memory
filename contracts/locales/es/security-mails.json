@@ -1,0 +1,25 @@
+{
+  "format": "prisma-json-texts/1",
+  "$comment": [
+    "Spanish texts of contracts/edge/security-mails.json (the security e-mails), keyed by JSON pointer into it; packages/shared/src/json-texts.ts reads them. A pointer left out or an empty text is shown in English.",
+    "Placeholders stay as written; no links."
+  ],
+  "texts": {
+    "/mails/factor_locked/subject": "{product}: inicio de sesión con código bloqueado",
+    "/mails/factor_locked/body": "Se introdujeron demasiados códigos de segundo factor incorrectos seguidos para iniciar sesión en la memoria desde internet. El inicio de sesión con código está cerrado hasta {time}.\n\nSi fuiste tú, espera e introduce un código nuevo de la aplicación. Si no, alguien intenta iniciar sesión con tu nombre: avisa al soporte técnico.",
+    "/mails/factor_locked_inside/subject": "{product}: cambio de teléfono bloqueado",
+    "/mails/factor_locked_inside/body": "Se introdujeron demasiados códigos de segundo factor incorrectos seguidos en el portal de la memoria. Podrás cambiar el teléfono y emitir códigos de recuperación nuevos después de {time}. Esto no bloquea el inicio de sesión desde fuera.\n\nSi fuiste tú, espera e introduce un código nuevo de la aplicación. Si no, alguien trabaja en el portal con tu nombre: cierra todas las sesiones a la vez y avisa al soporte técnico.",
+    "/mails/recovery_used/subject": "{product}: código de recuperación usado",
+    "/mails/recovery_used/body": "Se usó uno de tus códigos de recuperación para iniciar sesión en la memoria desde internet ({time}). Códigos sin usar restantes: {count}.\n\nSi no fuiste tú, avisa de inmediato al soporte técnico. Puedes emitir códigos nuevos en el portal de la memoria: «Acceso externo» y después «Segundo factor».",
+    "/mails/factor_enrolled/subject": "{product}: segundo factor configurado",
+    "/mails/factor_enrolled/body": "Configuraste un segundo factor para iniciar sesión en la memoria desde internet ({time}).\n\nSi no fuiste tú, abre el portal de la memoria desde la red de la empresa y avisa al soporte técnico.",
+    "/mails/factor_replaced/subject": "{product}: teléfono de los códigos cambiado",
+    "/mails/factor_replaced/body": "El segundo factor para iniciar sesión en la memoria desde internet se pasó a otro teléfono ({time}). Los códigos del teléfono anterior ya no funcionan.\n\nSi no fuiste tú, avisa de inmediato al soporte técnico.",
+    "/mails/recovery_reissued/subject": "{product}: códigos de recuperación nuevos emitidos",
+    "/mails/recovery_reissued/body": "Emitiste códigos de recuperación nuevos ({time}). Los códigos anteriores ya no son válidos.\n\nSi no fuiste tú, avisa de inmediato al soporte técnico.",
+    "/mails/factor_reset/subject": "{product}: segundo factor restablecido",
+    "/mails/factor_reset/body": "El soporte técnico restableció tu segundo factor para iniciar sesión en la memoria desde internet ({time}). Los códigos del teléfono y los códigos de recuperación anteriores ya no funcionan, y se han cerrado los inicios de sesión desde fuera.\n\nVuelve a configurar el segundo factor en el portal de la memoria: «Acceso externo» y después «Segundo factor». Si no pediste el restablecimiento, avisa de inmediato al soporte técnico.",
+    "/mails/recovery_reissue/subject": "{product}: emite códigos de recuperación nuevos",
+    "/mails/recovery_reissue/body": "Estamos cambiando las claves de protección del segundo factor. Abre el portal de la memoria desde la red de la empresa, la sección «Acceso externo» y después «Segundo factor», y emite códigos de recuperación nuevos. Los códigos anteriores siguen funcionando por ahora y dejarán de funcionar más adelante."
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "default": "en",
+  "languages": [
+    { "code": "en", "name": "English", "intl": "en-GB", "plural": ["one", "other"] },
+    { "code": "ru", "name": "Русский", "intl": "ru-RU", "plural": ["one", "few", "many", "other"] },
+    { "code": "de", "name": "Deutsch", "intl": "de-DE", "plural": ["one", "other"] },
+    { "code": "es", "name": "Español", "intl": "es-ES", "plural": ["one", "other"] },
+    { "code": "fr", "name": "Français", "intl": "fr-FR", "plural": ["one", "other"] }
+  ]
+}

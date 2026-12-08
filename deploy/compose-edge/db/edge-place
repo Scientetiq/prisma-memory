@@ -1,0 +1,122 @@
+#!/bin/sh
+# The placing step of the external server (service edge-place: no network, root with only CHOWN, DAC_OVERRIDE and
+# FOWNER). setup runs it after it has checked the kit and while the edge processes are stopped. It copies the files of
+# the checked kit into the volumes each process mounts read-only, with the owner and mode that process needs, so that
+# no process can read another one's keys:
+#   /out/etc        anchors, trust root, edge TLS root, signed skill  root, 0444 (folders 0555)   all edge processes
+#   /out/edge-mcp   tls.crt, tls.key, k_link, edge-mcp-sign-N         62001, 0400 (folder 0500)    edge-mcp
+#   /out/edge-auth  tls.crt, tls.key, edge-auth-sign-N, k_rt-N, k_dev 62002, 0400 (folder 0500)    edge-auth
+#   /out/edge-pg    pg_hba.conf (from the template and RELAY_CIDR), server.crt, bridge-clients-ca.crt (root, 0444);
+#                   server.key, roles.verifiers, calls.verifiers (999, 0400)                        edge-pg, edge-schema
+# edge-mcp-sign-N (the signing keys of calls from outside) and calls.verifiers (the relay role edge_calls) come with a
+# kit whose anchors carry that lane; a kit of an earlier version has neither.
+#   /out/front      tls.crt, tls.key of the operator (62004, 0400), edge-tls-ca.crt (root, 0444)    front (optional)
+# Input: /kit (the checked kit, read-only) and /front-tls (the operator's certificate and key, read-only, optional).
+# Each volume is emptied and filled again; a file name outside the lists above is refused before anything changes.
+# Nothing is printed but file names.
+set -eu
+umask 077
+K=/kit
+die() { echo "edge-place: $*" >&2; exit 78; }
+case "${RELAY_CIDR:-}" in '') die "RELAY_CIDR is not set" ;; esac
+printf '%s\n' "$RELAY_CIDR" | grep -Eqx '((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/(3[0-2]|[12]?[0-9])' \
+  || die "RELAY_CIDR is not an IPv4 address with a prefix length"
+
+# file names each folder may hold (extended regular expressions, one per line)
+NAMES_MCP='tls\.crt
+tls\.key
+k_link
+edge-mcp-sign-[1-9][0-9]{0,3}'
+NAMES_AUTH='tls\.crt
+tls\.key
+edge-auth-sign-[1-9][0-9]{0,3}
+k_rt-[1-9][0-9]{0,3}
+k_dev'
+NAMES_PG='server\.crt
+server\.key
+bridge-clients-ca\.crt
+roles\.verifiers
+calls\.verifiers'
+only_names() { # dir names
+  for f in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    [ -f "$f" ] && [ ! -L "$f" ] || die "$f is not a regular file"
+    printf '%s\n' "$(basename "$f")" | grep -Eqx "$2" || die "$f is not a file this folder may hold"
+  done
+}
+need() { [ -f "$1" ] && [ ! -L "$1" ] && [ -s "$1" ] || die "$1 is missing or empty"; }
+generations() { # dir name — at least one file name-N; none of them empty (a retired generation is gone from the kit)
+  n=0
+  for f in "$1/$2"-*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    printf '%s\n' "${f##*/}" | grep -Eqx "$2-[1-9][0-9]{0,3}" || continue
+    need "$f"; n=$((n + 1))
+  done
+  [ "$n" -gt 0 ] || die "$1 holds no $2-N (of any generation)"
+}
+empty() { # dir owner mode
+  [ -d "$1" ] && [ ! -L "$1" ] || die "$1 is not a mounted volume"
+  find "$1" -mindepth 1 -delete
+  chown "$2" "$1"; chmod "$3" "$1"
+}
+put() { # src dst owner mode
+  cp "$1" "$2.tmp"; chown "$3" "$2.tmp"; chmod "$4" "$2.tmp"; mv -f "$2.tmp" "$2"
+}
+
+# ---- every check first: nothing changes when one fails
+for f in etc/anchor-signers.pub etc/edge-tls-ca.crt etc/anchors/trust-anchors.json etc/anchors/trust-anchors.json.sig.1 \
+         etc/anchors/trust-anchors.json.sig.2 skill/prisma-memory.zip skill/SKILL.md skill/manifest.json skill/manifest.json.sig \
+         secrets/edge-mcp/tls.crt secrets/edge-mcp/tls.key secrets/edge-mcp/k_link \
+         secrets/edge-auth/tls.crt secrets/edge-auth/tls.key secrets/edge-auth/k_dev \
+         secrets/edge-pg/server.crt secrets/edge-pg/server.key secrets/edge-pg/bridge-clients-ca.crt secrets/edge-pg/roles.verifiers; do
+  need "$K/$f"
+done
+generations "$K/secrets/edge-auth" edge-auth-sign
+generations "$K/secrets/edge-auth" k_rt
+only_names "$K/secrets/edge-mcp" "$NAMES_MCP"
+only_names "$K/secrets/edge-auth" "$NAMES_AUTH"
+only_names "$K/secrets/edge-pg" "$NAMES_PG"
+only_names "$K/etc/anchors" 'trust-anchors\.json(\.sig\.[1-9])?'
+only_names "$K/skill" 'prisma-memory\.zip|SKILL\.md|manifest\.json|manifest\.json\.sig'
+FRONT=0
+if [ -d /front-tls ] && [ -d /out/front ]; then
+  FRONT=1; need /front-tls/tls.crt; need /front-tls/tls.key
+fi
+
+# ---- etc: public material, readable by every edge process
+empty /out/etc 0:0 0555
+mkdir -m 0555 /out/etc/anchors /out/etc/skill
+put "$K/etc/anchor-signers.pub" /out/etc/anchor-signers.pub 0:0 0444
+put "$K/etc/edge-tls-ca.crt" /out/etc/edge-tls-ca.crt 0:0 0444
+for f in "$K"/etc/anchors/*; do put "$f" "/out/etc/anchors/$(basename "$f")" 0:0 0444; done
+for f in "$K"/skill/*; do put "$f" "/out/etc/skill/$(basename "$f")" 0:0 0444; done
+echo "edge-place: etc placed"
+
+# ---- per-process keys
+empty /out/edge-mcp 62001:62001 0500
+for f in "$K"/secrets/edge-mcp/*; do put "$f" "/out/edge-mcp/$(basename "$f")" 62001:62001 0400; done
+echo "edge-place: edge-mcp keys placed"
+empty /out/edge-auth 62002:62002 0500
+for f in "$K"/secrets/edge-auth/*; do put "$f" "/out/edge-auth/$(basename "$f")" 62002:62002 0400; done
+echo "edge-place: edge-auth keys placed"
+
+# ---- edge-pg: TLS, client root of the relay, verifiers, pg_hba.conf for the relay address
+empty /out/edge-pg 0:0 0555
+put "$K/secrets/edge-pg/server.crt" /out/edge-pg/server.crt 0:0 0444
+put "$K/secrets/edge-pg/bridge-clients-ca.crt" /out/edge-pg/bridge-clients-ca.crt 0:0 0444
+put "$K/secrets/edge-pg/server.key" /out/edge-pg/server.key 999:999 0400
+put "$K/secrets/edge-pg/roles.verifiers" /out/edge-pg/roles.verifiers 999:999 0400
+[ ! -f "$K/secrets/edge-pg/calls.verifiers" ] || put "$K/secrets/edge-pg/calls.verifiers" /out/edge-pg/calls.verifiers 999:999 0400
+sed "s#@RELAY_CIDR@#$RELAY_CIDR#" /etc/postgresql/memory-edge/pg_hba.conf.in >/out/edge-pg/pg_hba.conf.tmp
+grep -q '@RELAY_CIDR@' /out/edge-pg/pg_hba.conf.tmp && die "pg_hba.conf template was not filled"
+chown 0:0 /out/edge-pg/pg_hba.conf.tmp; chmod 0444 /out/edge-pg/pg_hba.conf.tmp; mv -f /out/edge-pg/pg_hba.conf.tmp /out/edge-pg/pg_hba.conf
+echo "edge-place: edge-pg files placed (relay address $RELAY_CIDR)"
+
+# ---- front (only with the built-in front)
+if [ "$FRONT" = 1 ]; then
+  empty /out/front 62004:62004 0500
+  put /front-tls/tls.crt /out/front/tls.crt 62004:62004 0400
+  put /front-tls/tls.key /out/front/tls.key 62004:62004 0400
+  put "$K/etc/edge-tls-ca.crt" /out/front/edge-tls-ca.crt 62004:62004 0400
+  echo "edge-place: front certificate placed"
+fi

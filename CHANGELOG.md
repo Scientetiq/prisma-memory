@@ -1,0 +1,551 @@
+# Changelog
+
+All notable changes to Prisma Memory are recorded in this file. The project uses semantic versioning.
+Changes to the MCP tool contract and the REST API are recorded per contract version in
+[`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
+
+## 0.3.1 — 8 December 2026
+
+Maintenance release that replaces 0.3.0. Nothing changes in what Prisma Memory does, in the database schema, in the
+settings or in the MCP and REST contract (still 0.47.0). It is the only published version: the tags `v0.1.0`, `v0.1.1`
+and `v0.3.0` are withdrawn, and an installation of any of them moves straight to this release.
+
+To move an installation of 0.3.0 to this release, check out the tag `v0.3.1` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). An installation of 0.1.x follows
+[Upgrading from 0.1.x](#upgrading-from-01x) below with the tag `v0.3.1` in place of `v0.3.0`: the upgrade goes
+straight from 0.1.1 to 0.3.1.
+
+### Changed
+
+- The texts of the admin panel, the readiness list, the alerts and the descriptions of settings describe any
+  deployment: the server instead of a virtual machine, the CI system instead of one product, the state to reach
+  instead of the steps of one rollout. In all five languages.
+- The readiness list and the messages no longer name step numbers or procedure files that are not part of the
+  repository.
+- The example of an access group in the single sign-on form is `memory-users`, as in the directory form.
+- The admin stylesheet holds only the rules the admin panel uses; the panel looks the same.
+- Comments in the code explain themselves instead of pointing at working documents outside the repository.
+
+## 0.3.0 — 8 December 2026
+
+The first release since 0.1.1. It adds an external server through which agents on the internet reach the open
+records, writing from outside (opened together with sign-in from outside), the interface in German, Spanish and
+French, setup without a browser (setup mode and provisioning), the site folder, the admin panel on its own port and
+an installation skill for Claude Code. An installation of 0.1.x moves to this release with
+`deploy/compose/setup upgrade`. Agents no longer sign in inside the network: the upgrade disconnects every agent
+connected through the browser sign-in of 0.1.x, and such agents connect again only through the external server (keys
+keep working); see [Removed](#removed) and [Upgrading from 0.1.x](#upgrading-from-01x) below.
+
+### Added
+
+- **The external server** for agents on the internet ([external server](docs/external-server.md),
+  [installing the external host](deploy/compose-edge/README.md)): a second installation, normally on a host of its
+  own, that holds a copy of the open records only and signs people in; the internal server always opens the
+  connection, the external server never connects inward. `deploy/compose/setup edge-link` makes the keys, starts the
+  link services and writes the signed kit; `deploy/compose-edge/setup` installs the external host from the kit.
+  **Sign-in from outside needs Active Directory**: the internal server checks the password against the domain
+  controllers, and other directories are not supported for this path — or no directory at all, with the password for
+  agents (below).
+  - Every route of the external server lives under a secret sign-in link (`contracts/edge/links.md`). The host root
+    answers only "not found", byte for byte the same everywhere, and so do the front's own refusals; an upstream that
+    cannot answer gets a neutral 503.
+  - Employees never handle a link: an administrator issues one **company link** per kind of agent,
+    `https://NAME/t/<code>/mcp`, in the panel section **Company links**, and employees sign in through it with their
+    work login and password (and second factor). People get outside access through the access group and the directory
+    sweep. A company link is either an **organisation connector** for a hosted assistant connected for a whole
+    organisation (Claude Team and Enterprise, ChatGPT Business and Enterprise: shown once with one client ID of its
+    kind beside it, stored nowhere; members only press Connect) or one **every employee sees in the workplace** (`staff_visible`:
+    its code is kept inside sealed with the settings keyring, at most one per kind of agent, and the workplace page
+    **Connect an agent** shows the ready command or address for Claude Code, Codex, Cursor and the like). A leak of
+    the latter is cured by **Issue a new link** in the panel; a rotation of
+    the settings keyring re-seals its code with the secret settings. Before a link is shown to every employee, size
+    the pause settings of team links (`edge.team_link_failures_per_hour`, `…_per_day`, `edge.team_link_pause_min`) to
+    the company: the defaults suit one connector. The organisation connectors follow the vendors' documentation and
+    **were not tried against the live services** in this release.
+  - While sign-in from outside is on, the product itself makes one company link employees see for every kind of agent
+    whose program finds sign-in under the link (issuer `product:default` in **Company links**), once per kind: one an
+    administrator removes, blocks or already made is never made again, and a leak is still cured by a reissue.
+  - A new key ceremony signs four agent clients: Claude Code, Codex, and **Claude (the app and claude.ai) and
+    ChatGPT**, which look for sign-in at the root of the public name. The product makes the company links of those two
+    only while the second factor is required for everyone (the mode in force, `edge.mfa_mode` raised to the anchors'
+    floor, is `required`); under a lower mode the panel's **Company links** and the installer's opening line
+    (`waiting for a required second factor: …`) say that they wait, and the root keeps answering "not found" unless
+    an administrator made such a link by hand. While such a product-made link is live (also while paused after failed
+    sign-ins, and also once turned into an organisation connector), lowering the mode is refused
+    (`mfa_needed_for_root_links`) at every door that saves settings; blocking or removing it lets the mode drop. Under
+    a lower mode the panel refuses to unblock it, to reissue it or to give a product-made link such a kind
+    (`409 mfa_needed_for_root_links`), and a reissue keeps the link the product's (issuer `product:default`), so it
+    still holds the mode. `setup edge-link sign-anchors --mfa-min required|optional` raises the anchors' floor and
+    never lowers it. An upgrade makes the Claude and ChatGPT company addresses by itself (for a kind that never had a
+    company link), at the first pass while sign-in from outside is on, where the anchors list those clients and the
+    second factor is required. An existing
+    installation keeps its clients and floor on upgrade; to offer the same it runs `sign-anchors --clients FILE` with
+    the four clients and, where the floor is lower, `sign-anchors --mfa-min required`
+    ([Claude and ChatGPT](docs/external-server.md#claude-and-chatgpt)).
+  - The second factor is required on a new installation (`edge.mfa_mode` `required`, no grace): a person sets it up in
+    the workplace before the first sign-in from outside. An upgrade keeps the stored mode; a stored `off` or `optional`
+    is then weaker than the new default, so a save that opens sign-in or another flag from outside answers
+    `external_profile_unconfirmed` naming `edge.mfa_mode` until an administrator confirms it on Readiness.
+  - Personal links (`https://NAME/k/<code>/mcp`, one per person) are an option of the installation, **off by
+    default** (`edge.personal_links`; turning it on while sign-in from outside is on needs the administrator's
+    confirmation). While it is off the workplace issues none (`personal_links_off`); links issued earlier keep working
+    until they end by their own rules or an administrator revokes one through the administrator API
+    (`POST /api/v1/admin/external/people/:id/link/revoke`; the panel has no button for it).
+  - The link runs on one host or across two (`init --edge-address`: the relay's only way out reaches the external
+    database's address and port); `up` prints the host rules, and `setup upgrade` brings an enabled link back by itself.
+  - The anchors trust only the external server's built-in front (`--front builtin`; `--front own` is refused in this
+    release), take the agent clients from a file (`--clients`; client kinds include `chatgpt`, `discovery` is `path`
+    or `root`, and `registration` answers programs that register themselves, as Codex and Cursor do) and are signed
+    again with `setup edge-link sign-anchors`.
+  - Keys rotate with `setup edge-link rotate KEY` and `retire KEY-N`; a missing key or signer is refused by name. The
+    kit refuses images of another commit and an uncommitted `deploy/compose-edge`, and is closed for group and others
+    and checked before it is handed over.
+  - Each link role logs in to the database only from its own network's fixed subnet; the relay gets its canary list
+    (`setup edge-link canaries`).
+  - An optional probe (`setup edge-link up --probe`, idle until it is switched on in the panel) looks at the external
+    address from outside and treats the uniform "not found" at the root as healthy. Its synthetic sign-in, also off by
+    default, signs in with a service account through that account's own personal link (the file `synthetic-link`; the
+    link is issued while `edge.personal_links` is on) and reports "not set up", raising no alarm, without it.
+  - The external server's front takes request bodies of up to 4352 KiB on `/mcp`; exactly one `edge-mcp` runs, and its
+    setup refuses more. `deploy/compose-edge/setup status` says when Docker Compose itself fails, shows its message and
+    exits 1. `deploy/compose-edge/setup upgrade --rollback --kit DIR` takes the external server of a later version
+    back to the kit of the version before it.
+  - With a site folder, `setup edge-link up` and `setup upgrade` keep the site network and the extra trusted roots on
+    the gateway, and `setup` keeps the link's additions when it runs again or rolls back.
+  - The workplace page **Connect an agent** and the panel's **Company links** need the gateway to read the signed edge
+    document: with the link, `setup` gives the gateway the document's folder and its signers file as two read-only
+    mounts, and refuses (exit 3, nothing changed) a linked installation where either of them is missing.
+  - The sign-in, consent and account pages of the external server keep their texts in one catalogue per page;
+    connection times on the account page are shown in UTC.
+- **Writing from outside**, opened together with sign-in from outside: agents connected through the external server
+  can save notes, upload files, correct, hide and delete their own records and propose corrections, each action
+  allowed one by one by an administrator ([the external server](docs/external-server.md#writing-from-outside)). The
+  internal server carries out every call as the person; the external server only carries sealed calls. A link service,
+  `memory-callexec`, takes the calls and hands them to the gateway over a unix socket; it is installed and started
+  with the link, idle while writing is off. Switching writing on needs a personal administrator session, Readiness
+  (sign-in and export on, `edge.quota_mode` `enforce`, at least one action, the pause thresholds), a plain
+  `access.workplace_url` and working mail. A save that opens sign-in from outside while nobody has decided about
+  writing yet opens writing with it, once per installation, with the default actions (new records, corrections of one's own, proposals for others') and
+  `edge.quota_mode` `enforce`, when every condition holds; otherwise sign-in opens alone and the answer says why.
+  Closing sign-in closes writing, and opening it again does not reopen writing. Connections made before stay read-only
+  until the person connects again and consents to writing. An unusual number of deletions or changes pauses the
+  person's access from outside until an administrator lifts the pause. The external server does not tell an agent its
+  connection is read-only when it can write: `memory_me` names the write tools the connection is offered (or asks the
+  person to connect the agent again when it was approved before writing was turned on), the instructions at sign-in
+  and the root of `memory_list` say the copy can also save where write tools can be listed, and the schema of
+  `memory_me` gains the field `writing`; with writing off every answer is as before.
+- Inside, a record of a person's own key whose open-data check finds something in a shared open space is saved closed
+  in the author's personal space instead of being refused (MCP contract 0.38.0, `contracts/MCP-CHANGELOG.md`).
+- A new agent tool, `memory_project_create`, creates an open project space owned by the caller; `memory_manage` gains
+  the action `project_create`. For agents inside, the setting `access.agent_project_create` decides: `workplace` (the
+  default) sends the person to the workplace to create the project, `allow` creates it (MCP contract 0.38.0).
+- An installation skill for Claude Code (`agent-skills/prisma-memory-setup`) leads a person through the whole
+  installation on a server; passwords and keys are typed into a window on their own computer and never enter the
+  conversation ([installing with an agent](docs/install-with-an-agent.md)).
+- The interface speaks German, Spanish and French besides English and Russian. The new setting `locale.languages`
+  chooses which languages the switch offers ([configuration](docs/configuration.md#language-and-time-zone)).
+- Server texts (e-mail, settings descriptions, sign-in messages, alert and error code texts) can be translated into any
+  registered language through one overlay file per table or catalogue and language; untranslated texts are English.
+- A person's own interface language, kept with the person and used for e-mail addressed to them
+  (`GET`/`PUT /api/v1/me/language`).
+- Translator tools in `tools/i18n/`: wire a language's catalogues into the web interface, check every translation
+  against English key by key, and report coverage per language ([tools/i18n/README.md](tools/i18n/README.md)).
+- `tools/i18n/check-sources.mjs`, part of `pnpm i18n:check`: fails when new English text for people appears outside
+  the language mechanisms, and lists every text still waiting for a translator; `pnpm i18n:check:release` makes that
+  list an error. It also fails on a setting that has no description entry.
+- Workplace page **My sources**: a person connects their own meeting or file tool, which sends signed items to their
+  personal space as closed records ([connectors](docs/connectors.md#a-persons-own-sources-my-sources)).
+- Due dates written in words are also read in German, Spanish and French, in the language of the meeting or document
+  they come from; see [Language and time zone](docs/configuration.md#language-and-time-zone).
+- Company names drop the usual German, Spanish, French and international legal forms (GmbH, S.L., SARL, B.V. …) when
+  they are matched to records; the people import reads German, Spanish and French column names; search snippets skip
+  German, Spanish and French function words; the due-date hint reads their month names.
+- Documented the keyword search languages, `search.fts_configs`, with a German example; see
+  [Keyword search languages](docs/configuration.md#keyword-search-languages).
+- The admin panel on its own port: `deploy/compose/setup --admin-port PORT` runs the panel alone in a second web
+  process, and the workplace port answers `404` to every panel page ([installation](docs/installation.md#the-admin-panel-on-its-own-port)).
+  The workplace process then gets no admin socket, and shows the way into the panel only to a signed-in administrator.
+  `deploy/host/prepare-host.sh --admit-admin ADDR:PORT --admit-admin-from NET` admits the panel's port from the
+  administrator network alone.
+- The Docker guard of `deploy/host/prepare-host.sh` lets the product's own bridges through (`pmle-*`, `pmad-*`,
+  `pm-edge-public`, `pm-edge-link`), so the link to the second server keeps working after a restart, and
+  `--admit-source ADDR:PORT@NET[,NET...]` admits one pair of `--admit` from networks of its own (for example the
+  second server's database from the memory's server alone, while port 443 stays open to everyone).
+- **Setup mode.** Creating the first administrator opens it for 72 hours: the system key and provisioning files may
+  then set every setting and grant the administrator roles; afterwards only a person can reopen it, in the panel. See
+  [Unattended setup](docs/unattended-setup.md).
+- **Provisioning of objects** (file format `prisma-provision/2`): people, services, service keys by fingerprint,
+  connectors, spaces and role grants, created once and never modified.
+- `deploy/bin/memory-admin setup-mode status|close [--rotate-system-key]` (close and replace the system key in one
+  step), and the admin API routes `GET /api/v1/admin/setup-mode`, `POST …/close` (optionally revoking every system
+  key), `POST …/open`.
+- The site folder: `deploy/compose/setup --site DIR` takes an organisation's own additions from a directory outside
+  the clone — site services, extra trusted root certificates, settings files and hooks ([site folder](docs/site-folder.md)).
+  A site service loads `site.env` and no other env file, on every Compose version; `setup` refuses names without a
+  value, and in `site.env` substitution, backslashes and CR line ends.
+- **The name of the system.** The new setting `locale.product_name` gives the system the name people see: the web
+  app's title, header and consent screen, e-mail subjects, texts and sender, the mail journal, the labels of
+  administrators' security keys and authenticator app, the subjects of the external access notices and security
+  e-mails, and the label of the external second factor; empty keeps "Prisma Memory"
+  ([configuration](docs/configuration.md#the-name-of-the-system)). What agents see over MCP keeps the software's name.
+  A name that would make an external access e-mail's subject read as a link or an address gives "Prisma Memory" there.
+- **Sign-in through the identity provider only.** The new setting `ldap.password_login` (on by default) switched off
+  closes the directory password on the workspace sign-in page while sign-in through the identity provider is on, for
+  an identity provider that asks for a second factor; the directory stays in use for people search, groups and the
+  sign-in from outside ([configuration](docs/configuration.md#settings-and-defaults)).
+- **One server or two for the external server.** `deploy/compose/setup --servers one|two` records where it runs
+  (`MEMORY_SERVERS` in `.env`); without the option, `setup install` asks once in a terminal, and Enter alone decides
+  later. Two servers stay recommended; one server is supported and set up by one command on the internal server,
+  `deploy/compose/setup edge-link one-server`, which makes the link network, the images, the keys, the link services
+  and a kit in a temporary folder, installs the external part from it and removes the folder. On one server the
+  external host's setup prints the egress rules that close the front's way to this host; its install refuses a front
+  port that is already in use, on one server or two ([external server](docs/external-server.md#what-you-lose-on-one-server)).
+- **The installer opens the external access itself, as far as the product allows.** `deploy/compose/setup edge-link
+  open` asks the gateway, through its own command and the same readiness gate as the panel, to switch on the export of
+  the open records and sign-in from outside (and writing with it), in the basic mode only; what the gate refuses stays
+  closed, and the command names each missing condition in plain words, waits up to three minutes for the services to
+  report after a start, writes the canary list after the first export and states what is open by its exit code.
+  `one-server` runs it as its last step (`--closed` skips it); on two servers it is the last step on the internal
+  server, which the kit, `up`, the summary and the external host's setup name. On one server,
+  `deploy/compose/setup edge-link one-server-upgrade` brings the external part to the new version after `setup upgrade`
+  in one command and opens or closes nothing ([external server](docs/external-server.md#what-is-still-closed-and-why)).
+- **Sign-in from outside without a directory.** An installation without Active Directory chooses, at the key ceremony of
+  the link, that the outside password is checked inside without a directory (`password_source: agents` in the signed
+  edge anchors; nothing changes for anchors without the field) (`contracts/edge/login-check.md`, section "Without a
+  directory"):
+  - each person gets a **password for agents** — 20 symbols made by the product, shown only to its owner on the
+    workplace page **Connect an agent** after a fresh sign-in and renewed there (a renewal ends every outside session
+    and connection of the person); the workplace password never works outside, and the password for agents never works
+    in the workplace; inside only a verifier and a sealed copy are kept, and one person's verifier is read per request,
+    only after the code ticket, the pause, the limits and the budget;
+  - the second factor is always required in this variant, and the code is asked before the password, so a leaked
+    company address gives no password attempt without a person's code; the factor is set up in the workplace after a
+    fresh sign-in, with an audit event, an e-mail and an alert instead of the office-network rule;
+  - every active account is admitted from outside by default (`edge.agents_admit_default`, on); the local sweep of the
+    sign-in check admits and confirms accounts, and `edge.agents_idle_days` (off by default) rests the outside access of
+    a person who has not signed in to the workplace for that long. An administrator switches people off, allows them
+    again or admits one while the default is off; the people list shows how each was admitted, whether a password for
+    agents and a second factor exist, and the last workplace sign-in;
+  - without a directory, in basic, a **personal administrator** — a local panel login linked to a person's card,
+    signed in with its own code and confirmed on the server (`memory-admin personal-admin confirm --login <login>`) or
+    by another personal administrator in the panel — makes the changes only a person may make;
+    `memory-admin outside-factor reset --login <login>` resets a
+    person's outside factor from the server when the only administrator lost the phone;
+  - the panel's gates and readiness name only the conditions of the variant in force; the sign-in check's heartbeat
+    carries the variant, and a disagreement between it, the anchors the gateway verified and the applied anchors row is
+    "not ready" with the high alert `password_source_mismatch`;
+  - the installer finds the variant by itself: `deploy/compose/setup edge-link init` reads whether a company directory
+    is switched on (`ldap.enabled`) and signs the answer into the anchors (`--password-source` overrides; `agents` over
+    a switched-on directory is refused). Without a directory the link gives the sign-in check no settings key and no
+    network with a way out (`deploy/compose/compose.edge-link-agents.yaml`), and the installer ends with what people do
+    next and the server command that confirms a personal administrator. The link refuses to start when its file and
+    its signed anchors name different variants, or when the installed Docker Compose would leave the sign-in check on
+    the directory's network;
+  - the workplace page **Connect an agent** shows "Your sign-in for agents": the login and, on the person's own click,
+    the password for agents. The panel's **External access** shows the variant in plain words, admission by default
+    and the idle rule, how each colleague was first admitted, each colleague's second factor, **Admit**, and the
+    personal administrators (the list, the server command for the first one, confirming and ending another); **Local
+    accounts** show each account's outside access;
+  - switching the directory off (`ldap.enabled` from on to off) raises the high alert `directory_switched_off`: from
+    then on, in basic, a personal administrator is confirmed on the server.
+- The sign-in pages of the external server have a language switch at the bottom: English, Russian, German, Spanish
+  and French, each named in its own language. It works without a script, keeps the sign-in in progress (the same step comes back
+  in the chosen language) and is remembered on that host for a year (`__Host-mll`). Without a choice a page follows the
+  browser's languages, else English; the installation's language does not reach the external server yet
+  (`contracts/edge/links.md` 5.4).
+
+### Removed
+
+- **The agent sign-in inside the network.** Agents connect only through the external part of an installation: the
+  memory no longer signs agents in itself — neither through the company identity provider nor through its own
+  built-in sign-in. Personal keys, extended keys and service keys work as before.
+  - **Before you upgrade:** this upgrade disconnects every agent that was connected inside the network — through the
+    company sign-in or through the memory's built-in sign-in — and such an agent cannot connect that way again. Each
+    person connects it again on the page **Connect an agent**, through the company address and the second factor.
+    Keys of scripts and services keep working. Nothing is deleted from the database.
+  - The gateway: the protected-resource and authorization-server metadata, every `/oauth/*` address, the consent and
+    connection-settings routes of the workplace and the panel's agent sign-in routes answer "not found"; a token of the
+    removed sign-ins gets `401`, and the program reports that it must be connected again. At every start the gateway
+    marks each remaining connection of the removed sign-ins revoked (an audit event for each, one alert
+    `inside_signin_retired` with the count); no row is deleted.
+  - The 17 settings `agent_auth.*` and `oauth.*` are retired ([configuration](docs/configuration.md)): their stored
+    values are kept and shown as retired, nothing reads them, and a change is refused through the panel, a
+    provisioning file, `memory-admin recover set` and the anchors draft; a provisioning file that repeats the stored
+    value still applies. The health row of the former agent sign-in always reads "off".
+  - The workplace and the panel: the step-by-step connect wizard on **Connect an agent**, the consent page
+    `/connect/authorize` (with `decide` and `signout`) and the panel page **Agent sign-in** with its menu entry are
+    gone. On an installation without the external part, **Connect an agent** shows only "Connecting agents is not set
+    up yet" and a line to ask the administrator (administrators also see how to install the external part); no key,
+    command or address. Installations with the external part see the page as before. A connection made by the removed
+    sign-ins is shown in **Keys and agents** as disconnected by the upgrade, with a line to connect the agent again on
+    **Connect an agent**. The panel's settings page no longer shows or saves the retired settings.
+  - The installation skill no longer connects the person's agent with a personal key through the private line:
+    `connect-agent.sh register`, the `agent-key` purpose, `secret.sh store` and `mcp-headers.sh` are removed (a state
+    of the earlier version is resumed and its files are removed by `connect-agent.sh remove`).
+  - The REST and MCP contract 0.47.0 lists the removed routes and the retired settings under its version 0.46.0 (no
+    MCP tool or field changes; agent sessions need no restart) ([MCP changelog](contracts/MCP-CHANGELOG.md)).
+
+### Changed
+
+- The installation skill leads the whole installation, the external part included: one server or two (asked at the
+  start, two recommended), the external part installed with the installer's own commands (`edge-link one-server`, or
+  `images`/`init`/`up`/`kit` and the kit's setup on a second server with its own SSH key and host-key pin), the access
+  opened by the installer (`edge-link open`) with every remaining reason explained, the personal administrator
+  confirmed on the server without a directory, and the person's Claude Code connected through the company address.
+  The first administrator's login is the person's e-mail (`admin@local` only when they give none). The company
+  address is typed into the secret window and goes to `claude mcp add` only; it is never kept by the skill, in its
+  state, journal or output. Without a public name or a certificate the memory is
+  installed and proved, the person is told at the start that no agent connects until both exist, and the skill can
+  make the certificate's key and request on the server (the key never leaves it).
+- Documents: `install-with-an-agent`, `installation`, `quickstart`, `external-server`, `unattended-setup`,
+  `troubleshooting`, the README, the configuration reference and the glossary describe agents connecting only through
+  the external part.
+- `memory-admin edge on [--check]` on the server opens the export of open records and sign-in from outside — and with
+  sign-in, writing from outside and the default company links — in the basic mode, without a person's own session but
+  under the same readiness gate and confirmations as the panel. Writing whose own conditions were not met yet opens
+  on a later run, as long as nobody has decided about it. It says in plain words what stays closed and why, and
+  exits 0 only when both are on. Each run is logged (`edge_open`); an opening raises the high alert
+  `edge_opened_by_installer`. The system key, provisioning and `recover set` still cannot open the perimeter;
+  `edge off` is not built yet.
+- An empty `smtp.from_name` means the name of the system (`locale.product_name`, else "Prisma Memory"), and so does an
+  empty `edge.mfa_issuer_label`. New installations seed both empty; an upgraded installation keeps the values it has
+  stored. The mail journal's common subjects name the system and follow the reader's language; "{product}" no longer
+  shows unfilled there, and the hand-over subject reads "…: keeping a former employee’s records".
+- The panel's home page starts with a launch list of ten steps, one status line replaces the stacked banners, and the
+  **AI providers** page uses the panel's form styles ([installation](docs/installation.md#what-you-see-after-the-first-sign-in)).
+- The lean answer of `memory_search` is shorter: hits leave out `score`, and `space` when the search named that one
+  space in `filters.space` (MCP contract 0.36.0).
+- Unknown `/api/` paths of the web app answer a plain-text `404` in every setup, one port included (it was the HTML
+  "not found" page).
+- The "not found" page for a signed-in person no longer shows the workplace menu: it is a short card with the missing
+  page's text and links.
+- The web app's answers follow the language of the person reading them: the gateway answers a request made through
+  the workplace or the panel in that person's interface language when the installation offers it.
+- Agents and programs with a personal, service or extended key or an agent connection read the agent language,
+  `locale.mcp_language` (English by default), in every server answer and refusal, over `/mcp` and the REST API alike,
+  whatever `Accept-Language` they send. Before, some of these texts followed the installation language: on an
+  installation in Russian an agent could get, for example, the daily upload limit or the note on a text saved without
+  its original file in Russian. The system key, provisioning and the command-line tools keep the installation
+  language ([configuration](docs/configuration.md#language-and-time-zone)). A "View as" preview key reads the
+  panel reader's language over the REST API (before: the installation language) and the agent language over `/mcp`.
+- The answer of a provisioning run (`memory-admin provision`) is English as a whole, setting problems and object
+  reports included, like the rest of the installer's output.
+- In the panel, the readiness checks, the security-mode conditions, the details of the overview's health lines (in
+  every state: sign-in, disk, storage and isolation, search index, models, alert mail), the readiness gate's warnings,
+  failures and profile values, the summaries of every alert, the description of every setting and the names of the
+  built-in open-check rules (rules an administrator wrote stay as written) now go through the server's language
+  tables; so do the morning note, the space export page, document versions and "What my agent sees" in the workplace.
+  The English is unchanged; texts other than English that are not translated yet show in English.
+- The notes the worker stores for the health answer — why search is keyword-only (the registration of embedding
+  models and its probe), why the re-embedding stopped (with the disk gate of a rebuild) and why the full-text language
+  was not applied — are written in the installation's language, as stored alerts are; their log lines stay English.
+  A reader whose language differs from the installation's reads these notes in the installation's language. A note
+  stored before the upgrade is shown as stored, in English, until the worker writes it again; the plain "no embedding
+  model configured" state is now stored with a code, and its English note from before the upgrade is still recognised.
+- The code catalogues `contracts/edge/audit-codes.json` and `contracts/edge/error-codes.json` carry English only;
+  their formats are now `memory-edge-audit-codes/2` (without `title_ru` and `hint_ru`) and `memory-edge-error-codes/3`
+  (without `text_ru`). The Russian titles, hints and refusal texts moved, unchanged, into
+  `contracts/locales/ru/audit-codes.json` and `contracts/locales/ru/error-codes.json`, beside German, Spanish and
+  French.
+- **First-run is one-time.** Once an installation's first administrator was created (`admin@local` or a person
+  through `first-admin.mjs`), `POST /api/v1/first-run` answers `403` for good, also when no administrator is left
+  later; the upgrade marks every installation that already has one. An installation that lost its administrators is
+  recovered on the server with `recover grant`.
+- **The last memory administrator stays.** Revoking the last `memory_admin` grant, or deactivating that person's card
+  in the people import (a row with `active: false` or `deactivate_missing`), is refused with `last_admin_role` when no
+  local administrator account exists — for every caller, people included. The rest of an import goes on.
+- **Alert letters.** The system key and provisioning can no longer cancel a queued alert letter; a person still can.
+- **Roles.** A new installation gets only the memory's own roles and `company_management`; the roles of other systems
+  that 0.1.x seeded, which have no effect in the memory, are no longer created. An upgraded installation keeps every
+  role and grant it has.
+- The panel's **Connect a transcriber** block describes any meeting transcription service: it delivers transcripts
+  over the REST API with a service key that acts on behalf of people (`POST /api/v1/ingest/transcripts`,
+  `X-On-Behalf-Of`) ([connectors](docs/connectors.md#a-meeting-transcription-service)).
+- The two demo documents of the role showcase have file names in the reader's language. Memory recognises "the same
+  file" by its name too, so creating the showcase again on an upgraded demo installation from a panel in English,
+  German, Spanish or French adds the two demo documents a second time.
+- Dependencies: `cross-spawn` 7.1.2 (GHSA-ghv9-86vm-4v8m, Windows only) and `fast-xml-parser` 5.12.1
+  (GHSA-7cfw-w2rf-f3jc), through pnpm overrides.
+- **Connect an agent.** The workplace has one page for it, and the page shows the way this installation connects
+  agents. While sign-in from outside is open: the company connector and the address for each kind of program, after
+  the person has set up their second factor (the page leads through that first). While it is not open yet: a notice
+  that says so. Without an external part: only a notice that connecting agents is not set up yet, with no key, command
+  or address. The choice "where does your agent work" is gone, `/external` leads to `/connect`, and the menu has one
+  entry. The commands for Codex no longer pass
+  `--oauth-resource`. For Claude Code, Codex, Cursor and VS Code the first step is one sentence to give the agent, in
+  the language of the interface, with the company address and the client ID; the commands and the settings entry are
+  folded under **Set it up by hand**. The steps for Claude say that **Your own OAuth client** is required and draw the
+  filled-in form with the client ID of the installation. A person's connections stand above the ways to connect, and
+  the kinds of agent with nothing set up yet are named in one line.
+- The panel shows a step-by-step guide for the owner of a Claude organisation beside its organisation link, marks the
+  company links the product made itself as created automatically and says that one blocked or removed is not made
+  again. A settings save lists what else it saved and, when writing from outside stayed closed, why.
+- Opening sign-in and writing from outside waits for less: the hostile bridge confirmation (`e5_hostile_bridge`) is no
+  condition in either mode (it is still recorded and shown in **Readiness**), and in the basic mode alert e-mail that
+  does not work (mail off, no recipient, no high alert delivered in 7 days) is the yellow warning `alert_mail` instead
+  of a red reason; the advanced mode keeps the three mail conditions. The first administrator's e-mail becomes the
+  alert recipient when the list is empty; mail itself is not switched on.
+
+### Fixed
+
+- `setup --demo` named its three demo models only in the name list `models.t0_aliases`, which does not admit a model:
+  the data policy refused them (the health check `models` said `not_allowed`) and no record reached the simulator. The
+  demo profile now also writes their pairs into `models.allow_closed`.
+- The refusal of a new version of a document shown to agents names the button **Hide from agents** (it said "Close",
+  a button that does not exist).
+
+### Upgrading from 0.1.x
+
+The tag `v0.3.0` is withdrawn (see 0.3.1 at the top of this file): where this section names the tag `v0.3.0` or the
+version 0.3.0, use `v0.3.1` and 0.3.1. The steps are the same.
+
+Check out the tag `v0.3.0` in the folder of the installation and run `deploy/compose/setup upgrade` there, as the user
+who installed it, with the options of the installation (`--home`, `--instance`, `--offline KIT`)
+([upgrade](docs/installation.md#upgrade-and-backup)). It builds the images of 0.3.0 while the installation still
+runs, stops every service, copies `data/pg` and `.env` into `<home>/upgrade/`, starts 0.3.0 (the schema job `migrate`
+brings the database to the new version) and checks the storage isolation. On an installation made with `--demo` it
+also builds and starts the new model simulator and applies the demo model settings again, which writes the
+simulator's pairs into `models.allow_closed`; its report lists what it wrote. The home needs free space for a copy
+of `data/pg` plus 1 GiB, and the installation is down from the stop until 0.3.0 reports healthy, for as long as the
+copy of `data/pg` and the start take.
+
+The upgrade goes straight from 0.1.1 to 0.3.0: no intermediate version is needed. The schema step brings the database
+to the schema of a new 0.3.0 installation and adds every new setting with its default; people, records, roles and
+role grants stay, and agent keys issued before the upgrade keep working. Nothing new is switched on: the external
+server is not set up, and writing from outside is off. Agents connected through the browser sign-in of 0.1.x are
+disconnected by the upgrade and cannot connect that way again: until the external server is set up, only agents and
+scripts with a key reach the memory.
+
+When anything fails after the copy, the upgrade rolls back on its own and starts 0.1.x again;
+`deploy/compose/setup upgrade --rollback` goes back on demand. Either way the database returns to the copy made when
+the upgrade began, so whatever was written on 0.3.0 since then is gone. The folder keeps the 0.3.0 tree checked out:
+`setup` there refuses an installation of another version, so check out the commit that the rollback names before you
+run `setup` of 0.1.x again, or run `setup upgrade` to upgrade again.
+
+By hand, after the upgrade:
+
+- Restart agent sessions. The tool contract goes from 0.35.0 to 0.47.0 (`contracts/MCP-CHANGELOG.md`), and the tools
+  and their answers changed on the way: a client that keeps the old tool list can reject the new answer fields.
+- `smtp.from_name` and `edge.mfa_issuer_label` keep "Prisma Memory" on an upgraded installation, while a new one
+  leaves them empty. To have mail and the authenticator label follow `locale.product_name`, set both to an empty value.
+- Setup mode starts closed on an installation that already has an administrator, and the first run is closed for good.
+  For the steps that need setup mode (provisioning of objects, settings that otherwise need a person), a memory
+  administrator signed in through the identity provider opens it again in the panel
+  ([unattended setup](docs/unattended-setup.md#opening-it-again)).
+- On an installation made with `--demo` where an administrator changed any of the seven demo model settings, the
+  upgrade keeps all seven as they are and writes no pairs into `models.allow_closed`. If that installation still uses
+  the model simulator, add its three pairs there on the panel page **Models**.
+- The settings policy file (`contracts/edge/settings-policy.json`) of 0.3.0 differs from that of 0.1.x. An installation
+  that keeps signed administrator anchors (`MEMORY_ANCHORS_DIR`) must draft its anchors again
+  for the new file (`memory-admin anchors draft`) and have two of the three signers sign them before
+  settings can be saved: until then every save is refused with `policy_mismatch`. An installation made with
+  `deploy/compose/setup` has no administrator anchors and needs nothing.
+- `edge.quota_mode` starts as `enforce`: a call from outside over its daily quota is refused. An installation that
+  stores a value keeps it across the upgrade (only the default moves); a value that was reset to follow the default
+  (stored empty) follows `enforce` after the upgrade, inside and on the external server, so searches and reads over
+  their quota are refused from then on. To keep only counting, set `edge.quota_mode` to `observe` in the panel.
+- Once 0.3.0 has proved itself, remove the saved folder in `<home>/upgrade/`: it holds a full copy of the database.
+
+The external server is new in 0.3.0; 0.1.x had none, so there is nothing to upgrade on that side. To set one up, see
+[the external server](docs/external-server.md).
+
+### Known limitations
+
+- Sign-in from outside, through the external server, checks the password against Active Directory, or — in an
+  installation without a directory — the password for agents; another directory is not supported for that path.
+  Sign-in inside works with LDAP, OpenID Connect or local accounts ([how people sign in](docs/installation.md#how-people-sign-in)).
+- The connectors of hosted assistants (Claude Team and Enterprise, ChatGPT Business and Enterprise) were not tried
+  against the live services. Writing from outside was exercised end to end on a one-host installation, not across two
+  hosts ([what is proven](docs/external-server.md#what-is-proven-in-this-release)).
+- Markdown and plain text work out of the box. PDF and office files need a document converter service, and none is
+  publicly available in this release: while no converter is set, such files are refused, and setup completes without
+  one ([document formats](docs/configuration.md#document-formats)).
+- The direct upgrade from 0.1.1 was verified on a demo installation, with a rollback and a second upgrade; an
+  installation of 0.1.0, one with a directory, real models or a large database was not part of that check
+  ([upgrading from 0.1.x](#upgrading-from-01x)).
+- The security mode `advanced` cannot be switched on in this release (the database refuses with `roles_not_split`),
+  and an installation made with `deploy/compose/setup` has no administrator anchors: run it in `basic`
+  ([security mode and anchors](docs/configuration.md#security-mode-and-anchors)).
+- `pnpm audit` still reports `decode-uri-component` 0.2.2 and `stream-json` 1.9.1, both pulled by the storage client
+  `minio` 8.0.7, its newest release. Prisma Memory does not call the affected code (see 0.1.1).
+- By default the installer keeps the workplace and the panel on `127.0.0.1`. People reach them through an SSH tunnel,
+  inside a closed network (`--profile internal-http`), or through a TLS proxy of your own before the workplace port
+  ([publishing over HTTPS](docs/installation.md#publishing-over-https); the `deploy/front` kit serves only the
+  gateway's port, never the workplace). Every person opens the workplace once before
+  their agent connects, so on a server on the internet without one of these only the person with the tunnel connects
+  an agent.
+- Instruction-line marking and the work-profile privacy check recognise English and Russian text.
+- From 0.1.0, still: preparing the server requires root; a meeting uploaded by an agent stays out of agent search
+  until someone opens it in the workplace; backups are manual and need the installation stopped, the copy that
+  `setup upgrade` keeps is not a backup, and a restore needs the same version and paths as the backup
+  ([backup and restore](docs/backup.md)); the repository holds the product, not its test suites
+  ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
+## 0.1.1 — 25 November 2026
+
+Maintenance release: dependency updates that clear the known advisories, and a smaller admin panel image. Nothing
+changes in how Prisma Memory is used or configured.
+
+To move an installation of 0.1.0 to this release, check out the tag `v0.1.1` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)).
+
+The tag `v0.1.1` is withdrawn, so this step is no longer available: an installation of 0.1.0 moves to 0.3.1 as
+[Upgrading from 0.1.x](#upgrading-from-01x) describes (that path was verified from 0.1.1 only).
+
+### Changed
+
+- The admin panel image is built in two stages and holds only the packages the panel needs to run; the test tooling
+  is no longer in the image.
+- `@hono/node-server` 2.1.11, with the MCP SDK 2.4.0 and `@modelcontextprotocol/node` 2.1.2 that it requires.
+- Development tooling: `vitest` 4.1.12 and `vite` 7.3.8; the `esbuild` copy under the database tooling is 0.25.12.
+
+### Known limitations
+
+- Two packages under the storage client `minio` 8.0.7 (its newest release) still carry advisories: `stream-json`
+  1.9.1 and `decode-uri-component` 0.2.2. `minio` cannot load their fixed versions. Prisma Memory does not call the
+  affected code: it never listens to bucket notifications, and `minio` only builds query strings with these packages,
+  it does not parse them.
+- The limitations listed under 0.1.0 still apply.
+
+## 0.1.0 — 24 November 2026
+
+First public release of a self-hosted memory server for AI agents. Agents look up stored documents, meetings and
+decisions with the access rights of the person they act for.
+
+### Included
+
+- Connect AI agents over MCP with a personal key or browser sign-in, and let them save notes and decisions. The
+  connection commands that the workplace and the panel show name the server `prisma-memory`.
+- Browse spaces and records in the web workplace.
+- Manage settings, people and keys, and view the audit log and installation health in the admin panel.
+- Upload documents and meeting transcripts, up to 20 MiB per file; their originals and versions are kept in their
+  spaces.
+- Search by keyword, or connect an embedding model to also search by meaning. Results quote the source and show where
+  each quote comes from.
+- Choose chat and embedding models and set which models may receive open or closed records. With a chat model
+  configured, background processing writes summaries and extracts events and decisions.
+- Create the first administrator with a one-time install code. People sign in through LDAP or OpenID Connect, or with
+  an e-mail and a password on an account that an administrator makes in the panel.
+- Defaults are international: English, the time zone UTC, times in notices as `YYYY-MM-DD HH:MM UTC`, and
+  `windows-1252` for legacy text that is not UTF-8. The administrator can change the language, the time zone and the
+  code page.
+- Install the server on Linux with Docker Compose.
+- Back up and restore an installation by the documented procedure.
+- Upgrade an installation to a newer release with `deploy/compose/setup upgrade`: it copies the database first, rolls
+  back on its own when the new version fails to start, and `setup upgrade --rollback` goes back on demand.
+
+### Known limitations
+
+- Preparing the server requires root. The installer's preflight check covers Docker, memory, disk space and the
+  required tools.
+- Access from the internet is a preview. HTTPS needs separate setup.
+- PDF processing needs an external document converter.
+- A meeting uploaded by an agent stays out of agent search until someone opens it in the workplace.
+- Most messages that the server writes itself, such as API errors, tool answers and notices, are in English only. The
+  sign-in and local-account messages of the gateway, the admin panel, the workplace, e-mails and the MCP tool
+  descriptions also have a Russian version.
+- Backups are manual and need the installation stopped; the copy that `setup upgrade` keeps is on the same disk and is
+  not a backup. A restore needs the same version and paths as the backup.
+- The repository holds the product, not its test suites; see [CONTRIBUTING.md](CONTRIBUTING.md).

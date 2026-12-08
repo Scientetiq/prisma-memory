@@ -1,0 +1,92 @@
+#!/bin/sh
+# The schema step of the external server (service edge-schema: no network, the superuser over the socket by peer).
+# Each run, in this order; every step is idempotent:
+#   1. the database memory_edge, when it is missing;
+#   2. the edge schema files e00, e01, … of this image, in name order;
+#   3. sign-in for the edge processes: edge_mcp, edge_auth and edge_logpump get LOGIN with no password, so they can
+#      only use the socket line of pg_hba.conf (peer, own role);
+#   4. the SCRAM verifiers of the relay roles from the kit (roles.verifiers, one "<role> SCRAM-SHA-256$…" per line). A
+#      verifier cannot be used to sign in; the passwords stay on the internal server. Every line is checked against the
+#      verifier form and the relay role list first; one bad line and none is set. A line is never printed, only its
+#      number. The values go to psql on standard input, in a session with log_statement = none;
+#   5. the same for the relay role of calls from outside, edge_calls, from its own file calls.verifiers (one line), when
+#      the kit carries it: a kit of an earlier version has no such file, and roles.verifiers keeps its three lines so
+#      that an earlier edge-schema still accepts it. Without the file edge_calls keeps its sign-in as it is (NOLOGIN
+#      from e00-roles.sql on a new database).
+# `edge-schema down` (setup upgrade --rollback, with the edge processes stopped): the rollback files of this image's
+# version, in reverse name order (e03, e02, e01), and nothing else: the schema goes back one version (6 → 5), the queue
+# of calls from outside is dropped with it. Every file is safe to repeat.
+set -eu
+export PGHOST=/var/run/postgresql PGUSER=postgres
+SCHEMA_DIR=/opt/memory-edge-schema
+if [ "${1:-}" = down ]; then
+  pg_isready -q -d postgres || { echo "edge-schema: edge-pg does not answer" >&2; exit 75; }
+  [ "$(psql -X -tAc "select 1 from pg_database where datname = 'memory_edge'" -d postgres)" = 1 ] || { echo "edge-schema: no database memory_edge: nothing to roll back"; exit 0; }
+  files="$(ls -1 "$SCHEMA_DIR"/rollback/e[0-9][0-9]-*.down.sql 2>/dev/null | sort -r)" || true
+  [ -n "$files" ] || { echo "edge-schema: this image holds no rollback file" >&2; exit 78; }
+  for f in $files; do
+    psql -X -v ON_ERROR_STOP=1 -q -d memory_edge -f "$f"
+    echo "edge-schema: rolled back $(basename "$f")"
+  done
+  echo "edge-schema: schema version $(psql -X -tAc "select schema_version from edge_meta where id" -d memory_edge)"
+  exit 0
+fi
+[ $# = 0 ] || { echo "edge-schema: the only argument is down" >&2; exit 64; }
+VERIFIERS=/var/lib/memory-edge-pg-conf/roles.verifiers
+CALLS_VERIFIERS=/var/lib/memory-edge-pg-conf/calls.verifiers
+SCRAM='SCRAM-SHA-256[$][0-9]{4,7}:[A-Za-z0-9+/]+={0,2}[$][A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}='
+VERIFIER_LINE="^(edge_writer|edge_logship|edge_backchannel) $SCRAM\$"
+CALLS_LINE="^edge_calls $SCRAM\$"
+check_verifiers() { # file line-pattern
+  ln=0; seen=" "; name="${1##*/}"
+  while IFS= read -r line || [ -n "$line" ]; do
+    ln=$((ln + 1))
+    case "$line" in ''|'#'*) continue ;; esac
+    if ! printf '%s\n' "$line" | grep -Eq "$2"; then echo "edge-schema: $name line $ln is not a verifier of a relay role; nothing set" >&2; return 65; fi
+    role="${line%% *}"
+    case "$seen" in *" $role "*) echo "edge-schema: $name line $ln repeats a role; nothing set" >&2; return 65 ;; esac
+    seen="$seen$role "
+  done < "$1"
+  [ "$seen" != " " ] || { echo "edge-schema: $name is empty; nothing set" >&2; return 65; }
+}
+set_verifiers() { # file
+  { echo "SET log_statement = 'none';"
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in ''|'#'*) continue ;; esac
+      printf "ALTER ROLE %s LOGIN PASSWORD '%s';\n" "${line%% *}" "${line#* }"
+    done < "$1"; } | psql -X -v ON_ERROR_STOP=1 -q -d memory_edge >/dev/null
+}
+pg_isready -q -d postgres || { echo "edge-schema: edge-pg does not answer" >&2; exit 75; }
+if [ "$(psql -X -tAc "select 1 from pg_database where datname = 'memory_edge'" -d postgres)" != 1 ]; then
+  psql -X -v ON_ERROR_STOP=1 -q -d postgres -c "create database memory_edge"
+  echo "edge-schema: database memory_edge created"
+fi
+n=0
+for f in "$SCHEMA_DIR"/e[0-9][0-9]-*.sql; do
+  [ -f "$f" ] || continue
+  psql -X -v ON_ERROR_STOP=1 -q -d memory_edge -f "$f"
+  n=$((n + 1)); echo "edge-schema: applied $(basename "$f")"
+done
+[ "$n" -gt 0 ] || { echo "edge-schema: no schema file in the image" >&2; exit 78; }
+psql -X -v ON_ERROR_STOP=1 -q -d memory_edge <<'SQL'
+SET log_statement = 'none';
+ALTER ROLE edge_mcp LOGIN PASSWORD NULL;
+ALTER ROLE edge_auth LOGIN PASSWORD NULL;
+ALTER ROLE edge_logpump LOGIN PASSWORD NULL;
+SQL
+echo "edge-schema: edge processes may sign in over the socket"
+if [ -f "$VERIFIERS" ]; then
+  check_verifiers "$VERIFIERS" "$VERIFIER_LINE" || exit 65
+  [ ! -f "$CALLS_VERIFIERS" ] || check_verifiers "$CALLS_VERIFIERS" "$CALLS_LINE" || exit 65
+  set_verifiers "$VERIFIERS"
+  echo "edge-schema: relay role verifiers set ($(grep -cE "$VERIFIER_LINE" "$VERIFIERS"))"
+else
+  echo "edge-schema: no roles.verifiers: the relay roles keep their sign-in as it is" >&2
+fi
+if [ -f "$CALLS_VERIFIERS" ]; then
+  [ -f "$VERIFIERS" ] || check_verifiers "$CALLS_VERIFIERS" "$CALLS_LINE" || exit 65
+  set_verifiers "$CALLS_VERIFIERS"
+  echo "edge-schema: the relay role of calls from outside (edge_calls) may sign in"
+else
+  echo "edge-schema: no calls.verifiers: edge_calls keeps its sign-in as it is" >&2
+fi

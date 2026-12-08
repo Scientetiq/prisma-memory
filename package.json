@@ -1,0 +1,37 @@
+{
+  "name": "prisma-memory",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "description": "Prisma Memory for AI agents: MCP and REST gateway, pipeline workers, schema of four databases, admin panel",
+  "packageManager": "pnpm@10.0.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:test": "bash contracts/schema/test-schema.sh",
+    "db:introspect:check": "pnpm --filter @memory/db introspect:check",
+    "contracts:gen": "pnpm --filter @memory/shared contracts:gen",
+    "contracts:check": "pnpm --filter @memory/shared contracts:check",
+    "wire:gen": "node tools/edge/gen-login-kinds.mjs && node tools/edge/gen-bridge-types.mjs && node tools/edge/gen-anchors-schema.mjs && node tools/edge/gen-calls-schema.mjs",
+    "edge:build": "node tools/edge/build.mjs",
+    "edge:check": "node tools/edge/check_isolation.mjs --build && node --import tsx --test 'tools/edge/test/*.test.mjs'",
+    "i18n:check": "node tools/i18n/wire-catalogs.mjs --check && node tools/i18n/check-catalogs.mjs --errors-only --quiet && node tools/i18n/check-sources.mjs",
+    "i18n:check:release": "node tools/i18n/wire-catalogs.mjs --check && node tools/i18n/check-catalogs.mjs --errors-only --quiet && node tools/i18n/check-sources.mjs --release"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  },
+  "pnpm": {
+    "ignoredOptionalDependencies": ["sharp"],
+    "overrides": {
+      "cross-spawn@>=7.0.0 <7.1.0": "7.1.2",
+      "esbuild@<0.25.0": "0.25.12",
+      "fast-uri@<3.1.9": "3.1.9",
+      "fast-xml-parser@<5.12.1": "5.12.1",
+      "source-map-js@<1.2.2": "1.2.2",
+      "vite@<7.3.7": "7.3.8",
+      "zod@<4.6.6": "4.6.6"
+    }
+  }
+}

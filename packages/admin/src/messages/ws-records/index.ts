@@ -1,0 +1,27 @@
+import { localized } from "../../i18n/runtime";
+import * as en from "./en";
+import * as ru from "./ru";
+import * as de from "./de";
+import * as es from "./es";
+import * as fr from "./fr";
+
+export const bulkActorFormText = localized({ en: en.bulkActorFormText, ru: ru.bulkActorFormText, de: de.bulkActorFormText, es: es.bulkActorFormText, fr: fr.bulkActorFormText });
+export const copyLinkText = localized({ en: en.copyLinkText, ru: ru.copyLinkText, de: de.copyLinkText, es: es.copyLinkText, fr: fr.copyLinkText });
+export const correctBlockText = localized({ en: en.correctBlockText, ru: ru.correctBlockText, de: de.correctBlockText, es: es.correctBlockText, fr: fr.correctBlockText });
+export const correctLinkText = localized({ en: en.correctLinkText, ru: ru.correctLinkText, de: de.correctLinkText, es: es.correctLinkText, fr: fr.correctLinkText });
+export const correctionsBlockText = localized({ en: en.correctionsBlockText, ru: ru.correctionsBlockText, de: de.correctionsBlockText, es: es.correctionsBlockText, fr: fr.correctionsBlockText });
+export const decisionsListText = localized({ en: en.decisionsListText, ru: ru.decisionsListText, de: de.decisionsListText, es: es.decisionsListText, fr: fr.decisionsListText });
+export const edgeActionsText = localized({ en: en.edgeActionsText, ru: ru.edgeActionsText, de: de.edgeActionsText, es: es.edgeActionsText, fr: fr.edgeActionsText });
+export const edgeStatusBlockText = localized({ en: en.edgeStatusBlockText, ru: ru.edgeStatusBlockText, de: de.edgeStatusBlockText, es: es.edgeStatusBlockText, fr: fr.edgeStatusBlockText });
+export const meetingProjectText = localized({ en: en.meetingProjectText, ru: ru.meetingProjectText, de: de.meetingProjectText, es: es.meetingProjectText, fr: fr.meetingProjectText });
+export const orgReviewBlockText = localized({ en: en.orgReviewBlockText, ru: ru.orgReviewBlockText, de: de.orgReviewBlockText, es: es.orgReviewBlockText, fr: fr.orgReviewBlockText });
+export const ownerActionsText = localized({ en: en.ownerActionsText, ru: ru.ownerActionsText, de: de.ownerActionsText, es: es.ownerActionsText, fr: fr.ownerActionsText });
+export const pageText = localized({ en: en.pageText, ru: ru.pageText, de: de.pageText, es: es.pageText, fr: fr.pageText });
+export const participantPickerText = localized({ en: en.participantPickerText, ru: ru.participantPickerText, de: de.participantPickerText, es: es.participantPickerText, fr: fr.participantPickerText });
+export const participantsBlockText = localized({ en: en.participantsBlockText, ru: ru.participantsBlockText, de: de.participantsBlockText, es: es.participantsBlockText, fr: fr.participantsBlockText });
+export const recheckActionsText = localized({ en: en.recheckActionsText, ru: ru.recheckActionsText, de: de.recheckActionsText, es: es.recheckActionsText, fr: fr.recheckActionsText });
+export const recheckViewText = localized({ en: en.recheckViewText, ru: ru.recheckViewText, de: de.recheckViewText, es: es.recheckViewText, fr: fr.recheckViewText });
+export const recordTrailText = localized({ en: en.recordTrailText, ru: ru.recordTrailText, de: de.recordTrailText, es: es.recordTrailText, fr: fr.recordTrailText });
+export const showAnywayPanelText = localized({ en: en.showAnywayPanelText, ru: ru.showAnywayPanelText, de: de.showAnywayPanelText, es: es.showAnywayPanelText, fr: fr.showAnywayPanelText });
+export const transcriptJumpText = localized({ en: en.transcriptJumpText, ru: ru.transcriptJumpText, de: de.transcriptJumpText, es: es.transcriptJumpText, fr: fr.transcriptJumpText });
+export const whoSeesText = localized({ en: en.whoSeesText, ru: ru.whoSeesText, de: de.whoSeesText, es: es.whoSeesText, fr: fr.whoSeesText });

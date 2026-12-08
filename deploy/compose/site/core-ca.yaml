@@ -1,0 +1,15 @@
+# Prisma Memory — added to compose.yaml by `deploy/compose/setup` only when the site folder has ca/*.crt
+# (docs/site-folder.md). setup checks every file (one CA certificate in PEM, nothing else) and joins them into
+# MEMORY_HOME/site/ca/bundle.pem; the gateway and the workers read it read-only as extra trusted roots for their
+# outbound TLS (directory, sign-in provider, mail server, model gateway). The built-in roots stay trusted.
+services:
+  gateway:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/site-ca/bundle.pem
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/site/ca", target: /run/site-ca, read_only: true, bind: { create_host_path: false } }
+  workers:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/site-ca/bundle.pem
+    volumes:
+      - { type: bind, source: "${MEMORY_HOME:?run deploy/compose/setup first}/site/ca", target: /run/site-ca, read_only: true, bind: { create_host_path: false } }

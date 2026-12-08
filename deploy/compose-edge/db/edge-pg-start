@@ -1,0 +1,17 @@
+#!/bin/sh
+# Start of edge-pg (image prisma-memory-edge-pg, service edge-pg). The superuser has no password: it signs in only over
+# the socket (peer); over the network only the relay roles do (pg_hba.conf written by edge-place). The first start
+# runs initdb in the data volume; the database memory_edge and its schema come from the schema step (edge-schema).
+set -eu
+D=/var/lib/postgresql/data/pgdata
+C=/var/lib/memory-edge-pg-conf
+for f in pg_hba.conf server.crt server.key bridge-clients-ca.crt; do
+  [ -s "$C/$f" ] || { echo "edge-pg: $C/$f is missing: run the placing step of setup first" >&2; exit 78; }
+done
+# The socket folder is a volume the edge processes mount read-only; only this server writes into it.
+chmod 0755 /var/run/postgresql || { echo "edge-pg: cannot close the socket folder for writing" >&2; exit 78; }
+if [ ! -s "$D/PG_VERSION" ]; then
+  echo "edge-pg: first start: initdb (the superuser signs in over the socket only, no password)"
+  initdb -D "$D" -U postgres --auth-local=peer --auth-host=reject -E UTF8 --locale=C.UTF-8 --no-instructions >/dev/null
+fi
+exec postgres -D "$D" -c config_file=/etc/postgresql/memory-edge/postgresql.conf -c data_directory="$D"

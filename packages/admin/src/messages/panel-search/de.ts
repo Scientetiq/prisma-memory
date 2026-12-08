@@ -1,0 +1,51 @@
+// System search in the admin console, in German. Same constants and keys as en.ts.
+import { SPACE_KIND_TITLES } from "../labels/de";
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const searchPage: Messages<typeof en.searchPage> = {
+  systemSearch: "Systemsuche",
+  showingTheFirstRefineYourSearch: (value: string | number) => `Die ersten ${value} werden angezeigt. Grenzen Sie die Suche weiter ein.`,
+  aRecordIdOrPathAPersonS: "Eine ID oder ein Pfad eines Eintrags, der Benutzername einer Person, ein Bereichsname oder ein Schlüsselpräfix, alles in einem Feld.",
+  whatToSearchFor: "Wonach gesucht werden soll",
+  search: "Suchen",
+  recordContentIsHiddenFromAdministratorsByDesign: "<strong1>Der Inhalt von Einträgen ist für die Administration bewusst verborgen.</strong1> Zu jedem Eintrag sehen Sie Ablageort, verantwortliche Person, Datenklasse und Verarbeitungsstufe. Nur die verantwortliche Person und in ihrem Auftrag handelnde Agenten können den Text lesen.",
+  enterAtLeastTwoCharactersToSearch: "Geben Sie zum Suchen mindestens zwei Zeichen ein.",
+  theGatewayDoesNotProvideSystemSearchYet: "<strong1>Dieses Gateway beantwortet keine Systemsuche.</strong1> Die Route {value} fehlt: Panel und Gateway haben möglicherweise verschiedene Versionen. Nutzen Sie solange diese Abschnitte: <link2>Personen</link2>, <link3>Bereiche</link3>, <link4>Dienste</link4>, <link5>Verarbeitung</link5>, <link6>Audit-Protokoll</link6>.",
+  searchResults: "Suchergebnisse",
+  nothingFoundSearchByFullRecordIdThe: "Nichts gefunden. Suchen Sie nach der vollständigen ID eines Eintrags, dem Anfang eines Pfads {path}, einem Teil des Benutzernamens oder Namens einer Person, einem Teil des Kürzels oder Namens eines Bereichs oder einem Teil eines Schlüsselpräfixes {value}.",
+  records: (value: string | number) => `Einträge: ${value}`,
+  locationWithoutContentPathOwnerDataClassStages: "Ablageort ohne Inhalt: Pfad, verantwortliche Person, Datenklasse, Verarbeitungsschritte.",
+  record: "Eintrag",
+  type: "Typ",
+  owner: "Verantwortlich",
+  space: "Bereich",
+  class: "Klasse",
+  processing: "Verarbeitung",
+  received: "Eingegangen",
+  auditLogEvents: "Ereignisse im Audit-Protokoll",
+  people: (value: string | number) => `Personen: ${value}`,
+  inactive: "inaktiv",
+  active: "aktiv",
+  spaces: (value: string | number) => `Bereiche: ${value}`,
+  owner2: "verantwortlich: {value}",
+  noOwner: "ohne verantwortliche Person",
+  keys: (value: string | number) => `Schlüssel: ${value}`,
+  theKeyItselfIsNotStoredOrShown: "Der Schlüssel selbst wird weder gespeichert noch angezeigt; verfügbar sind nur sein Präfix und die Metadaten.",
+  prefix: "Präfix",
+  kind: "Art",
+  owner3: "Verantwortlich",
+  expiry: "Ablauf",
+  status: "Status",
+  noExpiry: "kein Ablauf",
+  revoked: "widerrufen",
+  expired: "abgelaufen",
+  active2: "aktiv",
+  lookupExample: "0199abcd-… · /spaces/dep-sales/note · user1@corp.test · dep-sales · mem_p_ab",
+  pathType: "type",
+
+  resultHint: (kind: "records" | "keys" | "other", count: number, limit: number): string => [kind === "records" ? searchPage.locationWithoutContentPathOwnerDataClassStages : kind === "keys" ? searchPage.theKeyItselfIsNotStoredOrShown : "", count >= limit ? searchPage.showingTheFirstRefineYourSearch(limit) : ""].filter(Boolean).join(" "),
+  spaceKindSuffix: (kind: string): string => kind ? ` · ${SPACE_KIND_TITLES[kind] ?? kind}` : "",
+  // Protocol examples are rendered as code; angle brackets are not rich-text tags.
+  lookupPath: (): string => "/spaces/<slug>[/<type>]",
+};

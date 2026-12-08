@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# edge-link-directory — the directory servers authcheck may reach (the ldap.servers, ldap.port and ldap.tls_mode
+# settings of every instance), for the host rule `deploy/compose/setup edge-link up` prints for the network auth-dc.
+# Run like edge-link-canaries in a one-shot container of the `migrate` service (db image, no network, the server's unix
+# socket, user postgres with `trust` on the socket only):
+#   docker compose … run --rm -T --no-deps --entrypoint /bin/bash migrate -s < deploy/compose/db/edge-link-directory
+# Output: one line "HOST PORT" per server (the port as authcheck uses it: ldap.port, or 636 for LDAPS and 389
+# otherwise). The helper prints a rule only for a plain host name or IPv4 address and a port; nothing secret is read.
+# Exit codes: 0 done (no servers: no lines); 1 the query failed; 2 the database does not answer.
+set -euo pipefail
+for _v in $(compgen -e); do case "$_v" in PG*) unset "$_v" ;; esac; done
+unset PSQLRC _v
+export LC_ALL=C
+readonly SOCKET=/var/run/postgresql
+pg_isready -q -h "$SOCKET" -U postgres -d memory_control >/dev/null 2>&1 || { echo "edge-link-directory: the database does not answer on $SOCKET" >&2; exit 2; }
+psql -X -q -A -t -v ON_ERROR_STOP=1 -U postgres -h "$SOCKET" -d memory_control <<'SQL' || { echo "edge-link-directory: the query failed" >&2; exit 1; }
+SET log_statement = 'none';
+SELECT DISTINCT btrim(srv.v) || ' ' ||
+       CASE WHEN (p.value #>> '{}') ~ '^[1-9][0-9]{0,4}$' THEN (p.value #>> '{}')
+            WHEN COALESCE(t.value #>> '{}', 'ldaps') = 'ldaps' THEN '636' ELSE '389' END
+  FROM settings s
+ CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(s.value) = 'array' THEN s.value ELSE '[]'::jsonb END) AS srv(v)
+  LEFT JOIN settings p ON p.instance_id = s.instance_id AND p.category = 'ldap' AND p.key = 'port' AND NOT p.secret
+  LEFT JOIN settings t ON t.instance_id = s.instance_id AND t.category = 'ldap' AND t.key = 'tls_mode' AND NOT t.secret
+ WHERE s.category = 'ldap' AND s.key = 'servers' AND NOT s.secret AND btrim(srv.v) <> '';
+SQL

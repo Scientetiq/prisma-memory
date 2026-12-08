@@ -1,0 +1,25 @@
+{
+  "name": "@memory/bridge",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "Bridge: memory-relay (bridge API on :8445, mTLS, calls allowed by client CN from the anchors, edge-pg pools for revocation, publication and logs) and memory-logship (edge logs). Does not start without anchors; sees sign-in check requests only as opaque blobs",
+  "exports": { "./relay": "./src/relay.ts", "./logship": "./src/logship.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "gen": "node scripts/gen-schemas.mjs",
+    "gen:check": "node scripts/gen-schemas.mjs --check"
+  },
+  "dependencies": {
+    "@memory/wire": "workspace:*",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

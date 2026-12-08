@@ -1,0 +1,66 @@
+// The audit export page in German. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const shipText: Messages<typeof en.shipText> = {
+  lead: "Das Audit-Protokoll wird in den externen Speicher Ihrer IT exportiert, zusammen mit den Protokollen von Edge und Brücke. Gesendet werden nur Metadaten der Ereignisse: wer, wann, welcher Vorgang und wie viele Einträge. Der Text von Einträgen, Titel, Suchanfragen und Passwörter werden nie gesendet. Den Modus legen Sie mit observability.audit_ship_mode fest, das Ziel mit observability.audit_ship_target (Einstellungen, „Überwachung“). Einmal täglich werden die am Vortag exportierten Ereignisse mit dem Protokoll abgeglichen; fehlende Ereignisse werden erneut gesendet.",
+  auditExport: "Audit-Export",
+  auditExport2: "Audit-Export",
+  auditExportStatus: "Status des Audit-Exports",
+  export: "Export",
+  mode: "Modus",
+  lag: "Rückstand",
+  lastSuccessfulRun: "Letzter erfolgreicher Lauf",
+  noneYet: "noch keiner",
+  error: "Fehler",
+  since: " · seit {value1}",
+  auditExportIsOffEnableObservabilityAudit: "Der Audit-Export ist ausgeschaltet. Setzen Sie observability.audit_ship_mode auf file für eine Testumgebung oder auf syslog_tls für einen Produktionsserver, sobald Ihre IT einen Empfänger bereitstellt.",
+  whileExportIsUnavailableEventsStayIn: "Solange der Export nicht verfügbar ist, bleiben die Ereignisse im Audit-Protokoll des Gedächtnisses und werden gesendet, sobald er wieder läuft. Eine Störung von 30 Minuten löst eine dringende Warnmeldung aus.",
+  dailyReconciliation: "Täglicher Abgleich",
+  onceADayExportedEventsAreChecked: "Einmal täglich werden die exportierten Ereignisse anhand der Ereignisnummer und in der Reihenfolge der UTC-Tage mit dem Audit-Protokoll abgeglichen, auch verpasste Tage. Eine Abweichung löst eine dringende Warnmeldung aus und fehlende Ereignisse werden erneut gesendet.",
+  lastReconciledDay: "Zuletzt abgestimmter Tag",
+  notReconciledYet: "noch nicht abgestimmt",
+  result: "Ergebnis",
+  mismatchMissingEventsResent: "Abweichung; fehlende Ereignisse erneut gesendet",
+  matched: "stimmt überein",
+  aMemoryAdministratorCanRunReconciliationOutside: "Die Administration kann den Abgleich außerhalb des Zeitplans starten.",
+  reconcileNow: "Jetzt abstimmen",
+  queuing: "Wird eingereiht …",
+  reconciliationQueued: "Abgleich eingereiht",
+  theResultWillAppearHereInA: "Das Ergebnis erscheint hier in einer Minute. Aktualisieren Sie die Seite.",
+  notQueuedResponse: (value1: string | number): string => `Nicht eingereiht: Antwort ${value1}`,
+  code: (value1: string | number): string => `Code ${value1}`,
+  unknownCouldNotReadTheAuditLog: "unbekannt – das Audit-Protokoll konnte nicht gelesen werden",
+  noneAllDueEventsSent: "keiner – alle fälligen Ereignisse gesendet",
+  lessThanAMinute: "weniger als eine Minute",
+  min: (value1: string | number): string => `${value1} min`,
+  dH: (value1: string | number, value2: string | number): string => `${value1} d ${value2} h`,
+  d: (value1: string | number): string => `${value1} d`,
+  hMin: (value1: string | number, value2: string | number): string => `${value1} h ${value2} min`,
+  h: (value1: string | number): string => `${value1} h`,
+  off: "aus",
+  error2: "Fehler",
+  notStartedYet: "noch nicht gestartet",
+  behind: "im Rückstand",
+  noRecentRuns: "keine aktuellen Läufe",
+  unknown: "unbekannt",
+  running: "läuft",
+};
+
+export const MODE_TITLES: Messages<typeof en.MODE_TITLES> = {
+  off: "aus",
+  file: "JSONL-Dateien (Testumgebung)",
+  syslog_tls: "Syslog-Empfänger über TLS",
+};
+
+export const SHIP_ERRORS: Messages<typeof en.SHIP_ERRORS> = {
+  target_invalid: "Das Exportziel ist ungültig oder passt nicht zum Modus (observability.audit_ship_target)",
+  file_dir_unavailable: "Das Verzeichnis des Audit-Protokolls ist nicht verfügbar",
+  file_write_failed: "Die Datei des Audit-Protokolls konnte nicht geschrieben werden",
+  syslog_connect_failed: "Verbindung zum Empfänger nicht möglich",
+  syslog_tls_failed: "Das Zertifikat des Empfängers konnte nicht geprüft werden (ca_cert, tls_server_name)",
+  syslog_write_failed: "Das Schreiben an den Empfänger wurde unterbrochen",
+  syslog_timeout: "Der Empfänger hat nicht rechtzeitig geantwortet",
+  syslog_closed: "Der Empfänger hat die Verbindung geschlossen",
+  internal: "Interner Fehler beim Export – Details im Worker-Protokoll",
+};

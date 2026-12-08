@@ -1,0 +1,51 @@
+// The system search page in French. Same constants and keys as en.ts.
+import { SPACE_KIND_TITLES } from "../labels/fr";
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const searchPage: Messages<typeof en.searchPage> = {
+  systemSearch: "Recherche dans le système",
+  showingTheFirstRefineYourSearch: (value: string | number) => `Affichage des ${value} premiers résultats. Affinez votre recherche.`,
+  aRecordIdOrPathAPersonS: "Identifiant ou chemin d’une fiche, identifiant de connexion d’une personne, nom d’un espace ou préfixe d’une clé, le tout dans un seul champ.",
+  whatToSearchFor: "Ce que vous cherchez",
+  search: "Rechercher",
+  recordContentIsHiddenFromAdministratorsByDesign: "<strong1>Le contenu des fiches est masqué à l’équipe d’administration par conception.</strong1> Pour chaque fiche, vous voyez son emplacement, la personne propriétaire, la classe de données et l’étape de traitement. Seuls la personne propriétaire et les agents qui agissent en son nom peuvent en lire le texte.",
+  enterAtLeastTwoCharactersToSearch: "Saisissez au moins deux caractères pour lancer la recherche.",
+  theGatewayDoesNotProvideSystemSearchYet: "<strong1>Cette passerelle ne répond pas à la recherche dans le système.</strong1> La route {value} est absente. La console d’administration et la passerelle sont peut-être de versions différentes. En attendant, utilisez ces rubriques : <link2>Personnes</link2>, <link3>Espaces</link3>, <link4>Services</link4>, <link5>Traitement</link5>, <link6>Journal d’audit</link6>.",
+  searchResults: "résultats de la recherche",
+  nothingFoundSearchByFullRecordIdThe: "Aucun résultat. Cherchez par identifiant complet de fiche, début de chemin {path}, partie de l’identifiant de connexion ou du nom d’une personne, partie du nom technique ou du nom d’un espace, ou partie du préfixe d’une clé {value}.",
+  records: (value: string | number) => `Fiches : ${value}`,
+  locationWithoutContentPathOwnerDataClassStages: "Emplacement sans contenu : chemin, propriétaire, classe de données, étapes.",
+  record: "Fiche",
+  type: "Type",
+  owner: "Propriétaire",
+  space: "Espace",
+  class: "Classe",
+  processing: "Traitement",
+  received: "Reçue",
+  auditLogEvents: "Événements du journal d’audit",
+  people: (value: string | number) => `Personnes : ${value}`,
+  inactive: "inactive",
+  active: "active",
+  spaces: (value: string | number) => `Espaces : ${value}`,
+  owner2: "propriétaire : {value}",
+  noOwner: "sans propriétaire",
+  keys: (value: string | number) => `Clés : ${value}`,
+  theKeyItselfIsNotStoredOrShown: "La clé elle-même n’est ni stockée ni affichée ; seuls son préfixe et ses métadonnées sont disponibles.",
+  prefix: "Préfixe",
+  kind: "Catégorie",
+  owner3: "Propriétaire",
+  expiry: "Expiration",
+  status: "Statut",
+  noExpiry: "sans expiration",
+  revoked: "révoquée",
+  expired: "expirée",
+  active2: "active",
+  lookupExample: "0199abcd-… · /spaces/dep-sales/note · user1@corp.test · dep-sales · mem_p_ab",
+  pathType: "type",
+
+  resultHint: (kind: "records" | "keys" | "other", count: number, limit: number): string => [kind === "records" ? searchPage.locationWithoutContentPathOwnerDataClassStages : kind === "keys" ? searchPage.theKeyItselfIsNotStoredOrShown : "", count >= limit ? searchPage.showingTheFirstRefineYourSearch(limit) : ""].filter(Boolean).join(" "),
+  spaceKindSuffix: (kind: string): string => kind ? ` · ${SPACE_KIND_TITLES[kind] ?? kind}` : "",
+  // Protocol examples are rendered as code; angle brackets are not rich-text tags.
+  lookupPath: (): string => "/spaces/<slug>[/<type>]",
+};

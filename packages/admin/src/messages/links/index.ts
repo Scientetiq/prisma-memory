@@ -1,0 +1,11 @@
+import { localized } from "../../i18n/runtime";
+import * as en from "./en";
+import * as ru from "./ru";
+import * as de from "./de";
+import * as es from "./es";
+import * as fr from "./fr";
+export const LINK_TEXT = localized({ en: en.LINK_TEXT, ru: ru.LINK_TEXT, de: de.LINK_TEXT, es: es.LINK_TEXT, fr: fr.LINK_TEXT });
+export const LINK_REISSUE_CONFIRM = localized({ en: en.LINK_REISSUE_CONFIRM, ru: ru.LINK_REISSUE_CONFIRM, de: de.LINK_REISSUE_CONFIRM, es: es.LINK_REISSUE_CONFIRM, fr: fr.LINK_REISSUE_CONFIRM });
+export const SWITCH_ON_CONFIRM = localized({ en: en.SWITCH_ON_CONFIRM, ru: ru.SWITCH_ON_CONFIRM, de: de.SWITCH_ON_CONFIRM, es: es.SWITCH_ON_CONFIRM, fr: fr.SWITCH_ON_CONFIRM });
+export const TEAM_LINK_TEXT = localized({ en: en.TEAM_LINK_TEXT, ru: ru.TEAM_LINK_TEXT, de: de.TEAM_LINK_TEXT, es: es.TEAM_LINK_TEXT, fr: fr.TEAM_LINK_TEXT });
+export const TEAM_LINK_STATE = localized({ en: en.TEAM_LINK_STATE, ru: ru.TEAM_LINK_STATE, de: de.TEAM_LINK_STATE, es: es.TEAM_LINK_STATE, fr: fr.TEAM_LINK_STATE });

@@ -1,0 +1,1975 @@
+#!/bin/sh
+# setup — install Prisma Memory on this server with one command.
+#
+#   deploy/compose/setup [--demo] [--profile internal-http --publish ADDR] [--admin-port PORT] [--home DIR] [--instance NAME] [--offline KIT] [--site DIR] [--servers one|two] [--yes]
+#   deploy/compose/setup --check [the same options]   only step 1: exit 0 when every check passes, 3 when one fails;
+#                                                    it writes nothing (no .env, no MEMORY_HOME, no lock, no staging file)
+#
+# What it does, in this order; each step can be run again and changes nothing that already exists:
+#   1. checks, read-only: Docker >= 24 with Compose >= 2.40.3 (minimum known to work), access to the daemon,
+#      RAM + swap >= 7 GB, 20 GB free, openssl, mktemp, flock, ss, cmp and free,
+#      no override file next to compose.yaml, MEMORY_HOME outside this clone and no other clone's home (the file
+#      .setup-tree in it names the compose folder that owns it), the compose project is not another folder's, the two
+#      ports (three with --admin-port) are free, every existing directory and secret file has the right owner, mode and form.
+#      Any problem: exit 3 and nothing was changed;
+#   2. deploy/compose/.env (mode 0600): only the keys that are missing are added; it never holds a secret;
+#   3. the directories under MEMORY_HOME (0700) and the secret files (0400), made once with `openssl rand`. A value goes
+#      from openssl's output straight into its file: it is never in a shell variable, an argument or the environment.
+#      Once the database exists (data/pg/PG_VERSION) setup makes no secret at all: a missing file is a refusal;
+#   4. the storage accounts (data/s3-iam/users.json), the images (built here), db and s3, the two buckets with their
+#      owners, the schema (job migrate), gateway, workers and web (with --admin-port also web-admin: the panel alone on
+#      its own port, while web serves the workplace alone);
+#   5. the storage settings through the administrator's command line (deploy/bin/memory-admin provision apply -), then
+#      the storage isolation check: setup stops unless the gateway reports `storage_isolation` ok;
+#   6. a summary of `Label: value` lines. It never prints a secret, the install code included: it names the file.
+# Where the external part runs (the part every agent connects to: docs/external-server.md) is a choice of the
+# installation: --servers one|two, or MEMORY_SERVERS in .env. Without either, and only when the original standard input
+# and standard error are terminals, setup install asks once, after step 1 and before step 2; Enter alone leaves the
+# choice open. Nothing is asked with --yes, with --check or by setup upgrade, and nothing is recorded without a choice.
+# The key is the installer's own: no container reads it.
+# With a site folder (--site DIR, MEMORY_SITE_DIR in .env; docs/site-folder.md) step 1 also checks it, deny by default;
+# step 3 joins its CA certificates for the core's outbound TLS; after step 5 setup applies its settings, starts its site
+# services (compose project prisma-site-<instance>, network site to the gateway only) and runs its hook; the state
+# records the digest of its content. Without a site folder nothing of this runs.
+# One rule for setup and deploy/compose/edge-link: whoever recreates a core service uses the full list of compose files
+# this installation has — compose.yaml, the site additions this run decided (site/core-network.yaml, site/core-ca.yaml)
+# and, once `setup edge-link init` wrote .env.edge-link, the link layer and its link file (and, for the password source
+# agents, its overlay compose.edge-link-agents.yaml). Each time setup starts the
+# core it records the site additions in MEMORY_HOME/site/core-compose (edge-link reads that, never the site folder), and
+# `setup upgrade` hands the random value of that record to `edge-link resume` with its lock.
+#
+# Every Docker call is `docker compose --project-directory D -f D/compose.yaml --env-file D/.env …` with the inherited
+# COMPOSE_FILE, COMPOSE_PROFILES, COMPOSE_PROJECT_NAME and COMPOSE_ENV_FILES removed, so nothing outside this folder
+# changes what is started. An online run downloads, through Docker alone, the base images of the image recipes
+# (Node.js, PostgreSQL with pgvector) and the storage server's image from Docker Hub and, inside the image build, pnpm
+# (through Corepack) and the packages of pnpm-lock.yaml from the npm registry; setup makes no other connection.
+# Run as root, every file belongs to uid 10001 and the home is /var/lib/prisma-memory.
+# With --offline KIT nothing is built or pulled: the images come from a kit of tools/release/offline-kit.sh, checked first.
+#
+#   deploy/compose/setup upgrade [--yes] [--offline KIT] [--home DIR] [--instance NAME]
+#   deploy/compose/setup upgrade --rollback [--yes] [--home DIR] [--instance NAME]
+# upgrade moves an installation to the version of this tree (checked out in the same folder): the checks of step 1,
+# the new images while the installation still runs, then it stops every service, copies data/pg and .env to
+# MEMORY_HOME/upgrade/<UTC time>-from-<version>/, names the new version in .env and starts as an install does. A failure
+# after the copy puts the copy and the old .env back and starts the old images again (no build); nothing is deleted.
+# --rollback does the same on demand, from the unfinished upgrade or from the newest finished one.
+# Later commands (`status`, `backup`, `restore`, `--domain`) are not in this release.
+#
+# Exit code: 0 done (with --check: every check passed; upgrade: also "nothing to upgrade"); 1 failed in the middle (run
+# it again: it continues and regenerates nothing; a failed upgrade is rolled back first); 2 wrong call; 3 refused by
+# the checks, nothing changed; 4 done, but a settings file or a hook of the site folder failed (the core is not rolled
+# back; the warning lines name it).
+# Run the whole installer in a fresh process environment. Keep only the executable search path, the user's home
+# (for the documented default) and the temporary directory. No inherited MEMORY_*, COMPOSE_*, Docker context,
+# proxy, shell-local variable or exported function can change the inputs checked below.
+trace=""
+case $- in *x*) trace=-x ;; esac
+# The program itself arrives on stdin below; a terminal on the original stdin stays reachable as descriptor 8 for the
+# one question of `setup upgrade` and the one question of `setup install` (one server or two).
+if [ -t 0 ]; then exec 8<&0; fi
+# shellcheck disable=SC2086 # trace is empty or one shell option; the quoted here-document is the complete program
+exec env -i PATH="$PATH" HOME="${HOME:-}" TMPDIR="${TMPDIR:-/tmp}" /bin/sh $trace -s -- "$0" "$@" <<'SETUP_CLEAN_ENV'
+set -eu
+umask 077
+LC_ALL=C
+export LC_ALL
+# Staging paths belong to this run; the lock inode and its recovery markers remain in place.
+SECRET_TMP=""; ENV_TMP=""; COMPOSE_TMP=""; IAM_TMP=""; BUCKET_TMP=""; PROVISION_TMP=""
+PRODUCT_STARTED=0; ISOLATION_MARKER=""; PRODUCT_SERVICES="gateway workers web"; CHECKING=0; APORT=""; PANEL_URL=""
+# upgrade: UP_STAGE is empty, stopping (services stop, no data changed yet), saved (the copy exists: any exit rolls
+# back), rolling (the rollback runs) or done
+UPGRADING=0; UP_STAGE=""; UP_DIR=""; UP_F=""; UP_OLD_V=""; UP_OLD_C=""; IMAGES_READY=0; YES=0
+FAIL_HINT='run setup again to continue; nothing that exists is made again.'
+# site folder: the path (empty: none), what it holds, the staging file of this run, the warnings of its steps
+SITE=""; OPT_SITE=""; SITE_JUDGED=""; SITE_JUDGED_SHA=""; SITE_COMPOSE=0; SITE_NET=0; SITE_CA=0; SITE_CHECKED=0; SITE_TMP=""; SITE_RC=0; SITE_NOTES=""
+# where the external part runs: the option, the effective choice (one, two or empty: not chosen), the link's mode
+OPT_SERVERS=""; SERVERS=""; LINK_MODE=""
+cleanup() {
+  if [ "$PRODUCT_STARTED" = 1 ]; then
+    # stop also disables unless-stopped restarts; db and s3 remain available for diagnosis and the next run.
+    # shellcheck disable=SC2086 # the fixed service list, plus demo-models only when setup starts it
+    if dc stop $PRODUCT_SERVICES; then
+      printf 'Isolation: blocked; gateway, workers and web stopped; marker: %s; fix the cause and run setup again\n' "$ISOLATION_MARKER"
+    else
+      printf 'Isolation: blocked; could not stop the product; marker: %s; stop gateway, workers and web before using this install\n' "$ISOLATION_MARKER" >&2
+    fi
+  fi
+  [ -z "$SECRET_TMP" ] || rm -f "$SECRET_TMP"
+  [ -z "$ENV_TMP" ] || rm -f "$ENV_TMP"
+  [ -z "$COMPOSE_TMP" ] || rm -f "$COMPOSE_TMP"
+  [ -z "$IAM_TMP" ] || rm -f "$IAM_TMP"
+  [ -z "$BUCKET_TMP" ] || rm -f "$BUCKET_TMP"
+  [ -z "$PROVISION_TMP" ] || rm -f "$PROVISION_TMP"
+  [ -z "$SITE_TMP" ] || rm -f "$SITE_TMP"
+  return 0
+}
+# An exit the checks did not choose (set -e, set -u, an arithmetic error: a crashing helper) is a refusal too: 3, never
+# 0, 1 or 2. bash 3.2 as sh reports status 0 after a fatal expansion error, so the flag decides, not the status.
+on_exit() {
+  rc=$?
+  # a rollback stops every service itself
+  case "$UP_STAGE" in stopping|saved) PRODUCT_STARTED=0 ;; esac
+  cleanup
+  case "$UP_STAGE" in stopping) upgrade_restart_old ;; saved) upgrade_rollback auto ;; esac
+  [ "$CHECKING" = 1 ] || return 0
+  if [ "$rc" != 3 ]; then
+    printf 'setup: refused: a check stopped unexpectedly (status %s; the line above names it)\n' "$rc" >&2
+    printf 'setup: nothing was changed.\n' >&2
+  fi
+  exit 3
+}
+trap on_exit 0
+trap 'CHECKING=0; exit 1' 1 2 15
+# A check of step 1 (preflight, so --check gives the same answer), also run before the lock directory is made.
+need_flock() { command -v flock >/dev/null 2>&1 || refuse "flock is not installed: setup needs an OS lock that releases after an interrupted run"; }
+lock_install() {
+  need_flock
+  # Keep the inode in place: unlinking a flock file would allow two holders on different inodes.
+  # An empty directory left by an older setup is reusable without guessing whether a PID was recycled.
+  [ ! -L "$D/.setup.lock" ] || refuse "$D/.setup.lock is a symbolic link"
+  mkdir -m 0700 "$D/.setup.lock" 2>/dev/null || [ -d "$D/.setup.lock" ] || refuse "cannot create the setup lock directory"
+  [ ! -L "$D/.setup.lock/holder" ] || refuse "$D/.setup.lock/holder is a symbolic link"
+  exec 9>>"$D/.setup.lock/holder"
+  flock -n 9 || refuse "another setup is running for $D (lock: $D/.setup.lock/holder)"
+  ISOLATION_MARKER="$D/.setup.lock/isolation-blocked"
+}
+
+say() { printf 'setup: %s\n' "$*"; }
+refuse() { printf 'setup: refused: %s\n' "$*" >&2; printf 'setup: nothing was changed.\n' >&2; exit 3; }
+fail() { CHECKING=0; printf 'setup: failed: %s\n' "$*" >&2; printf 'setup: %s\n' "$FAIL_HINT" >&2; exit 1; }
+usage() {
+  [ -z "${1:-}" ] || printf 'setup: %s\n' "$1" >&2
+  cat >&2 <<'EOF'
+usage: deploy/compose/setup [--check] [--demo] [--profile internal-http --publish ADDR] [--admin-port PORT] [--home DIR] [--instance NAME] [--offline KIT] [--site DIR] [--servers one|two] [--yes]
+  --check                only run the checks of step 1 and write nothing: exit 0 when all pass, 3 when one fails
+  --demo                 also start the model simulator (answers without any model provider; for a first look)
+  --profile internal-http  a closed company network reached over plain HTTP (default: internet)
+  --publish ADDR         the IPv4 address the ports are published on (default 127.0.0.1; another one needs
+                         --profile internal-http)
+  --admin-port PORT      run the admin panel alone on this port (ADMIN_PORT), published like the web port; the web
+                         port then serves the workplace alone and answers 404 to every panel page
+  --home DIR             where data, secrets and sockets live, outside this clone (default ~/prisma-memory-home;
+                         as root /var/lib/prisma-memory)
+  --instance NAME        the name of this install on this server (default core); a second install on the same
+                         server needs its own name, its own --home and two free ports
+  --offline KIT          install from a kit of tools/release/offline-kit.sh: check its sums, load its images; never build or pull
+  --site DIR             the site folder: this organisation's own additions outside the clone (site services, extra
+                         trusted root certificates, settings, hooks); see docs/site-folder.md
+  --servers one|two      where the external part runs, the part every agent connects to: one (on this server)
+                         or two (a second server, recommended); recorded as MEMORY_SERVERS in .env.
+                         Without it, and with a terminal, setup asks once; see docs/external-server.md
+  --yes                  ask nothing: no question about the servers (nothing is recorded without --servers)
+
+usage: deploy/compose/setup upgrade [--yes] [--offline KIT] [--home DIR] [--instance NAME]
+       deploy/compose/setup upgrade --rollback [--yes] [--home DIR] [--instance NAME]
+  upgrade                move the installation to the version of this tree: build (or load) the new images, stop,
+                         copy data/pg and .env under MEMORY_HOME/upgrade/, start the new version; a failure puts the
+                         copy back and starts the old version again
+  --rollback             go back to the copy of the unfinished upgrade, or of the newest finished one: everything
+                         written since that upgrade is lost
+  --yes                  do not ask; without a terminal on stdin --yes is required
+EOF
+  exit 2
+}
+
+# ---------------------------------------------------------------- where we are
+self="$1"; shift
+n=0
+while [ -L "$self" ] && [ "$n" -lt 40 ] && link="$(readlink -- "$self" 2>/dev/null)"; do
+  case "$link" in /*) self="$link" ;; *) self="$(dirname -- "$self")/$link" ;; esac
+  n=$((n + 1))
+done
+D="$(cd -- "$(dirname -- "$self")" && pwd -P)"
+REPO="$(cd -- "$D/../.." && pwd -P)"
+ENVF="$D/.env"
+[ -f "$D/compose.yaml" ] || { printf 'setup: no compose.yaml next to this script (%s)\n' "$D" >&2; exit 2; }
+
+PROFILE_ARGS=""; LINK_F=""; LINK_MODE_F=""; LINK_SRC_F=""; SITE_RUN=none; K=""; KIT_SUM=""; UP_OFFLINE=""; RUN_OFFLINE=""; KIT_TEXT=""; SUMS_TEXT=""
+# the full list of compose files of this installation: the core, the site additions of this run, the link (link_check)
+dc() {
+  dc_n=""; dc_c=""
+  [ "$SITE_NET" = 0 ] || dc_n="$D/site/core-network.yaml"
+  [ "$SITE_CA" = 0 ] || dc_c="$D/site/core-ca.yaml"
+  # shellcheck disable=SC2086 # PROFILE_ARGS is empty, or one or both of "--profile admin-port" and "--profile demo"
+  docker compose --project-directory "$D" -f "$D/compose.yaml" ${dc_n:+-f} ${dc_n:+"$dc_n"} ${dc_c:+-f} ${dc_c:+"$dc_c"} \
+    ${LINK_F:+-f} ${LINK_F:+"$D/compose.edge-link.yaml"} ${LINK_F:+-f} ${LINK_F:+"$LINK_MODE_F"} ${LINK_SRC_F:+-f} ${LINK_SRC_F:+"$LINK_SRC_F"} \
+    --env-file "$ENVF" ${LINK_F:+--env-file} ${LINK_F:+"$LINK_F"} $PROFILE_ARGS "$@" 9>&-
+}
+admin() { MEMORY_COMPOSE_DIR="$D" "$REPO/deploy/bin/memory-admin" "$@" 9>&-; }
+# The compose profiles and the application services of this installation: web-admin (profile admin-port) when ADMIN_PORT
+# is set, demo-models (profile demo) with the model simulator.
+set_profiles() {
+  PROFILE_ARGS=""; PRODUCT_SERVICES="gateway workers web"
+  if [ -n "$APORT" ]; then PROFILE_ARGS="--profile admin-port"; PRODUCT_SERVICES="$PRODUCT_SERVICES web-admin"; fi
+  if [ "${DEMO:-0}" = 1 ]; then PROFILE_ARGS="${PROFILE_ARGS:+$PROFILE_ARGS }--profile demo"; PRODUCT_SERVICES="$PRODUCT_SERVICES demo-models"; fi
+}
+
+# owner uid and permission bits (octal) of a path, GNU or BSD stat
+meta() { stat -c '%u %a' -- "$1" 2>/dev/null || stat -f '%u %Lp' -- "$1"; }
+# the same into META, or a refusal (exit 3): a failing or garbled stat must not end the checks with the shell's 1 or 2
+read_meta() {
+  META="$(meta "$1" 2>/dev/null)" && printf '%s\n' "$META" | grep -Eqx '[0-9]+ [0-7]{1,4}' \
+    || refuse "cannot read the owner and mode of $1 (stat failed)"
+}
+bytes() { wc -c < "$1" | tr -d ' '; }
+
+# ---------------------------------------------------------------- secrets: service, name, form
+# Forms: b64url — 32 random bytes as 43 base64url characters; hexN — N random bytes as 2N hex digits; despite — JSON
+# {"print","token"} of two 32-byte base64 values. The five role passwords are made in secrets/migrate and copied to
+# their consumers; settings-key-1, despite-keys and app-derive-key are made for the gateway and copied to the workers.
+# secrets/setup holds the two storage accounts (open, closed); it is mounted nowhere.
+SECRETS='migrate pg-memory_gateway b64url
+migrate pg-memory_worker b64url
+migrate pg-memory_audit_reader b64url
+migrate pg-memory_audit_maint b64url
+migrate pg-memory_admin_plane b64url
+db pg-password b64url
+gateway settings-key-1 hex32
+gateway despite-keys despite
+gateway link-signing-key-1 hex32
+gateway app-derive-key b64url
+gateway first-run-code hex16
+s3 root-access-key hex10
+s3 root-secret-key hex20
+setup s3-open-access hex10
+setup s3-open-secret hex20
+setup s3-closed-access hex10
+setup s3-closed-secret hex20'
+COPIES='gateway pg-memory_gateway migrate
+gateway pg-memory_audit_reader migrate
+gateway pg-memory_admin_plane migrate
+workers pg-memory_worker migrate
+workers pg-memory_audit_maint migrate
+workers pg-memory_audit_reader migrate
+workers settings-key-1 gateway
+workers despite-keys gateway
+workers app-derive-key gateway'
+SERVICES='db migrate gateway workers s3 setup'
+DIRS='data data/pg data/s3 data/s3-iam data/guard data/audit-ship run run/pg run/admin run/workplace run/cli secrets secrets/.new secrets/db secrets/migrate secrets/gateway secrets/workers secrets/s3 secrets/setup'
+
+form_of() { # name → form
+  printf '%s\n' "$SECRETS" | while read -r _s n f; do [ "$n" = "$1" ] && { printf '%s\n' "$f"; break; }; done
+}
+# does the file have exactly the form? (reads it with grep only; nothing is printed)
+form_ok() {
+  case "$2" in
+    b64url) want=43; re='[A-Za-z0-9_-]{43}' ;;
+    hex10) want=20; re='[0-9a-f]{20}' ;;
+    hex16) want=32; re='[0-9a-f]{32}' ;;
+    hex20) want=40; re='[0-9a-f]{40}' ;;
+    hex32) want=64; re='[0-9a-f]{64}' ;;
+    despite) want=111; re='\{"print":"[A-Za-z0-9+/]{43}=","token":"[A-Za-z0-9+/]{43}="\}' ;;
+    *) return 1 ;;
+  esac
+  [ "$(bytes "$1")" = "$want" ] && [ "$(grep -c '' "$1")" = 1 ] && grep -Eqx "$re" "$1"
+}
+# openssl's output of one form, on stdout (only ever redirected into a file)
+generate() {
+  case "$1" in
+    b64url) openssl rand -base64 32 | tr -d '\n=' | tr '+/' '-_' ;;
+    hex10) openssl rand -hex 10 | tr -d '\n' ;;
+    hex16) openssl rand -hex 16 | tr -d '\n' ;;
+    hex20) openssl rand -hex 20 | tr -d '\n' ;;
+    hex32) openssl rand -hex 32 | tr -d '\n' ;;
+    despite)
+      printf '{"print":"'; openssl rand -base64 32 | tr -d '\n'
+      printf '","token":"'; openssl rand -base64 32 | tr -d '\n'
+      printf '"}' ;;
+  esac
+}
+
+# ---------------------------------------------------------------- arguments
+cmd_install() {
+  DEMO=0; OPT_PROFILE=""; OPT_PUBLISH=""; OPT_HOME=""; OPT_INSTANCE=""; CHECK_ONLY=0; OPT_KIT=""; OPT_ADMIN_PORT=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --check) CHECK_ONLY=1 ;;
+      --admin-port) [ $# -ge 2 ] && [ -n "$2" ] || usage "--admin-port needs a port"; OPT_ADMIN_PORT="$2"; shift ;;
+      --demo) DEMO=1 ;;
+      --profile) [ $# -ge 2 ] || usage "--profile needs a value"; OPT_PROFILE="$2"; shift ;;
+      --publish) [ $# -ge 2 ] || usage "--publish needs an address"; OPT_PUBLISH="$2"; shift ;;
+      --home) [ $# -ge 2 ] || usage "--home needs a directory"; OPT_HOME="$2"; shift ;;
+      --instance) [ $# -ge 2 ] || usage "--instance needs a name"; OPT_INSTANCE="$2"; shift ;;
+      --offline) [ $# -ge 2 ] && [ -n "$2" ] || usage "--offline needs a kit directory"; OPT_KIT="$2"; shift ;;
+      --site) [ $# -ge 2 ] && [ -n "$2" ] || usage "--site needs a directory"; OPT_SITE="$2"; shift ;;
+      --servers)
+        [ $# -ge 2 ] && [ -n "$2" ] || usage "--servers needs one or two"
+        case "$2" in one|two) ;; *) usage "--servers: one or two, not $2" ;; esac
+        OPT_SERVERS="$2"; shift ;;
+      --yes) YES=1 ;;
+      --domain|--email|--workplace-domain) usage "$1: the TLS profile ships separately. This release keeps the ports on the loopback interface or a closed network" ;;
+      -h|--help) usage ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  case "$OPT_PROFILE" in ""|internet|internal-http) ;; development) refuse "profile development is for local development only, never for an install" ;; *) usage "--profile: internet or internal-http" ;; esac
+  set_profiles
+
+  # The offline kit is checked here, before the lock is taken and before step 1, with --check as in a real run.
+  [ -z "$OPT_KIT" ] || { tree_version; check_kit; }
+  if [ "$CHECK_ONLY" = 1 ]; then
+    # Step 1 alone. No lock: taking it creates .setup.lock; the checks only read, so a concurrent install can at worst
+    # make this answer stale, never change what it judges.
+    preflight
+    exit 0
+  fi
+  lock_install
+  preflight
+  sweep_staging
+  ask_servers
+  write_env
+  check_compose_inputs
+  remember_home
+  make_dirs
+  site_prepare
+  make_secrets
+  make_storage_accounts
+  start
+  provision
+  check_isolation
+  site_apply install ""
+  summary
+  site_summary
+  site_exit
+}
+
+# ---------------------------------------------------------------- 1. checks (read-only)
+env_has() { [ -f "$ENVF" ] && grep -q "^$1=" "$ENVF"; }
+env_get() { [ -f "$ENVF" ] && sed -n "s/^$1=//p" "$ENVF" | tail -n 1 || true; }
+# effective value: what .env says, else the given default; a flag that contradicts .env is a refusal
+pick() { # KEY default [flag value]
+  if env_has "$1"; then
+    v="$(env_get "$1")"
+    [ -z "${3:-}" ] || [ "$3" = "$v" ] || refuse "$1 is $v in $ENVF, the command line asks for $3: edit the file or drop the option"
+    printf '%s\n' "$v"
+  elif [ -n "${3:-}" ]; then printf '%s\n' "$3"
+  else printf '%s\n' "$2"
+  fi
+}
+is_ipv4() { printf '%s\n' "$1" | grep -Eqx '((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'; }
+is_port() { printf '%s\n' "$1" | grep -Eqx '[1-9][0-9]{0,4}' && [ "$1" -le 65535 ]; }
+# a directory with no entry, hidden ones included (the shell's own patterns: no other tool needed)
+dir_empty() {
+  for e in "$1"/* "$1"/.[!.]* "$1"/..?*; do
+    if [ -e "$e" ] || [ -L "$e" ]; then return 1; fi
+  done
+}
+
+# Keep these names equal to .env.example. Compose control variables must never enter through this file either.
+check_env_keys() {
+  seen=" "
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in ""|\#*) continue ;; *=*) ;; *) refuse "$ENVF: expected KEY=value or a # comment" ;; esac
+    key="${line%%=*}"
+    case "$key" in
+      MEMORY_INSTANCE_ID|MEMORY_HOME|MEMORY_UID|MEMORY_GID|MEMORY_VERSION|MEMORY_COMMIT|MEMORY_DEPLOY_PROFILE|MEMORY_INSTANCE_NAME|MEMORY_PUBLISH_ADDR|GATEWAY_PORT|WEB_PORT|ADMIN_PORT|MEMORY_PANEL_URL|MEMORY_WEB_ADMIN_URL|\
+      MEMORY_MEM_DB|MEMORY_MEM_MIGRATE|MEMORY_MEM_GATEWAY|MEMORY_MEM_WORKERS|MEMORY_MEM_WEB|MEMORY_MEM_S3|MEMORY_MEM_DEMO_MODELS|\
+      MEMORY_HEAP_GATEWAY|MEMORY_HEAP_WORKERS|MEMORY_HEAP_WEB|MEMORY_PG_SHARED_BUFFERS|MEMORY_PG_EFFECTIVE_CACHE_SIZE|MEMORY_PG_WORK_MEM|MEMORY_PG_SHM_SIZE|MEMORY_SCRYPT_PARALLEL|\
+      MEMORY_SITE_DIR|MEMORY_SERVERS) ;;
+      *) refuse "$ENVF: unknown key $key; only keys listed in .env.example are allowed" ;;
+    esac
+    case "$seen" in *" $key "*) refuse "$ENVF: duplicate key $key" ;; esac
+    seen="$seen$key "
+  done <"$ENVF"
+}
+
+tree_version() {
+  TREE_VERSION=""; TREE_COMMIT="unknown"
+  if [ -e "$REPO/.git" ] && command -v git >/dev/null 2>&1 && top="$(git -C "$REPO" rev-parse --show-toplevel 2>/dev/null)" && [ "$(cd -- "$top" && pwd -P)" = "$REPO" ]; then
+    # No `describe --dirty`: it refreshes and rewrites .git/index of the clone, GIT_OPTIONAL_LOCKS=0 or not (git 2.39).
+    # `status` with GIT_OPTIONAL_LOCKS=0 only reads; its answer adds the same -dirty suffix --dirty would.
+    TREE_VERSION="$(git -C "$REPO" describe --tags --always 2>/dev/null)" || refuse "git describe failed in $REPO"
+    TREE_COMMIT="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" || refuse "git rev-parse failed in $REPO"
+    changed="$(GIT_OPTIONAL_LOCKS=0 git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" || refuse "git status failed in $REPO"
+    [ -z "$changed" ] || { TREE_VERSION="$TREE_VERSION-dirty"; TREE_COMMIT="$TREE_COMMIT-dirty"; }
+  elif [ -f "$REPO/VERSION" ]; then
+    TREE_VERSION="$(head -n 1 "$REPO/VERSION" | tr -d ' \r\t')"
+  else
+    TREE_VERSION="0.0.0-local"
+  fi
+  printf '%s\n' "$TREE_VERSION" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9_.-]{0,127}' || refuse "the version of this tree ($TREE_VERSION) cannot be an image tag"
+  printf '%s\n' "$TREE_COMMIT" | grep -Eqx '([0-9a-f]{7,40}(-dirty)?|unknown)' || refuse "the commit of this tree ($TREE_COMMIT) is not a commit"
+}
+
+# a directory or file under MEMORY_HOME that exists: not a link, our owner, no group or other access
+check_path() { # path kind(dir|file) [loose]
+  [ ! -L "$1" ] || refuse "$1 is a symbolic link; setup uses only directories and files it made itself"
+  if [ "$2" = dir ]; then [ -d "$1" ] || refuse "$1 exists and is not a directory"; else [ -f "$1" ] || refuse "$1 exists and is not a regular file"; fi
+  read_meta "$1"
+  set -- "$1" "$2" "${3:-}" $META
+  [ "$4" = "$TUID" ] || refuse "$1 belongs to uid $4, not to $TUID: setup never changes the owner of what it did not make"
+  [ "$3" = loose ] || [ $((0$5 & 077)) -eq 0 ] || refuse "$1 has mode $5; group and others must have no access (setup never changes it)"
+}
+
+preflight() {
+  CHECKING=1
+  # who installs: the user, or root for uid 10001 (a failing id is a refusal, exit 3, like every check)
+  { ME_UID="$(id -u)" && ME_GID="$(id -g)" && printf '%s %s\n' "$ME_UID" "$ME_GID" | grep -Eqx '[0-9]+ [0-9]+'; } \
+    || refuse "id failed: setup cannot tell which user runs it"
+  if [ "$ME_UID" = 0 ]; then TUID=10001; TGID=10001; DEF_HOME=/var/lib/prisma-memory; ROOT=1
+  else TUID="$ME_UID"; TGID="$ME_GID"; ROOT=0
+    case "${HOME:-}" in /*) DEF_HOME="$HOME/prisma-memory-home" ;; *) DEF_HOME="" ;; esac
+  fi
+  home_record="$D/.setup.lock/home"
+  if [ -e "$home_record" ] || [ -L "$home_record" ]; then
+    [ ! -L "$home_record" ] && [ -f "$home_record" ] || refuse "$home_record is not a regular home record"
+    if [ ! -f "$ENVF" ]; then
+      past_home="$(cat "$home_record")" || refuse "$ENVF is missing and its previous home record cannot be read: restore .env from backup"
+      printf '%s\n' "$past_home" | grep -Eqx '(/[A-Za-z0-9._-]+)+' || refuse "$ENVF is missing and its previous home record is invalid: restore .env from backup"
+      if [ -e "$past_home/data" ] || [ -L "$past_home/data" ]; then
+        refuse "$ENVF is missing but the recorded data tree at $past_home/data still exists: restore the original .env from backup; setup will not switch to a new home"
+      fi
+    fi
+  fi
+  if [ -e "$ENVF" ] || [ -L "$ENVF" ]; then
+    [ ! -L "$ENVF" ] && [ -f "$ENVF" ] || refuse "$ENVF is not a regular file"
+    read_meta "$ENVF"; set -- $META
+    [ "$1" = "$ME_UID" ] || refuse "$ENVF belongs to uid $1: run setup as that user"
+    [ $((0$2 & 077)) -eq 0 ] || refuse "$ENVF has mode $2; it must be 0600 (setup never changes it)"
+    ! grep -Eq "^[A-Z_]+=[\"']" "$ENVF" || refuse "$ENVF: write values without quotes"
+    check_env_keys
+  fi
+  tree_version
+
+  ID="$(pick MEMORY_INSTANCE_ID core "$OPT_INSTANCE")"
+  printf '%s\n' "$ID" | grep -Eqx '[a-z0-9][a-z0-9_-]{0,62}' || refuse "MEMORY_INSTANCE_ID ($ID): lowercase letters, digits, _ and -, at most 63"
+  H="$(pick MEMORY_HOME "$DEF_HOME" "$OPT_HOME")"
+  [ -n "$H" ] || refuse "HOME is not set: pass --home DIR"
+  case "$H" in /*) ;; *) refuse "MEMORY_HOME ($H) must be an absolute path" ;; esac
+  printf '%s\n' "$H" | grep -Eqx '(/[A-Za-z0-9._-]+)+' || refuse "MEMORY_HOME ($H): letters, digits, . _ - and / only"
+  case "/$H/" in */./*|*/../*) refuse "MEMORY_HOME ($H) must not contain . or .. parts" ;; esac
+  parent="$(cd -- "$(dirname -- "$H")" 2>/dev/null && pwd -P)" || refuse "the parent directory of MEMORY_HOME ($H) does not exist"
+  real_home="$parent/$(basename -- "$H")"
+  case "$real_home/" in "$REPO"/*) refuse "MEMORY_HOME ($H) is this clone or lies inside it ($REPO), where the image build would read it: choose a directory outside the clone with --home DIR" ;; esac
+  # A home belongs to one clone: its file .setup-tree names the compose folder of that clone. A home that names another
+  # clone is refused, and so is a folder that holds anything setup never makes there, unless it has the secrets
+  # directory of an install. A home of an install without the record (made by a setup before the record) is kept, and
+  # make_dirs records it with a notice. All of this comes before any other check reads the home.
+  HOME_UNRECORDED=0
+  if [ -d "$H" ] && [ ! -L "$H" ]; then
+    if [ -e "$H/.setup-tree" ] || [ -L "$H/.setup-tree" ]; then
+      check_path "$H/.setup-tree" file
+      home_owner="$(cat "$H/.setup-tree")" || refuse "cannot read $H/.setup-tree"
+      [ "$home_owner" = "$D" ] || refuse "MEMORY_HOME ($H) is the home of the install in $home_owner: give this install its own home with --home DIR"
+    else
+      home_foreign=""
+      for home_entry in "$H"/* "$H"/.[!.]* "$H"/..?*; do
+        [ -e "$home_entry" ] || [ -L "$home_entry" ] || continue
+        case "${home_entry##*/}" in
+          data|run|secrets) HOME_UNRECORDED=1 ;;
+          lost+found) ;;
+          *) [ -n "$home_foreign" ] || home_foreign="${home_entry##*/}" ;;
+        esac
+      done
+      [ -z "$home_foreign" ] || [ -d "$H/secrets" ] \
+        || refuse "MEMORY_HOME ($H) is not empty and holds $home_foreign, which setup never makes there: choose a new or empty directory with --home DIR"
+    fi
+  fi
+  [ "$(pick MEMORY_UID "$TUID")" = "$TUID" ] && [ "$(pick MEMORY_GID "$TGID")" = "$TGID" ] \
+    || refuse "this install runs as uid $(env_get MEMORY_UID); run setup as that user (or as root for 10001)"
+  PROFILE="$(pick MEMORY_DEPLOY_PROFILE internet "$OPT_PROFILE")"
+  case "$PROFILE" in internet|internal-http) ;; development) refuse "MEMORY_DEPLOY_PROFILE=development is for local development only" ;; *) refuse "MEMORY_DEPLOY_PROFILE ($PROFILE): internet or internal-http" ;; esac
+  PUBLISH="$(pick MEMORY_PUBLISH_ADDR 127.0.0.1 "$OPT_PUBLISH")"
+  is_ipv4 "$PUBLISH" || refuse "MEMORY_PUBLISH_ADDR ($PUBLISH) must be an IPv4 address"
+  [ "$PUBLISH" = 127.0.0.1 ] || [ "$PROFILE" = internal-http ] \
+    || refuse "MEMORY_PUBLISH_ADDR=$PUBLISH opens the ports beyond this server; that needs --profile internal-http (a closed network), otherwise keep 127.0.0.1"
+  GPORT="$(pick GATEWAY_PORT 8080)"; WPORT="$(pick WEB_PORT 8081)"
+  is_port "$GPORT" && is_port "$WPORT" && [ "$GPORT" != "$WPORT" ] || refuse "GATEWAY_PORT ($GPORT) and WEB_PORT ($WPORT): two different ports"
+  # the admin panel on its own port: ADMIN_PORT (--admin-port), and the panel's browser address for links into it
+  APORT="$(pick ADMIN_PORT "" "${OPT_ADMIN_PORT:-}")"; PANEL_URL=""
+  if [ -n "$APORT" ]; then
+    is_port "$APORT" || refuse "ADMIN_PORT ($APORT) must be a port number from 1 to 65535"
+    [ "$APORT" != "$GPORT" ] && [ "$APORT" != "$WPORT" ] || refuse "ADMIN_PORT ($APORT) must differ from GATEWAY_PORT ($GPORT) and WEB_PORT ($WPORT)"
+    PANEL_URL="$(pick MEMORY_PANEL_URL "http://$PUBLISH:$APORT")"
+    printf '%s\n' "$PANEL_URL" | grep -Eqx 'https?://([A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?|\[[0-9A-Fa-f:.]{2,45}\])(:[0-9]{1,5})?' \
+      || refuse "MEMORY_PANEL_URL ($PANEL_URL) must be the panel's address as a browser opens it: http:// or https://, a host name or address, an optional port, no path"
+    # the port, when given, is a port the web app accepts too (1 to 65535); otherwise the workplace would hide every link
+    pu_rest="${PANEL_URL#*://}"
+    case "$pu_rest" in \[*\]) pu_port="" ;; \[*\]:*) pu_port="${pu_rest##*]:}" ;; *:*) pu_port="${pu_rest##*:}" ;; *) pu_port="" ;; esac
+    [ -z "$pu_port" ] || is_port "$pu_port" \
+      || refuse "MEMORY_PANEL_URL ($PANEL_URL) must be the panel's address as a browser opens it: its port ($pu_port) must be a number from 1 to 65535"
+  elif [ -n "$(env_get MEMORY_PANEL_URL)" ]; then
+    refuse "MEMORY_PANEL_URL is set in $ENVF but ADMIN_PORT is not: the panel has its own address only on its own port; set ADMIN_PORT (setup --admin-port PORT) or remove MEMORY_PANEL_URL"
+  fi
+  # With the panel on its own port the workplace process gets no admin socket: an empty admin address
+  # (MEMORY_WEB_ADMIN_URL=, which setup writes) and an empty directory, run/admin-off, in place of run/admin.
+  if [ -n "$APORT" ]; then
+    [ -z "$(env_get MEMORY_WEB_ADMIN_URL)" ] \
+      || refuse "MEMORY_WEB_ADMIN_URL must be empty in $ENVF: with ADMIN_PORT the workplace process gets no admin socket; leave the line as MEMORY_WEB_ADMIN_URL= or remove it"
+    DIRS="$DIRS run/admin-off"
+    # it stays empty: anything in it (a link to the admin socket) would reach the workplace process
+    if [ -e "$H/run/admin-off" ] || [ -L "$H/run/admin-off" ]; then
+      [ -d "$H/run/admin-off" ] && dir_empty "$H/run/admin-off" \
+        || refuse "$H/run/admin-off must be empty: it takes the place of the admin socket's folder in the workplace process; remove what is in it, then run setup again"
+    fi
+  elif env_has MEMORY_WEB_ADMIN_URL; then
+    refuse "MEMORY_WEB_ADMIN_URL is in $ENVF but ADMIN_PORT is not: it belongs to the panel on its own port; remove it (with MEMORY_PANEL_URL) to keep one port, or set ADMIN_PORT"
+  fi
+  if [ "$UPGRADING" = 0 ] && { env_has MEMORY_VERSION || env_has MEMORY_COMMIT; }; then
+    [ "$(env_get MEMORY_VERSION)" = "$TREE_VERSION" ] && [ "$(env_get MEMORY_COMMIT)" = "$TREE_COMMIT" ] \
+      || refuse "this tree is $TREE_VERSION ($TREE_COMMIT), the install is $(env_get MEMORY_VERSION) ($(env_get MEMORY_COMMIT)): restore the source tree used for this install (including local changes), then run setup again, or run \`setup upgrade\` to move the installation to this tree"
+  fi
+
+  # tools
+  command -v docker >/dev/null 2>&1 || refuse "docker is not installed (deploy/host/prepare-host.sh installs it)"
+  command -v mktemp >/dev/null 2>&1 || refuse "mktemp is not installed: setup needs exclusive staging files"
+  command -v cmp >/dev/null 2>&1 || refuse "cmp is not installed: setup must compare existing credential copies"
+  need_flock
+  sv="$(docker version --format '{{.Server.Version}}' 9>&- 2>/dev/null)" \
+    || refuse "cannot reach the Docker daemon on the default local socket: v1 requires rootful Docker; rootless Docker and custom DOCKER_HOST/DOCKER_CONTEXT/DOCKER_CONFIG/XDG_RUNTIME_DIR are not supported. Check access to the default daemon and group docker (then log in again)"
+  [ "${sv%%.*}" -ge 24 ] 2>/dev/null || refuse "Docker $sv is too old: 24 or newer"
+  security_options="$(docker info --format '{{json .SecurityOptions}}' 9>&- 2>/dev/null)" || refuse "cannot verify the Docker daemon mode; v1 requires rootful Docker on the default local socket"
+  case "$security_options" in *rootless*) refuse "rootless Docker is not supported in v1: use rootful Docker on the default local socket" ;; esac
+  cv="$(docker compose version --short 9>&- 2>/dev/null)" || refuse "docker compose (v2) is not installed"
+  cv="${cv#v}"; cmaj="${cv%%.*}"; cmin="${cv#*.}"; cmin="${cmin%%.*}"
+  cpatch="${cv#*.*.}"; cpatch="${cpatch%%[-+]*}" # distribution suffixes: +ds1-0ubuntu1 or -desktop.1
+  { [ "$cmaj" -gt 2 ] || { [ "$cmaj" -eq 2 ] && { [ "$cmin" -gt 40 ] || { [ "$cmin" -eq 40 ] && [ "$cpatch" -ge 3 ]; }; }; }; } 2>/dev/null \
+    || refuse "Docker Compose $cv is too old: 2.40.3 or newer (minimum known to work)"
+  command -v openssl >/dev/null 2>&1 || refuse "openssl is not installed: it makes the secrets"
+  command -v free >/dev/null 2>&1 || refuse "free is not installed: setup reads the memory with it"
+  mem="$(free -b | awk '/^Mem:/ { m = $2 } /^Swap:/ { s = $2 } END { printf "%d %d\n", m / 1048576, (m + s) / 1048576 }')"
+  MEM_MB="${mem% *}"; ALL_MB="${mem#* }"
+  [ "$ALL_MB" -ge 7168 ] || refuse "RAM + swap is ${ALL_MB} MB, at least 7168 MB are needed to build; add swap: sudo deploy/host/prepare-host.sh --only swap"
+  # a rollback builds nothing and copies nothing (two renames inside the home): it must also work on a full disk
+  if [ "${ROLLBACK:-0}" != 1 ]; then
+    disk_at="$H"; [ -d "$disk_at" ] || disk_at="$parent"
+    free_kb="$(df -Pk "$disk_at" | awk 'NR == 2 { print $4 }')"
+    [ "${free_kb:-0}" -ge 20971520 ] 2>/dev/null || refuse "$disk_at has $((${free_kb:-0} / 1048576)) GB free, at least 20 GB are needed"
+  fi
+
+  # nothing next to compose.yaml may widen it
+  for f in compose.override.yaml compose.override.yml docker-compose.override.yaml docker-compose.override.yml; do
+    [ ! -e "$D/$f" ] || refuse "$D/$f exists: an override file could publish more than the two ports; remove it"
+  done
+  # Without the original .env even the instance ID may be unknown. Find this folder's containers independently of it.
+  if [ ! -f "$ENVF" ] || ! env_has MEMORY_INSTANCE_ID || ! env_has MEMORY_HOME; then
+    by_directory="$(docker ps -aq --filter "label=com.docker.compose.project.working_dir=$D" 9>&- 2>/dev/null)" \
+      || refuse "docker ps failed while checking this compose directory"
+    [ -z "$by_directory" ] || refuse "$ENVF is missing or incomplete but containers from $D exist: restore the original .env, including MEMORY_INSTANCE_ID and MEMORY_HOME; setup will not create a replacement install"
+  fi
+  # the compose project name belongs to this folder
+  # Capture Docker's status before sorting: a pipeline would turn a failed lookup into an empty successful one.
+  others="$(docker ps -a --filter "label=com.docker.compose.project=prisma-memory-$ID" --format '{{.Label "com.docker.compose.project.working_dir"}}' 9>&- 2>/dev/null)" \
+    || refuse "docker ps failed"
+  others="$(printf '%s\n' "$others" | sort -u)"
+  printf '%s\n' "$others" | while IFS= read -r w; do
+    [ -z "$w" ] || [ "$w" = "$D" ] || refuse "the compose project prisma-memory-$ID belongs to $w: give this install its own name with --instance NAME and its own home with --home DIR"
+  done
+  containers="$(docker ps -aq --filter "label=com.docker.compose.project=prisma-memory-$ID" 9>&- 2>/dev/null)" || refuse "docker ps failed"
+  # Back to one port: a web-admin left from the panel on its own port would keep serving the panel on its old port,
+  # with its old image, while web turns into role all. setup's own calls do not name it without ADMIN_PORT.
+  if [ -z "$APORT" ] && [ -n "$containers" ]; then
+    stale="$(docker ps -aq --filter "label=com.docker.compose.project=prisma-memory-$ID" --filter "label=com.docker.compose.service=web-admin" 9>&- 2>/dev/null)" \
+      || refuse "docker ps failed while looking for a web-admin container of this installation"
+    [ -z "$stale" ] || refuse "a web-admin container of this installation is left ($(printf '%s' "$stale" | tr '\n' ' ' | sed 's/ $//')) but ADMIN_PORT is not set: it would keep serving the panel on its own port. Remove it with: docker compose --project-directory $D --profile admin-port rm -sf web-admin — or set ADMIN_PORT again"
+  fi
+  if [ ! -f "$ENVF" ] && { [ -n "$containers$others" ] || [ -e "$H/data" ] || [ -L "$H/data" ]; }; then
+    refuse "$ENVF is missing but this project has containers or a data tree at $H/data: restore the original .env from backup; setup will not create a new install over it"
+  fi
+  for container in $containers; do
+    mounts="$(docker inspect --format '{{range .Mounts}}{{if eq .Type "bind"}}{{println .Source}}{{end}}{{end}}' "$container" 9>&- 2>/dev/null)" \
+      || refuse "docker inspect failed for project container $container: its data home is unknown"
+    printf '%s\n' "$mounts" | while IFS= read -r source; do
+      case "$source" in ""|"$H"/*|"$real_home"/*) ;; *) refuse "project container $container mounts $source outside the validated MEMORY_HOME $H: restore the original .env or select the matching home" ;; esac
+    done
+  done
+  # the ports are free, unless our own containers hold them; the admin port is checked whenever web-admin does not run,
+  # so that adding it to a running installation finds a port that something else holds
+  running="$(docker ps -q --filter "label=com.docker.compose.project=prisma-memory-$ID" 9>&- 2>/dev/null)" || refuse "docker ps failed"
+  check_ports=""
+  [ -n "$running" ] || check_ports="GATEWAY_PORT:$GPORT WEB_PORT:$WPORT"
+  if [ -n "$APORT" ]; then
+    admin_running=""
+    if [ -n "$running" ]; then
+      admin_running="$(docker ps -q --filter "label=com.docker.compose.project=prisma-memory-$ID" --filter "label=com.docker.compose.service=web-admin" 9>&- 2>/dev/null)" \
+        || refuse "docker ps failed"
+    fi
+    [ -n "$admin_running" ] || check_ports="${check_ports:+$check_ports }ADMIN_PORT:$APORT"
+  fi
+  # Fails closed: without ss, or when ss fails, nobody can say the ports are free.
+  if [ -n "$check_ports" ]; then
+    command -v ss >/dev/null 2>&1 || refuse "ss is not installed: setup checks with it that the two ports are free (package iproute2)"
+    listening="$(ss -Hltn 2>/dev/null)" || refuse "ss failed: setup cannot tell whether the two ports are free"
+    for port_var in $check_ports; do
+      p="${port_var#*:}"; port_var="${port_var%%:*}"
+      ! printf '%s\n' "$listening" | awk '{ print $4 }' | grep -Eq "[:.]$p\$" \
+        || refuse "port $p is already in use on this server: free it, or put $port_var=<a free port> into $ENVF (mode 0600; the file may be written before the first run, setup adds the other keys)"
+    done
+  fi
+
+  # what exists under MEMORY_HOME
+  [ ! -e "$H" ] && [ ! -L "$H" ] || check_path "$H" dir
+  for d in $DIRS; do
+    [ -e "$H/$d" ] || [ -L "$H/$d" ] || continue
+    # run/pg: the database image makes its socket directory 03775; MEMORY_HOME (0700) keeps it closed
+    if [ "$d" = run/pg ]; then check_path "$H/$d" dir loose; else check_path "$H/$d" dir; fi
+  done
+  INSTALLED=0; [ ! -e "$H/data/pg/PG_VERSION" ] || INSTALLED=1
+  missing=""
+  for line in $(printf '%s\n' "$SECRETS" | awk '{ print $1 "/" $2 }') $(printf '%s\n' "$COPIES" | awk '{ print $1 "/" $2 }'); do
+    f="$H/secrets/$line"
+    if [ -e "$f" ] || [ -L "$f" ]; then
+      check_path "$f" file
+      read_meta "$f"; set -- $META; [ "$2" = 400 ] || refuse "$f has mode $2, expected 0400"
+      form_ok "$f" "$(form_of "${line#*/}")" || refuse "$f is empty or not in its form; setup never replaces a secret: restore it from your backup of $H/secrets"
+    else missing="$missing ${line}"
+    fi
+  done
+  [ "$INSTALLED" = 0 ] || [ -z "$missing" ] \
+    || refuse "the database exists, but these secret files are missing under $H/secrets:$missing — restore them from your backup; a new value would make the stored secrets unreadable"
+  while read -r svc name from; do
+    if [ -f "$H/secrets/$svc/$name" ] && [ -f "$H/secrets/$from/$name" ]; then
+      cmp -s "$H/secrets/$svc/$name" "$H/secrets/$from/$name" \
+        || refuse "$H/secrets/$svc/$name does not match $H/secrets/$from/$name: restore the matching files from backup; setup will not replace them"
+    fi
+  done <<EOF
+$COPIES
+EOF
+  if [ -e "$H/data/s3-iam/users.json" ] || [ -L "$H/data/s3-iam/users.json" ]; then check_path "$H/data/s3-iam/users.json" file
+    for name in s3-open-access s3-open-secret s3-closed-access s3-closed-secret; do
+      [ -f "$H/secrets/setup/$name" ] || refuse "$H/secrets/setup/$name is missing but users.json exists: restore matching storage credentials from backup"
+    done
+    if [ "$CHECK_ONLY" = 1 ]; then
+      check_storage_accounts
+    elif [ -d "$H/secrets/.new" ]; then
+      stage_storage_accounts
+      compare_storage_accounts
+    fi
+  elif [ "$INSTALLED" = 1 ]; then refuse "$H/data/s3-iam/users.json is missing on an existing install: restore it from backup; setup will not recreate storage accounts"
+  fi
+  set_profiles
+  site_check
+  servers_check
+  link_check
+  CHECKING=0
+  say "checks passed: $TREE_VERSION, profile $PROFILE, home $H, uid $TUID"
+}
+
+# The offline kit (checked by cmd_install before the lock and before step 1; read-only): KIT names the format, the
+# version, the commit and one line per image (reference, file, image id); SHA256SUMS holds the sum of KIT and of every
+# image file. Both files are read once, into SUMS_TEXT and KIT_TEXT (the x keeps a trailing newline that a command
+# substitution would drop), and the sum of each copy must equal the sum of its file: a NUL byte, which no variable can
+# hold, or a file changed while it was read is refused, so each copy is its file byte for byte. The sum of KIT is checked
+# on its copy, and every later step, the load in start() included, reads only the copies. Every sum is compared before KIT is read for anything else, an empty line in either
+# file is refused, and the images must be exactly the ones this tree's compose file starts.
+kit_lines() { printf '%s' "$KIT_TEXT"; }
+sums_lines() { printf '%s' "$SUMS_TEXT"; }
+check_kit() {
+  [ -d "$OPT_KIT" ] && [ ! -L "$OPT_KIT" ] || refuse "the offline kit $OPT_KIT is not a directory"
+  # The x keeps a line feed that ends the kit path itself; then only the one line feed pwd -P adds is removed.
+  K="$(cd -- "$OPT_KIT" && pwd -P && printf x)" || refuse "the offline kit $OPT_KIT is not a directory"
+  K="${K%x}"; K="${K%?}"
+  command -v sha256sum >/dev/null 2>&1 || refuse "sha256sum is not installed: setup --offline checks the kit with it (package coreutils)"
+  for f in KIT SHA256SUMS; do
+    [ -f "$K/$f" ] && [ ! -L "$K/$f" ] || refuse "the offline kit has no $f, or it is not a regular file: make the kit again with tools/release/offline-kit.sh"
+  done
+  [ -d "$K/images" ] && [ ! -L "$K/images" ] || refuse "the offline kit has no images folder, or it is a symbolic link: make the kit again with tools/release/offline-kit.sh"
+  SUMS_TEXT="$(cat "$K/SHA256SUMS" && printf x)" && KIT_TEXT="$(cat "$K/KIT" && printf x)" || refuse "cannot read $K/SHA256SUMS or $K/KIT"
+  SUMS_TEXT="${SUMS_TEXT%x}"; KIT_TEXT="${KIT_TEXT%x}"
+  [ "$(sums_lines | sha256sum | cut -c1-64)" = "$(sha256sum <"$K/SHA256SUMS" | cut -c1-64)" ] \
+    || refuse "$K/SHA256SUMS holds a NUL byte or changed while it was read: the kit is damaged or was changed"
+  [ "$(kit_lines | sha256sum | cut -c1-64)" = "$(sha256sum <"$K/KIT" | cut -c1-64)" ] \
+    || refuse "$K/KIT holds a NUL byte or changed while it was read: the kit is damaged or was changed"
+  ! sums_lines | grep -Evqx '[0-9a-f]{64}  (KIT|images/[a-z0-9][a-z0-9.-]*\.tar)' \
+    || refuse "$K/SHA256SUMS has a line that is not a sum of a kit file: the kit is damaged or was changed"
+  [ "$(sums_lines | grep -Ec '^[0-9a-f]{64}  KIT$')" = 1 ] \
+    || refuse "the files of $K/SHA256SUMS and the images of $K/KIT differ: the kit is damaged or was changed"
+  while read -r sum f; do
+    # Every line of SUMS_TEXT is a sum line (checked above); an empty one is the here-document's own last line.
+    [ -n "$sum$f" ] || continue
+    if [ "$f" = KIT ]; then
+      got="$(kit_lines | sha256sum | cut -c1-64)"
+    else
+      [ -f "$K/$f" ] && [ ! -L "$K/$f" ] || refuse "$K/$f is missing or not a regular file: the kit is damaged or was changed"
+      got="$(sha256sum <"$K/$f" | cut -c1-64)"
+    fi
+    [ "$got" = "$sum" ] \
+      || refuse "$K/$f does not match its sum in SHA256SUMS: the kit is damaged or was changed; copy it again and compare the sum of SHA256SUMS with the one offline-kit.sh printed"
+  done <<EOF
+$SUMS_TEXT
+EOF
+  [ "$(kit_lines | sed -n 1p)" = "format prisma-offline-kit/1" ] \
+    && ! kit_lines | grep -Evqx 'format prisma-offline-kit/1|version [A-Za-z0-9][A-Za-z0-9_.-]{0,127}|commit [0-9a-f]{40}|image [a-z0-9][A-Za-z0-9./_:@-]* images/[a-z0-9][a-z0-9.-]*\.tar sha256:[0-9a-f]{64}' \
+    || refuse "$K/KIT is not an offline kit of format prisma-offline-kit/1"
+  sums_files="$(sums_lines | awk '$2 != "KIT" { print $2 }' | sort)"
+  kit_files="$(kit_lines | awk '$1 == "image" { print $3 }' | sort)"
+  [ "$sums_files" = "$kit_files" ] && [ "$(printf '%s\n' "$sums_files" | sort -u)" = "$sums_files" ] \
+    || refuse "the files of $K/SHA256SUMS and the images of $K/KIT differ: the kit is damaged or was changed"
+  kit_version="$(kit_lines | sed -n 's/^version //p')"; kit_commit="$(kit_lines | sed -n 's/^commit //p')"
+  [ "$kit_version" = "$TREE_VERSION" ] && [ "$kit_commit" = "$TREE_COMMIT" ] \
+    || refuse "the offline kit is $kit_version ($kit_commit), this tree is $TREE_VERSION ($TREE_COMMIT): use the kit made from this commit, or check out the commit of the kit"
+  s3_image="$(sed -n 's/^    image: \(versity\/versitygw:[^ ]*\)$/\1/p' "$D/compose.yaml")"
+  [ "$(printf '%s\n' "$s3_image" | grep -c .)" = 1 ] || refuse "cannot read the storage image from $D/compose.yaml"
+  wanted="prisma-memory-db:$TREE_VERSION prisma-memory-app:$TREE_VERSION prisma-memory-web:$TREE_VERSION $s3_image"
+  [ "$DEMO" = 0 ] || wanted="$wanted prisma-memory-demo-models:$TREE_VERSION"
+  for ref in $wanted; do
+    [ "$(kit_lines | awk -v r="$ref" '$1 == "image" && $2 == r' | grep -c .)" = 1 ] \
+      || refuse "the offline kit has no image $ref; setup --offline never builds or pulls: make the kit again with tools/release/offline-kit.sh"
+  done
+  for ref in $(kit_lines | awk '$1 == "image" { print $2 }'); do
+    case " $wanted prisma-memory-demo-models:$TREE_VERSION " in *" $ref "*) ;; *) refuse "the offline kit holds $ref, which this setup does not use: the kit is damaged or was changed" ;; esac
+  done
+  KIT_SUM="$(sums_lines | sha256sum | cut -c1-64)"
+  say "offline kit: $K, SHA256SUMS sha256 $KIT_SUM, $(sums_lines | grep -c '') files match their sums"
+}
+
+# Retain only the validated, non-secret home path: even after containers and .env are lost, the data remains identifiable.
+remember_home() {
+  home_record="$D/.setup.lock/home"
+  if [ -f "$home_record" ] && grep -Fqx -- "$H" "$home_record"; then return 0; fi
+  ENV_TMP="$(mktemp "$D/.setup.lock/home.XXXXXX")" || fail "cannot stage the home record"
+  printf '%s\n' "$H" >"$ENV_TMP" || fail "cannot write the home record"
+  mv -f "$ENV_TMP" "$home_record" || fail "cannot save the home record"
+  ENV_TMP=""
+}
+
+# The clone lock is already held, and preflight has validated every parent directory. Never follow a leftover link.
+sweep_staging() {
+  for staged in "$H/secrets/.new/"* "$H/secrets/.new/".[!.]* "$H/secrets/.new/"..?*; do
+    [ -f "$staged" ] && [ ! -L "$staged" ] || continue
+    rm -f "$staged" || fail "cannot remove an abandoned staging file: $staged"
+  done
+}
+
+# ---------------------------------------------------------------- 2. .env
+write_env() {
+  # memory profile from the RAM of the host; the values stay in .env and survive an upgrade
+  if [ "$MEM_MB" -lt 7000 ]; then set -- 512m 512m 512m 384m 128m 320 320 240 128MB 384MB 4MB 128m 1
+  elif [ "$MEM_MB" -lt 15000 ]; then set -- 1g 1g 1g 768m 256m 640 640 480 256MB 768MB 8MB 256m 2
+  else set -- 4g 2g 2g 1536m 512m 1536 1536 1024 1GB 3GB 16MB 1g 2
+  fi
+  want="MEMORY_INSTANCE_ID=$ID
+MEMORY_HOME=$H
+MEMORY_UID=$TUID
+MEMORY_GID=$TGID
+MEMORY_VERSION=$TREE_VERSION
+MEMORY_COMMIT=$TREE_COMMIT
+MEMORY_DEPLOY_PROFILE=$PROFILE
+MEMORY_PUBLISH_ADDR=$PUBLISH
+GATEWAY_PORT=$GPORT
+WEB_PORT=$WPORT
+MEMORY_MEM_DB=$1
+MEMORY_MEM_MIGRATE=256m
+MEMORY_MEM_GATEWAY=$2
+MEMORY_MEM_WORKERS=$3
+MEMORY_MEM_WEB=$4
+MEMORY_MEM_S3=$5
+MEMORY_MEM_DEMO_MODELS=256m
+MEMORY_HEAP_GATEWAY=$6
+MEMORY_HEAP_WORKERS=$7
+MEMORY_HEAP_WEB=$8
+MEMORY_PG_SHARED_BUFFERS=$9
+MEMORY_PG_EFFECTIVE_CACHE_SIZE=${10}
+MEMORY_PG_WORK_MEM=${11}
+MEMORY_PG_SHM_SIZE=${12}
+MEMORY_SCRYPT_PARALLEL=${13}"
+  [ -z "$APORT" ] || want="$want
+ADMIN_PORT=$APORT
+MEMORY_PANEL_URL=$PANEL_URL
+MEMORY_WEB_ADMIN_URL="
+  [ -z "$SITE" ] || want="$want
+MEMORY_SITE_DIR=$SITE"
+  [ -z "$SERVERS" ] || want="$want
+MEMORY_SERVERS=$SERVERS"
+  add=""
+  for kv in $want; do env_has "${kv%%=*}" || add="$add$kv
+"; done
+  [ -n "$add" ] || { say ".env: nothing to add"; return 0; }
+  tmp="$(mktemp "$D/.env.new.XXXXXX")" || fail "cannot create a temporary .env"
+  ENV_TMP="$tmp"
+  { if [ -f "$ENVF" ]; then
+      cat "$ENVF" || fail "cannot read $ENVF"
+      # Keep the existing bytes and terminate the last line before appending a missing key.
+      if [ -s "$ENVF" ] && [ "$(tail -c 1 "$ENVF" | wc -l | tr -d ' ')" = 0 ]; then printf '\n'; fi
+    else printf '# written by deploy/compose/setup — no secret belongs here; every key is explained in .env.example\n'
+    fi
+    printf '%s' "$add"; } > "$tmp" || fail "cannot write $tmp"
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$ENVF" || fail "cannot write $ENVF"
+  say ".env: added $(printf '%s' "$add" | grep -c '') key(s)"
+}
+
+# Compose parses .env itself (including interpolation). Check its actual interpolation inputs, under the same
+# cleared environment and exact -f/--env-file arguments used for every subsequent call, before making any secret.
+check_compose_inputs() {
+  COMPOSE_TMP="$(mktemp "$D/.setup-compose.XXXXXX")" || fail "cannot create a temporary compose check"
+  dc config --environment >"$COMPOSE_TMP" || fail "cannot resolve compose inputs from $ENVF"
+  for kv in "MEMORY_INSTANCE_ID=$ID" "MEMORY_HOME=$H" "MEMORY_UID=$TUID" "MEMORY_GID=$TGID" \
+      "MEMORY_VERSION=$TREE_VERSION" "MEMORY_COMMIT=$TREE_COMMIT" "MEMORY_DEPLOY_PROFILE=$PROFILE" \
+      "MEMORY_PUBLISH_ADDR=$PUBLISH" "GATEWAY_PORT=$GPORT" "WEB_PORT=$WPORT" ${APORT:+"ADMIN_PORT=$APORT" "MEMORY_PANEL_URL=$PANEL_URL" "MEMORY_WEB_ADMIN_URL="}; do
+    key="${kv%%=*}"
+    [ "$(grep -c "^$key=" "$COMPOSE_TMP")" = 1 ] && grep -Fqx -- "$kv" "$COMPOSE_TMP" \
+      || fail "compose input $key differs from the value checked by setup; correct $ENVF"
+  done
+  # one port: none of the keys of the panel on its own port (ADMIN_PORT and MEMORY_PANEL_URL empty or absent,
+  # MEMORY_WEB_ADMIN_URL absent: even empty it takes the admin address from the web process)
+  if [ -z "$APORT" ]; then
+    for key in ADMIN_PORT MEMORY_PANEL_URL MEMORY_WEB_ADMIN_URL; do
+      pat="^$key=."; [ "$key" != MEMORY_WEB_ADMIN_URL ] || pat="^$key="
+      ! grep -q "$pat" "$COMPOSE_TMP" || fail "compose input $key is set but ADMIN_PORT is not: this install keeps the panel on the web port; correct $ENVF"
+    done
+  fi
+  rm -f "$COMPOSE_TMP"; COMPOSE_TMP=""
+}
+
+# ---------------------------------------------------------------- 3. directories and secrets
+mine() { [ "$ROOT" = 0 ] || chown "$TUID:$TGID" "$1"; }
+make_dirs() {
+  for d in "" $DIRS; do
+    p="$H${d:+/$d}"
+    [ -d "$p" ] && continue
+    mkdir -m 0700 "$p" || fail "cannot create $p"
+    mine "$p"
+  done
+  link_dirs
+  record_home_owner
+}
+# With the external-server link, the gateway also mounts run/calls (the socket of calls from outside, compose.edge-link.yaml):
+# it must exist before any start of the core with the link layer, also of the old images when an upgrade stops early.
+link_dirs() {
+  [ -n "$LINK_F" ] || return 0
+  [ -d "$H/run/calls" ] && return 0
+  [ ! -e "$H/run/calls" ] && [ ! -L "$H/run/calls" ] || fail "$H/run/calls exists and is not a directory"
+  mkdir -m 0700 "$H/run/calls" || fail "cannot create $H/run/calls"
+  mine "$H/run/calls"
+}
+# The record of the clone that owns this home, read by preflight; it names no secret. It is staged in secrets/.new,
+# which the next run sweeps, so an interrupted write leaves nothing in the home that preflight would refuse.
+record_home_owner() {
+  if [ -f "$H/.setup-tree" ] && [ "$(cat "$H/.setup-tree")" = "$D" ]; then return 0; fi
+  ENV_TMP="$(mktemp "$H/secrets/.new/setup-tree.XXXXXX")" || fail "cannot stage the owner record of the home"
+  printf '%s\n' "$D" >"$ENV_TMP" || fail "cannot write the owner record of the home"
+  mine "$ENV_TMP"
+  mv -f "$ENV_TMP" "$H/.setup-tree" || fail "cannot save the owner record of the home"
+  ENV_TMP=""
+  [ "$HOME_UNRECORDED" = 0 ] || say "home: $H has the layout of an install but no owner record (made by an earlier setup): recorded as the home of $D"
+}
+# put a prepared temporary file in place: size and form checked, 0400, linked to a name that must not exist yet
+place() { # tmp final form
+  form_ok "$1" "$3" || { rm -f "$1"; fail "the value made for $2 is not in its form (openssl?)"; }
+  chmod 0400 "$1"; mine "$1"
+  ln "$1" "$2" || { rm -f "$1"; fail "$2 appeared meanwhile; setup does not overwrite it"; }
+  rm -f "$1"
+}
+make_secrets() {
+  S="$H/secrets"; made=0
+  while read -r svc name form; do
+    [ ! -L "$S/$svc/$name" ] || fail "$S/$svc/$name appeared as a symbolic link"
+    [ ! -e "$S/$svc/$name" ] || continue
+    [ "$INSTALLED" = 0 ] || fail "$S/$svc/$name is missing on an existing install"
+    SECRET_TMP="$(mktemp "$S/.new/$svc.$name.XXXXXX")" || fail "cannot stage $svc/$name"
+    generate "$form" 9>&- > "$SECRET_TMP" || fail "openssl rand failed for $name"
+    place "$SECRET_TMP" "$S/$svc/$name" "$form"
+    SECRET_TMP=""
+  done <<EOF
+$SECRETS
+EOF
+  while read -r svc name from; do
+    [ ! -L "$S/$svc/$name" ] || fail "$S/$svc/$name appeared as a symbolic link"
+    [ ! -e "$S/$svc/$name" ] || continue
+    [ "$INSTALLED" = 0 ] || fail "$S/$svc/$name is missing on an existing install"
+    SECRET_TMP="$(mktemp "$S/.new/$svc.$name.XXXXXX")" || fail "cannot stage $svc/$name"
+    cp "$S/$from/$name" "$SECRET_TMP" || fail "cannot copy $name to $svc"
+    place "$SECRET_TMP" "$S/$svc/$name" "$(form_of "$name")"
+    SECRET_TMP=""
+  done <<EOF
+$COPIES
+EOF
+  for line in $(printf '%s\n' "$SECRETS" "$COPIES" | awk '{ print $1 "/" $2 }'); do
+    form_ok "$S/$line" "$(form_of "${line#*/}")" || fail "$S/$line is not in place"
+    made=$((made + 1))
+  done
+  say "secrets: $made files in place under $S (mode 0400)"
+}
+
+# versitygw's own account file, written before its first start (create-user would put the secret into argv)
+stage_storage_accounts() {
+  S="$H/secrets/setup"
+  # The storage container can rename files in its IAM directory. Stage only in the host-only secrets directory.
+  IAM_TMP="$(mktemp "$H/secrets/.new/iam.XXXXXX")" || fail "cannot stage storage accounts"
+  account() { # access-file secret-file; every read/write error must reach the caller, even in a guarded block
+    printf '"' && cat "$1" && printf '":{"access":"' && cat "$1" && printf '","secret":"' && cat "$2" &&
+      printf '","role":"user","userID":0,"groupID":0,"projectID":0}'
+  }
+  { printf '{"accessAccounts":{' && account "$S/s3-open-access" "$S/s3-open-secret" && printf ',' &&
+    account "$S/s3-closed-access" "$S/s3-closed-secret" && printf '}}\n'; } > "$IAM_TMP" \
+    || fail "cannot read storage account files or write the IAM file"
+  account_re='"[0-9a-f]{20}":\{"access":"[0-9a-f]{20}","secret":"[0-9a-f]{40}","role":"user","userID":0,"groupID":0,"projectID":0\}'
+  grep -Eqx "\{\"accessAccounts\":\{$account_re,$account_re\}\}" "$IAM_TMP" \
+    || fail "the staged IAM file is incomplete or not in its form"
+}
+# --check: the same form and comparison as stage + compare, read through pipes, so no staging file is written and no
+# value enters a shell variable, an argument or the environment.
+storage_accounts_json() {
+  S="$H/secrets/setup"
+  account() {
+    printf '"' && cat "$1" && printf '":{"access":"' && cat "$1" && printf '","secret":"' && cat "$2" &&
+      printf '","role":"user","userID":0,"groupID":0,"projectID":0}'
+  }
+  printf '{"accessAccounts":{' && account "$S/s3-open-access" "$S/s3-open-secret" && printf ',' &&
+    account "$S/s3-closed-access" "$S/s3-closed-secret" && printf '}}\n'
+}
+check_storage_accounts() {
+  account_re='"[0-9a-f]{20}":\{"access":"[0-9a-f]{20}","secret":"[0-9a-f]{40}","role":"user","userID":0,"groupID":0,"projectID":0\}'
+  storage_accounts_json | grep -Eqx "\{\"accessAccounts\":\{$account_re,$account_re\}\}" \
+    || refuse "the storage credentials in $H/secrets/setup are incomplete or not in their form: restore them from backup"
+  storage_accounts_json | cmp -s - "$H/data/s3-iam/users.json" \
+    || refuse "$H/data/s3-iam/users.json does not match the storage credentials in $H/secrets/setup: restore matching files from backup; setup will not overwrite IAM"
+}
+compare_storage_accounts() {
+  cmp -s "$IAM_TMP" "$H/data/s3-iam/users.json" \
+    || refuse "$H/data/s3-iam/users.json does not match the storage credentials in $H/secrets/setup: restore matching files from backup; setup will not overwrite IAM"
+  rm -f "$IAM_TMP"; IAM_TMP=""
+}
+make_storage_accounts() {
+  u="$H/data/s3-iam/users.json"
+  stage_storage_accounts
+  [ ! -e "$u" ] || { compare_storage_accounts; say "storage accounts: $u exists, kept"; return 0; }
+  chmod 0600 "$IAM_TMP"; mine "$IAM_TMP"
+  # An atomic create-exclusive publication has the same visibility as a rename and cannot replace an existing file.
+  ln "$IAM_TMP" "$u" || fail "$u appeared meanwhile; setup does not overwrite it"
+  rm -f "$IAM_TMP"; IAM_TMP=""
+  say "storage accounts: two (open, closed) written to $u"
+}
+
+# ---------------------------------------------------------------- 4. images and containers
+images() {
+  if [ "$ALL_MB" -lt 8192 ]; then COMPOSE_PARALLEL_LIMIT=1; export COMPOSE_PARALLEL_LIMIT; say "build: one image at a time (RAM + swap ${ALL_MB} MB)"; fi
+  if [ -n "$OPT_KIT" ]; then
+    # All images first, then every id: a later archive could otherwise retag an image that was already compared. The
+    # ids come from KIT_TEXT, the copy whose sum was checked; KIT is never read from the kit again.
+    while read -r word ref file id; do
+      [ "$word" = image ] || continue
+      say "load: $ref"
+      docker load -i "$K/$file" </dev/null 9>&- || fail "docker load of $K/$file failed (its output is above)"
+    done <<EOF
+$KIT_TEXT
+EOF
+    while read -r word ref file id; do
+      [ "$word" = image ] || continue
+      got="$(docker image inspect --format '{{.Id}}' "$ref" </dev/null 9>&- 2>/dev/null)" || got=""
+      [ "$got" = "$id" ] || fail "the image $ref is not the one the kit names after docker load (expected $id): nothing was started"
+    done <<EOF
+$KIT_TEXT
+EOF
+    say "build: skipped, the images come from the offline kit"
+    UP_OFFLINE="--no-build --pull never"
+    RUN_OFFLINE="--pull never"
+  else
+    say "build: the images of $TREE_VERSION (this takes a while the first time)"
+    # the images of the core only: a build recreates nothing, and the link builds its own (setup edge-link images, resume)
+    link_keep="$LINK_F"; src_keep="$LINK_SRC_F"; LINK_F=""; LINK_SRC_F=""
+    dc build --build-arg "MEMORY_VERSION=$TREE_VERSION" --build-arg "MEMORY_COMMIT=$TREE_COMMIT" || fail "the image build failed (its output is above)"
+    LINK_F="$link_keep"; LINK_SRC_F="$src_keep"
+  fi
+}
+start() {
+  # upgrade builds or loads the images before it stops the installation
+  [ "$IMAGES_READY" = 1 ] || images
+  site_record || fail "cannot record the site additions of the core in $H/site/core-compose"
+  say "start: db and s3"
+  # shellcheck disable=SC2086 # UP_OFFLINE is empty or the two fixed options of an offline install
+  dc up -d $UP_OFFLINE --wait --wait-timeout 300 db s3 || fail "db or s3 did not become healthy: docker compose --project-directory $D logs db s3"
+  # buckets and their owners, with versitygw's admin client inside the s3 container; the root keys are read there from
+  # its own files, the two access key ids come on stdin, no value is an argument of a command on this host
+  S="$H/secrets/setup"
+  BUCKET_TMP="$(mktemp "$H/secrets/.new/buckets.XXXXXX")" || fail "cannot stage the bucket script"
+  { printf '%s\n' 'set -eu' \
+      'ADMIN_ACCESS_KEY="$(cat /run/credentials/root-access-key)"; ADMIN_SECRET_KEY="$(cat /run/credentials/root-secret-key)"' \
+      'export ADMIN_ACCESS_KEY ADMIN_SECRET_KEY' \
+      'have="$(versitygw admin --endpoint-url http://127.0.0.1:7071 list-buckets)"' \
+      'bucket() { if printf "%s\n" "$have" | grep -qw -- "$1"; then versitygw admin --endpoint-url http://127.0.0.1:7071 change-bucket-owner --bucket "$1" --owner "$2"; else versitygw admin --endpoint-url http://127.0.0.1:7071 create-bucket --bucket "$1" --owner "$2"; fi; }' &&
+    printf "bucket memory-open '" && cat "$S/s3-open-access" && printf "'\n" &&
+    printf "bucket memory-closed '" && cat "$S/s3-closed-access" && printf "'\n"
+  } >"$BUCKET_TMP" || fail "cannot read storage account files or write the bucket script"
+  [ "$(wc -l <"$BUCKET_TMP" | tr -d ' ')" = 7 ] &&
+    sed -n '6p' "$BUCKET_TMP" | grep -Eqx "bucket memory-open '[0-9a-f]{20}'" &&
+    sed -n '7p' "$BUCKET_TMP" | grep -Eqx "bucket memory-closed '[0-9a-f]{20}'" &&
+    sh -n "$BUCKET_TMP" || fail "the staged bucket script is incomplete or not in its form"
+  dc exec -T s3 /bin/sh -s <"$BUCKET_TMP" || fail "the buckets were not created (versitygw admin inside s3)"
+  rm -f "$BUCKET_TMP"; BUCKET_TMP=""
+  say "storage: buckets memory-open and memory-closed with their owners"
+  # the schema in the foreground, so its exit code and its lines (apply / skip, never a value) are seen here; a plain
+  # `docker compose up -d` later runs the same job through depends_on
+  say "schema: migrate"
+  # offline, the job's image must be the loaded one: with --pull never a missing image fails here, no registry lookup
+  # shellcheck disable=SC2086 # RUN_OFFLINE is empty or the one fixed option of an offline install
+  dc run --rm -T $RUN_OFFLINE migrate || fail "the schema step failed (exit code above): nothing after it was started"
+  services="$PRODUCT_SERVICES"
+  say "start: $services"
+  # Until health confirms isolation, every ordinary failure also stops a partial start. SIGKILL leaves the marker.
+  [ ! -L "$ISOLATION_MARKER" ] || fail "the isolation marker is a symbolic link: $ISOLATION_MARKER"
+  printf 'storage isolation is not confirmed; run setup again\n' >"$ISOLATION_MARKER" || fail "cannot leave the isolation marker"
+  PRODUCT_STARTED=1
+  # shellcheck disable=SC2086
+  dc up -d $UP_OFFLINE --wait --wait-timeout 900 --no-deps $services || fail "the stack did not start: docker compose --project-directory $D logs $services"
+}
+
+# ---------------------------------------------------------------- 5. settings and isolation
+provision() {
+  S="$H/secrets/setup"
+  item() { printf '{"category":"storage","key":"%s","value":"%s"}' "$1" "$2"; }
+  file_item() { printf '{"category":"storage","key":"%s","value":"' "$1" && cat "$2" && printf '"}'; }
+  PROVISION_TMP="$(mktemp "$H/secrets/.new/provision.XXXXXX")" || fail "cannot stage storage settings"
+  { printf '{"format":"prisma-provision/1","items":[' &&
+    item s3_endpoint http://s3:7070 && printf ',' && item bucket_open memory-open && printf ',' && item bucket_closed memory-closed && printf ',' &&
+    file_item access_key_open "$S/s3-open-access" && printf ',' && file_item secret_key_open "$S/s3-open-secret" && printf ',' &&
+    file_item access_key_closed "$S/s3-closed-access" && printf ',' && file_item secret_key_closed "$S/s3-closed-secret" &&
+    printf ']}\n'; } >"$PROVISION_TMP" || fail "cannot read storage account files or write the provision document"
+  # The framing and key order are literals; require the exact value form of each item, including successful short reads.
+  item_re() { printf '%s' '\{"category":"storage","key":"' "$1" '","value":"' "$2" '"\}'; }
+  provision_re="\{\"format\":\"prisma-provision/1\",\"items\":\[$(item_re s3_endpoint http://s3:7070),$(item_re bucket_open memory-open),$(item_re bucket_closed memory-closed),$(item_re access_key_open '[0-9a-f]{20}'),$(item_re secret_key_open '[0-9a-f]{40}'),$(item_re access_key_closed '[0-9a-f]{20}'),$(item_re secret_key_closed '[0-9a-f]{40}')\]\}"
+  [ "$(wc -l <"$PROVISION_TMP" | tr -d ' ')" = 1 ] && grep -Eqx "$provision_re" "$PROVISION_TMP" \
+    || fail "the staged provision document is incomplete or not in its form"
+  admin provision apply - <"$PROVISION_TMP" || fail "the storage settings were not stored (memory-admin provision apply)"
+  rm -f "$PROVISION_TMP"; PROVISION_TMP=""
+  say "settings: storage endpoint, buckets and the two key pairs (only where nobody set them)"
+  if [ "$DEMO" = 1 ]; then
+    [ -f "$D/provision/demo-models.json" ] || fail "$D/provision/demo-models.json is not in this tree: the demo profile file is missing"
+    admin provision apply - < "$D/provision/demo-models.json" || fail "the demo model settings were not stored"
+    say "settings: the model simulator (demo)"
+  fi
+}
+check_isolation() {
+  tries=0
+  while :; do
+    answer="$(admin health 2>/dev/null)" || answer=""
+    answer="$(printf '%s' "$answer" | tr -d ' \t\r\n')"
+    case "$answer" in
+      *'"storage_isolation":"ok"'*)
+        rm -f "$ISOLATION_MARKER" || fail "cannot clear the isolation marker"
+        PRODUCT_STARTED=0
+        say "storage isolation: each class's key is refused on the other bucket"; return 0 ;;
+      *'"storage_isolation":"fail"'*) fail "storage isolation violated: one class's key reaches the other bucket. Stop here and check the storage accounts; nothing may be stored on this install" ;;
+    esac
+    tries=$((tries + 1))
+    [ "$tries" -lt 10 ] || fail "storage isolation not confirmed: the gateway does not report storage_isolation ok (deploy/bin/memory-admin health)"
+    sleep 3
+  done
+}
+
+# ---------------------------------------------------------------- 6. summary (no secret, the install code included)
+summary() {
+  code="$H/secrets/gateway/first-run-code"
+  sudo=""; [ "$ROOT" = 0 ] || sudo="sudo "
+  elevate=""; [ "$ROOT" = 1 ] || elevate="sudo "   # prepare-host.sh needs root; setup runs as the installing user
+  printf '\n'
+  printf 'Install: %s\n' "$D"
+  printf 'Version: %s (%s)\n' "$TREE_VERSION" "$TREE_COMMIT"
+  printf 'Profile: %s\n' "$PROFILE"
+  printf 'Home: %s\n' "$H"
+  [ -z "$OPT_KIT" ] || printf 'Kit: %s (SHA256SUMS sha256 %s)\n' "$K" "$KIT_SUM"
+  # the gateway's address serves keys only (scripts and services); agents connect through the external part
+  printf 'Keys (scripts and services): http://%s:%s/mcp\n' "$PUBLISH" "$GPORT"
+  if [ -n "$APORT" ]; then
+    printf 'Workspace: http://%s:%s\n' "$PUBLISH" "$WPORT"
+    printf 'Panel: http://%s:%s (alone on its own port; links into it name %s)\n' "$PUBLISH" "$APORT" "$PANEL_URL"
+    [ "$PUBLISH" != 127.0.0.1 ] || printf 'Tunnel: ssh -N -L %s:127.0.0.1:%s -L %s:127.0.0.1:%s -L %s:127.0.0.1:%s <you>@<this server> (keys, workspace and panel), then open http://127.0.0.1:%s/admin/first-run\n' "$GPORT" "$GPORT" "$WPORT" "$WPORT" "$APORT" "$APORT" "$APORT"
+  else
+    printf 'Panel: http://%s:%s\n' "$PUBLISH" "$WPORT"
+    [ "$PUBLISH" != 127.0.0.1 ] || printf 'Tunnel: ssh -N -L %s:127.0.0.1:%s -L %s:127.0.0.1:%s <you>@<this server> (keys and panel), then open http://127.0.0.1:%s/admin/first-run\n' "$GPORT" "$GPORT" "$WPORT" "$WPORT" "$WPORT"
+  fi
+  panel_port="$WPORT"; [ -z "$APORT" ] || panel_port="$APORT"
+  printf 'Install code: %s (read it with: %scat %s; echo)\n' "$code" "$sudo" "$code"
+  printf 'Secrets: %s — back this directory up; without it the encrypted settings cannot be read\n' "$H/secrets"
+  if [ "$PROFILE" = internet ]; then
+    printf 'Channel: keys are used on the external channel; for a private network see deploy/compose/README.md (Profiles and closed networks)\n'
+    servers_line
+  else
+    printf 'Channel: internal-http uses the configured internal networks; other clients and external Host names use the external channel\n'
+    servers_line
+    printf 'Warning: internal-http does not bypass the Host and Origin guards; check the address and host settings before scripts or services on other machines use keys here\n'
+    # No line for an address in 127.0.0.0/8: it is reachable from this server only, and prepare-host.sh refuses such a
+    # pair. PUBLISH passed is_ipv4 in step 1 (four plain decimal fields), so its first field is the first octet.
+    [ "${PUBLISH%%.*}" = 127 ] || [ -n "$APORT" ] || printf 'Firewall: the Docker guard of deploy/host/prepare-host.sh lets the closed network in only after: %sbash deploy/host/prepare-host.sh --only firewall --admit %s:%s,%s:%s (--admit-from NET narrows it)\n' "$elevate" "$PUBLISH" "$GPORT" "$PUBLISH" "$WPORT"
+    [ "${PUBLISH%%.*}" = 127 ] || [ -z "$APORT" ] || printf 'Firewall: the Docker guard of deploy/host/prepare-host.sh lets the closed network in only after: %sbash deploy/host/prepare-host.sh --only firewall --admit %s:%s,%s:%s --admit-admin %s:%s (--admit-from NET narrows all three; --admit-admin-from NET admits the panel port from the administrator network alone)\n' "$elevate" "$PUBLISH" "$GPORT" "$PUBLISH" "$WPORT" "$PUBLISH" "$APORT"
+  fi
+  printf 'Warning: plain HTTP — keep the ports on 127.0.0.1 or a closed network until the TLS profile is set up\n'
+  [ "$DEMO" = 0 ] || printf 'Warning: demo models — answers come from the simulator, not from a model; set real models in the panel\n'
+  [ "$GPORT" = 8080 ] || printf 'Warning: gateway port %s — links the gateway writes name port 8080 until a public address is configured\n' "$GPORT"
+  printf 'Next: open http://%s:%s/admin/first-run, enter the install code to create the first administrator, then set the models; agents connect through the external part (the line External part above)\n' "$PUBLISH" "$panel_port"
+  printf 'Setup mode: opens for 72 hours when the first administrator is created — the system key and provisioning files may then configure everything; its state: deploy/bin/memory-admin setup-mode status; close it when done: deploy/bin/memory-admin setup-mode close (docs/unattended-setup.md)\n'
+}
+
+# ---------------------------------------------------------------- site folder (docs/site-folder.md)
+# The organisation's own additions, in a directory outside the clone that is named once (--site DIR, then
+# MEMORY_SITE_DIR in .env), so an upgrade of the core never edits a tracked file for them. Deny by default; it may hold:
+#   site.yaml          required: `format: prisma-site/1`, `requires: X.Y.Z` (the lowest core), optional `hook_timeout: S`
+#   compose.site.yaml  site services: compose project prisma-site-<instance>, judged by deploy/compose/site/check.awk on
+#                      the configuration Compose resolves and on the same file as requested (without interpolation);
+#                      network site (only the gateway waits there) and outbound
+#   site.env           values for site services only (env_file of compose.site.yaml); never read by the core
+#   ca/*.crt           one CA certificate each: joined into MEMORY_HOME/site/ca/bundle.pem for the core's outbound TLS
+#   provision/*.json   applied with `memory-admin provision apply` after each install and upgrade (keys nobody changed)
+#   hooks/post-install, hooks/post-upgrade   run after success, as this user, with a time limit and a minimal environment
+#   modules/           build contexts and read-only files of the site services
+#   .git/ .gitignore README.md               kept for version control, not judged (.git/ is not part of the digest)
+# Every entry belongs to the user who runs setup, is no symbolic link or special file, and is writable by nobody else.
+SITE_FORMAT_NAME=prisma-site/1
+# the site project: its own name (never prisma-memory-*), the site folder as project directory, no .env of its own
+dcs() {
+  MEMORY_INSTANCE_ID="$ID" docker compose -p "prisma-site-$ID" --project-directory "$SITE" -f "$SITE/compose.site.yaml" \
+    -f "$D/site/project.yaml" --env-file /dev/null "$@" 9>&-
+}
+# the judged rendering, from setup's own memory on standard input: up and resume never read the folder's YAML again,
+# and no file stands between the check and the use (MEMORY_HOME/site/compose.judged.json is a record for people only)
+dcj() {
+  printf '%s' "$SITE_JUDGED" | MEMORY_INSTANCE_ID="$ID" docker compose -p "prisma-site-$ID" --project-directory "$SITE" \
+    -f - --env-file /dev/null "$@" 9>&-
+}
+first_line() { printf '%s\n' "$1" | head -n 1; }
+# required tree → 0 when the version of the tree (vX.Y.Z… or X.Y.Z…) is at least the required X.Y.Z, 1 when lower,
+# 2 when the tree's version names no X.Y.Z
+site_version_ok() {
+  have="$(printf '%s\n' "$2" | sed -n 's/^v\{0,1\}\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*$/\1/p')"
+  [ -n "$have" ] || return 2
+  awk -v a="$have" -v b="$1" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) { if (x[i] + 0 > y[i] + 0) exit 0; if (x[i] + 0 < y[i] + 0) exit 1 } exit 0 }'
+}
+# one CA certificate in PEM and nothing else: one block, only base64 lines inside, blank lines outside, CA:TRUE
+site_cert_ok() {
+  awk 'BEGIN { inb = 0; blocks = 0 }
+    { sub(/\r$/, "") }
+    $0 == "-----BEGIN CERTIFICATE-----" { if (inb) exit 1; inb = 1; blocks++; next }
+    $0 == "-----END CERTIFICATE-----" { if (!inb) exit 1; inb = 0; next }
+    inb && /^[A-Za-z0-9+\/=]+$/ { next }
+    !inb && /^[ \t]*$/ { next }
+    { exit 1 }
+    END { if (inb || blocks != 1) exit 1 }' "$1" || return 1
+  openssl x509 -noout -in "$1" 2>/dev/null 9>&- || return 1
+  # the library's own decision from the parsed certificate (basic constraints CA:TRUE, key usage allows signing
+  # certificates), never a match on printed text: a subject or a comment can read CA:TRUE
+  openssl x509 -noout -purpose -in "$1" 2>/dev/null 9>&- | grep -qx 'SSL server CA : Yes' || return 1
+  # and basic constraints CA:TRUE itself: OpenSSL 3 also calls a certificate without basic constraints a CA when its
+  # key usage allows signing certificates. -ext prints only that extension, from the parsed structure. LibreSSL has no
+  # -ext, and its plain "Yes" above already means basic constraints CA:TRUE (no basic constraints gives a WARNING code).
+  if openssl x509 -help 2>&1 9>&- | grep -q -- '^ *-ext '; then
+    openssl x509 -noout -ext basicConstraints -in "$1" 2>/dev/null 9>&- | awk '
+      NR == 1 { ok = ($0 ~ /^X509v3 Basic Constraints:( critical)?[ \t]*$/) }
+      NR == 2 { v = $0; sub(/^[ \t]+/, "", v); ok = ok && (v == "CA:TRUE" || substr(v, 1, 9) == "CA:TRUE, ") }
+      END { exit !(ok && NR == 2) }'
+  fi
+}
+# plain UTF-8 text: no NUL byte, no byte-order mark, only valid UTF-8 sequences. Compose's YAML reader also decodes
+# UTF-16 and UTF-32, in which no byte-level gate could see a key. → 0, or the reason on stdout and 1
+site_text_ok() {
+  [ "$(LC_ALL=C tr -cd '\000' <"$1" | wc -c | tr -d ' ')" = 0 ] || { echo "it holds a NUL byte (UTF-16 or UTF-32 text?)"; return 1; }
+  LC_ALL=C awk 'BEGIN { for (i = 1; i < 256; i++) o[sprintf("%c", i)] = i }
+    NR == 1 && (substr($0, 1, 3) == "\357\273\277" || substr($0, 1, 2) == "\377\376" || substr($0, 1, 2) == "\376\377") { print "it starts with a byte-order mark"; exit 1 }
+    { n = length($0); need = 0; bad = 0
+      for (i = 1; i <= n; i++) {
+        c = o[substr($0, i, 1)]
+        if (need) { if (c < lo || c > hi) { bad = 1; break }; lo = 128; hi = 191; need--; continue }
+        if (c < 128) continue
+        if (c >= 194 && c <= 223) { need = 1; lo = 128; hi = 191 }
+        else if (c == 224) { need = 2; lo = 160; hi = 191 }
+        else if (c == 237) { need = 2; lo = 128; hi = 159 }
+        else if (c >= 225 && c <= 239) { need = 2; lo = 128; hi = 191 }
+        else if (c == 240) { need = 3; lo = 144; hi = 191 }
+        else if (c >= 241 && c <= 243) { need = 3; lo = 128; hi = 191 }
+        else if (c == 244) { need = 3; lo = 128; hi = 143 }
+        else { bad = 1; break }
+      }
+      if (bad || need) { print "line " NR " is not valid UTF-8"; exit 1 } }' "$1"
+}
+site_text_or_refuse() { odd="$(site_text_ok "$1")" || refuse "$1 must be plain UTF-8 text: $odd"; }
+# sha256 of the content: one line per file (path, mode, sha256 of its bytes), sorted; .git/ is left out
+site_digest() {
+  find "$SITE" -path "$SITE/.git" -prune -o -type f -print | LC_ALL=C sort | while IFS= read -r f; do
+    m="$(meta "$f")" || exit 1
+    printf '%s %s %s\n' "${f#"$SITE"/}" "${m#* }" "$(openssl dgst -sha256 -r <"$f" 9>&- | cut -c1-64)"
+  done | openssl dgst -sha256 -r 9>&- | cut -c1-64
+}
+# step 1 (read-only, also for --check and before an upgrade touches anything): judge the site folder
+site_check() {
+  SITE="$(pick MEMORY_SITE_DIR "" "$OPT_SITE")"
+  if [ -z "$SITE" ]; then
+    # a site folder was named once: its directory in the home still takes the record of the site additions (none)
+    [ ! -e "$H/site" ] && [ ! -L "$H/site" ] || check_path "$H/site" dir
+    return 0
+  fi
+  printf '%s\n' "$SITE" | grep -Eqx '(/[A-Za-z0-9._-]+)+' || refuse "MEMORY_SITE_DIR ($SITE): an absolute path of letters, digits, . _ - and /"
+  case "/$SITE/" in */./*|*/../*) refuse "MEMORY_SITE_DIR ($SITE) must not contain . or .. parts" ;; esac
+  # a rollback starts what is on this host and must work even when the site folder no longer passes: no judgement here
+  if [ "${ROLLBACK:-0}" = 1 ]; then
+    [ ! -f "$SITE/compose.site.yaml" ] || { SITE_COMPOSE=1; SITE_NET=1; }
+    [ ! -f "$H/site/ca/bundle.pem" ] || SITE_CA=1
+    return 0
+  fi
+  [ ! -L "$SITE" ] || refuse "the site folder $SITE is a symbolic link: name the directory itself ($(cd -- "$SITE" 2>/dev/null && pwd -P))"
+  [ -d "$SITE" ] || refuse "the site folder $SITE does not exist or is not a directory"
+  site_real="$(cd -- "$SITE" && pwd -P)" || refuse "cannot enter the site folder $SITE"
+  [ "$site_real" = "$SITE" ] || refuse "the site folder $SITE is reached through a symbolic link: name it as $site_real"
+  # every parent directory up to /: no other user may rename the judged folder away and put another in its place
+  a="$SITE"
+  while [ "$a" != "" ]; do
+    a="${a%/*}"; d="${a:-/}"
+    read_meta "$d"; set -- $META
+    m="$(stat -c '%a' -- "$d" 2>/dev/null || stat -f '%p' -- "$d" 2>/dev/null)" && m="000$m" && m="${m#"${m%????}"}" \
+      && printf '%s\n' "$m" | grep -Eqx '[0-7]{4}' || refuse "cannot read the mode of $d (stat failed)"
+    set -- "$1" "$m"
+    [ "$1" = 0 ] || [ "$1" = "$ME_UID" ] || refuse "$d, a parent directory of the site folder, belongs to uid $1: every parent must belong to root or to the user who runs setup (uid $ME_UID)"
+    [ $((0$2 & 022)) -eq 0 ] || [ $((0$2 & 01000)) -ne 0 ] || refuse "$d, a parent directory of the site folder, is writable by group or others (mode $2, no sticky bit): another user could put a different folder in place of $SITE after the checks"
+  done
+  case "$SITE/" in "$REPO"/*) refuse "the site folder $SITE lies inside this clone ($REPO): it must live outside, so an upgrade of the core never touches it" ;; esac
+  case "$REPO/" in "$SITE"/*) refuse "this clone ($REPO) lies inside the site folder $SITE: keep them apart" ;; esac
+  for h in "$H" "$real_home"; do
+    case "$SITE/" in "$h"/*) refuse "the site folder $SITE lies inside MEMORY_HOME ($H): keep it apart from the data and the secrets" ;; esac
+    case "$h/" in "$SITE"/*) refuse "MEMORY_HOME ($H) lies inside the site folder $SITE: keep them apart" ;; esac
+  done
+  command -v find >/dev/null 2>&1 || refuse "find is not installed: setup reads the site folder with it"
+  read_meta "$SITE"; set -- $META
+  [ "$1" = "$ME_UID" ] || refuse "the site folder $SITE belongs to uid $1: it must belong to the user who runs setup (uid $ME_UID)"
+  if [ -e "$SITE/.git" ] || [ -L "$SITE/.git" ]; then
+    [ -d "$SITE/.git" ] && [ ! -L "$SITE/.git" ] || refuse "$SITE/.git is not a directory"
+  fi
+  # every entry (not .git/): plain files and directories, ours, writable by nobody else, in its allowed place
+  odd="$(find "$SITE" -path "$SITE/.git" -prune -o \( -type l -o \( ! -type f ! -type d \) \) -print)" || refuse "cannot read the site folder $SITE (find failed)"
+  [ -z "$odd" ] || refuse "$(first_line "$odd") is a symbolic link or a special file: a site folder holds plain files and directories only"
+  odd="$(find "$SITE" -path "$SITE/.git" -prune -o ! -user "$ME_UID" -print)" || refuse "cannot read the site folder $SITE (find failed)"
+  [ -z "$odd" ] || refuse "$(first_line "$odd") does not belong to uid $ME_UID, the user who runs setup"
+  odd="$(find "$SITE" -path "$SITE/.git" -prune -o \( -perm -020 -o -perm -002 \) -print)" || refuse "cannot read the site folder $SITE (find failed)"
+  [ -z "$odd" ] || refuse "$(first_line "$odd") is writable by group or others: only its owner may change what setup runs"
+  # a second name of a file is a door out of the folder: it could be a secret file of this installation
+  odd="$(find "$SITE" -path "$SITE/.git" -prune -o -type f -links +1 -print)" || refuse "cannot read the site folder $SITE (find failed)"
+  [ -z "$odd" ] || refuse "$(first_line "$odd") has more than one hard link: a site folder holds files of its own only (another name of the same file could be a secret of the installation); copy the file instead"
+  listing="$(find "$SITE" -path "$SITE/.git" -prune -o -print)" || refuse "cannot read the site folder $SITE (find failed)"
+  odd="$(printf '%s\n' "$listing" | awk -v s="$SITE" '
+    $0 == s || $0 == s "/.git" { next }
+    substr($0, 1, length(s) + 1) != s "/" { print; exit }
+    { r = substr($0, length(s) + 2); n = split(r, p, "/")
+      for (i = 1; i <= n; i++) if (p[i] !~ /^[A-Za-z0-9._+@-]+$/) { print; exit }
+      if (p[1] == "modules") next
+      if (n == 1 && (r == "site.yaml" || r == "compose.site.yaml" || r == "site.env" || r == ".gitignore" || r == "README.md" || r == "ca" || r == "provision" || r == "hooks")) next
+      if (n == 2 && p[1] == "ca" && p[2] ~ /^[A-Za-z0-9][A-Za-z0-9._-]*\.crt$/) next
+      if (n == 2 && p[1] == "provision" && p[2] ~ /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/) next
+      if (n == 2 && p[1] == "hooks" && (p[2] == "post-install" || p[2] == "post-upgrade")) next
+      print; exit }')"
+  [ -z "$odd" ] || refuse "$(first_line "$odd") is not allowed in a site folder (it holds site.yaml, compose.site.yaml, site.env, ca/*.crt, provision/*.json, hooks/post-install, hooks/post-upgrade and modules/; see docs/site-folder.md)"
+  for f in site.yaml compose.site.yaml site.env .gitignore README.md; do
+    [ ! -e "$SITE/$f" ] || [ -f "$SITE/$f" ] || refuse "$SITE/$f is not a regular file"
+  done
+  for f in ca provision hooks modules; do
+    [ ! -e "$SITE/$f" ] || [ -d "$SITE/$f" ] || refuse "$SITE/$f is not a directory"
+  done
+
+  # the manifest
+  [ -f "$SITE/site.yaml" ] || refuse "the site folder $SITE has no site.yaml (format: $SITE_FORMAT_NAME and requires: the lowest core version)"
+  # every file these checks read is plain UTF-8 text, before any other rule reads it
+  for f in "$SITE/site.yaml" "$SITE/compose.site.yaml" "$SITE/site.env" "$SITE"/ca/*.crt "$SITE"/provision/*.json; do
+    [ -f "$f" ] || continue
+    [ "$(bytes "$f")" -le 1048576 ] || refuse "$f is larger than 1 MiB"
+    site_text_or_refuse "$f"
+  done
+  site_format=""; site_requires=""; SITE_HOOK_TIMEOUT=300; lineno=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    lineno=$((lineno + 1))
+    line="${line%"$(printf '\r')"}"
+    case "$line" in ""|\#*) continue ;; format:*|requires:*|hook_timeout:*) ;; *) refuse "$SITE/site.yaml line $lineno: expected format:, requires:, hook_timeout: or a # comment" ;; esac
+    v="$(printf '%s\n' "${line#*:}" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/')"
+    case "$line" in
+      format:*) [ -z "$site_format" ] || refuse "$SITE/site.yaml: format is given twice"; site_format="$v" ;;
+      requires:*) [ -z "$site_requires" ] || refuse "$SITE/site.yaml: requires is given twice"; site_requires="$v" ;;
+      hook_timeout:*)
+        printf '%s\n' "$v" | grep -Eqx '[1-9][0-9]{0,3}' && [ "$v" -le 3600 ] || refuse "$SITE/site.yaml line $lineno: hook_timeout is a number of seconds from 1 to 3600"
+        SITE_HOOK_TIMEOUT="$v" ;;
+    esac
+  done <"$SITE/site.yaml"
+  [ "$site_format" = "$SITE_FORMAT_NAME" ] || refuse "$SITE/site.yaml: format ${site_format:-(missing)} is not one this setup understands; it reads $SITE_FORMAT_NAME"
+  printf '%s\n' "$site_requires" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || refuse "$SITE/site.yaml: requires must name the lowest core version as X.Y.Z"
+  if site_version_ok "$site_requires" "$TREE_VERSION"; then :; else
+    case $? in
+      1) refuse "the site folder $SITE requires core $site_requires or newer; this tree is $TREE_VERSION" ;;
+      *) refuse "the site folder $SITE requires core $site_requires or newer; the version of this tree ($TREE_VERSION) names no X.Y.Z (a tagged clone or a VERSION file has one)" ;;
+    esac
+  fi
+
+  # values of site services
+  SITE_ENV_NAMES=""
+  if [ -f "$SITE/site.env" ]; then
+    read_meta "$SITE/site.env"; set -- $META
+    [ $((0$2 & 077)) -eq 0 ] || refuse "$SITE/site.env has mode $2: it holds values for site services, so group and others must have no access (chmod 0600)"
+    # Compose reads the file as a dotenv file: it substitutes $NAME and ${NAME} from the environment setup runs in, a
+    # quoted value may go on over the next lines, and a backslash escapes the quote that would end it (also in single
+    # quotes). So each value stands on its line and holds no backslash: plain (no $, quote or backtick), in single
+    # quotes ('…', taken as it is) or in double quotes without $, " and backtick
+    ! LC_ALL=C grep -q "$(printf '\r')" "$SITE/site.env" \
+      || refuse "$SITE/site.env has carriage returns (CRLF line ends): save it with LF line ends"
+    odd="$(awk '/^[ \t]*$/ || /^[ \t]*#/ { next }
+      /^[A-Za-z_][A-Za-z0-9_]*=/ { v = substr($0, index($0, "=") + 1); if (v ~ /^[^\047"$\\`]*$/ || v ~ /^\047[^\047\\]*\047$/ || v ~ /^"[^"$\\`]*"$/) next }
+      { print NR; exit }' "$SITE/site.env")"
+    [ -z "$odd" ] || refuse "$SITE/site.env line $odd: expected NAME=value or a # comment; no value holds a backslash, and a value with \$, a quote or a backtick goes into single quotes (NAME='value'), as Compose would otherwise take \$NAME from the environment setup runs in or go on into the next line"
+    SITE_ENV_NAMES="$(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*$/\1/p' "$SITE/site.env" | tr '\n' ' ')"
+    [ -f "$SITE/compose.site.yaml" ] || refuse "$SITE/site.env holds values for site services, but there is no compose.site.yaml"
+  fi
+  # trusted roots for the core's outbound TLS
+  SITE_CERTS=0
+  for f in "$SITE"/ca/*.crt; do
+    [ -e "$f" ] || continue
+    [ -f "$f" ] || refuse "$f is not a regular file"
+    site_cert_ok "$f" || refuse "$f is not one CA certificate in PEM and nothing else (one BEGIN CERTIFICATE block, basic constraints CA:TRUE, no key, no other text)"
+    SITE_CERTS=$((SITE_CERTS + 1))
+  done
+  [ "$SITE_CERTS" = 0 ] || { [ -f "$D/site/core-ca.yaml" ] || refuse "this tree has no deploy/compose/site/core-ca.yaml: it cannot take ca/*.crt"; SITE_CA=1; }
+  # settings
+  SITE_PROVISION=""
+  for f in "$SITE"/provision/*.json; do
+    [ -e "$f" ] || continue
+    [ -f "$f" ] || refuse "$f is not a regular file"
+    [ "$(bytes "$f")" -le 1048576 ] || refuse "$f is larger than 1 MiB"
+    SITE_PROVISION="$SITE_PROVISION ${f##*/}"
+  done
+  SITE_PROVISION="${SITE_PROVISION# }"
+  # hooks
+  SITE_HOOKS=""
+  for e in post-install post-upgrade; do
+    f="$SITE/hooks/$e"
+    [ -e "$f" ] || continue
+    [ -f "$f" ] && [ -x "$f" ] || refuse "$f must be an executable file (chmod 0700)"
+    SITE_HOOKS="$SITE_HOOKS $e"
+  done
+  SITE_HOOKS="${SITE_HOOKS# }"
+  [ -z "$SITE_HOOKS" ] || command -v timeout >/dev/null 2>&1 || refuse "timeout is not installed: setup runs the site hooks with a time limit (package coreutils)"
+  # site services
+  SITE_SERVICES=""
+  if [ -f "$SITE/compose.site.yaml" ]; then
+    for f in project.yaml core-network.yaml check.awk dockerfile.awk; do
+      [ -f "$D/site/$f" ] || refuse "this tree has no deploy/compose/site/$f: it cannot take site services"
+    done
+    [ "$(bytes "$SITE/compose.site.yaml")" -le 262144 ] || refuse "$SITE/compose.site.yaml is larger than 256 KiB"
+    # The raw gate, before Compose reads the file: plain YAML only, so no spelling can hide a key from the checks, and
+    # nothing outside the folder (a file, a git or OCI resource) is read, fetched or run while the folder is judged.
+    ! grep -q '\\' "$SITE/compose.site.yaml" \
+      || refuse "$SITE/compose.site.yaml uses a backslash: write values without escapes (\\x, \\u, line continuations); a value that needs one goes into site.env or a script under modules/"
+    ! grep -q '!' "$SITE/compose.site.yaml" \
+      || refuse "$SITE/compose.site.yaml uses !: YAML tags (!!binary, !reset, …) are not allowed, and a command with ! goes into a script under modules/"
+    ! grep -Eq '(^|[[:space:][{,])[?]([[:space:]]|$)' "$SITE/compose.site.yaml" \
+      || refuse "$SITE/compose.site.yaml uses an explicit key (?): write every key plainly"
+    ! grep -Eq 'extends|include|label_file' "$SITE/compose.site.yaml" \
+      || refuse "$SITE/compose.site.yaml names extends, include or label_file: everything of a site service stands in this one file, and these words may not appear in it at all (not in a comment or a value either)"
+    ! sed 's/\$\$//g' "$SITE/compose.site.yaml" | grep -q '\$' \
+      || refuse "$SITE/compose.site.yaml uses \$ interpolation: write values as they are or put them into site.env (\$\$ is a literal \$)"
+    # the line rule below reads lines as grep does: no carriage return, so a line end means the same to both
+    ! LC_ALL=C grep -q "$(printf '\r')" "$SITE/compose.site.yaml" \
+      || refuse "$SITE/compose.site.yaml has carriage returns (CRLF line ends): save it with LF line ends"
+    # env_file in one spelling only, the closed one-item flow list: some Compose versions merge the file's values into
+    # environment while rendering, so the rendering alone cannot show which file was named; and a plain scalar
+    # (env_file: site.env) may go on in the next, deeper line, which makes it another path. The letters anywhere else,
+    # in any case, are refused too: telling a key from a name or a comment would need a YAML parser
+    odd="$(grep -in 'env_file' "$SITE/compose.site.yaml" | grep -Ev '^[0-9]+: *env_file: *\[ *site\.env *\] *$' | head -n 1 | cut -d: -f1)"
+    [ -z "$odd" ] || refuse "$SITE/compose.site.yaml line $odd: env_file is written exactly as env_file: [ site.env ] on a line of its own (a site service loads site.env and no other file; no other spelling, no second file, nothing else on that line; the letters env_file may not appear anywhere else in the file, in any case: not in a name such as APP_ENV_FILE, a value or a comment)"
+    site_json="$(dcs config --format json --no-env-resolution)" \
+      || refuse "$SITE/compose.site.yaml is not a compose file Compose accepts (its message is above)"
+    [ "${#site_json}" -le 262144 ] \
+      || refuse "the configuration Compose rendered from $SITE/compose.site.yaml is larger than 256 KiB (YAML aliases multiply what they name): write it out plainly"
+    # the same file as requested: without interpolation Compose leaves env_file, a name without a value and a service
+    # of a profile as written. check.awk judges both renderings and refuses a value that comes from neither the file
+    # nor site.env
+    site_req="$(dcs config --format json --no-env-resolution --no-interpolate)" \
+      || refuse "$SITE/compose.site.yaml is not a compose file Compose accepts without interpolation (its message is above)"
+    [ "${#site_req}" -le 262144 ] \
+      || refuse "the configuration Compose rendered from $SITE/compose.site.yaml is larger than 256 KiB (YAML aliases multiply what they name): write it out plainly"
+    site_facts="$({ printf '%s\n' "$site_json"; printf '\036\n'; printf '%s\n' "$site_req"; } | CHECK_SITE="$SITE" CHECK_HOME="$H" \
+        CHECK_REALHOME="$real_home" CHECK_REPO="$REPO" CHECK_ID="$ID" CHECK_PUBLISH="$PUBLISH" CHECK_GPORT="$GPORT" \
+        CHECK_WPORT="$WPORT" CHECK_SITE_ENV="$SITE_ENV_NAMES" awk -f "$D/site/check.awk")" || {
+      odd="$(printf '%s\n' "$site_facts" | sed -n 's/^refuse //p' | head -n 1)"
+      refuse "$SITE/compose.site.yaml: ${odd:-the rules of deploy/compose/site/check.awk did not run}"
+    }
+    SITE_JUDGED="$site_json"; site_json=""; site_req=""
+    SITE_JUDGED_SHA="$(printf '%s' "$SITE_JUDGED" | openssl dgst -sha256 -r 9>&- | cut -c1-64)"
+    # a build is pinned like an image: deploy/compose/site/dockerfile.awk on every Dockerfile a build uses
+    for df in $(printf '%s\n' "$site_facts" | sed -n 's/^build [^ ]* //p'); do
+      [ -f "$df" ] || refuse "$SITE/compose.site.yaml: a build has no Dockerfile $df"
+      [ "$(bytes "$df")" -le 1048576 ] || refuse "$df is larger than 1 MiB"
+      site_text_or_refuse "$df"
+      odd="$(awk -f "$D/site/dockerfile.awk" "$df")" \
+        || refuse "$df: $(printf '%s\n' "$odd" | sed -n 's/^refuse //p' | head -n 1)"
+    done
+    SITE_SERVICES="$(printf '%s\n' "$site_facts" | sed -n 's/^service //p' | tr '\n' ' ')"; SITE_SERVICES="${SITE_SERVICES% }"
+    SITE_PORTS="$(printf '%s\n' "$site_facts" | sed -n 's/^port //p' | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
+    SITE_COMPOSE=1; SITE_NET=1
+  fi
+  # what this home already holds of a site folder
+  for d in site site/ca; do
+    [ -e "$H/$d" ] || [ -L "$H/$d" ] || continue
+    check_path "$H/$d" dir
+  done
+  SITE_PREV=""
+  if [ -e "$H/site/state" ] || [ -L "$H/site/state" ]; then
+    check_path "$H/site/state" file
+    SITE_PREV="$(sed -n 's/^digest=//p' "$H/site/state" | tail -n 1)"
+  fi
+  SITE_DIGEST="$(site_digest)" && printf '%s\n' "$SITE_DIGEST" | grep -Eqx '[0-9a-f]{64}' || refuse "cannot compute the digest of the site folder $SITE"
+  SITE_CHECKED=1
+  takes=""
+  [ "$SITE_COMPOSE" = 0 ] || takes="$takes, compose.site.yaml (services $SITE_SERVICES${SITE_PORTS:+; ports $SITE_PORTS})"
+  [ ! -f "$SITE/site.env" ] || takes="$takes, site.env"
+  [ "$SITE_CA" = 0 ] || takes="$takes, ca ($SITE_CERTS certificate(s))"
+  [ -z "$SITE_PROVISION" ] || takes="$takes, provision ($SITE_PROVISION)"
+  [ -z "$SITE_HOOKS" ] || takes="$takes, hooks ($SITE_HOOKS)"
+  say "site: $SITE ($site_format, needs core $site_requires): ${takes#, }"
+  [ -n "$takes" ] || say "site: the site folder holds nothing but its manifest"
+  if [ -z "$SITE_PREV" ]; then say "site: digest $SITE_DIGEST (not recorded before)"
+  elif [ "$SITE_PREV" = "$SITE_DIGEST" ]; then say "site: digest $SITE_DIGEST, unchanged since the last run"
+  else say "site: digest $SITE_DIGEST, changed since the last run (was $SITE_PREV)"
+  fi
+}
+# step 3: the home's site directory and the joined certificates (read by the gateway and the workers when they start)
+site_prepare() {
+  [ -n "$SITE" ] || return 0
+  for d in site site/ca; do
+    p="$H/$d"
+    [ -d "$p" ] && continue
+    mkdir -m 0700 "$p" || fail "cannot create $p"
+    mine "$p"
+  done
+  if [ "$SITE_COMPOSE" = 1 ]; then
+    SITE_TMP="$(mktemp "$H/site/compose.judged.XXXXXX")" || fail "cannot stage the judged rendering in $H/site"
+    { printf '%s' "$SITE_JUDGED" >"$SITE_TMP" && chmod 0600 "$SITE_TMP" && mine "$SITE_TMP" \
+        && mv -f "$SITE_TMP" "$H/site/compose.judged.json"; } || fail "cannot save $H/site/compose.judged.json"
+    SITE_TMP=""
+  fi
+  [ "$SITE_CA" = 1 ] || return 0
+  SITE_TMP="$(mktemp "$H/site/ca/bundle.XXXXXX")" || fail "cannot stage the certificate bundle"
+  for f in "$SITE"/ca/*.crt; do
+    [ -f "$f" ] || continue
+    site_cert_ok "$f" || fail "$f changed after the checks and is no CA certificate any more"
+    { cat "$f" && printf '\n'; } >>"$SITE_TMP" || fail "cannot write the certificate bundle"
+  done
+  chmod 0600 "$SITE_TMP" && mine "$SITE_TMP" && mv -f "$SITE_TMP" "$H/site/ca/bundle.pem" || fail "cannot save $H/site/ca/bundle.pem"
+  SITE_TMP=""
+  say "site: $SITE_CERTS extra trusted root certificate(s) for the outbound TLS of gateway and workers ($H/site/ca/bundle.pem)"
+}
+# what setup started the core with, for deploy/compose/edge-link (which never reads the site folder): the site
+# additions of this run in MEMORY_HOME/site/core-compose (network=0|1, ca=0|1, run=<random of this run>), 0600,
+# replaced by rename. Only where a site folder is named or was once (MEMORY_HOME/site exists); SITE_RUN is the run value
+# `setup upgrade` hands to `edge-link resume`, none when nothing is recorded.
+site_record() {
+  SITE_RUN=none
+  if [ -z "$SITE" ] && [ ! -e "$H/site" ] && [ ! -L "$H/site" ]; then return 0; fi
+  [ ! -L "$H/site" ] || return 1
+  if [ ! -d "$H/site" ]; then mkdir -m 0700 "$H/site" && mine "$H/site" || return 1; fi
+  if [ -e "$H/site/core-compose" ] || [ -L "$H/site/core-compose" ]; then [ -f "$H/site/core-compose" ] && [ ! -L "$H/site/core-compose" ] || return 1; fi
+  run="$(openssl rand -hex 16 9>&-)" && printf '%s\n' "$run" | grep -Eqx '[0-9a-f]{32}' || return 1
+  SITE_TMP="$(mktemp "$H/site/core-compose.XXXXXX")" || return 1
+  { printf 'network=%s\nca=%s\nrun=%s\n' "$SITE_NET" "$SITE_CA" "$run" >"$SITE_TMP" && chmod 0600 "$SITE_TMP" && mine "$SITE_TMP" \
+      && mv -f "$SITE_TMP" "$H/site/core-compose"; } || return 1
+  SITE_TMP=""; SITE_RUN="$run"
+}
+# step 1 (read-only): the external-server link. Once `setup edge-link init` wrote .env.edge-link, the link layer and its
+# link file are part of every compose call of setup (dc), so a run of setup keeps what the link adds to db, s3 and the
+# gateway. Only EDGE_* lines: the file is the second env file of those calls and must not change a value of .env.
+link_check() {
+  LINK_F=""; LINK_MODE_F=""; LINK_SRC_F=""
+  lf="$D/.env.edge-link"
+  [ -e "$lf" ] || [ -L "$lf" ] || return 0
+  [ -f "$lf" ] && [ ! -L "$lf" ] || refuse "$lf is not a regular file"
+  odd="$(awk '!/^EDGE_[A-Z_]+=/ { print NR; exit }' "$lf")" || refuse "cannot read $lf"
+  [ -z "$odd" ] || refuse "$lf line $odd: only the EDGE_… lines setup edge-link init writes belong there"
+  lm="$(sed -n 's/^EDGE_LINK_MODE=//p' "$lf" | tail -n 1)"
+  case "$lm" in network|address) ;; *) refuse "$lf: EDGE_LINK_MODE is neither network nor address (restore the file as setup edge-link init wrote it)" ;; esac
+  # the recorded choice and the link agree: one server is the shared network, two servers the address of the second
+  case "$SERVERS:$lm" in
+    one:address|two:network)
+      refuse "MEMORY_SERVERS=$SERVERS in $ENVF does not match EDGE_LINK_MODE=$lm in $lf: the link was set up for $(servers_words "$lm"); correct MEMORY_SERVERS in $ENVF (or drop the option)" ;;
+  esac
+  LINK_MODE="$lm"
+  # the password source agents (no directory) adds the overlay that leaves the sign-in check without a way out; a
+  # directory link has no such line and names no overlay
+  psrc="$(sed -n 's/^EDGE_PASSWORD_SOURCE=//p' "$lf" | tail -n 1)"
+  case "$psrc" in
+    "") src_f="" ;;
+    agents) src_f=compose.edge-link-agents.yaml ;;
+    *) refuse "$lf: EDGE_PASSWORD_SOURCE is neither absent nor agents (restore the file as setup edge-link init wrote it)" ;;
+  esac
+  for x in compose.edge-link.yaml "compose.edge-link-$lm.yaml" $src_f edge-link; do
+    [ -f "$D/$x" ] || refuse "this tree has no deploy/compose/$x, but the external-server link is set up ($lf)"
+  done
+  [ -e "$H/run/authcheck" ] || [ -L "$H/run/authcheck" ] || refuse "$H/run/authcheck is missing: the external-server link is not complete; run deploy/compose/setup edge-link init again"
+  check_path "$H/run/authcheck" dir
+  # the gateway mounts the signed edge document and its signers (compose.edge-link.yaml, never created by Docker): without
+  # one of them Docker would not create the gateway at all, and the workplace would stop with the link
+  link_edge_doc "$H/secrets/edge-link/etc/anchors" dir
+  link_edge_doc "$H/secrets/edge-link/etc/anchor-signers.pub" file
+  # the anchors are signed for one password source (no field = directory); the link file must name the same one
+  af="$H/secrets/edge-link/etc/anchors/trust-anchors.json"
+  if [ -f "$af" ]; then
+    sig="$(sed -n 's/^  "password_source": "\([a-z]*\)",\{0,1\}$/\1/p' "$af")" || refuse "cannot read $af"
+    [ -n "$sig" ] || ! grep -q '"password_source"' "$af" || refuse "$af: its password_source cannot be read; restore secrets/edge-link from backup"
+    [ "${sig:-directory}" = "${psrc:-directory}" ] \
+      || refuse "$lf records the password source ${psrc:-directory}, but the anchors in $H/secrets/edge-link are signed for ${sig:-directory}: restore $lf as setup edge-link init wrote it"
+  fi
+  LINK_F="$lf"; LINK_MODE_F="$D/compose.edge-link-$lm.yaml"; LINK_SRC_F="${src_f:+$D/$src_f}"
+}
+# step 1 (read-only): where the external part runs, one server or two: the option against .env goes through pick (a
+# contradiction is a refusal), and a value from the file must be one of the two
+servers_check() {
+  ! env_has MEMORY_SERVERS || [ -n "$(env_get MEMORY_SERVERS)" ] \
+    || refuse "MEMORY_SERVERS in $ENVF has no value: write one or two after it, or remove the line"
+  SERVERS="$(pick MEMORY_SERVERS "" "$OPT_SERVERS")"
+  case "$SERVERS" in ""|one|two) ;; *) refuse "MEMORY_SERVERS ($SERVERS) in $ENVF must be one or two" ;; esac
+}
+servers_words() { case "$1" in one|network) echo "one server" ;; *) echo "two servers" ;; esac; }
+# The one question of setup install, after the checks and before .env: only with nothing chosen, no link set up (its mode
+# already says where the external part runs), no --yes, and a terminal on descriptor 8 and on standard error. 1 or one,
+# 2 or two; Enter alone, the end of input or three other answers leave the choice open, and nothing is recorded.
+ask_servers() {
+  [ -z "$SERVERS" ] && [ -z "$LINK_MODE" ] && [ "$YES" = 0 ] || return 0
+  # no redirection here: it would move standard error itself while it is tested
+  [ -t 8 ] && [ -t 2 ] || return 0
+  cat >&2 <<'EOF'
+setup: Where should the external part run - the part every agent connects to?
+  1  One server: it runs here, next to the memory. Simpler: one machine, one more command.
+     You give up a wall: the door to the internet and every record share this machine, kept apart
+     only by Docker, with no network firewall between them.
+  2  Two servers (recommended): a second server faces the internet and holds only a copy of the open
+     records; it never opens a connection to this one: this server always starts the connection.
+  There is no supported move from one server to two yet: choose with that in mind.
+EOF
+  tries=0
+  while [ "$tries" -lt 3 ]; do
+    tries=$((tries + 1))
+    printf 'Type 1 or 2 and press Enter (Enter alone: decide later): ' >&2
+    answer=""
+    if ! read -r answer <&8; then printf '\n' >&2; break; fi
+    case "$(printf '%s' "$answer" | tr -d ' \t\r')" in
+      1|one) SERVERS=one ;;
+      2|two) SERVERS=two ;;
+      "") break ;;
+      *) continue ;;
+    esac
+    say "external part: $(servers_words "$SERVERS"); .env records it as MEMORY_SERVERS=$SERVERS"
+    return 0
+  done
+  say "external part: not chosen; the summary says how to choose later"
+}
+# the summary's line on the external part (right after Channel:)
+servers_line() {
+  if [ -n "$LINK_MODE" ]; then
+    printf 'External part: %s, link set up; agents connect there (deploy/compose/setup edge-link status)\n' "$(servers_words "${SERVERS:-$LINK_MODE}")"
+  elif [ "$SERVERS" = one ]; then
+    printf 'External part: one server; agents connect there. Next: deploy/compose/setup edge-link one-server --edge-name NAME --front-cert FILE --front-key FILE --publish ADDR\n'
+  elif [ "$SERVERS" = two ]; then
+    printf "External part: two servers; agents connect there. Next: deploy/compose/setup edge-link images, init --edge-name NAME --edge-address ADDR --front builtin, up, kit --out DIR; then the kit's setup on the second server (docs/external-server.md)\\n"
+  else
+    printf 'External part: not chosen yet. Agents connect only through it: run deploy/compose/setup --servers one or --servers two (docs/external-server.md)\n'
+  fi
+  # two servers: the second server cannot call the memory, so the access opens from here, as the last step
+  if [ "$SERVERS" = two ] || { [ -z "$SERVERS" ] && [ "$LINK_MODE" = address ]; }; then
+    printf "Last step: once the kit's setup has run on the second server, deploy/compose/setup edge-link open on this server opens the external access as far as the product allows; skip it to keep the access closed\\n"
+  fi
+}
+# A missing path or one of the wrong type is refused on every run, a rollback included: refused here, before anything is
+# stopped, the rollback leaves the installation as it is instead of failing to create the gateway after the old database
+# is back. The symbolic-link rule is judged on install, re-run, upgrade and --check only, not under --rollback: a rollback
+# starts what this host ran before and must work on whatever layout that version ran with (Docker resolves a symlinked
+# bind source).
+link_edge_doc() { # path dir|file
+  [ "${ROLLBACK:-0}" = 1 ] || [ ! -L "$1" ] || refuse "$1 is a symbolic link; the gateway mounts only the folder and file setup edge-link made"
+  if [ "$2" = dir ]; then [ -d "$1" ] || refuse "$1 is missing or not a directory: the gateway mounts the signed edge document from it with the external-server link; restore secrets/edge-link from backup, or run deploy/compose/setup edge-link init again"
+  else [ -f "$1" ] || refuse "$1 is missing or not a regular file: the gateway mounts the signers of the edge document from it with the external-server link; restore secrets/edge-link from backup, or run deploy/compose/setup edge-link init again"; fi
+}
+site_problem() {
+  SITE_RC=4
+  SITE_NOTES="$SITE_NOTES$1
+"
+  printf 'setup: warning: site: %s\n' "$1" >&2
+}
+# the home directory of the user who runs setup, from the account (under sudo HOME can still be the caller's)
+site_user_home() {
+  u="$(id -un 2>/dev/null)" && printf '%s\n' "$u" | grep -Eqx '[A-Za-z0-9._][A-Za-z0-9._-]{0,63}' \
+    && h="$(eval "printf '%s' ~$u")" && case "$h" in /*) printf '%s\n' "$h"; return 0 ;; esac
+  echo /
+}
+# a hook: as this user, in the site folder, standard input from /dev/null, no descriptor of setup, a fixed PATH and only these variables
+site_hook() { # event version-before
+  f="$SITE/hooks/$1"
+  SITE_HOOK_RESULT=""
+  [ -f "$f" ] || return 0
+  to="$(command -v timeout)" || { site_problem "hook $1 was not run: timeout is not installed"; SITE_HOOK_RESULT="$1=not-run"; return 0; }
+  say "site: hook $1 (time limit $SITE_HOOK_TIMEOUT s; its output follows)"
+  rc=0
+  (cd -- "$SITE" && exec env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$(site_user_home)" LC_ALL=C \
+      MEMORY_SITE_EVENT="$1" MEMORY_SITE_DIR="$SITE" MEMORY_INSTANCE_ID="$ID" \
+      MEMORY_GATEWAY_URL="http://$PUBLISH:$GPORT" MEMORY_PANEL_URL="${PANEL_URL:-http://$PUBLISH:$WPORT}" \
+      MEMORY_VERSION_BEFORE="$2" MEMORY_VERSION_AFTER="$TREE_VERSION" MEMORY_COMMIT_AFTER="$TREE_COMMIT" \
+      "$to" -k 10 "$SITE_HOOK_TIMEOUT" "$f") </dev/null 8<&- 9>&- || rc=$?
+  case "$rc" in
+    0) SITE_HOOK_RESULT="$1=ok"; say "site: hook $1 succeeded" ;;
+    124|137) SITE_HOOK_RESULT="$1=timeout"; site_problem "hook $1 ran longer than $SITE_HOOK_TIMEOUT s and was stopped; the core was not rolled back" ;;
+    *) SITE_HOOK_RESULT="$1=failed $rc"; site_problem "hook $1 failed (exit $rc); the core was not rolled back" ;;
+  esac
+}
+# after the core is up and isolated: the settings, the site services, the hook, the record
+# the folder is still what step 1 judged (its digest); otherwise stop before the next step of it runs
+site_same() { # what would run next
+  [ "$(site_digest)" = "$SITE_DIGEST" ] \
+    || fail "the site folder $SITE changed after the checks: $1 was not run; run setup again to judge it anew"
+}
+site_apply() { # install|upgrade version-before
+  [ -n "$SITE" ] || return 0
+  site_stopped=0
+  for name in $SITE_PROVISION; do
+    site_same "provision/$name"
+    if admin provision apply - <"$SITE/provision/$name"; then
+      say "site: settings of provision/$name applied (keys nobody changed; the answer above lists them)"
+    else
+      site_problem "the settings of provision/$name were not applied (memory-admin provision apply; its answer is above); the rest of the site folder was not run"
+      site_stopped=1; break
+    fi
+  done
+  if [ "$site_stopped" = 0 ] && [ "$SITE_COMPOSE" = 1 ]; then
+    site_same "the start of the site services"
+    say "site: start $SITE_SERVICES (project prisma-site-$ID, from the judged rendering; a copy is $H/site/compose.judged.json)"
+    if [ -n "$OPT_KIT" ]; then
+      dcj up -d --pull never --wait --wait-timeout 300 --remove-orphans || fail "the site services did not start: docker compose -p prisma-site-$ID logs"
+    else
+      dcj up -d --build --wait --wait-timeout 300 --remove-orphans || fail "the site services did not start: docker compose -p prisma-site-$ID logs"
+    fi
+  fi
+  SITE_HOOK_RESULT=""
+  if [ "$site_stopped" = 1 ]; then
+    [ ! -f "$SITE/hooks/post-$1" ] || SITE_HOOK_RESULT="post-$1=not-run"
+  else
+    [ ! -f "$SITE/hooks/post-$1" ] || site_same "hooks/post-$1"
+    site_hook "post-$1" "$2"
+  fi
+  SITE_TMP="$(mktemp "$H/site/state.XXXXXX")" || { site_problem "cannot record the site state in $H/site"; return 0; }
+  if { printf 'dir=%s\ndigest=%s\nversion=%s\ncommit=%s\nservices=%s\n' "$SITE" "$SITE_DIGEST" "$TREE_VERSION" "$TREE_COMMIT" "$SITE_SERVICES"
+       [ -z "$SITE_JUDGED_SHA" ] || printf 'judged=%s\n' "$SITE_JUDGED_SHA"
+       [ -z "$SITE_HOOK_RESULT" ] || printf 'hook_%s\n' "$SITE_HOOK_RESULT"
+       printf 'warnings=%s\n' "$(printf '%s' "$SITE_NOTES" | grep -c .)"; } >"$SITE_TMP" && mine "$SITE_TMP" && mv -f "$SITE_TMP" "$H/site/state"; then
+    SITE_TMP=""
+  else
+    site_problem "cannot record the site state in $H/site/state"
+  fi
+}
+site_summary() {
+  [ -n "$SITE" ] || return 0
+  printf 'Site: %s (digest %s; recorded in %s)\n' "$SITE" "$SITE_DIGEST" "$H/site/state"
+  [ "$SITE_COMPOSE" = 0 ] || printf 'Site services: %s (logs: docker compose -p prisma-site-%s logs)\n' "$SITE_SERVICES" "$ID"
+  [ "$SITE_CA" = 0 ] || printf 'Site certificates: %s extra trusted root(s) for outbound TLS\n' "$SITE_CERTS"
+  printf '%s' "$SITE_NOTES" | while IFS= read -r note; do [ -z "$note" ] || printf 'Warning: site: %s\n' "$note"; done
+}
+site_exit() {
+  [ "$SITE_RC" = 0 ] && return 0
+  printf 'setup: the core is done, but a step of the site folder failed (the warning lines above): exit 4\n' >&2
+  exit 4
+}
+# stop: the containers of the site project by its label, so a site folder that changed meanwhile cannot stop the stop
+site_stop() {
+  [ -n "$SITE" ] || return 0
+  ids="$(docker ps -q --filter "label=com.docker.compose.project=prisma-site-$ID" 9>&-)" || return 1
+  [ -n "$ids" ] || return 0
+  say "stop: the site services (project prisma-site-$ID)"
+  # shellcheck disable=SC2086 # container ids
+  docker stop $ids >/dev/null 9>&-
+}
+# after the old version started again: its site services with the images on this host; a failure is only reported
+site_resume() {
+  [ "$SITE_COMPOSE" = 1 ] || return 0
+  if [ "$SITE_CHECKED" = 1 ] && [ "$(site_digest)" = "$SITE_DIGEST" ] && dcj up -d --no-build --pull never --wait --wait-timeout 300; then return 0; fi
+  printf 'setup: the site services are stopped: start them with deploy/compose/setup once the core runs as it should\n' >&2
+  return 0
+}
+
+# ---------------------------------------------------------------- upgrade and rollback
+# The saved state of one upgrade: MEMORY_HOME/upgrade/<UTC yyyymmddThhmmssZ>-from-<version>/ with pg (a copy of
+# data/pg), env (a copy of .env) and state (from_version, from_commit, to_version, to_commit, started_at, stage).
+# MEMORY_HOME/upgrade/current names the folder while an upgrade is unfinished. Nothing here is ever deleted: a rollback
+# renames the upgraded database to pg.failed inside the folder.
+UP_NAME_RE='[0-9]{8}T[0-9]{6}Z-from-[A-Za-z0-9][A-Za-z0-9_.-]{0,127}'
+tree_count() { find "$1" | wc -l | tr -d ' '; }
+# the bytes of every regular file below a directory (wc's own total lines are skipped)
+tree_bytes() { find "$1" -type f -exec wc -c {} + | awk '$0 !~ /^ *[0-9]+ total$/ { s += $1 } END { printf "%.0f\n", s }'; }
+state_get() { sed -n "s/^$1=//p" "$UP_F/state" 2>/dev/null | tail -n 1; }
+state_stage() { # new stage
+  t="$(mktemp "$UP_F/state.XXXXXX")" && sed "s/^stage=.*/stage=$1/" "$UP_F/state" >"$t" && mine "$t" && mv -f "$t" "$UP_F/state"
+}
+confirm() { # question
+  [ "$YES" = 0 ] || return 0
+  [ -t 8 ] 2>/dev/null || refuse "$1 There is no terminal to ask: run it again with --yes"
+  printf 'setup: %s [y/N] ' "$1" >&2
+  answer=""; read -r answer <&8 || answer=""
+  case "$answer" in y|Y|yes|Yes|YES) return 0 ;; esac
+  refuse "not confirmed"
+}
+detect_demo() {
+  demo="$(docker ps -aq --filter "label=com.docker.compose.project=prisma-memory-$ID" --filter "label=com.docker.compose.service=demo-models" 9>&- 2>/dev/null)" \
+    || refuse "docker ps failed while looking for the model simulator of this installation"
+  if [ -n "$demo" ]; then DEMO=1; set_profiles; fi
+}
+# db and s3, then the application, with the images on this host: never a build or a pull; then the site services
+start_existing() {
+  site_record || printf 'setup: warning: cannot record the site additions of the core in %s/site/core-compose: run deploy/compose/setup before setup edge-link\n' "$H" >&2
+  # shellcheck disable=SC2086 # the fixed service list, plus demo-models when the installation has it
+  dc up -d --no-build --pull never --wait --wait-timeout 300 db s3 && dc up -d --no-build --pull never --wait --wait-timeout 900 --no-deps $PRODUCT_SERVICES \
+    && site_resume
+}
+# every service: the site services first, then the application, then db and s3
+stop_all() {
+  # shellcheck disable=SC2086
+  site_stop && dc stop $PRODUCT_SERVICES && dc stop db s3
+}
+# The exit path of an upgrade that failed before its copy was complete: the data and .env were not changed.
+upgrade_restart_old() {
+  trap '' 1 2 15
+  UP_STAGE=rolling
+  printf 'setup: the upgrade stopped before the data was changed: starting %s again with its own images\n' "$UP_OLD_V" >&2
+  [ -z "$UP_DIR" ] || [ ! -e "$H/upgrade/$UP_DIR" ] || printf 'setup: %s is an incomplete copy and is not used: remove it\n' "$H/upgrade/$UP_DIR" >&2
+  if start_existing; then
+    printf 'setup: the installation runs %s again; nothing was changed\n' "$UP_OLD_V" >&2
+  else
+    printf 'setup: failed: %s did not start again: docker compose --project-directory %s logs; check out %s in this folder and run deploy/compose/setup\n' "$UP_OLD_V" "$D" "$UP_OLD_C" >&2
+  fi
+  exit 1
+}
+# The rollback cannot go on: say where everything is, keep upgrade/current, exit 1.
+upgrade_stuck() {
+  printf 'setup: failed: the rollback stopped: %s\n' "$1" >&2
+  if [ -d "$UP_F/pg" ]; then printf 'setup: where: %s holds the saved database of %s\n' "$UP_F/pg" "$rb_from" >&2; fi
+  for x in "$UP_F"/pg.failed*; do [ ! -d "$x" ] || printf 'setup: where: %s holds the database of %s\n' "$x" "$rb_to" >&2; done
+  if [ -d "$H/data/pg" ]; then printf 'setup: where: %s is the database the installation would use\n' "$H/data/pg" >&2
+  else printf 'setup: where: %s is missing\n' "$H/data/pg" >&2; fi
+  printf 'setup: where: %s is the saved .env of %s; %s names %s\n' "$UP_F/env" "$rb_from" "$ENVF" "$(env_get MEMORY_VERSION)" >&2
+  printf 'setup: where: %s is kept: fix the cause, then run deploy/compose/setup upgrade --rollback\n' "$H/upgrade/current" >&2
+  exit 1
+}
+upgrade_rollback() { # auto (the exit path of a failed upgrade) | demand (--rollback)
+  trap '' 1 2 15
+  UP_STAGE=rolling
+  rb_from="$(state_get from_version)"; rb_from_c="$(state_get from_commit)"; rb_to="$(state_get to_version)"
+  [ -n "$rb_from" ] || rb_from="$UP_OLD_V"; [ -n "$rb_from_c" ] || rb_from_c="$UP_OLD_C"; [ -n "$rb_to" ] || rb_to="$TREE_VERSION"
+  say "rollback: to $rb_from from $UP_F"
+  stop_all || upgrade_stuck "the services could not be stopped (docker compose --project-directory $D ps)"
+  if [ -d "$UP_F/pg" ] && [ ! -L "$UP_F/pg" ]; then
+    if [ -e "$H/data/pg" ] || [ -L "$H/data/pg" ]; then
+      failed="$UP_F/pg.failed"; i=2
+      while [ -e "$failed" ] || [ -L "$failed" ]; do failed="$UP_F/pg.failed.$i"; i=$((i + 1)); done
+      mv "$H/data/pg" "$failed" || upgrade_stuck "cannot move $H/data/pg to $failed"
+      say "rollback: the database of $rb_to moved to $failed"
+    fi
+    mv "$UP_F/pg" "$H/data/pg" || upgrade_stuck "cannot move $UP_F/pg back to $H/data/pg"
+    say "rollback: the saved database of $rb_from is $H/data/pg again"
+  elif [ -d "$H/data/pg" ] && [ -d "$UP_F/pg.failed" ]; then
+    say "rollback: $H/data/pg is already the saved database of $rb_from"
+  else
+    upgrade_stuck "the saved database $UP_F/pg is missing"
+  fi
+  t="$(mktemp "$D/.env.new.XXXXXX")" && cp "$UP_F/env" "$t" && chmod 0600 "$t" && mv -f "$t" "$ENVF" \
+    || upgrade_stuck "cannot put $UP_F/env back as $ENVF"
+  say "rollback: .env of $rb_from restored"
+  # the restored .env decides whether the panel has its own port
+  APORT="$(env_get ADMIN_PORT)"; set_profiles
+  say "rollback: start $rb_from with its own images (no build, no pull)"
+  if start_existing; then
+    rm -f "$ISOLATION_MARKER" || true
+    state_stage rolled_back || say "warning: cannot write stage=rolled_back into $UP_F/state"
+    rm -f "$H/upgrade/current" || say "warning: cannot remove $H/upgrade/current"
+    if [ "$1" = auto ]; then
+      printf 'setup: the upgrade failed and was rolled back: the installation runs %s again\n' "$rb_from" >&2
+      printf 'setup: %s keeps the database of the failed upgrade (pg.failed); logs: docker compose --project-directory %s logs migrate gateway workers web\n' "$UP_F" "$D" >&2
+      printf 'setup: this tree stays checked out: fix the cause and run deploy/compose/setup upgrade again, or check out %s in this folder before setup runs\n' "$rb_from_c" >&2
+      exit 1
+    fi
+    say "rolled back: the installation runs $rb_from again; $UP_F keeps the database of $rb_to (pg.failed)"
+    say "to run setup again, check out $rb_from_c in this folder"
+    exit 0
+  fi
+  state_stage rolled_back || true
+  rm -f "$H/upgrade/current" || true
+  printf 'setup: failed: the data and .env of %s are restored, but %s did not start with its images on this host\n' "$rb_from" "$rb_from" >&2
+  printf 'setup: check out %s in this folder (git checkout %s) and run deploy/compose/setup; logs: docker compose --project-directory %s logs\n' "$rb_from_c" "$rb_from_c" "$D" >&2
+  exit 1
+}
+
+cmd_upgrade() {
+  DEMO=0; OPT_PROFILE=""; OPT_PUBLISH=""; OPT_HOME=""; OPT_INSTANCE=""; CHECK_ONLY=0; OPT_KIT=""; ROLLBACK=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --rollback) ROLLBACK=1 ;;
+      --yes) YES=1 ;;
+      --home) [ $# -ge 2 ] || usage "--home needs a directory"; OPT_HOME="$2"; shift ;;
+      --instance) [ $# -ge 2 ] || usage "--instance needs a name"; OPT_INSTANCE="$2"; shift ;;
+      --offline) [ $# -ge 2 ] && [ -n "$2" ] || usage "--offline needs a kit directory"; OPT_KIT="$2"; shift ;;
+      -h|--help) usage ;;
+      *) usage "setup upgrade: unknown argument: $1" ;;
+    esac
+    shift
+  done
+  [ "$ROLLBACK" = 0 ] || [ -z "$OPT_KIT" ] || usage "--rollback starts the images that are on this host: --offline does not apply"
+  UPGRADING=1
+  lock_install
+  if [ "$ROLLBACK" = 1 ]; then cmd_rollback; fi
+
+  # 1. checks; nothing is changed before the question
+  [ -f "$ENVF" ] && [ ! -L "$ENVF" ] && env_has MEMORY_VERSION && env_has MEMORY_COMMIT \
+    || refuse "no installation here: $ENVF does not name an installed version (MEMORY_VERSION, MEMORY_COMMIT); install with deploy/compose/setup"
+  UP_OLD_V="$(env_get MEMORY_VERSION)"; UP_OLD_C="$(env_get MEMORY_COMMIT)"
+  tree_version
+  [ "$TREE_VERSION" != 0.0.0-local ] || refuse "this tree has no version: setup upgrade needs a git clone or a VERSION file"
+  if [ "$TREE_VERSION" = "$UP_OLD_V" ] && [ "$TREE_COMMIT" = "$UP_OLD_C" ]; then
+    say "nothing to upgrade: the installation is $UP_OLD_V ($UP_OLD_C)"
+    exit 0
+  fi
+  [ "$TREE_VERSION" != "$UP_OLD_V" ] \
+    || refuse "this tree is $TREE_VERSION ($TREE_COMMIT), the installation is $UP_OLD_V ($UP_OLD_C): a build of the same version would replace the images a rollback starts; check out a tree with its own version"
+  preflight
+  [ "$INSTALLED" = 1 ] || refuse "no installation here: $H/data/pg/PG_VERSION is missing; install with deploy/compose/setup"
+  for tool in find du date; do command -v "$tool" >/dev/null 2>&1 || refuse "$tool is not installed: setup upgrade needs it to copy and check the database"; done
+  if [ -e "$H/upgrade" ] || [ -L "$H/upgrade" ]; then
+    check_path "$H/upgrade" dir
+    [ ! -e "$H/upgrade/current" ] && [ ! -L "$H/upgrade/current" ] \
+      || refuse "an unfinished upgrade is recorded in $H/upgrade/current: run deploy/compose/setup upgrade --rollback first"
+  fi
+  pg_kb="$(du -sk "$H/data/pg" 2>/dev/null | awk 'NR == 1 { print $1 }')"
+  printf '%s\n' "$pg_kb" | grep -Eqx '[0-9]+' || refuse "cannot measure $H/data/pg (du failed)"
+  free_kb="$(df -Pk "$H" | awk 'NR == 2 { print $4 }')"
+  need_kb=$((pg_kb + 1048576))
+  [ "${free_kb:-0}" -ge "$need_kb" ] 2>/dev/null \
+    || refuse "$H has $((${free_kb:-0} / 1024)) MB free; the copy of the database needs $((need_kb / 1024)) MB (the size of data/pg + 1 GiB)"
+  # a rollback renames data/pg into the saved folder and the copy back: a rename needs both on one file system
+  [ "$(df -Pk "$H/data/pg" | awk 'NR == 2 { print $1, $NF }')" = "$(df -Pk "$H" | awk 'NR == 2 { print $1, $NF }')" ] \
+    || refuse "$H/data/pg is on another file system than $H: setup upgrade keeps its copy of the database in $H/upgrade and needs both on one file system"
+  detect_demo
+  [ -z "$OPT_KIT" ] || check_kit
+  if [ -n "$LINK_F" ]; then
+    # the relay writes the edge schema version of this tree into the external server's database as soon as it runs:
+    # an external server of an earlier version then answers edge_off until it runs the kit of this version
+    say "external server: upgrade it in the same window. From the restart of the link services in this upgrade until the"
+    say "  external server runs the kit of $TREE_VERSION, it refuses every call (edge_off): agents connected from outside"
+    if [ "$LINK_MODE" = network ]; then
+      # one server: one command does the four steps of the two-server path on this host
+      say "  cannot read and nobody signs in from outside. Then, on this server, one command: deploy/compose/setup edge-link"
+      say "  one-server-upgrade (the images, the anchors, a new kit in a temporary folder and, from it,"
+      say "  DIR/compose-edge/setup upgrade --kit DIR; it opens and closes nothing). docs/external-server.md, \"Upgrading\"."
+    else
+      say "  cannot read and nobody signs in from outside. Then, in this order: setup edge-link images, setup edge-link"
+      say "  sign-anchors, setup edge-link kit --out DIR, and on the external server DIR/compose-edge/setup upgrade --kit DIR"
+      say "  (the setup of the NEW kit). docs/external-server.md, \"Upgrading\"."
+    fi
+  fi
+  confirm "Upgrade the installation from $UP_OLD_V ($UP_OLD_C) to $TREE_VERSION ($TREE_COMMIT)? Every service stops while the database is copied and the new version starts."
+  sweep_staging
+
+  # 2. the new images while the installation still runs; the staged .env names the new version for the build
+  FAIL_HINT="the installation was not changed and still runs $UP_OLD_V: fix the cause and run deploy/compose/setup upgrade again"
+  say "upgrade: $UP_OLD_V ($UP_OLD_C) -> $TREE_VERSION ($TREE_COMMIT)"
+  ENV_TMP="$(mktemp "$D/.env.new.XXXXXX")" || fail "cannot stage the new .env"
+  sed -e "s/^MEMORY_VERSION=.*/MEMORY_VERSION=$TREE_VERSION/" -e "s/^MEMORY_COMMIT=.*/MEMORY_COMMIT=$TREE_COMMIT/" "$ENVF" >"$ENV_TMP" \
+    && chmod 0600 "$ENV_TMP" || fail "cannot write the new .env $ENV_TMP"
+  [ "$(sed -n 's/^MEMORY_VERSION=//p' "$ENV_TMP")" = "$TREE_VERSION" ] && [ "$(sed -n 's/^MEMORY_COMMIT=//p' "$ENV_TMP")" = "$TREE_COMMIT" ] \
+    || fail "the new .env does not name $TREE_VERSION ($TREE_COMMIT)"
+  installed_env="$ENVF"; ENVF="$ENV_TMP"
+  images
+  ENVF="$installed_env"; IMAGES_READY=1
+
+  # 3. stop; from here on a failure starts the old version again
+  UP_STAGE=stopping
+  FAIL_HINT="the upgrade is undone (below)"
+  say "stop: $PRODUCT_SERVICES, then db and s3"
+  link_dirs
+  stop_all || fail "the services did not stop (docker compose --project-directory $D ps)"
+
+  # 4. the saved state
+  ts="$(date -u +%Y%m%dT%H%M%SZ)" && printf '%s\n' "$ts" | grep -Eqx '[0-9]{8}T[0-9]{6}Z' || fail "date failed"
+  UP_DIR="$ts-from-$UP_OLD_V"; UP_F="$H/upgrade/$UP_DIR"
+  if [ ! -d "$H/upgrade" ]; then mkdir -m 0700 "$H/upgrade" || fail "cannot create $H/upgrade"; mine "$H/upgrade"; fi
+  mkdir -m 0700 "$UP_F" || fail "cannot create $UP_F"
+  mine "$UP_F"
+  say "save: copying $H/data/pg to $UP_F/pg"
+  cp -a "$H/data/pg" "$UP_F/pg" || fail "the copy of $H/data/pg failed (its output is above)"
+  cp -p "$ENVF" "$UP_F/env" || fail "the copy of $ENVF failed"
+  src_n="$(tree_count "$H/data/pg")"; dst_n="$(tree_count "$UP_F/pg")"
+  src_b="$(tree_bytes "$H/data/pg")"; dst_b="$(tree_bytes "$UP_F/pg")"
+  [ -n "$src_n" ] && [ "$src_n" = "$dst_n" ] && [ -n "$src_b" ] && [ "$src_b" = "$dst_b" ] && [ -f "$UP_F/pg/PG_VERSION" ] && cmp -s "$ENVF" "$UP_F/env" \
+    || fail "the copy in $UP_F differs from its source ($dst_n of $src_n paths, $dst_b of $src_b bytes)"
+  t="$(mktemp "$UP_F/state.XXXXXX")" || fail "cannot stage $UP_F/state"
+  printf 'from_version=%s\nfrom_commit=%s\nto_version=%s\nto_commit=%s\nstarted_at=%s\nstage=saved\n' \
+    "$UP_OLD_V" "$UP_OLD_C" "$TREE_VERSION" "$TREE_COMMIT" "$ts" >"$t" && mine "$t" && mv -f "$t" "$UP_F/state" \
+    || fail "cannot write $UP_F/state"
+  UP_STAGE=saved
+  t="$(mktemp "$H/upgrade/current.XXXXXX")" && printf '%s\n' "$UP_DIR" >"$t" && mine "$t" && mv -f "$t" "$H/upgrade/current" \
+    || fail "cannot write $H/upgrade/current"
+  say "saved: $UP_F ($src_n paths, $src_b bytes of data/pg, and .env)"
+  say "not copied: data/s3 and secrets; the upgrade does not change them"
+
+  # 5. .env names the new version; then exactly the steps of an install
+  mv -f "$ENV_TMP" "$ENVF" || fail "cannot write $ENVF"
+  ENV_TMP=""
+  say ".env: MEMORY_VERSION=$TREE_VERSION, MEMORY_COMMIT=$TREE_COMMIT"
+  write_env
+  check_compose_inputs
+  remember_home
+  make_dirs
+  site_prepare
+  make_secrets
+  make_storage_accounts
+  # 6.
+  start
+  provision
+  check_isolation
+  # the link's services and the gateway once more, with the full list: the site record of this run goes with the lock
+  [ -z "$LINK_F" ] || EDGE_LINK_SITE_RUN="$SITE_RUN" /bin/sh "$D/edge-link" resume || say "warning: the external-server link did not come back: run deploy/compose/setup edge-link up (docs/external-server.md)"
+
+  # 7.
+  UP_STAGE=done
+  state_stage done || say "warning: cannot write stage=done into $UP_F/state"
+  rm -f "$H/upgrade/current" || say "warning: cannot remove $H/upgrade/current"
+  # the core is upgraded; a site step that fails from here on never rolls it back
+  FAIL_HINT="the core runs $TREE_VERSION; fix the site folder and run deploy/compose/setup to start the site services"
+  site_apply upgrade "$UP_OLD_V"
+  printf '\n'
+  printf 'Upgraded: %s -> %s\n' "$UP_OLD_V" "$TREE_VERSION"
+  printf 'Version: %s (%s)\n' "$TREE_VERSION" "$TREE_COMMIT"
+  printf 'Saved state: %s (the database of %s; remove it once the new version has proved itself)\n' "$UP_F" "$UP_OLD_V"
+  printf 'Rollback: deploy/compose/setup upgrade --rollback (back to that copy; everything written since the upgrade is lost)\n'
+  site_summary
+  site_exit
+  exit 0
+}
+
+# --rollback: the folder of the unfinished upgrade, else the newest finished one
+cmd_rollback() {
+  preflight
+  UP_OLD_V="$(env_get MEMORY_VERSION)"; UP_OLD_C="$(env_get MEMORY_COMMIT)"
+  # anchors that carry the calls lane are refused by a version before it (its link services, and its own sign-anchors):
+  # with the link set up, they are signed without the lane first, before anything here is touched
+  if [ -f "$D/.env.edge-link" ] && grep -q '"call_keys"' "$H/secrets/edge-link/etc/anchors/trust-anchors.json" 2>/dev/null; then
+    refuse "the anchors of the external-server link carry the calls from outside, which the earlier version refuses: run deploy/compose/setup edge-link sign-anchors --without-calls first, then this rollback (docs/external-server.md, \"Rolling back\")"
+  fi
+  [ -d "$H/upgrade" ] && [ ! -L "$H/upgrade" ] || refuse "nothing to roll back: $H/upgrade does not exist"
+  check_path "$H/upgrade" dir
+  UP_DIR=""
+  if [ -e "$H/upgrade/current" ] || [ -L "$H/upgrade/current" ]; then
+    check_path "$H/upgrade/current" file loose
+    UP_DIR="$(cat "$H/upgrade/current")" || refuse "cannot read $H/upgrade/current"
+    printf '%s\n' "$UP_DIR" | grep -Eqx "$UP_NAME_RE" || refuse "$H/upgrade/current does not name an upgrade folder"
+  else
+    for f in "$H/upgrade"/*; do
+      [ -d "$f" ] && [ ! -L "$f" ] && [ -f "$f/state" ] || continue
+      printf '%s\n' "${f##*/}" | grep -Eqx "$UP_NAME_RE" || continue
+      ! grep -qx 'stage=done' "$f/state" || UP_DIR="${f##*/}"
+    done
+    [ -n "$UP_DIR" ] || refuse "nothing to roll back: no finished upgrade in $H/upgrade"
+  fi
+  UP_F="$H/upgrade/$UP_DIR"
+  check_path "$UP_F" dir
+  for f in state env; do
+    [ -f "$UP_F/$f" ] && [ ! -L "$UP_F/$f" ] || refuse "$UP_F/$f is missing: this folder cannot be rolled back"
+  done
+  [ -d "$UP_F/pg" ] || [ -d "$UP_F/pg.failed" ] || refuse "$UP_F holds no saved database (pg)"
+  [ -f "$UP_F/pg/PG_VERSION" ] || [ ! -d "$UP_F/pg" ] || refuse "$UP_F/pg holds no PG_VERSION: it is not a complete copy"
+  detect_demo
+  confirm "Roll back from $(state_get to_version) to $(state_get from_version) ($(state_get from_commit)) with the copy in $UP_F? The database returns to the copy made at $(state_get started_at): everything written since the upgrade is lost."
+  upgrade_rollback demand
+}
+
+case "${1:-}" in
+  ""|-*) cmd_install "$@" ;;
+  upgrade) shift; cmd_upgrade "$@" ;;
+  edge-link) shift; exec /bin/sh "$D/edge-link" "$@" ;;
+  status|backup|restore|provision) printf 'setup: %s is not in this release yet\n' "$1" >&2; exit 2 ;;
+  *) usage "unknown command: $1" ;;
+esac
+SETUP_CLEAN_ENV

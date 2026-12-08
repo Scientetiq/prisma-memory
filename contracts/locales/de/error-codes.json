@@ -1,0 +1,390 @@
+{
+  "format": "prisma-code-texts/1",
+  "$comment": "German texts of contracts/edge/error-codes.json, keyed by code: text. A code left out is shown in English. Placeholders ({support}, {program}) stay as written; a code marked ascii takes ASCII text only.",
+  "codes": {
+    "run_mode_user": {
+      "text": "Einschalten nicht möglich: Der Dienst, den diese Einstellung einschaltet, läuft im Benutzermodus oder antwortet seit langer Zeit nicht. Der Zugriff von außen wird erst eingeschaltet, wenn die Dienste in Containern laufen"
+    },
+    "listener_config_invalid": {
+      "text": "Das Gateway wurde nicht gestartet: MEMORY_ADMIN_LISTEN, MEMORY_WORKPLACE_LISTEN oder MEMORY_CLI_LISTEN ist falsch geschrieben. Das Format ist eine durch Kommas getrennte Liste aus unix:<path> und tcp:<address>:<port>"
+    },
+    "anchors_invalid": {
+      "text": "Das Gateway oder die Worker wurden nicht gestartet: Die Datei der Vertrauensanker hat die Prüfung nicht bestanden (sie braucht zwei Signaturen verschiedener Unterzeichner aus anchor-signers.pub und das richtige Format)"
+    },
+    "anchors_rollback": {
+      "text": "Das Gateway oder die Worker wurden nicht gestartet: Die Nummer der Ankerdatei ist niedriger als die der bereits angewendeten – es sieht so aus, als wäre eine alte Datei an ihre Stelle gelegt worden"
+    },
+    "anchors_state": {
+      "text": "Das Gateway oder die Worker wurden nicht gestartet: Die angewendeten Anker konnten nicht in die Datenbank geschrieben werden"
+    },
+    "session_expired": {
+      "text": "Die Sitzung der Administration ist beendet. Melden Sie sich erneut an"
+    },
+    "system_key_disabled": {
+      "text": "Der Systemschlüssel ist ausgeschaltet (admin.system_key_admin). Verwenden Sie für die Wartung eine Sitzung der Administration oder die CLI auf dem Server"
+    },
+    "system_key_removed": {
+      "text": "Systemschlüssel werden nicht mehr ausgestellt; verwenden Sie für die Wartung eine Sitzung der Administration oder die CLI"
+    },
+    "admin_login_denied": {
+      "text": "Dieses Konto darf sich nicht als Administration anmelden"
+    },
+    "admin_network_denied": {
+      "text": "Die Admin-Konsole lässt sich nur aus dem Netz der Administration öffnen"
+    },
+    "admin_identity_unconfirmed": {
+      "text": "Melden Sie sich zuerst am Arbeitsplatz des Gedächtnisses an"
+    },
+    "admin_directory_unavailable": {
+      "text": "Das Unternehmensverzeichnis antwortet nicht – die Anmeldung der Administration ist vorerst nicht möglich"
+    },
+    "admin_webauthn_missing": {
+      "text": "Es ist kein Sicherheitsschlüssel registriert; die Wiederherstellung läuft über den Notfallzugriff"
+    },
+    "webauthn_failed": {
+      "text": "Der Sicherheitsschlüssel hat die Anmeldung nicht bestätigt. Versuchen Sie es erneut"
+    },
+    "stepup_required": {
+      "text": "Berühren Sie den Schlüssel noch einmal: Diese Aktion braucht eine frische Bestätigung"
+    },
+    "setting_anchored": {
+      "text": "Diese Einstellung ist durch die Vertrauensanker festgelegt: Sie ändert sich nur mit einer neuen signierten Ankerdatei"
+    },
+    "setting_not_whitelisted": {
+      "text": "Diese Einstellung lässt sich in der Konsole nicht ändern: Sie steht nicht in der Datei der Einstellungsrichtlinie"
+    },
+    "policy_mismatch": {
+      "text": "Die Datei der Einstellungsrichtlinie passt nicht zu den Vertrauensankern: Einstellungen lassen sich erst ändern, wenn die Anker erneut signiert sind"
+    },
+    "readiness_failed": {
+      "text": "Einschalten nicht möglich: Die Prüfungen unter „Bereitschaft“ wurden nicht bestanden"
+    },
+    "approval_required": {
+      "text": "Die Aktion wartet auf eine zweite Signatur einer anderen Administration oder des Sicherheitsaudits"
+    },
+    "approval_not_found": {
+      "text": "Antrag nicht gefunden"
+    },
+    "approval_self": {
+      "text": "Sie können Ihren eigenen Antrag nicht signieren: Es braucht eine andere Person"
+    },
+    "approval_role": {
+      "text": "Dieser Antrag wird von einer anderen Rolle signiert"
+    },
+    "approval_state": {
+      "text": "Der Antrag ist bereits signiert, abgelehnt, zurückgezogen oder ausgeführt"
+    },
+    "approval_expired": {
+      "text": "Der Antrag ist abgelaufen – reichen Sie ihn erneut ein"
+    },
+    "approval_mismatch": {
+      "text": "Der Antrag passt nicht zu der Aktion, die ausgeführt wird"
+    },
+    "breakglass_only": {
+      "text": "Der Notfallzugriff erlaubt nur Aktionen, die den Zugriff einschränken"
+    },
+    "role_forbidden": {
+      "text": "Diese Aktion steht Ihrer Rolle nicht zur Verfügung"
+    },
+    "not_implemented": {
+      "text": "Diese Funktion ist in dieser Version noch nicht eingeschaltet"
+    },
+    "human_session_required": {
+      "text": "Diese Änderung nimmt nur eine Administration in einer persönlichen Sitzung über den Identitätsanbieter vor: Systemschlüssel, Werkzeugsitzung, Notfallzugriff und admin@local genügen nicht"
+    },
+    "external_gate_closed": {
+      "text": "Der Zugriff von außen lässt sich nicht öffnen: Seine Schranke ist nicht grün. Die Details nennen die nicht erfüllten Bedingungen"
+    },
+    "external_gate_would_break": {
+      "text": "Nicht erlaubt: Solange der Zugriff von außen offen ist, würde diese Änderung eine Bedingung seiner Schranke schwächen. Schließen Sie zuerst den Zugriff von außen"
+    },
+    "external_profile_unconfirmed": {
+      "text": "Bestätigen Sie vor dem Öffnen die Kernschlüssel des Zugriffs von außen, die schwächer als die Referenz sind: Die Liste steht in den Details"
+    },
+    "security_mode_same": {
+      "text": "Der Sicherheitsmodus ist bereits dieser"
+    },
+    "downgrade_pending_exists": {
+      "text": "Ein Antrag auf Rückkehr zu „Standard“ liegt bereits vor: Signieren Sie ihn, ziehen Sie ihn zurück oder warten Sie ab"
+    },
+    "downgrade_not_ready": {
+      "text": "Die Rückkehr zu „Standard“ lässt sich noch nicht ausführen: Sie braucht die Signatur einer weiteren Person und das Ende der Wartezeit"
+    },
+    "attestation_stale": {
+      "text": "Der Wert hat sich geändert, nachdem Sie ihn gesehen haben: Laden Sie die Seite neu und bestätigen Sie erneut"
+    },
+    "floor_advanced": {
+      "text": "Die internen Anker legen die Untergrenze des Modus „Gehärtet“ fest: Zuerst braucht es ein Dokument, das von 2 von 3 signiert ist und die Untergrenze „Standard“ setzt, oder ein „Ausstiegsdokument“"
+    },
+    "retire_missing": {
+      "text": "Die zuletzt angewendeten internen Anker sind kein „Ausstiegsdokument“: Signieren Sie es mit 2 von 3 und wenden Sie es an"
+    },
+    "retire_stale": {
+      "text": "Das Ausstiegsdokument wurde vor dem Antrag angewendet: Es braucht ein neues Ausstiegsdokument mit höherer Nummer"
+    },
+    "retire_used": {
+      "text": "Dieses Ausstiegsdokument hat bereits einen anderen Antrag signiert: Es braucht ein neues Dokument mit höherer Nummer"
+    },
+    "retire_not_needed": {
+      "text": "Es gibt eine weitere Administration des Gedächtnisses mit einem Schlüssel: Diese Person signiert den Antrag; ein Ausstiegsdokument nur, wenn es keine zweite gibt"
+    },
+    "retire_unverified": {
+      "text": "Das Ausstiegsdokument in der Datenbank ist nicht dasjenige, dessen Signaturen das Gateway geprüft hat: Laden Sie die Anker neu (anchors reload) und versuchen Sie es erneut"
+    },
+    "anchors_unverified": {
+      "text": "Die Datenbank enthält interne Anker, deren Signaturen das Gateway nicht geprüft hat: Laden Sie die Anker neu (anchors reload) und versuchen Sie es erneut; Anker, die durch die Markierung anchors-disabled entfernt wurden, werden mit einem von 2 von 3 signierten Ausstiegsdokument abgeschlossen"
+    },
+    "system_key_advanced": {
+      "text": "Im Modus „Gehärtet“ wird kein Systemschlüssel ausgestellt: Verwenden Sie für die Wartung den engen Schlüssel des Schiedsdienstes, eine Werkzeugsitzung oder eine Administration in der Konsole"
+    },
+    "unauthorized": {
+      "text": "Anmeldung nötig: Die Verbindung wurde nicht gefunden, ist abgelaufen oder wurde widerrufen. Verbinden Sie das Gedächtnis erneut. Die Antwort ist 401 mit WWW-Authenticate: Bearer resource_metadata=\"…/.well-known/oauth-protected-resource/mcp\"; ein Gedächtnisschlüssel mem_* wird von außen nicht angenommen"
+    },
+    "edge_stale": {
+      "text": "Das Gedächtnis ist von außen vorübergehend nicht erreichbar: Die Verbindung zur internen Seite wird wiederhergestellt. Versuchen Sie es in einer Minute erneut"
+    },
+    "edge_off": {
+      "text": "Der Zugriff auf das Gedächtnis von außen ist derzeit ausgeschaltet. Arbeiten Sie von innen oder versuchen Sie es später erneut"
+    },
+    "tool_unavailable": {
+      "text": "Dieses Werkzeug steht von außen nicht zur Verfügung"
+    },
+    "not_found": {
+      "text": "Der Eintrag, der Pfad oder der Bereich wurde nicht gefunden oder steht nicht zur Verfügung"
+    },
+    "rate_limited": {
+      "text": "Zu viele gleichzeitige Anfragen – versuchen Sie es später erneut"
+    },
+    "invalid_argument": {
+      "text": "Falsche Aufrufparameter – derselbe Text, den das interne Gateway für dieses Werkzeug liefert"
+    },
+    "original_unavailable": {
+      "text": "Das Original steht nicht zur Verfügung: Der Link hat die Prüfung nicht bestanden, ist abgelaufen oder der Eintrag wurde entfernt. Der Inhalt ist derselbe wie beim 404 des Pakets selbst"
+    },
+    "original_stale": {
+      "text": "Das Original ist von außen vorübergehend nicht erreichbar: Die Verbindung zur internen Seite wird wiederhergestellt. Retry-After: 60"
+    },
+    "external_login_ldap_tls": {
+      "text": "Der Modus erlaubt diesen Kanal zum Verzeichnis nicht, solange die externe Anmeldung eingeschaltet ist: Im Modus „Gehärtet“ nur LDAPS; im Modus „Standard“ ein unverschlüsselter Kanal nur mit der Markierung „Ich verstehe das Risiko“ und bei ausgeschaltetem „Nur LDAPS“. Korrigieren Sie den Abschnitt „Anmeldung und LDAP“ oder schalten Sie die externe Anmeldung aus"
+    },
+    "quota_exceeded": {
+      "text": "Das Tageslimit für Anfragen von außen an das Gedächtnis ist ausgeschöpft. Es wird zu Beginn des nächsten Tages erneuert; wenn das Limit Ihre Arbeit behindert, schreiben Sie an die Administration des Gedächtnisses"
+    },
+    "probe_no_connect_addr": {
+      "text": "Keine Außenadresse des gemeinsamen Proxys: Die Sonde und die synthetische Anmeldung lassen sich nicht einschalten (und die Adresse lässt sich nicht leeren, solange sie eingeschaltet sind), bis der „Außen-Listener des gemeinsamen Proxys“ gesetzt ist. Ohne ihn laufen Außensonden von einem externen Rechner"
+    },
+    "login_fail": {
+      "text": "Anmeldung nicht möglich. Prüfen Sie Ihre E-Mail-Adresse und Ihr Passwort. Wenn es weiterhin nicht klappt – {support}"
+    },
+    "login_retry": {
+      "text": "Die Anmeldung ist gerade nicht möglich. Versuchen Sie es in einigen Minuten erneut"
+    },
+    "login_disabled": {
+      "text": "Die Anmeldung von außen ist derzeit ausgeschaltet. Verbinden Sie den Agenten aus dem Unternehmensnetz oder wenden Sie sich an den Support"
+    },
+    "link_invalid": {
+      "text": "Der Anmeldelink ist falsch. Beginnen Sie die Verbindung im Agenten erneut"
+    },
+    "consent_read": {
+      "text": "Der Agent {program} auf diesem Computer erhält in Ihrem Namen Zugriff auf das Gedächtnis: um die offenen Daten zu lesen, die Sie sehen. Er kann nichts schreiben oder löschen. Erlauben?"
+    },
+    "return_link": {
+      "text": "Fertig. Kehren Sie zum Agenten {program} zurück – die Verbindung ist hergestellt"
+    },
+    "account_login": {
+      "text": "Meine Verbindungen von außen: Melden Sie sich an, um Agenten zu sehen und zu trennen"
+    },
+    "account_revoked": {
+      "text": "Alle Verbindungen von außen sind getrennt. Die Agenten müssen sich erneut verbinden"
+    },
+    "account_disabled": {
+      "text": "Diese Seite steht außerhalb des Unternehmensnetzes nicht zur Verfügung. Verwalten Sie Verbindungen am Arbeitsplatz des Gedächtnisses"
+    },
+    "external_access_off": {
+      "text": "Der Zugriff auf das Gedächtnis von außen ist ausgeschaltet. Schalten Sie ihn am Arbeitsplatz des Gedächtnisses im Unternehmensnetz ein und verbinden Sie den Agenten erneut"
+    },
+    "ad_stale": {
+      "text": "Die Anmeldung von außen ist vorerst angehalten: Es gibt keine Verbindung zum Unternehmensverzeichnis"
+    },
+    "client_disabled": {
+      "text": "Dieser Agent ist für Verbindungen von außen ausgeschaltet. Wenden Sie sich an den Support"
+    },
+    "oauth_invalid_request": {
+      "text": "In der Anfrage fehlt ein Parameter oder einer ist ungueltig"
+    },
+    "oauth_invalid_client": {
+      "text": "Unbekannter oder ausgeschalteter Client"
+    },
+    "oauth_invalid_grant": {
+      "text": "Der Autorisierungscode oder das Refresh-Token ist ungueltig, abgelaufen oder bereits verwendet"
+    },
+    "oauth_invalid_target": {
+      "text": "Die Ressource wird hier nicht bereitgestellt"
+    },
+    "oauth_unsupported_grant_type": {
+      "text": "Nur die Grants authorization_code und refresh_token werden unterstuetzt"
+    },
+    "oauth_access_denied": {
+      "text": "Die Person hat den Zugriff nicht erlaubt"
+    },
+    "oauth_temporarily_unavailable": {
+      "text": "Die Anmeldung ist vorerst nicht verfuegbar, versuchen Sie es spaeter erneut"
+    },
+    "oauth_invalid_token": {
+      "text": "Das Zugriffstoken ist ungueltig oder abgelaufen"
+    },
+    "fresh_login_required": {
+      "text": "Um den Zugriff von außen einzuschalten, melden Sie sich erneut am Arbeitsplatz an: Es braucht eine frische Anmeldung"
+    },
+    "first_confirm_required": {
+      "text": "Der Zugriff von außen muss beim ersten Mal aus dem Büronetz oder nach der Bestätigung Ihrer Identität durch den Support eingeschaltet werden. Die Anfrage wurde an den Support gesendet"
+    },
+    "factor_required": {
+      "text": "Der Zugriff von außen braucht einen zweiten Faktor, und er ist im Gedächtnis noch nicht eingerichtet. Wenden Sie sich an den Support"
+    },
+    "external_not_allowed": {
+      "text": "Der Zugriff von außen lässt sich für Sie derzeit nicht einschalten: Die Unternehmensregeln erlauben es nicht. Fragen Sie den Support"
+    },
+    "external_unavailable": {
+      "text": "Die externe Anmeldung ist derzeit nicht verfügbar. Versuchen Sie es später erneut"
+    },
+    "spray_thresholds": {
+      "text": "Die Schwelle für die automatische Pause der externen Anmeldung liegt unter der Alarmschwelle: Die Pause käme vor dem Alarm"
+    },
+    "own_request": {
+      "text": "Sie können Ihre eigene Anfrage nicht bestätigen: Eine andere Person im Support prüft, wer Sie sind"
+    },
+    "link_exists": {
+      "text": "Sie haben bereits einen Anmeldelink. Für einen neuen stellen Sie ihn neu aus: Der alte Link funktioniert dann nicht mehr"
+    },
+    "link_not_found": {
+      "text": "Der Anmeldelink wurde nicht gefunden: Er wurde entfernt oder neu ausgestellt"
+    },
+    "link_state": {
+      "text": "Mit dem Anmeldelink ist das in seinem jetzigen Zustand nicht möglich. Laden Sie die Seite neu"
+    },
+    "link_client_kind": {
+      "text": "Wählen Sie ein Programm aus der Liste: Nur Programme, die für Verbindungen von außen zugelassen sind, können einen Teamlink nutzen"
+    },
+    "link_networks": {
+      "text": "Die Liste der Quellnetze ist ungültig: höchstens 64 verschiedene Netze wie 192.0.2.0/24 oder 2001:db8::/32, ohne Host-Bits"
+    },
+    "link_name": {
+      "text": "Der Name eines Teamlinks hat 1 bis 100 Zeichen"
+    },
+    "team_link_staff_exists": {
+      "text": "Für dieses Programm sehen die Beschäftigten bereits einen Firmenlink. Stellen Sie diesen Link neu aus oder entfernen Sie ihn, oder richten Sie diesen für einen Konnektor der ganzen Organisation ein"
+    },
+    "personal_links_off": {
+      "text": "Persönliche Anmeldelinks sind in diesem Gedächtnis ausgeschaltet. Verbinden Sie Ihren Agenten mit dem Befehl auf der Seite „Agent verbinden“"
+    },
+    "mfa_needed_for_root_links": {
+      "text": "Diese Adresse hat das Produkt für ein Programm angelegt, das sich an der Wurzel des Hostnamens verbindet; sie funktioniert nur, solange der zweite Faktor für alle verpflichtend ist. Machen Sie den zweiten Faktor zuerst verpflichtend (Einstellungen → Externer Zugriff → Zweiter Faktor)"
+    },
+    "mfa_login_required": {
+      "text": "Eine Anmeldung mit dem Code eines zweiten Faktors ist nötig. Melden Sie sich erneut an: Verbinden Sie das Gedächtnis im Agenten noch einmal"
+    },
+    "login_code_fail": {
+      "text": "Anmeldung nicht möglich. Prüfen Sie Ihre E-Mail-Adresse und den Code aus der App. Wenn es weiterhin nicht klappt – {support}"
+    },
+    "login_code_needed": {
+      "text": "Eine Anmeldung mit dem Code eines zweiten Faktors ist nötig. Melden Sie sich erneut an"
+    },
+    "factor_fresh_login_required": {
+      "text": "Um den zweiten Faktor einzurichten, melden Sie sich vom Arbeitsplatz ab und erneut an: Es braucht eine frische Anmeldung"
+    },
+    "factor_first_confirm_required": {
+      "text": "Der zweite Faktor muss beim ersten Mal aus dem Büronetz oder nach der Bestätigung Ihrer Identität durch den Support eingerichtet werden. Die Anfrage ging an den Support: Wiederholen Sie die Einrichtung nach der Bestätigung"
+    },
+    "proof_required": {
+      "text": "Bestätigen Sie die Aktion mit einem Code aus der App"
+    },
+    "bad_code": {
+      "text": "Der Code wurde nicht angenommen. Prüfen Sie die Uhrzeit auf dem Telefon und geben Sie einen neuen Code ein"
+    },
+    "code_expired": {
+      "text": "Die Zeit für die Einrichtung ist abgelaufen. Beginnen Sie erneut"
+    },
+    "factor_locked": {
+      "text": "Zu viele falsche Codes. Versuchen Sie es später erneut"
+    },
+    "factor_unavailable": {
+      "text": "Der zweite Faktor ist derzeit nicht verfügbar. Versuchen Sie es später erneut"
+    },
+    "already_enrolled": {
+      "text": "Der zweite Faktor ist bereits eingerichtet. Um das Telefon zu wechseln, wählen Sie „Ersetzen“"
+    },
+    "reset_approval_invalid": {
+      "text": "Der Antrag auf Zurücksetzen des zweiten Faktors wurde nicht gefunden, nicht genehmigt, ist abgelaufen oder wurde bereits verwendet"
+    },
+    "factor_self_reset": {
+      "text": "Sie können Ihren eigenen zweiten Faktor nicht zurücksetzen: Das übernimmt eine andere Administration. Das Telefon können Sie selbst am Arbeitsplatz mit einem Wiederherstellungscode ersetzen"
+    },
+    "setup_mode_advanced": {
+      "text": "Den Einrichtungsmodus gibt es nur im Sicherheitsmodus basic"
+    },
+    "setup_mode_extend_refused": {
+      "text": "Der Einrichtungsmodus ist offen, und in diesem Zeitfenster haben der Systemschlüssel oder die Provisionierung die Anmeldung der Administration oder Ihre Rolle als Administration festgelegt, deshalb wird er nicht verlängert. Schließen Sie zuerst den Einrichtungsmodus; danach kann er erneut geöffnet werden"
+    },
+    "last_admin_role": {
+      "text": "Das ist die letzte Person mit der Rolle Administration: Ohne sie hätte die Installation keine mehr und könnte nur noch auf dem Server wiederhergestellt werden. Vergeben Sie die Rolle zuerst an eine andere Person"
+    },
+    "setup_mode_closed": {
+      "text": "Der Einrichtungsmodus wurde geschlossen, während die Provisionierungsdatei angewendet wurde: Es wurde nichts mehr geschrieben"
+    },
+    "c2_off": {
+      "text": "Schreiben von außen ist für diesen Speicher ausgeschaltet."
+    },
+    "action_off": {
+      "text": "Diese Aktion ist von außen in diesem Speicher nicht erlaubt. Im Firmennetz funktioniert sie wie gewohnt."
+    },
+    "consent_required": {
+      "text": "Diese Verbindung wurde nur zum Lesen hergestellt. Verbinden Sie den Agenten erneut und erlauben Sie das Schreiben."
+    },
+    "connection_invalid": {
+      "text": "Die Verbindung ist nicht mehr gültig. Verbinden Sie den Agenten erneut."
+    },
+    "access_off": {
+      "text": "Der externe Zugriff ist für dieses Konto ausgeschaltet."
+    },
+    "account_paused": {
+      "text": "Der externe Zugriff für dieses Konto ist nach ungewöhnlich vielen Löschungen oder Änderungen pausiert. Eine Speicheradministratorin oder ein Speicheradministrator hebt die Pause auf."
+    },
+    "too_large": {
+      "text": "Die Datei ist größer, als dieser Speicher von außen annimmt ({limit} MiB)."
+    },
+    "expired": {
+      "text": "Der Aufruf hat zu lange gewartet und wurde nicht ausgeführt. Es wurde nichts geschrieben. Wiederholen Sie ihn."
+    },
+    "busy": {
+      "text": "Der Speicher ist ausgelastet. Es wurde nichts geschrieben. Versuchen Sie es in einigen Sekunden erneut."
+    },
+    "unreachable": {
+      "text": "Der Speicher ist gerade nicht erreichbar. Es wurde nichts geschrieben. Versuchen Sie es später erneut."
+    },
+    "call_accepted": {
+      "text": "Der Speicher hat den Aufruf angenommen und arbeitet noch daran. Rufen Sie in einer Minute memory_status mit call_id {id} auf. Wiederholen Sie den Aufruf nicht."
+    },
+    "call_answer_lost": {
+      "text": "Die Antwort des Speichers ist verloren gegangen. Der Aufruf wurde möglicherweise ausgeführt. Rufen Sie memory_status mit call_id {id} auf, bevor Sie ihn wiederholen."
+    },
+    "status_unavailable": {
+      "text": "Der Zustand des Aufrufs {id} konnte gerade nicht gelesen werden. Der Aufruf wurde möglicherweise ausgeführt. Rufen Sie memory_status in einer Minute erneut auf; wiederholen Sie den Aufruf nicht."
+    },
+    "consent_write": {
+      "text": "Der Agent {program} auf diesem Computer erhält in Ihrem Namen Zugriff auf das Gedächtnis: um die offenen Daten zu lesen, die Sie sehen, und in Ihrem Namen zu schreiben: {actions}. Er schreibt nur in Ihrem Namen und nur, was dieses Gedächtnis von außen erlaubt: heute ist das die Liste oben, und ein Administrator kann sie ändern. Erlauben?"
+    },
+    "personal_admin_self": {
+      "text": "Sie können Ihre eigene Anmeldung nicht als persönlichen Administrator bestätigen: Das tut ein anderer persönlicher Administrator oder die Befehlszeile des Servers (memory-admin personal-admin confirm)"
+    },
+    "personal_admin_not_ready": {
+      "text": "Diese Anmeldung kann noch nicht bestätigt werden: Sie muss eingeschaltet, mit einer aktiven Person verknüpft sein und einen eigenen Code haben (details.missing nennt, was fehlt)"
+    },
+    "directory_present": {
+      "text": "Hier nicht verfügbar: Das funktioniert nur ohne Unternehmensverzeichnis, im Sicherheitsmodus basic und, für die Anmeldung von außen, mit dem Passwort für Agenten"
+    },
+    "login_ambiguous": {
+      "text": "Diese Anmeldung passt zu mehr als einer Person (ihre Anmeldungen unterscheiden sich nur in Groß- und Kleinschreibung), daher wurde nichts zurückgesetzt. Machen Sie die Anmeldungen zuerst eindeutig"
+    }
+  }
+}

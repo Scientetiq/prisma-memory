@@ -1,0 +1,58 @@
+// People of a project, team or space (workspace) in German. Same constants and keys as en.ts.
+import { pluralOf } from "../../i18n/core";
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+export const projectPeople: Messages<typeof en.projectPeople> = {
+  quote: (name: string): string => `„${name}“`,
+  departmentPeople: (n: number): string => `Für alle in der Abteilung sichtbar – ${pluralOf("de", n, { one: `${n} Person`, other: `${n} Personen` })}`,
+  visiblePeople: (n: number, open: boolean): string => pluralOf("de", n, { one: `Sichtbar für ${n} Person${open ? " und deren KI-Agenten" : ""}`, other: `Sichtbar für ${n} Personen${open ? " und deren KI-Agenten" : ""}` }),
+  people: (n: number): string => pluralOf("de", n, { one: `${n} Person`, other: `${n} Personen` }),
+  inProject: (value0: unknown): string => `im Projekt „${value0}“`,
+  inTeam: (value0: unknown): string => `im Team „${value0}“`,
+  in: (value0: unknown): string => `in „${value0}“`,
+  toProject: (value0: unknown): string => `zum Projekt „${value0}“`,
+  toTeam: (value0: unknown): string => `zum Team „${value0}“`,
+  to: (value0: unknown): string => `zu „${value0}“`,
+  throughGroup: (value0: unknown): string => `über die Gruppe ${value0}`,
+  throughAColleagueGroup: "über eine Gruppe von Kolleginnen und Kollegen",
+  throughTheDepartment: "über die Abteilung",
+  assignedByAnAdministrator: "von der Administration zugewiesen",
+  invitedByYouAlsoInGroupLeaving: (value0: unknown): string => `von Ihnen eingeladen; auch in der Gruppe ${value0} – ein Austritt aus ihr beendet die Mitgliedschaft nicht`,
+  invitedByYou: "von Ihnen eingeladen",
+  until: (value0: unknown, value1: unknown): string => `${value0} · bis ${value1}`,
+  changeRole: "Rolle ändern …",
+  ofTheProject: "des Projekts",
+  ofTheTeam: "des Teams",
+  ofTheSpace: "des Bereichs",
+  toTheProject: "zum Projekt",
+  toTheTeam: "zum Team",
+  toTheSpace: "zum Bereich",
+  project: "Projekt",
+  team: "Team",
+  space: "Bereich",
+  whileTheIsArchivedNoAddingRecords: (value0: unknown): string => `Solange archiviert (${value0}): nein – das Hinzufügen von Einträgen kann nach der Wiederherstellung aus dem Archiv wieder erlaubt werden.`,
+  yesUseChangeRoleAgainInThis: "Ja – verwenden Sie in dieser Zeile erneut „Rolle ändern …“.",
+  changeRoleReadOnly: (value0: unknown): string => `Rolle ändern: ${value0} – nur Lesen?`,
+  changeRole2: "Rolle ändern",
+  canCurrentlyAddRecordsTheirNewRole: (value0: unknown, value1: unknown): string => `${value0} darf derzeit Einträge hinzufügen. Die neue Rolle ist „nur Lesen“: ${value0} kann Einträge ${value1} lesen, aber weder selbst noch über KI-Agenten neue hinzufügen. Bereits hinzugefügte Einträge bleiben erhalten.`,
+  membersWillSeeTheNewRoleOn: (value0: unknown): string => `Mitglieder ${value0} sehen die neue Rolle im Tab „Mitglieder“.`,
+  changeRoleCanAddRecords: (value0: unknown): string => `Rolle ändern: ${value0} – darf Einträge hinzufügen?`,
+  changeRole3: "Rolle ändern",
+  currentlyHasReadOnlyAccessTheirNew: (value0: unknown, value1: unknown): string => `${value0} hat derzeit nur Lesezugriff. Die neue Rolle erlaubt, Einträge ${value1} zu lesen und hinzuzufügen, auch über KI-Agenten.`,
+  membersWillSeeEverythingAddsAndThe: (value0: unknown, value1: unknown): string => `Mitglieder ${value1} sehen alles, was ${value0} hinzufügt, und die neue Rolle im Tab „Mitglieder“.`,
+  invitedColleaguesCanReadRecordsCanAdd: (product: string): string => `Eingeladene Personen können Einträge lesen. Die Rolle „darf Einträge hinzufügen“ erlaubt ihnen auch, Einträge hinzuzufügen; die Rolle „nur Lesen“ nicht. Wer sich noch nicht bei ${product} angemeldet hat, wird bei der ersten Anmeldung Mitglied des Projekts.`,
+  thesePeopleCanReadTheProjectS: "Diese Personen können die Einträge des Projekts lesen, ebenso deren KI-Agenten, wenn das Projekt offen ist. Die verantwortliche Person kann Kolleginnen und Kollegen einladen.",
+  readOnlyCanReadRecordsButCannot: "Nur Lesen: kann Einträge lesen, aber nicht hinzufügen.",
+  thisPersonIsTheOwner: "Diese Person ist verantwortlich.",
+  canAddRecordsCanReadAndAdd: "Darf Einträge hinzufügen: kann Einträge lesen und hinzufügen.",
+  willJoinOnTheirFirstSignIn: (value0: unknown, value1: unknown, product: string): string => `${value0} wird bei der ersten Anmeldung bei ${product} ${value1} hinzugefügt`,
+  until2: (value0: unknown): string => ` bis ${value0}`,
+  count3Months: " 3 Monate",
+  theInvitationWaitsItExpiresAutomaticallyIf: (value0: unknown): string => `Die Einladung wartet${value0}: Sie verfällt automatisch, wenn die Person sich nicht anmeldet.`,
+  isAlready: (value0: unknown, value1: unknown): string => `${value0} ist bereits ${value1}`,
+  isNow: (value0: unknown, value1: unknown): string => `${value0} ist jetzt ${value1}`,
+};
+
+export const MEMBER_ROLE_PLAIN: Messages<typeof en.MEMBER_ROLE_PLAIN> = { owner: "verantwortlich", member: "darf Einträge hinzufügen", reader: "nur Lesen" };
+
+export const PICK_ROLE_TITLES: Messages<typeof en.PICK_ROLE_TITLES> = { member: "darf Einträge hinzufügen", reader: "nur Lesen" };

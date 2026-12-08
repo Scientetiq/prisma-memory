@@ -1,0 +1,183 @@
+// Admin home page and navigation in German. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+import type { NavSection } from "../../components/shell";
+import { NAV_ICONS as I } from "../../lib/nav-icons";
+
+export const FULL: Messages<typeof en.FULL> = [
+    { items: [
+            { href: "/admin", title: "Übersicht", icon: I.panelOverview, exact: true },
+            { href: "/admin/search", title: "Eintrag oder Person finden", icon: I.search },
+            { href: "/admin/unprocessed", title: "Verarbeitung", icon: I.processing },
+            { href: "/admin/deletion-requests", title: "Löschanträge", icon: I.deletionRequests },
+        ] },
+    { label: "Organisation", items: [
+            { href: "/admin/people", title: "Personen", icon: I.people },
+            { href: "/admin/roles", title: "Rollen", icon: I.roles },
+            { href: "/admin/spaces", title: "Bereiche", icon: I.spaces },
+            { href: "/admin/services", title: "Dienste", icon: I.services },
+            { href: "/admin/preview", title: "Ansehen als", icon: I.preview },
+        ] },
+    { label: "Überwachung", items: [
+            { href: "/admin/report", title: "Bericht", icon: I.report },
+            { href: "/admin/search-quality", title: "Suchqualität", icon: I.searchQuality },
+            { href: "/admin/audit", title: "Audit-Protokoll", icon: I.audit },
+        ] },
+    { label: "Externer Zugriff", items: [
+            { href: "/admin/external", title: "Externer Zugriff", icon: I.external },
+            { href: "/admin/edge-export", title: "Edge-Export", icon: I.edgeExport },
+        ] },
+    { label: "System", items: [
+            { href: "/admin/settings", title: "Einstellungen", icon: I.settings },
+            { href: "/admin/connectors", title: "Connectors", icon: I.services },
+            { href: "/admin/ldap", title: "Anmeldung und LDAP", icon: I.ldap },
+            { href: "/admin/sso", title: "Single Sign-on", icon: I.sso },
+            { href: "/admin/smtp", title: "E-Mail", icon: I.mail },
+            { href: "/admin/open-check", title: "Freigabeprüfung", icon: I.openCheck },
+            { href: "/admin/operator", title: "Admin-Zugriff", icon: I.operator },
+            { href: "/admin/factor-local", title: "Anmeldung in zwei Schritten", icon: I.localFactor },
+        ] },
+];
+
+export const AUDITOR: Messages<typeof en.AUDITOR> = [
+    { label: "Audit und Berichte", items: [
+            { href: "/admin/audit", title: "Audit-Protokoll", icon: I.audit },
+            { href: "/admin/report", title: "Bericht", icon: I.report },
+            { href: "/admin/search-quality", title: "Suchqualität", icon: I.searchQuality },
+        ] },
+];
+
+export const TEXT: Messages<typeof en.TEXT> = {
+  seeTheAdminServiceLogsForDetails: "Details finden Sie in den Protokollen des Admin-Dienstes.",
+  adminPlane: "Admin-Ebene",
+  signOutOfThePanel: "Von der Konsole abmelden",
+  localAdministrator: "lokales Admin-Konto",
+  auditorView: "Audit-Ansicht",
+  securityAuditor: "Sicherheitsaudit",
+  adminPanel: "Admin-Konsole",
+  audit: "Audit",
+  overview: "Übersicht",
+  reportsForOtherPeriods: "Berichte für andere Zeiträume →",
+  queued: "In Warteschlange",
+  failed: "Fehlgeschlagen",
+  processed: "Verarbeitet",
+  received: "Eingegangen",
+  type: "Typ",
+  queued2: "In Warteschlange",
+  failed2: "Fehlgeschlagen",
+  processed2: "Verarbeitet",
+  received2: "Eingegangen",
+  type2: "Typ",
+  noRecordsReceivedInTheLastHours: "In den letzten 24 Stunden sind keine Einträge eingegangen.",
+  report: "Bericht",
+  generated: "Erstellt: {value1}.",
+  lastHours: "Letzte 24 Stunden",
+  processing: "Verarbeitung →",
+  stageStates: "Zustand der Schritte: {value1}",
+  stage: "Schritt",
+  theQueueIsEmptyAllStagesAre: "Die Warteschlange ist leer: Alle Schritte sind abgeschlossen.",
+  queue: "Warteschlange",
+  stagesThatAreWaitingRunningOrHave: "Schritte, die warten, laufen oder fehlgeschlagen sind.",
+  queueByStage: "Warteschlange nach Schritt",
+  failedSeeNeedsAttention: " – fehlgeschlagen; siehe „Erfordert Aufmerksamkeit“",
+  theGatewayDidNotReturnTheList: "Das Gateway hat die Liste der Prüfungen nicht zurückgegeben.",
+  instance: (value1: string | number | null | undefined): string => `, Instanz ${value1}`,
+  text: (value1: string | number | null | undefined, value2: string | number | null | undefined): string => `${value1}${value2}`,
+  gatewayChecks: "Prüfungen des Gateways",
+  needsAttention: "Erfordert Aufmerksamkeit",
+  processedShare: "Anteil verarbeitet",
+  receivedInTheLastHours: "in den letzten 24 Stunden eingegangen",
+  failedStages: "fehlgeschlagene Schritte",
+  queuedStages: "Schritte in der Warteschlange",
+  gateway: "Gateway",
+  instanceStatusAtAGlanceGatewayChecks: "Zustand der Instanz auf einen Blick: Prüfungen des Gateways, Verarbeitungswarteschlange, die letzten 24 Stunden und alles, was die Aufmerksamkeit der Administration erfordert.",
+  overview2: "Übersicht",
+  notResponding: "antwortet nicht",
+  restricted: "eingeschränkt",
+  healthy: "in Ordnung",
+  unreachable: "nicht erreichbar",
+};
+
+export const LAUNCH: Messages<typeof en.LAUNCH> = {
+  title: "Gedächtnis in Betrieb nehmen",
+  lead: (left: number): string => left
+    ? `Die Installation ist abgeschlossen. Damit sich Personen anmelden und ihre KI-Agenten Einträge suchen und speichern können, ${left === 1 ? "fehlt noch ein Pflichtschritt" : `fehlen noch ${left} Pflichtschritte`}. Gehen Sie von oben nach unten vor: Jeder Schritt öffnet die Seite, auf der er erledigt wird.`
+    : "Die Installation ist abgeschlossen und alle Pflichtschritte sind erledigt. Schließen Sie die Einrichtung ab, wenn Sie so weit sind.",
+  startTitle: "Hier beginnen",
+  startLead: "Ohne die Pflichtschritte arbeitet das Gedächtnis nicht. Alles andere kann warten: Diese Liste bleibt hier.",
+  progress: (done: number, total: number): string => `${done} von ${total} Pflichtschritten`,
+  progressLabel: (done: number, total: number): string => `${done} von ${total} Pflichtschritten erledigt`,
+  groups: { required: "Pflicht", first_day: "Am ersten Tag empfohlen", when_ready: "Wenn alles bereit ist" },
+  stateDone: "erledigt",
+  statePartial: "teilweise erledigt",
+  stateTodo: "noch offen",
+  stateUnknown: "nicht lesbar",
+  optional: "optional",
+  steps: {
+    admin: { title: "Administration anlegen", done: (login: string): string => `Sie sind als ${login} angemeldet. Die Administration wurde beim ersten Start des Gedächtnisses angelegt.` },
+    models: {
+      title: "Modelle verbinden", action: "Modelle verbinden",
+      todo: "Modelle lesen neue Einträge, beantworten Fragen und ermöglichen die Suche nach Bedeutung. Verbinden Sie mindestens das Modell, das Einträge verarbeitet.",
+      models_no_address: "Modelle lesen neue Einträge, beantworten Fragen und ermöglichen die Suche nach Bedeutung. Es ist noch keine Modelladresse eingetragen, deshalb werden Einträge nicht verarbeitet.",
+      models_not_allowed: "Modelle lesen neue Einträge, beantworten Fragen und ermöglichen die Suche nach Bedeutung. Die Adresse ist eingetragen, aber das Modell darf noch keine Einträge erhalten; Verarbeitung und Suche nach Bedeutung warten daher.",
+      models_failing: "Modelle lesen neue Einträge, beantworten Fragen und ermöglichen die Suche nach Bedeutung. Das Modell darf Einträge erhalten, aber die letzte Prüfung ist fehlgeschlagen: Öffnen Sie die Seite, um den Grund zu sehen.",
+      done: "Die Modelle sind verbunden und dürfen Einträge erhalten.",
+      unknown: "Die Modelleinstellungen konnten nicht gelesen werden, daher lässt sich dieser Schritt nicht prüfen. Öffnen Sie die Seite, um sie zu sehen.",
+      open: "Öffnen",
+    },
+    signin: {
+      title: "Anmeldung für Mitarbeitende einrichten", action: "Anmeldung einrichten",
+      todo: "Im Moment kann sich außer Ihnen niemand anmelden. Legen Sie fest, wie sich Mitarbeitende anmelden: über das Firmenverzeichnis (LDAP), über Single Sign-on oder mit Konten, die Sie von Hand anlegen.",
+      done: (ways: readonly string[]): string => `Die Anmeldung ist eingerichtet: ${ways.length > 1 ? `${ways.slice(0, -1).join(", ")} und ${ways[ways.length - 1]}` : ways[0] ?? ""}.`,
+      ways: { ldap: "das Firmenverzeichnis (LDAP)", oidc: "Single Sign-on", local: "von Hand angelegte Konten" },
+    },
+    people: {
+      title: "Personen hinzufügen", action: "Personen hinzufügen", actionBind: "Konto verknüpfen",
+      people_none: "Laden Sie die Personalliste hoch oder fügen Sie die ersten Personen von Hand hinzu. Verknüpfen Sie außerdem Ihr eigenes Konto mit Ihrer Person: Sonst kann der Administration kein erweiterter Zugriff gegeben werden.",
+      people_no_staff: "Ihr Konto ist mit Ihrer Person verknüpft. Laden Sie nun die Personalliste hoch oder fügen Sie Personen von Hand hinzu.",
+      people_not_bound: "Die Personalliste ist vorhanden. Verknüpfen Sie Ihr eigenes Konto mit Ihrer Person: Sonst kann der Administration kein erweiterter Zugriff gegeben werden.",
+      done: "Die Personalliste ist vorhanden und Ihr Konto ist mit Ihrer Person verknüpft.",
+    },
+    address: {
+      title: "Adresse des Gedächtnisses festlegen", action: "Adresse festlegen",
+      todo: "Die Adresse, unter der Personen das Gedächtnis im Browser öffnen. Ohne sie sind Links in E-Mails und in den Anleitungen für Agenten falsch.",
+      done: "Links in E-Mails und in den Anleitungen für Agenten verwenden die von Ihnen festgelegte Adresse.",
+    },
+    mail: {
+      title: "E-Mail einschalten", action: "E-Mail einrichten",
+      todo: "Einladungen an Mitarbeitende und E-Mails an die Administration bei Störungen. Im Moment werden keine E-Mails versendet.",
+      done: "Das Gedächtnis versendet Einladungen und Störungsmeldungen per E-Mail.",
+    },
+    factor: {
+      title: "Zweiten Schritt für die Konsolen-Anmeldung hinzufügen", action: "Einschalten",
+      todo: "Im Moment genügt ein Passwort allein, um die Konsole zu öffnen. Fügen Sie einen Code aus einer Authenticator-App hinzu: Das dauert zwei Minuten.",
+      link: "Ein Code aus einer Authenticator-App nach dem Passwort. Öffnen Sie die Seite, um zu sehen, welche lokalen Admin-Konten ihn haben.",
+      open: "Öffnen",
+    },
+    converter: {
+      title: "Dokumentkonverter verbinden", action: "Verbinden",
+      todo: "PDF- und Office-Dateien brauchen einen Dokumentkonverter der Art, die diese Version unterstützt; ein solcher Dienst ist in dieser Version nicht öffentlich verfügbar. Text und Markdown funktionieren ohne ihn.",
+      done: "PDF- und Office-Dateien werden umgewandelt.",
+    },
+    preview: {
+      title: "Mit den Augen der Mitarbeitenden sehen", action: "Als Mitarbeitende ansehen",
+      todo: "Öffnen Sie den Arbeitsplatz so, wie ihn Mitarbeitende sehen, und verbinden Sie einen Test-Agenten: So sehen Sie, dass alles funktioniert.",
+    },
+    finish: {
+      title: "Einrichtung abschließen",
+      todo: "Schließt den Einrichtungsmodus: Danach ändern sich geschützte Einstellungen nur mit einer Bestätigung. Falls Sie es vergessen, schließt er sich von selbst: {value1}.",
+      todoNoTime: "Schließt den Einrichtungsmodus: Danach ändern sich geschützte Einstellungen nur mit einer Bestätigung. Falls Sie es vergessen, schließt er sich von selbst.",
+      done: "Der Einrichtungsmodus ist geschlossen: Geschützte Einstellungen ändern sich nur mit einer Bestätigung.",
+      unknown: "Der Zustand des Einrichtungsmodus konnte nicht gelesen werden. Öffnen Sie die Seite Sicherheitsmodus, um ihn zu sehen.",
+      open: "Öffnen",
+      afterRequired: "nach den Pflichtschritten verfügbar",
+      onlyAdmin: "Nur die Administration des Gedächtnisses kann die Einrichtung abschließen.",
+    },
+  },
+  complete: "Inbetriebnahme abgeschlossen.",
+  showList: "Liste anzeigen",
+  summaryTitle: "Arbeitsübersicht",
+  summaryEmpty: "Hier sehen Sie die Verarbeitungswarteschlange, die an einem Tag eingegangenen Einträge und den Anteil der verarbeiteten — sobald das Gedächtnis die ersten Einträge hat.",
+  failedSeeStep: (n: number): string => ` — fehlgeschlagen; siehe Schritt ${n} der Startliste`,
+  checksSummary: (ok: number, fail: number, off: number): string => `in Ordnung: ${ok} · Handlungsbedarf: ${fail} · aus: ${off}`,
+};

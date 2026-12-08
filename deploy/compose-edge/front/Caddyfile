@@ -1,0 +1,318 @@
+# The built-in TLS front of the external server (service front, profile front). It is the only container on a network
+# that reaches the host's published port, and the only one that talks to edge-mcp and edge-auth. Its route table is
+# contracts/edge/routes.yaml written out: a route not listed there or another method gets the processes' own uniform "not
+# found" byte for byte, and an upstream 404 is replaced by the same answer, so one host has one 404 and no answer of the
+# front names the product (the test deploy/compose-edge/test/compose_edge.test.mjs keeps the table equal to routes.yaml).
+# The bare root paths (the root fallback, contracts/edge/links.md 5.2) are routed only when EDGE_ROOT_DISCOVERY is "on"
+# (setup writes it from the anchors: some client discovers at the root); otherwise they are not routed at all.
+# Certificates: the operator's own files (setup --front-cert/--front-key), never ACME: the external server opens no
+# connection of its own. Upstream: HTTPS to edge-mcp:8480 and edge-auth:8481, checked against the edge TLS root of the kit.
+# Client address: X-Forwarded-For to the edge processes is set to ONE address, the client's, and nothing else. The
+# client is the peer itself, unless the peer is an upstream proxy the operator listed (setup --upstream-proxy):
+#   - EDGE_TRUSTED_PROXIES (header mode): from those peers only, the client is the rightmost address of their
+#     X-Forwarded-For that is not itself a listed proxy; from any other peer X-Forwarded-For is ignored;
+#   - EDGE_PROXY_PROTOCOL_FROM (setup --proxy-protocol): those peers may open the connection with a PROXY protocol
+#     header (v1 or v2), whose source address is then the client; any other peer's connection is not read for one
+#     (fallback_policy skip), so a header it sends breaks its own TLS handshake.
+# Both lists default to 255.255.255.255/32, which is never a peer: no upstream is believed. The edge processes trust
+# X-Forwarded-For only from this container's fixed address (anchors proxy_cidrs).
+{
+	admin off
+	auto_https off
+	http_port 8080
+	https_port 8443
+	# runtime logs (an upstream error names its request): no request or response data at all
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				headers delete
+				uri delete
+				user_id delete
+			}
+		}
+	}
+	servers {
+		listener_wrappers {
+			proxy_protocol {
+				timeout 5s
+				allow {$EDGE_PROXY_PROTOCOL_FROM:255.255.255.255/32}
+				fallback_policy skip
+			}
+			tls
+		}
+		protocols h1 h2
+		trusted_proxies static {$EDGE_TRUSTED_PROXIES:255.255.255.255/32}
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+		timeouts {
+			read_header 10s
+			# the whole request, its body included (the largest, 4 MiB to /mcp, at about 1 Mbit/s): a client that sends its
+			# body slowly holds a connection this long at most
+			read_body 60s
+			idle 2m
+		}
+	}
+}
+
+# The uniform "not found" of the edge processes (packages/edge-core/src/routes.ts build404), byte for byte: status 404,
+# the same headers, the body "Not Found" and a newline, no marker. The one answer of this host to anything it does not
+# serve, and to a request the front itself refuses (contracts/edge/links.md 6).
+(no_route) {
+	header Content-Type "text/plain; charset=utf-8"
+	header Cache-Control no-store
+	respond "Not Found
+" 404
+}
+
+# The neutral "try later" of the edge processes when their store is down (packages/edge-core/src/hygiene.ts
+# linkStoreDown), byte for byte: the front's answer when an upstream cannot answer (refused, timed out, broken).
+(unavailable) {
+	header Content-Type "text/plain; charset=utf-8"
+	header Cache-Control no-store
+	header Retry-After 30
+	respond "Service Unavailable
+" 503
+}
+
+# args: process name, port, largest request body
+(upstream) {
+	request_body {
+		max_size {args[2]}
+	}
+	reverse_proxy https://{args[0]}:{args[1]} {
+		# the edge processes answer only for the anchors' host: send exactly the name this site matched, never a port
+		header_up Host {$EDGE_PUBLIC_HOST}
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Forwarded-Proto https
+		header_up -Forwarded
+		header_up -X-Real-IP
+		header_up -X-Forwarded-Host
+		header_up -X-Forwarded-Port
+		transport http {
+			tls_trust_pool file /run/credentials/front/edge-tls-ca.crt
+			tls_server_name {args[0]}
+		}
+		# one author of the 404: an upstream "not found" goes out as the front's own (no upstream header is copied)
+		@upstream_not_found status 404
+		handle_response @upstream_not_found {
+			import no_route
+		}
+	}
+}
+
+# the same, and the request's cookies are not passed on (routes.yaml: cookies strip_all)
+(upstream_no_cookies) {
+	request_header -Cookie
+	import upstream {args[0]} {args[1]} {args[2]}
+}
+
+https://{$EDGE_PUBLIC_HOST}:8443 {
+	tls /run/credentials/front/tls.crt /run/credentials/front/tls.key
+	# The access log goes to its own logger. It is built from an allow-list: the request and the response header maps
+	# (path, query, Referer, Cookie, Authorization, Location, WWW-Authenticate, Link, Set-Cookie, any header an upstream
+	# proxy adds) are dropped whole, and only named fields are added back: the method, the client address and the
+	# route name. What stays of Caddy's own line is numbers: status, size, bytes read, duration (contracts/edge/links.md 10).
+	log {
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+			}
+		}
+	}
+	log_append method {http.request.method}
+	log_append client_ip {client_ip}
+
+	# the escaped path is inspected before the decoded path is matched
+	@ambiguous_path expression `{http.request.uri}.matches(r'(?i)^[^?]*(?://|[;\\]|%(?:2f|5c|3b|25)|/(?:\.|%2e){1,2}(?:/|\?|$))')`
+	# Caddy's path matcher ignores case: a route is taken only when the decoded path has exactly the case of routes.yaml.
+	# The only routes with capitals are the skill file SKILL.md, the originals and the uploads (matched by a case-exact
+	# path_regexp).
+	# A path that carries a sign-in link (its code has capitals) is matched only by the case-exact path_regexp routes
+	# below, so this guard leaves it to them.
+	@case_variant expression `{http.request.uri.path} != '/api/v1/skill/prisma-memory/SKILL.md' && !{http.request.uri.path}.matches(r'^(/\.well-known/[a-z-]+)?/[kt]/[A-Za-z0-9_-]{43}(/|$)') && ({http.request.uri.path}.matches(r'(?i)^/api/v1/skill/prisma-memory/skill\.md$') || ({http.request.uri.path}.matches(r'[A-Z]') && !{http.request.uri.path}.startsWith('/api/v1/originals/') && !{http.request.uri.path}.startsWith('/api/v1/uploads/')))`
+
+	# Every route lives under a sign-in link (contracts/edge/links.md 5): the prefix /k/<code> or /t/<code> (43 characters
+	# of [A-Za-z0-9_-]), or inserted after a well-known name. The bare paths are the root fallback (routes.yaml forms
+	# root): routed only while EDGE_ROOT_DISCOVERY is "on", and the edge processes serve them only under its conditions.
+	# The front only shapes; the processes decide.
+	# edge-auth (routes.yaml processes.edge-auth)
+	@root_off_bare {
+		path /.well-known/oauth-authorization-server /.well-known/openid-configuration /oauth/authorize /oauth/login /oauth/consent /oauth/token /oauth/revoke
+		expression `'{$EDGE_ROOT_DISCOVERY:off}' != 'on'`
+	}
+	@auth_metadata {
+		path /.well-known/oauth-authorization-server /.well-known/openid-configuration
+		method GET
+	}
+	@auth_metadata_link {
+		path_regexp ^(/\.well-known/(oauth-authorization-server|openid-configuration)/[kt]/[A-Za-z0-9_-]{43}|/[kt]/[A-Za-z0-9_-]{43}/\.well-known/(oauth-authorization-server|openid-configuration))$
+		method GET
+	}
+	@auth_authorize {
+		path /oauth/authorize
+		method GET
+	}
+	@auth_authorize_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/oauth/authorize$
+		method GET
+	}
+	@auth_forms {
+		path /oauth/login /oauth/consent
+		method POST
+	}
+	@auth_forms_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/(oauth/login|oauth/consent|account/login|account/revoke)$
+		method POST
+	}
+	@auth_tokens {
+		path /oauth/token /oauth/revoke
+		method POST
+	}
+	@auth_tokens_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/oauth/(token|revoke|register)$
+		method POST
+	}
+	@auth_account_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/account$
+		method GET
+	}
+	# edge-mcp (routes.yaml processes.edge-mcp)
+	@mcp_post_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/mcp$
+		method POST
+	}
+	@mcp_other_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/mcp$
+		method GET DELETE
+	}
+	@mcp_resource_link {
+		path_regexp ^/\.well-known/oauth-protected-resource/[kt]/[A-Za-z0-9_-]{43}/mcp$
+		method GET
+	}
+	@mcp_skill_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/api/v1/skill/(prisma-memory/SKILL\.md|prisma-memory\.zip|prisma-memory/manifest\.json|prisma-memory/manifest\.json\.sig)$
+		method GET HEAD
+	}
+	@mcp_original_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/api/v1/originals/[A-Za-z0-9_-]{1,1000}[A-Za-z0-9_-]{0,24}\.[A-Za-z0-9_-]{43}$
+		method GET HEAD
+	}
+	# the body of a write call by its one-time upload link (writing from outside; edge-mcp answers the uniform "not found"
+	# while writing is off). The ticket is in the path: the access log keeps no path (below)
+	@mcp_upload_link {
+		path_regexp ^/[kt]/[A-Za-z0-9_-]{43}/api/v1/uploads/edge_upl_[A-Za-z0-9_-]{43}$
+		method PUT
+	}
+
+	route {
+		header Strict-Transport-Security "max-age=31536000"
+		header -Server
+		header -Via
+
+		handle @ambiguous_path {
+			log_append route ambiguous_path
+			import no_route
+		}
+		handle @case_variant {
+			log_append route case_variant
+			import no_route
+		}
+		handle @root_off_bare {
+			log_append route no_route
+			import no_route
+		}
+		handle @auth_metadata {
+			log_append route auth_metadata
+			import upstream_no_cookies edge-auth 8481 1KiB
+		}
+		handle @auth_metadata_link {
+			log_append route auth_metadata_link
+			import upstream_no_cookies edge-auth 8481 1KiB
+		}
+		handle @auth_authorize {
+			log_append route auth_authorize
+			import upstream edge-auth 8481 1KiB
+		}
+		handle @auth_authorize_link {
+			log_append route auth_authorize_link
+			import upstream edge-auth 8481 1KiB
+		}
+		handle @auth_forms {
+			log_append route auth_forms
+			import upstream edge-auth 8481 8KiB
+		}
+		handle @auth_forms_link {
+			log_append route auth_forms_link
+			import upstream edge-auth 8481 8KiB
+		}
+		handle @auth_tokens {
+			log_append route auth_tokens
+			import upstream_no_cookies edge-auth 8481 8KiB
+		}
+		handle @auth_tokens_link {
+			log_append route auth_tokens_link
+			import upstream_no_cookies edge-auth 8481 8KiB
+		}
+		handle @auth_account_link {
+			log_append route auth_account_link
+			import upstream edge-auth 8481 1KiB
+		}
+		handle @mcp_post_link {
+			log_append route mcp_post_link
+			import upstream_no_cookies edge-mcp 8480 4352KiB
+		}
+		handle @mcp_other_link {
+			log_append route mcp_other_link
+			import upstream_no_cookies edge-mcp 8480 1KiB
+		}
+		handle @mcp_resource_link {
+			log_append route mcp_resource_link
+			import upstream_no_cookies edge-mcp 8480 1KiB
+		}
+		handle @mcp_skill_link {
+			log_append route mcp_skill_link
+			import upstream_no_cookies edge-mcp 8480 1KiB
+		}
+		handle @mcp_original_link {
+			log_append route mcp_original_link
+			import upstream_no_cookies edge-mcp 8480 1KiB
+		}
+		handle @mcp_upload_link {
+			log_append route mcp_upload_link
+			import upstream_no_cookies edge-mcp 8480 50MiB
+		}
+		handle {
+			log_append route no_route
+			import no_route
+		}
+	}
+
+	# The front's own errors are never its default pages: a request it refuses (a body over the route's limit, a request
+	# it cannot read) gets the uniform "not found", whatever the link; an upstream that cannot answer gets the neutral
+	# "try later". Neither tells whether a link exists (contracts/edge/links.md 6).
+	handle_errors 4xx {
+		log_append route front_refused
+		header Strict-Transport-Security "max-age=31536000"
+		header -Server
+		header -Via
+		import no_route
+	}
+	handle_errors 5xx {
+		log_append route upstream_unavailable
+		header Strict-Transport-Security "max-age=31536000"
+		header -Server
+		header -Via
+		import unavailable
+	}
+}
+
+# any other name or a plain HTTP request: the connection is closed
+http://:8080, https://:8443 {
+	abort
+}

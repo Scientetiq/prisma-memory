@@ -1,0 +1,9 @@
+*
+!contracts/schema/edge/e*.sql
+!contracts/schema/rollback/edge/e*.4.down.sql
+!deploy/compose-edge/db/edge-pg-start
+!deploy/compose-edge/db/edge-schema
+!deploy/compose-edge/db/edge-place
+!deploy/compose-edge/db/postgresql.conf
+!deploy/compose-edge/db/pg_ident.conf
+!deploy/compose-edge/db/pg_hba.conf.in

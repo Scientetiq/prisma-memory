@@ -1,0 +1,915 @@
+# The external server
+
+The external server lets AI agents on the internet use Prisma Memory without reaching the internal server. It is a
+second installation, on a second server (recommended) or on the same server as the internal one (supported; see
+[What you lose on one server](#what-you-lose-on-one-server)). It holds a copy of the **open** records only, signs agents' users
+in, and receives everything from the internal server in one direction: the internal server always opens the
+connection, the external server never connects inward.
+
+It is the one way people's agents connect: the internal server has no sign-in of agents of its own (keys for scripts
+and services still call its `/mcp`). The [installation skill](./install-with-an-agent.md) leads the installation
+described on this page, for one server or two, with the commands below.
+
+This page covers the **internal half**: the services on the internal server, the keys, and the kit that carries the
+external server's part. Installing the external host from the kit is described in
+[`deploy/compose-edge/README.md`](../deploy/compose-edge/README.md).
+
+Requirements:
+
+- An installation made with `deploy/compose/setup` (security mode `basic`).
+- One of two ways to check the passwords of people who sign in on the external server; `init` takes the one the
+  installation has (see [The two variants of the sign-in from outside](#the-two-variants-of-the-sign-in-from-outside)):
+  Active Directory, where the password check runs on the internal server against the domain controllers (the PDC
+  emulator, account state, lockout), or, without a directory, a password for agents that the product makes for each
+  person. Other directories are not supported for the sign-in from outside.
+- A second factor is required by default (`init --mfa-min required`): codes from an authenticator app (TOTP), with
+  recovery codes. It is the only kind of second factor in this release.
+
+## How the two halves talk
+
+```
+ internet ──TLS──▶ front ──▶ edge-mcp :8480 / edge-auth :8481 ──▶ edge-pg   (external server)
+                                                                     ▲
+                                                 TLS, client certificate per role, server pinned
+                                                                     │
+ authcheck ─┐                                         (two hosts: link-egress)
+ exporter  ─┤
+ intake    ─┼── mTLS :8445 ──▶ memory-relay ──────────────────────────┘     (internal server)
+ reconciler ┤
+ callexec  ─┘ ──unix socket──▶ gateway     (db, storage: internal networks only)
+```
+
+- **memory-relay** is the only process that talks to the external server, and only to its database. It joins the link
+  network and an internal network of the four inside services; it listens only on its address in the latter, and
+  resolves no names.
+- **exporter** sends open records (only the columns of `contracts/edge/export-whitelist.json`); **intake** takes the
+  external server's logs and back channel; **reconciler** compares inventories and asks the relay to look for the
+  canary records; **authcheck** opens the sealed sign-in checks and answers them; **memory-callexec** takes the sealed
+  calls of agents that write from outside, checks them and hands them to the gateway over a unix socket (see
+  [Writing from outside](#writing-from-outside); it stays idle while writing is off).
+
+The link has two modes, chosen at `init`:
+
+- **Two hosts** (the normal deployment; `--edge-address`). The external server publishes its database on an address
+  of its host (`deploy/compose-edge`, link mode `address`). On the internal server, `memory-relay` sits on an internal
+  network with no way out; its only neighbour is **link-egress**, a small process of the relay image that accepts
+  connections from the relay's address only and joins each one to exactly that address and port, as raw bytes. The TLS
+  session (client certificate per role, server certificate pinned by the anchors) runs end to end between the relay
+  and the external database; link-egress holds no key and resolves no name.
+- **One host** (one server; `--link-network`). Both compose projects share one internal Docker network, whose only
+  members are `memory-relay` and the external database. `setup edge-link one-server` sets this up in one command.
+
+`setup install` records the choice as `MEMORY_SERVERS=one|two` in `deploy/compose/.env` (`setup --servers one|two`,
+or its one question in a terminal; Enter alone leaves it open). `init` refuses a link mode against the recorded
+choice, and `setup` refuses a recorded choice against the link mode in `.env.edge-link`.
+
+### What you lose on one server
+
+On one server the part that faces the internet and every record share one machine: one kernel, one Docker and one
+administrator account, kept apart only by Docker, with no network firewall between them. A captured front can open
+connections to this server's own addresses, the internal server's published ports included, until the egress rules of
+[`deploy/compose-edge/README.md`](../deploy/compose-edge/README.md#egress-log-optional) (step 1) are applied, as root;
+the external server's setup prints them on one server. On two hosts the external host holds only a copy of the open
+records and never opens a connection to the internal server. There is no supported move from one server to two yet.
+
+## The two variants of the sign-in from outside
+
+The password a person types on the external server is checked on the internal server, by `authcheck`, in one of two
+ways. The key ceremony signs the way into the anchors (`password_source`), so a change in the database alone never
+moves where passwords are checked.
+
+| | Directory | Agents (no directory) |
+| --- | --- | --- |
+| Chosen when `init` finds | `ldap.enabled` on | `ldap.enabled` off |
+| Who checks the password | authcheck, against Active Directory: the person's work password | authcheck, in the database: the person's password for agents, made by the product and shown in the workplace on the page **Connect an agent**; it is not the work password and opens nothing inside |
+| Second factor | as `--mfa-min` says (`required` by default) | always required |
+| Who is admitted from outside | members of the groups of **edge.login_groups**, by the directory sweep | every active account, by default (**edge.agents_admit_default**); an administrator switches a person, or the default, off in the panel, **External access** |
+| Who switches a leaver off | the directory sweep, once the account is disabled in the directory | nobody automatically: an administrator, or the idle rule (**edge.agents_idle_days**) |
+| What authcheck may reach | the database, the relay and the directory servers (network `auth-dc`, narrowed by the host rule `up` prints); it holds the gateway's settings key | the database and the relay only: no network with a way out, no settings key |
+
+`init` asks the database and says which in one line, `variant: directory - …` or `variant: agents - …`. The option
+`--password-source directory|agents` overrides that: `agents` while a directory is switched on is refused (a directory
+link wins), `directory` without one is allowed, and the readiness page then names what the directory still lacks. A
+link keeps the variant it was made with: `.env.edge-link` records `EDGE_PASSWORD_SOURCE=agents` for the agents variant
+(a directory link has no such line), and `init` refuses an option against it. Another variant is a new key ceremony in
+a new key folder, which this release does not automate. A new agents ceremony is also refused while the database has
+applied anchors of an earlier link, because the gateway would refuse the new serial as a rollback: restore the key
+folder from the backup instead ([Backup](backup.md)).
+
+### The agents variant
+
+- **What authcheck does not hold.** It gets no settings key of the gateway (`svc/authcheck/settings-key-1` is not made,
+  and `up` refuses to start while a settings key lies in that folder) and no way out: the overlay
+  `deploy/compose/compose.edge-link-agents.yaml`, which `setup` and `setup edge-link` name after the link's mode file
+  only for this variant, leaves it only the internal networks `db-auth` and `relay-api`. `up` prints no host rule for
+  the directory bridge.
+- **What people do.** Each person sets up the second factor in the workplace and finds the login and the password for
+  agents on the page **Connect an agent**; "make a new one" replaces the password and ends that person's connections
+  from outside.
+- **Who is admitted.** Every active account, by default. An administrator switches a person off, or the default, in
+  the panel, **External access**; while the default is off, the administrator admits each person there.
+- **The idle rule.** With **edge.agents_idle_days** at a number of days (1 to 365; `0`, the default, is off), outside
+  access rests for a person who has not signed in to the workplace for that long, and comes back by itself after
+  their next sign-in to the workplace.
+- **Leavers.** Without a directory nobody switches a leaver off automatically. Switch the person off in the panel,
+  **External access** (or deactivate their card), or use the idle rule.
+- **A personal administrator.** Protected settings are changed in the panel only by a personal administrator: without
+  a directory, a panel login confirmed on this server with
+  `deploy/bin/memory-admin personal-admin confirm --login <login>`; the login must be linked to a person and have the
+  panel's own code ([Installation](installation.md#how-people-sign-in)).
+
+`init`, `up` and `one-server` end with these three facts for the agents variant, and `open` says them instead of the
+directory's sentences. The installer confirms no administrator and changes no setting.
+
+## Steps on the internal server
+
+On one server, one command does steps 1 to 4 and the install of the external part from the kit, removes the
+temporary kit and, last, opens the external access as far as the product allows (step 5 below; see
+[`deploy/compose-edge/README.md`](../deploy/compose-edge/README.md#one-server-in-one-command)):
+
+```bash
+deploy/compose/setup edge-link one-server --edge-name memory.example.com \
+  --front-cert /etc/ssl/memory.example.com/fullchain.pem --front-key /etc/ssl/memory.example.com/privkey.pem \
+  --publish 192.0.2.10
+```
+
+The opening never changes the exit code of `one-server`: the installation is done either way, and its last lines say
+what is open and what is still missing. To install it closed, see [Installing it closed](#installing-it-closed).
+
+On two servers, and on one server by hand:
+
+```bash
+# 1. images of the link and of the external server (needs the image and package registries, like setup)
+deploy/compose/setup edge-link images
+
+# 2. the key ceremony (see "Keys"); NAME is the public DNS name agents use
+#    two hosts: the external database at 198.51.100.7:5432, the edge's own front in front of it
+deploy/compose/setup edge-link init --edge-name memory.example.com --edge-address 198.51.100.7 --front builtin
+#    one host instead: create the shared network first, then
+#    docker network create --internal --subnet 172.31.251.0/24 prisma-edge-link
+#    deploy/compose/setup edge-link init --edge-name memory.example.com --front builtin
+
+# 3. start the link services (database logins, canary list, services)
+deploy/compose/setup edge-link up
+
+# 4. the kit for the external server (no network needed); then install it there with its setup
+#    (deploy/compose-edge/README.md)
+deploy/compose/setup edge-link kit --out /var/tmp/prisma-edge-kit
+
+# 5. the last step, back on this server once the external server runs: open the external access
+deploy/compose/setup edge-link open
+```
+
+`open` asks the gateway to switch on the export of the open records and sign-in from outside, and with sign-in writing
+from outside, through the gateway's own command (`deploy/bin/memory-admin edge on`) and the same readiness gate as the
+panel: what the gate refuses stays closed, and `open` prints the reasons, one per line, and the next step. It waits up
+to three minutes (`--wait SECONDS`) while the services have not reported yet after a start, and writes the canary list
+after the export is first switched on (see [Canaries](#canaries)). `--check` only says what would open and changes
+nothing. It prints the number of company addresses, never an address. Exit code: `0` the export and sign-in are on;
+`4` the export is on, sign-in is not; `3` the export is closed, or the gateway refused or did not answer; `1` failed
+in the middle; `2` wrong call. With `--check` the code is what it would be: what would open counts as open. Run it
+again when the reasons are dealt with; an administrator can also open it in the panel. Only the basic mode lets the
+installer open it: in the advanced mode the gateway refuses (`edge_open_needs_person`) and an administrator opens it
+in the panel. On two servers the external server cannot call the internal one, so the opening is this last step on the
+internal server; its setup says so at the end.
+
+### Installing it closed
+
+`deploy/compose/setup edge-link one-server … --closed` installs everything and skips the opening: it changes nothing
+of the external access, which is left as it is (closed on a new installation; what an earlier run or an administrator
+opened stays open), and its last line says how to open it later. The choice is not stored: a later `one-server`
+without `--closed` opens. On two servers, skip step 5. In both cases `deploy/compose/setup edge-link open`, or an
+administrator in the panel, opens it later.
+
+### What is still closed and why
+
+The export of the open records opens once the external part runs and its services have reported to the internal server
+(their run mode, the anchors they hold, a clean reconciliation). In the directory variant, sign-in from outside also
+needs a connected company directory (Active Directory) with its protections: the directory channel the security mode allows, the lockout
+threshold and window, the PDC emulator, administrators kept out, the groups whose members may sign in
+(**edge.login_groups**) and single sign-on for administrators; and the service that checks passwords must have reported
+that it is ready. In the agents variant none of the directory's conditions apply; the service that checks passwords
+must have reported that it is ready. In the advanced mode the automatic pause on password spraying is a condition too.
+Writing from outside opens with sign-in (see
+[Writing from outside](#writing-from-outside)).
+
+Some protections are **advice** in the basic mode: the product recommends them, and an administrator may decide
+against them. They are the automatic pause on password spraying (**edge.spray_auto_pause**), daily quotas that refuse
+(**edge.quota_mode** = `enforce`), the four pause thresholds of writing from outside (**edge.c2_pause**), and settings
+of the external access stored weaker than the product's defaults that nobody has confirmed since they were last
+changed. In the basic mode such a reason never keeps anything closed and never refuses a save: the access opens and
+the save goes through, and the advice is said in the answer, in the audit record, on the panel (tab **Calls from
+outside** after a save; page **Readiness** as a yellow line, with **Confirm** for each unconfirmed setting) and in the
+installer's answer (`advice`). In the advanced mode each of them refuses as before: an unconfirmed setting waits for an
+administrator to confirm it on the readiness page, and until then the switch it concerns stays off. Alert e-mail is
+advised but not required in the basic mode: without it nobody hears of a high alert, such as a password spray paused
+or the access opened by the installer, until they open the panel. `open` names each missing condition in plain words;
+the panel's page **External access** shows the same.
+
+`init` options:
+
+- `--edge-name NAME` (required): the public DNS name of the external server.
+- `--front builtin` (required, no default): the external server trusts client addresses only from its built-in front
+  (`172.31.250.2/32`), and `init` prints the address it signed into the anchors. The external server always runs
+  that front, so every request reaches its processes from `172.31.250.2`: `--front own` is refused. A reverse proxy
+  of your own goes in front of the built-in front and is named on the external server
+  (`deploy/compose-edge/setup --upstream-proxy`, see
+  [Behind a company proxy](../deploy/compose-edge/README.md#behind-a-company-proxy)).
+- Two hosts: `--edge-address IPv4` (the external host's address), `--edge-pg-port N` (`5432`), `--link-subnet CIDR`
+  (`172.31.253.0/29`), `--relay-link-ip IPv4` (`172.31.253.2`), `--link-egress-ip IPv4` (`172.31.253.3`).
+- One host: `--link-network NET` (`prisma-edge-link`), `--edge-pg-ip IPv4` (`172.31.251.10`), `--relay-link-ip IPv4`
+  (`172.31.251.20`).
+- `--relay-api-subnet CIDR` (`172.31.254.0/28`), `--relay-api-ip IPv4` (`172.31.254.2`),
+  `--mfa-min required|optional|off` (`required`; the agents variant allows only `required`), `--clients FILE` (see
+  "Agent clients").
+- `--password-source directory|agents` (derived from `ldap.enabled` when absent; see
+  [The two variants of the sign-in from outside](#the-two-variants-of-the-sign-in-from-outside)).
+
+The choices are kept in `deploy/compose/.env.edge-link`; running `init` again with other values is refused, and every
+later command checks the values in that file again as `init` does. The subnets the link creates must not overlap
+each other or any Docker network of the host (the external server's own networks included, when both run on one
+host for a test): `init` and `up` refuse an overlap and name the network.
+
+The kit is made from one commit: `kit` refuses when `deploy/compose-edge` has changes that are not committed (untracked
+files included), and when the revision label (`org.opencontainers.image.revision`) of any of the five external images
+is not the clone's `HEAD`. After moving the clone to another commit, run `setup upgrade` and `setup edge-link images`
+before the next kit.
+
+Export starts only when **edge.export_enabled** is on; sign-in from outside only with **edge.login_enabled**, and, in
+the directory variant, only for people the directory sweep admitted from the access group (**edge.login_groups**);
+nobody switches it on by hand for a person (a person who switched their own access off may switch it on again in the
+workplace). In the agents variant every active account is admitted by default (**edge.agents_admit_default**). Two ways switch
+them on: `setup edge-link open` on the internal server (above; `one-server` runs it as its last step), in the basic mode
+only, and an administrator in a personal session in the panel. The system key cannot switch them on, also while setup
+mode is open ([Unattended setup](unattended-setup.md#what-always-needs-a-person)).
+
+`setup edge-link status` prints the fingerprints, the anchors serial and the last kit number; `setup edge-link down`
+stops the link services and leaves the core running. `setup upgrade` brings an enabled link back by itself: it builds
+the link images of the new version when they are missing and runs what `up` does. If that step fails the core upgrade
+stays done and `setup upgrade` prints a warning: run `setup edge-link up`. An offline upgrade (`--offline KIT`) cannot
+build the link images: build them first, with network access, by `setup edge-link images` on the new tree.
+
+`setup upgrade --rollback` brings back the core only. The link services (authcheck, exporter, intake, reconciler,
+memory-callexec, memory-relay, and link-egress on two hosts) are not part of the rollback. With an external server,
+follow [Rolling back](#rolling-back): it stops them first and starts them again with the images of the version the
+rollback restored.
+
+With a [site folder](site-folder.md) as well, the gateway keeps what the site folder adds to it — the network `site`
+for site services and the extra trusted roots of `ca/*.crt` — through every `edge-link up` and every `setup upgrade`,
+and `setup` keeps the link's additions when it runs again or rolls back: both scripts start the core with the same
+full list of compose files. `edge-link` never reads the site folder; it takes the site additions from what `setup`
+recorded when it last started the core (`MEMORY_HOME/site/core-compose`), and `up` and `status` say so in one line.
+No extra step is needed. If `.env` names a site folder and `setup` has not run with it yet, `edge-link` refuses until
+it has.
+
+### Two hosts: the host rule
+
+link-egress connects only to the address and port of `.env.edge-link`. To enforce the same below Docker, add a host
+rule for its bridge (`EDGE_LINK_EGRESS_BRIDGE` in `.env.edge-link`); `setup edge-link up` prints the three lines: the
+first two narrow what the bridge may forward, the third keeps it away from the internal host's own listeners (the
+published ports of the core included):
+
+```bash
+iptables -I DOCKER-USER -i <bridge> ! -o <bridge> -j DROP
+iptables -I DOCKER-USER -i <bridge> -p tcp -d <edge address> --dport <port> -j ACCEPT
+iptables -I INPUT -i <bridge> -j DROP
+```
+
+Keep the rules across reboots (with the tool of the host's firewall).
+
+On the external host, allow the published database port only from the internal server's address (its
+`--relay-addr`). The internal server's address as the external database sees it is the internal host's address:
+link-egress leaves through the host's NAT.
+
+## Canaries
+
+The reconciler asks the relay to look for the canary records in the external copy. The markers live in the control
+database and in the relay's list (`MEMORY_HOME/data/edge-link/relay-canaries/canaries.json`, `0600`), never on a
+network of the services. `up` writes the list. `setup edge-link open` writes it again after it switched the export on
+(or whenever the list still holds no marker while the export is on): every 10 seconds until the list holds a marker,
+at most two minutes, and otherwise one warning that names `setup edge-link canaries`. After the export is first
+switched on in the panel instead, and after **Recreate canaries**, run `setup edge-link canaries` yourself (the worker
+plants the canaries within a minute) — until then the reconciler's run fails and the first switch-on waits. The command prints only the number of markers; a cron entry of
+the installing user can run it every few minutes.
+
+## Agent clients
+
+The anchors list the agent clients the external server accepts. A new key ceremony without `--clients` signs four:
+Claude Code (`memory-claude-code`) and Codex (`memory-codex`), with loopback redirects only, and Claude
+(`memory-claude-desktop`, kind `claude_desktop`: the app and claude.ai) and ChatGPT (`memory-chatgpt`, kind `chatgpt`),
+which come back to the vendor's own address and look for sign-in only at the host root (`"discovery": "root"`; see
+"Claude and ChatGPT" below). A link made by an earlier version keeps the two clients it has: a re-sign never changes
+the clients without `--clients`. To replace the list, write a JSON array of
+`clients` entries of the anchors (`contracts/edge/anchors.schema.json`: `client_id`, `enabled`, `redirects`, optional
+`kind`, `title`, `dpop_required`) and give it to `init --clients FILE`, or later to
+
+```bash
+deploy/compose/setup edge-link sign-anchors --clients /path/to/clients.json
+```
+
+Optional fields of a client entry (`contracts/edge/links.md`): `kind` (`claude_code`, `codex`, `cursor`,
+`vscode`, `claude_desktop`, `chatgpt`, `local_other`), `discovery` (`path`, the default: the client finds the
+authorization server under the link; `root`: it looks only at the host root, so the root fallback serves team links of
+its kind, and its kind cannot hold a personal link) and `registration` (`{"names": […]}`: a program that registers
+itself, as Codex and Cursor do, is answered this `client_id` when its redirect addresses match). The whole document is
+checked against the anchors schema of the services (redirect rules included) before anything is signed. `sign-anchors` signs the anchors again with two signers, with the serial raised by one and new key terms;
+the clients are recorded in `secrets/edge-link/link.json`, the replaced anchors are kept under
+`secrets/edge-link/etc/anchors-history/serial-N/`, and the running link services restart. Then make a new kit and
+install it on the external server. `sign-anchors` without `--clients` only renews the signature and the terms (the
+X25519 and signing key terms in the anchors run one year).
+
+`sign-anchors --mfa-min required|optional` raises the second-factor floor the anchors carry (`mfa_mode_min`; the
+same value is recorded in `link.json`). The floor only rises: the same floor signs as without the option, a lower one
+is refused (exit 3, `edge-keys: refused: the second-factor floor is never lowered by a re-sign: it is required`) and
+nothing is signed. Without the option the floor is kept. The last line of the command names the floor in force:
+
+```text
+edge-link: anchors: signed again. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server
+edge-link: second-factor floor in force: required
+```
+
+### Claude and ChatGPT
+
+Claude and ChatGPT look for sign-in only at the host root, so the root fallback (`contracts/edge/links.md`, 5.2)
+serves them. That makes the host answer as an authorization server while their company link is active, so the
+product makes their company links (issuer `product:default`, section 17 of the same contract) only while a second
+factor is required for everyone: the mode in force, the setting **edge.mfa_mode** raised to the anchors' floor, is
+`required` — the default of a new installation. Under `optional` or `off` the panel's **Company links** says that
+their addresses wait for a required second factor, and the root answers "not found" unless an administrator issued
+such a link by hand. Once the mode is `required`, the next pass (at once after the save, or within 15 minutes) makes
+one link for each. While a link the product made for them is live (also while paused, and also once turned into an
+organisation connector), a save that lowers the mode is refused (`mfa_needed_for_root_links`, naming the links): block
+or remove them first. Under a lower mode the panel does not unblock or reissue such a link, nor give a link the product
+made one of their kinds (`409 mfa_needed_for_root_links`); a reissue under `required` keeps the link the product's, so
+the new address holds the mode as the old one did.
+
+An upgrade makes the Claude and ChatGPT company addresses by itself (for a kind that never had a company link), at the
+first pass while sign-in from outside is on, where the anchors list those clients and the second factor is required.
+An installation made by an earlier version
+gets the same with two commands on the internal server, then a new kit
+installed on the external server (section "Upgrading"):
+
+```bash
+# 1. the four default clients (Claude Code, Codex, Claude, ChatGPT) in a file, then signed into the anchors
+deploy/compose/setup edge-link sign-anchors --clients /path/to/clients.json
+# 2. only where the anchors' floor is lower than required (the last line of step 1 names it)
+deploy/compose/setup edge-link sign-anchors --mfa-min required
+```
+
+The file holds the two clients the link has and the two rows of Claude and ChatGPT:
+
+```json
+[{"client_id": "memory-claude-code", "kind": "claude_code", "title": "Claude Code", "enabled": true,
+  "redirects": [{"scheme": "http", "host": "localhost", "port": "any", "path": "/callback"},
+                {"scheme": "http", "host": "127.0.0.1", "port": "any", "path": "/callback"},
+                {"scheme": "http", "host": "[::1]", "port": "any", "path": "/callback"}]},
+ {"client_id": "memory-codex", "kind": "codex", "title": "Codex", "enabled": true,
+  "redirects": [{"scheme": "http", "host": "127.0.0.1", "port": "any", "path_regex": "^/callback(/[A-Za-z0-9_-]{8,32})?$"}]},
+ {"client_id": "memory-claude-desktop", "kind": "claude_desktop", "title": "Claude", "enabled": true, "discovery": "root",
+  "redirects": [{"scheme": "https", "host": "claude.ai", "port": 443, "path": "/api/mcp/auth_callback"}]},
+ {"client_id": "memory-chatgpt", "kind": "chatgpt", "title": "ChatGPT", "enabled": true, "discovery": "root",
+  "redirects": [{"scheme": "https", "host": "chatgpt.com", "port": 443, "path": "/connector_platform_oauth_redirect"}]}]
+```
+
+An upgrade alone changes nothing here: a re-sign keeps the clients and the floor the link has.
+
+## Connecting agents: company links
+
+Every route of the external server lives under a hidden address, a sign-in link; the host root answers "not found" to
+everything. An employee never receives or keeps a link: an administrator of the internal server, signed in personally
+through the identity provider, issues **company links** in the panel, section **Company links**. The address is
+`https://NAME/t/<code>/mcp`. When the agent connects it opens a browser: the employee signs in with their work login,
+password and, as the mode says, the second factor. People get outside access through the access group and the
+directory sweep; nobody switches it on by hand. In the agents variant the employee types the login and the password
+for agents from the page **Connect an agent** and always the second factor, and every active account is admitted by
+default.
+
+The order that works:
+
+1. **The anchors first.** The panel offers only the kinds of the enabled anchors clients that `edge.disabled_clients`
+   does not list, so a kind missing from the anchors cannot be chosen. The anchors must hold a client of the kind
+   (section "Agent clients" above: `sign-anchors`, then a new kit, then install it on the external server); for a
+   hosted assistant, with the vendor's callback address, and for a vendor client that looks for the authorization
+   server only at the host root, with `"discovery": "root"`. The anchors of a new installation already hold Claude
+   and ChatGPT, and their company links come by themselves ("Claude and ChatGPT" above). Example entries for an
+   organisation connector of another title, following the vendors' documentation (not tried against the live
+   services in this release):
+
+   ```json
+   {"client_id": "memory-claude-team", "kind": "claude_desktop", "title": "Claude (Team, Enterprise)", "enabled": true,
+    "discovery": "root",
+    "redirects": [{"scheme": "https", "host": "claude.ai", "port": 443, "path": "/api/mcp/auth_callback"}]}
+   {"client_id": "memory-chatgpt", "kind": "chatgpt", "title": "ChatGPT (Business, Enterprise)", "enabled": true,
+    "discovery": "root",
+    "redirects": [{"scheme": "https", "host": "chatgpt.com", "port": 443, "path": "/connector_platform_oauth_redirect"}]}
+   ```
+
+2. **Before a link is shown to every employee, size the pause to the company.** The three settings
+   `edge.team_link_failures_per_hour`, `edge.team_link_failures_per_day` and `edge.team_link_pause_min` decide when a
+   team link pauses new sign-ins and for how long. Their defaults (20 refused sign-ins an hour, 60 a day, a pause of
+   60 minutes) suit one connector used by a few people; one company link per kind is shared by every employee, so
+   with the defaults a handful of mistyped passwords on a busy morning pauses sign-in through it for everybody. Set
+   them to the size of the company first.
+3. **The panel.** An administrator issues the link in **Company links**: the agent (a client kind of the anchors), a
+   name, optionally the vendor's source networks, and "Who uses this address" — one of the two forms below.
+4. **What each form needs:**
+   - **An organisation connector** — for hosted assistants connected for a whole organisation (Claude Team and
+     Enterprise, ChatGPT Business and Enterprise). The address is shown once, to the administrator, with one client ID
+     of its kind beside it; the organisation's owner pastes the address, and that client ID where the vendor's form
+     asks for one, into the assistant's organisation settings. It is stored nowhere. Every member then presses Connect
+     in the assistant and signs in. The workplace tells employees to look for the connector by its name, so name it as
+     the assistant will show it.
+   - **Every employee, in the workspace** — for agents each person sets up alone (Claude Code, Codex, Cursor, an IDE,
+     a personal assistant). The code is also kept inside, sealed with the settings keyring, and the workplace page
+     **Connect an agent** shows every employee whose outside access is on the ready command or address for that kind
+     of agent, the same for everybody, to copy at any time. There is at most one such link per kind of agent. Nothing
+     needs to be sent to anyone.
+
+A company link can be blocked (**Block**), unblocked (**Unblock**), replaced (**Issue a new link**) and removed in the
+panel; too many failed sign-ins through it pause new sign-ins through it by themselves until the time the panel shows
+("Paused until …"; working connections go on), and **Unblock** lifts a pause at once. If the panel says that employees
+cannot get a link's address now (its sealed code no longer opens, for example after a key was lost), issue a new link.
+
+**What a leak gives, and the cure.** The address of a link employees see is known to every employee and sits in their
+agents' settings: treat it as "not public", not as "secret". A holder without an account can only try passwords
+within the account, address and spray budgets, and can make the link pause new sign-ins for everybody for
+`edge.team_link_pause_min` minutes; working connections go on. With the second factor required a leak gives no
+access. The cure is **Issue a new link** in the panel: everything connected through the old address is disconnected,
+and every employee copies the new command from the workplace and connects again.
+
+**Personal links** (`https://NAME/k/<code>/mcp`, one per person, issued by the person in the workplace) are an option
+of the installation, off by default: setting `edge.personal_links`. Turning it on adds a way in, so while sign-in from
+outside is on it needs the administrator's confirmation. While it is off nobody can issue or reissue a personal link
+and the workplace says nothing about them; links issued earlier keep working until they end by their own rules or an
+administrator revokes them. The panel has no button for that: an administrator revokes a person's live personal
+link, with everything made through it, only through the administrator API, `POST /api/v1/admin/external/people/:id/link/revoke`
+(`:id` — the person's id; it needs a personal administrator session; `contracts/edge/links.md`, section 13).
+
+**What the gateway reads for the links.** The workplace page **Connect an agent** and the panel's **Company links** take the
+external address and the programs from the signed anchors, which the gateway reads and verifies itself (it only
+reads). With the link set up, `setup` gives the gateway two read-only mounts:
+`MEMORY_HOME/secrets/edge-link/etc/anchors` (the document and its signatures) and
+`MEMORY_HOME/secrets/edge-link/etc/anchor-signers.pub` (their signers), under the folder that
+`MEMORY_EDGE_LINK_ANCHORS_DIR` names ([configuration](configuration.md)). Docker does not create
+either of them, so `setup` (an install, a re-run, `setup upgrade` and `--check`) refuses with exit code 3, before
+anything changes, when one of them is missing, is not a folder or a regular file, or is a symbolic link. Every refusal
+names the path; for a missing path or one of the wrong type it also says to restore `secrets/edge-link` from backup or
+to run `setup edge-link init` again. `setup upgrade --rollback` refuses a missing one (a symbolic link that leads
+nowhere counts as missing) in the same way but accepts a symbolic link, so it can start what ran before. When
+the gateway cannot read or verify the document, the button answers "Sign-in from outside is not set up on this
+server" and the gateway logs `edge_document_unavailable` with the reason.
+
+## Writing from outside
+
+Agents connected from outside can also write: notes, files, corrections, deletions of their own records. Writing
+**opens with sign-in from outside**, once per installation and only where nobody has decided about writing yet: the
+save that turns sign-in on (in the panel, or `setup edge-link open`) also turns writing on with the default actions,
+when its conditions below hold; otherwise sign-in opens alone and the answer says why writing did not. An upgrade
+switches nothing on, and after a person's own decision about writing the product never opens it by itself. Everything an agent writes from outside is done by the internal server, as the person, under
+the same rules as inside; the external server only carries sealed calls and their answers
+(`contracts/edge/calls.md`).
+
+What runs for it, with writing off as on:
+
+- **memory-callexec** on the internal server, one of the link services. It pulls the sealed calls through the relay,
+  checks the signature of `edge-mcp` and the key, and hands each call to the gateway over the unix socket in
+  `MEMORY_HOME/run/calls` (the gateway listens there and accepts only the executor's token). It has its own database
+  login (`memory_callexec`) and network. While writing is off it stays idle.
+- On the external server, `edge-mcp` takes the calls and keeps them in a queue of the external database until the
+  executor fetches them. **Exactly one `edge-mcp` process runs**: upload links and the bodies of calls waiting for the
+  executor live in its memory, so a second process would lose them; `setup` refuses a start with more than one.
+
+### Switching writing on
+
+Writing opens with sign-in (above), or later in the panel, page **External access**, tab **Calls from outside**, by an
+administrator in a personal session (the system key cannot, also while setup mode is open). `setup edge-link open` run
+again while sign-in is on and nobody has decided about writing adds it the same way. Before the switch takes,
+**Readiness** checks every condition and names what is missing:
+
+- sign-in from outside (**edge.login_enabled**) and the export (**edge.export_enabled**) are on, with everything they
+  need;
+- memory-callexec runs and reports that it holds a key the anchors name (a fresh heartbeat), and the gateway has
+  opened the calls socket;
+- at least one action is allowed (**edge.c2_actions**);
+- in the advanced mode also: **edge.quota_mode** is `enforce` (with writing on the daily limits refuse, they do not
+  only log; a new installation starts with `enforce`) and the pause has its four thresholds (**edge.c2_pause**). In the
+  basic mode these two are advice (above): writing opens without them, and the save says so.
+
+Two more settings are not checked by Readiness but are needed in practice; no default sets them:
+
+- **access.workplace_url** is set, as a plain address (`https://memory.example.com`, with no user name, query or
+  fragment): when the open-data check finds something in a record written from outside, the record is saved closed in
+  the author's personal space and the answer to the agent carries a link to it on the workplace.
+- Mail works (**smtp.enabled** and its health check, see
+  [the launch list](configuration.md#the-launch-list-on-the-panels-home-page)): a paused account and a lifted pause are
+  told by mail to the person and to the administrators.
+
+Links to records are a setting of their own, for reading and writing alike: **edge.record_link_base** (empty by
+default) is the address of the workplace that agents connected from outside use for links, one plain address with no
+slash at the end (`https://memory.example.com`). With it set, `memory_me` and the instructions an agent gets when it
+connects say that a record's page is this address followed by the record's path, so the agent shows a record it cites
+or saves as a link. The address is sent to the external server and every agent connected from outside learns it;
+`access.workplace_url` itself stays inside. The page opens only for a person signed in to the workplace, and only from
+where the workplace can be reached (often only the company network). Empty — agents outside cite the path. While
+sign-in from outside is on a change needs a personal session; in `advanced` it needs a second signature.
+
+Then, on the same tab: turn on **Writing from outside is on**, tick the actions to allow, check the thresholds, and
+save. Allowing an action needs the Readiness confirmation; removing one applies at once.
+
+Start narrow. A first set that covers most use: **Save notes and events in open spaces** (`note`), **Upload text and
+Markdown files** (`text_file`), **Correct their own records** (`correct_own`) and **Propose corrections to other
+people's records** (`suggest_correction`). Add deletions and hiding (`delete_own`, `close_own`), documents through the
+converter (`document`, which needs a connected converter, see [document formats](configuration.md#document-formats)),
+projects (`project_create`), bulk changes (`bulk`) and meetings (`meeting`) when people ask for them. Whatever the
+settings say, from outside an agent never opens a closed record, never changes the members of a space, never writes
+into a space that keeps closed records and never writes into the work profile.
+
+What people see:
+
+- A connection made while writing was off stays **read-only**: its sign-in asked only for reading. The agent's write
+  calls answer that the connection was made for reading only and the program must be connected again. When a person
+  connects again with writing on, the sign-in page names the allowed actions and asks for consent to write.
+- A record written from outside shows "written from outside by {program}" on its page in the workplace, and the
+  journal marks the call with `origin: edge`; the record reaches the external copy within seconds, like any open
+  record.
+- A record the open-data check finds something in is not refused: it is saved closed in the author's personal space,
+  and the agent is told so in plain words, with the link.
+
+### Limits and the pause
+
+- The daily limits of **edge.quota_daily** count every write call from outside (kinds `c2_items` and `c2_mib`); the
+  internal server counts them again and refuses with `quota_exceeded`. A person's own limits inside apply as well.
+- A file inside a call may be at most **edge.calls_body_max_mib** MiB (default 20, at most 50). A file that does not
+  fit inline in the call goes through an upload link the tool hands out (valid for **edge.calls_upload_link_sec**,
+  default 900 s); over the limit the external server answers `413`.
+- **The pause.** The internal server counts per person the deletions and the changes (corrections, proposals, hidden
+  records) made from outside. A call that would go over a threshold of **edge.c2_pause** (per hour or per day; by
+  default 100 and 300 deletions, 200 and 600 changes) is not run, and the person's access from outside is **paused**:
+  every call of their connections, reads included, answers that the account is paused, and sign-in from outside is
+  refused. The connections are suspended, not revoked. The person and the administrators get a mail, and the alert
+  `edge_calls_account_paused` (high) is raised.
+- **Lifting a pause.** Same tab, section **Paused accounts**: **Lift the pause** for the person (or
+  `POST /api/v1/admin/external/people/{id}/resume`). The connections work again at once and the counters start from
+  zero; the person gets a mail. Look at what was deleted or changed before you lift it: the journal lists the calls
+  with `origin: edge`.
+
+### Switching writing off
+
+Turn **Writing from outside is on** off (allowing no action, or turning sign-in or the export off, turns writing off
+too). Calls the internal server has already taken finish and are answered; every new write call is refused
+(`c2_off`), and the write tools leave the agents' tool lists the next time they ask. Connections and their consent
+stay: when writing is switched on again, connections made with consent to write can write again.
+
+**After a restore of the internal database** from a backup or a rollback (see
+[After restoring the internal database](#after-restoring-the-internal-database)), keep writing from outside off for
+**at least 3 minutes** after the database is back (or keep memory-callexec stopped that long): the record that keeps
+a call from running twice is the restored one, and a call younger than two minutes could otherwise run again.
+
+## Upgrading
+
+The external server is new in 0.3.0. A later upgrade moves both servers to the new version, in one window.
+**Upgrade both servers in one window.** From the moment the internal server's link services restart on the new
+version until the external server runs the kit of that version, the external server refuses every call (`edge_off`):
+agents connected from outside can neither read nor write, and nobody signs in from outside. `setup upgrade` says so
+before it asks to go on, and names the steps.
+
+On one server, one command after `setup upgrade` does the rest:
+
+```bash
+deploy/compose/setup upgrade                          # the core; the link services come back on the new version
+deploy/compose/setup edge-link one-server-upgrade     # --edge-home DIR, --work-dir DIR, --clients FILE as for one-server
+```
+
+It builds the images when they are not built from the clone's `HEAD`, signs the anchors again (as `sign-anchors`; it
+refuses before anything changes when two of the three signer keys are not in place), makes a kit in a temporary folder,
+runs that kit's `compose-edge/setup upgrade` and removes the folder. When the kit in use is the one the external
+part's state records as installed (its last install or upgrade finished), names the clone's commit and the current
+anchors serial, the anchors carry the keys of calls from outside, and no `--clients FILE` is given, it says so and
+changes nothing; with `--clients FILE` it always runs and signs the anchors with those agent clients. It opens and
+closes nothing: the external access stays as it was. If it stopped part-way, run it again.
+
+On two servers:
+
+```bash
+deploy/compose/setup upgrade                          # the core; the link services come back on the new version
+deploy/compose/setup edge-link images
+deploy/compose/setup edge-link sign-anchors           # --clients FILE to change the agent clients, --mfa-min to raise the floor
+deploy/compose/setup edge-link kit --out /srv/edge-kit-3
+# on the external host, with the setup of the NEW kit:
+#   /srv/edge-kit-3/compose-edge/setup upgrade --kit /srv/edge-kit-3
+```
+
+- `setup upgrade` brings an enabled link back by itself, building the link images of the new version when they are
+  missing; an offline upgrade (`--offline KIT`) cannot build them, so run `setup edge-link images` on the new tree
+  first, with network access.
+- `sign-anchors` signs the anchors again (serial + 1, new key terms) and needs two of the three private signer keys in
+  place (see [Keys](#keys)). It decides by what runs: if it stopped part-way, run it again; with nothing left to do it
+  starts nothing.
+- `kit` refuses images of another commit than the clone's `HEAD`, and uncommitted changes in `deploy/compose-edge`.
+- The external server runs the setup **of the new kit**, not the installed one: an installed setup of an earlier
+  version does not know the files a newer kit carries and refuses the kit for them.
+- Connections made through a link keep working after the upgrade. Restart long agent sessions when the tool contract
+  changed (`contracts/MCP-CHANGELOG.md`): a client that keeps the old tool list can reject new answer fields.
+- An upgrade keeps the agent clients and the second-factor floor of the anchors. To offer Claude and ChatGPT as a new
+  installation does, give `sign-anchors` (or `one-server-upgrade`) the clients file of
+  [Claude and ChatGPT](#claude-and-chatgpt), and raise the floor with `sign-anchors --mfa-min required` where it is lower.
+
+## Rolling back
+
+`setup upgrade --rollback` on the internal server brings back the core only, and refuses, before it touches anything,
+while the link's anchors carry the keys of calls from outside; it names the command to run first,
+`setup edge-link sign-anchors --without-calls`. That command signs the anchors without those keys and stops
+memory-callexec; a kit is refused until they are signed in again.
+
+**Back to 0.1.x.** 0.1.x has no external server, so only the internal server goes back. On the internal server, in
+the clone of 0.3.x:
+
+```bash
+deploy/compose/setup edge-link sign-anchors --without-calls
+deploy/compose/setup edge-link down
+deploy/compose/setup upgrade --rollback                       # the database returns to its copy from before the upgrade
+```
+
+Then check out, in the same folder, the commit of the earlier version that the rollback names. On the external host,
+stop the external server (`docker compose -p prisma-edge stop`); its copy holds open records only and is sent again
+from inside if the link is set up again later.
+
+**The external server's own rollback.** `deploy/compose-edge/setup upgrade --rollback --kit DIR`, run with the setup
+of the installed (newer) kit, takes the external database's schema back one version with the rollback files of the
+installed version (`edge-schema down`), then installs the earlier kit as an upgrade does; if that fails, the installed
+version lays its own schema again and runs on. It is meant for a later version going back to the one before it. In
+0.3.1 it has no earlier published version to go back to.
+
+Whatever the direction:
+
+- **Calls in flight**: calls still queued on the external server are dropped with its queue; a call the internal
+  server had taken is lost with the rollback of its database. Agents get no answer for them, and the tool texts tell
+  them to look with a search before they repeat.
+- **Records written since the upgrade** are gone: the internal database returns to its copy. Those that reached the
+  external copy are taken out of it by the reconciler, which raises `reconcile_extra` for them. Follow
+  [After restoring the internal database](#after-restoring-the-internal-database) before the export runs again.
+- Until both servers run one version again, the external server answers `edge_off`.
+
+## After restoring the internal database
+
+A copy of the internal database is older than the external copy. Whatever was closed, hidden or deleted after the
+copy was made looks open again in the restored database, and the exporter would send it out again. The settings come
+from the copy too: export and sign-in from outside are switched as they were when the copy was made. Follow these
+steps whenever the internal database comes back from a backup ([backup and restore](backup.md)) or from
+`setup upgrade --rollback`. Note the time the copy was made, in ISO 8601 with a time zone (for a rollback, the UTC
+time in the name of the folder `upgrade/<UTC time>-from-<version>`).
+
+The SQL steps run as the database superuser in the control database. From the root of the clone:
+
+```bash
+psql_control() { docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml \
+  --env-file deploy/compose/.env exec -T -u postgres db psql -X -d memory_control "$@"; }
+```
+
+1. **Before the restore**, turn the export off: panel page **Edge export** (`/admin/edge-export`), **Turn off
+   export**. Then stop the link services: `deploy/compose/setup edge-link down`. `setup`, run by the restore, starts
+   the core only; do not run `setup edge-link up` yet.
+2. **Restore** the database ([backup and restore](backup.md)), or roll back.
+3. **Set the kill switch in the restored database**, before any link service runs. It keeps the export off whatever
+   the restored settings say, and only a person clears it (step 8):
+
+   ```bash
+   psql_control -c "SELECT edge_kill('restore');"
+   psql_control -c "SELECT killed_at IS NOT NULL AS killed, killed_reason FROM edge_export_status;"   # t, restore
+   ```
+
+4. **Close what the copy reopened**, in the panel, as an administrator in a personal session:
+   - turn **edge.export_enabled** off if the copy brought it on, and turn sign-in from outside (**edge.login_enabled**)
+     off; open it again only after step 8;
+   - compare the second-factor mode **edge.mfa_mode** with the mode that was in force. If the copy brought a weaker
+     one, set **edge.mfa_required_grace_days** to `0` first, then the mode: the grace counts from the latest change
+     to `required`, so the earlier number of days would give connections without a factor a new grace;
+   - switch off again the outside access of every person whose access was switched off after the copy;
+   - reset again the second factor of every person whose factor was reset or replaced after the copy.
+
+5. **End every session and connection from outside** issued before the restore; people sign in again:
+
+   ```bash
+   psql_control -c "SELECT count(*) AS people, sum(n) AS connections
+     FROM (SELECT edge_revoke_person(e.person_id, 'restore') AS n FROM external_access e) x;"
+   ```
+
+6. **Confirm the sign-in check**, last, with the second-factor mode now in force (`off`, `optional` or `required`).
+   It refuses when the mode differs, removes the unused recovery codes issued before the kill switch, and marks the
+   check done; people make new recovery codes in the workplace. Every new `edge_kill('restore')` removes the mark.
+
+   ```bash
+   psql_control -c "SELECT * FROM edge_restore_auth_confirm('required');"
+   ```
+
+7. **Start the link services and hold what was withdrawn after the copy.** `deploy/compose/setup edge-link up`. The
+   exporter sees the kill switch and publishes nothing, and the reconciler raises `export_killed` with the reason
+   `restore`, as expected. Then run the reconciler once with the time of the copy. It reads the external server's
+   tombstones and puts every record withdrawn after the copy on hold (`restore_tomb`): such a record is not sent out
+   again until a person releases it, even though it is open again inside.
+
+   ```bash
+   docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml \
+     -f deploy/compose/compose.edge-link.yaml -f deploy/compose/compose.edge-link-address.yaml \
+     --env-file deploy/compose/.env --env-file deploy/compose/.env.edge-link \
+     run --rm --no-deps reconciler node --import tsx packages/edge-sync/src/reconciler.ts \
+     --config /run/credentials/edge-sync.json restore-rebase --since <time of the copy>
+   ```
+
+   The command is written for two hosts, where `deploy/compose/.env.edge-link` says `EDGE_LINK_MODE=address`; on one
+   host it says `EDGE_LINK_MODE=network`, and the link file is `deploy/compose/compose.edge-link-network.yaml` instead.
+   With a site folder, add `-f deploy/compose/site/core-network.yaml` and `-f deploy/compose/site/core-ca.yaml` after
+   `compose.yaml` where `MEMORY_HOME/site/core-compose` says `network=1` and `ca=1`. In the agents variant
+   (`EDGE_PASSWORD_SOURCE=agents` in the link file), add `-f deploy/compose/compose.edge-link-agents.yaml` after the
+   link file. The answer is one line,
+   `{"tombstones": N, "holds": M}`; any other outcome means the step did not happen: find the cause and run it again.
+8. **Clear the kill switch and turn the export on**, as an administrator in a personal session: on the **Edge export**
+   page, clear the automatic shutdown with a reason (`POST /api/v1/admin/edge/unkill`), then turn
+   **edge.export_enabled** on. Clearing is refused with `unkill_not_ready` until step 6 is done
+   (`restore_auth_unchecked`) and a reconciliation after the kill switch came out clean. The exporter then sends the
+   copy in full and the reconciler checks it.
+
+Afterwards, records on hold show why in their card; release one only when you know why it is open again. The
+reconciliation is clean when no `reconcile_extra` alert remains.
+
+The external server forgets its tombstones after 30 days. For a copy older than that, step 7 cannot find what was
+withdrawn earlier than 30 days ago; this release has no published tool for that gap, so keep the export off until you
+have closed again, by hand, what was narrowed in those days.
+
+## Keys
+
+`init` makes every key on the internal server, in a one-shot container of the inner image with no network, a
+read-only root and only `MEMORY_HOME/secrets/edge-link` writable. It never prints a secret, never replaces an existing
+file and refuses a damaged or mismatched one. Running it again changes nothing. Files are made only by the first run,
+before the anchors exist: from then on a missing key, secret, certificate or signer is a refusal that names the file,
+never a new file (restore it from backup). Only `rotate` makes a key later, on request.
+
+`init` of a new link asks the memory's database which variant it is, so the memory must be running. Check the external
+part's name (`--edge-name`) before the first `up`. Copy the key folder `MEMORY_HOME/secrets/edge-link` to a safe place
+right after `init`. Never delete the key folder to start again: after the first start, a new key ceremony for an
+installation without a directory is refused.
+
+| What | Kept | Given to |
+|---|---|---|
+| three anchor signers (ed25519) | `secrets/edge-link/signers/` | nobody; their public keys are the trust root of both sides |
+| trust anchors (signed by two of the three) | `secrets/edge-link/etc/anchors/` | every link service; the kit |
+| kit signing key | `secrets/edge-link/kit/` | its public key travels in every kit |
+| skill signing key | `secrets/edge-link/signers/` | the signature of the skill in the kit |
+| authcheck X25519 key, factor keys | `svc/authcheck` | authcheck only |
+| executor X25519 key (`callexec-x25519`), its relay certificate, its database password, the token of the calls socket | `svc/callexec` | memory-callexec only; the gateway gets only the token's verifier |
+| `edge-mcp`'s signing key (`edge-mcp-sign`), the verifier of the relay role `edge_calls` | `secrets/edge-link/edge/calls/` | the kit only |
+| relay certificates and role passwords | `svc/relay` | the relay only; the external database gets only SCRAM verifiers |
+| CAs | `secrets/edge-link/pki/` | nobody; services get only their own certificates |
+| external server's TLS keys, sign-in signing key, token keys | `secrets/edge-link/edge/` | the kit only |
+
+**Hardening.** In `basic` the three signers live on the internal server. Move the private files of signers 2 and 3
+(`signers/signer-2`, `signers/signer-3`) to offline storage after `init`, and leave their `.pub` files in place: `init`,
+`up` and `kit` need only the public keys. Every command that signs the anchors (`sign-anchors`, `rotate` and `retire`
+of an anchored key) needs two of the three private signer keys in place while it runs, and otherwise refuses, naming
+the missing files; bring one back for that command, then move it out again. A missing `.pub` file is a refusal too,
+never a new signer. Keep a backup of the whole `secrets/edge-link` folder in your
+secrets backup.
+
+## Security notes
+
+- **One uid for the link services.** In `basic` every link service runs as the installing user, like the core
+  services of the public installer. A per-process-uid layout (one uid per service, as on a dedicated server) separates
+  them at the kernel; here the separation is by mounts: each link service mounts only its own `svc/<service>` folder
+  read-only, the public anchors read-only and its own data folder — no service sees another service's folder,
+  `signers/`, `kit/` or `pki/`. A process that
+  escapes its container would act as the installing user and could read the whole `MEMORY_HOME`, as it could for the
+  core services.
+- **authcheck holds the settings key, and its network has a way out (directory variant only).** In the agents variant
+  it holds neither (see [The agents variant](#the-agents-variant)). To bind to the directory as the service
+  account, authcheck must open the encrypted `ldap.bind_password` setting, so it gets a hard link of the gateway's
+  settings key (`secrets/gateway/settings-key-1`). That key opens every encrypted setting of the installation, not only
+  the directory password; authcheck reads only the directory settings through its own database view, but a fault in
+  authcheck reachable from the sign-in checks the external server sends would expose the key. authcheck is also the
+  only link service with a way out: the network `auth-dc` (bridge `EDGE_AUTH_DC_BRIDGE`, `pmad-<instance>`) carries
+  it to the domain controllers, and Docker alone does not narrow where it can go. `setup edge-link up` prints the host
+  rule that does, from the settings `ldap.servers`, `ldap.port` and `ldap.tls_mode`:
+
+  ```bash
+  iptables -I DOCKER-USER -i pmad-<instance> ! -o pmad-<instance> -j DROP
+  iptables -I DOCKER-USER -i pmad-<instance> -p tcp -d <directory server> --dport <port> -j ACCEPT   # one per server
+  iptables -I INPUT -i pmad-<instance> -j DROP
+  ```
+
+  Apply it, keep it across reboots, and run `up` again after the directory servers change. iptables holds addresses, not
+  names: `up` prints a server given by name with the addresses this host resolves it to at that moment (apply the lines
+  again when they change), or with a placeholder `<address of NAME>` to replace by hand when the name does not resolve
+  here. Name resolution is not affected: Docker answers it inside the container.
+- **Database logins of the link roles.** Each of the six link roles may log in to `db` only from the fixed subnet of
+  its own network (`db-auth` 172.31.254.32/28 for authcheck, `db-edge` 172.31.254.16/28 for exporter, intake and
+  reconciler, `db-probe` 172.31.254.48/28 for the probe, `db-callexec` 172.31.254.64/28 for memory-callexec, which
+  reaches only the control database); every other role is refused on those subnets, and the link roles are refused on
+  the core's `db` network (`deploy/compose/db/pg_hba.conf`). These four subnets and the relay API default
+  `172.31.254.0/28` are reserved for the link: `init` and `up` refuse a Docker network of the host that overlaps them.
+- **The calls socket.** memory-callexec reaches the gateway only through the unix socket in `MEMORY_HOME/run/calls`
+  (`0700`, mounted read-only into the executor), and the gateway accepts there only the executor's token, whose
+  verifier is a hard link in `secrets/gateway`. The gateway reads the verifier and opens the socket when it starts:
+  `sign-anchors` and `up` restart a running gateway whose socket `MEMORY_HOME/run/calls/calls.sock` is missing.
+- **The kit is a secret and is not encrypted.** It holds the external server's TLS keys, its sign-in signing key, its
+  token keys and the SCRAM verifiers of the relay roles. Write it to a folder only the installing user can read (the
+  helper makes it `0700`, files read-only), carry it on an encrypted medium or over SSH, install it, then delete every
+  copy (`shred -u` on the files, or destroy the medium). The external installer keeps its own copy under its home;
+  the internal server can always make a new kit, so a lost kit is replaced, never searched for.
+- **Signatures.** The kit's `KIT.sig` signs `SHA256SUMS`, which lists every file; the external installer checks it
+  against the kit key pinned at its first install, and refuses a kit with a lower number.
+
+## Rotation
+
+Seven keys come in generations, files `NAME-N` side by side in one folder; the services use every generation they
+find (the newest to make new things, the older ones to read what was made with them), and the ceremony discovers and
+signs every generation of the four anchored keys:
+
+| Key | Folder | In the anchors | Who uses it |
+|---|---|---|---|
+| `authcheck-x25519-N` | `svc/authcheck` | yes (`authcheck_keys`, two at most) | authcheck opens the sealed sign-in checks |
+| `edge-auth-sign-N` | `edge/edge-auth` (kit) | yes (`edge_auth_sign_keys`, two at most) | edge-auth signs the sign-in checks |
+| `k_rt-N` | `edge/edge-auth` (kit) | no | edge-auth derives refresh tokens |
+| `mfa-key-N`, `mfa-recovery-key-N` | `svc/authcheck` | no | authcheck seals second factors and recovery codes |
+| `callexec-x25519-N` | `svc/callexec` | yes (`call_keys`, two at most) | the external server seals calls to it; memory-callexec opens them |
+| `edge-mcp-sign-N` | `edge/calls` (kit) | yes (`edge_mcp_sign_keys`, two at most) | edge-mcp signs every call |
+
+A rotation is two steps, each followed by a new kit:
+
+1. `deploy/compose/setup edge-link rotate KEY` adds `KEY-(N+1)` beside the old one (mode `0400`). For the four anchored
+   keys it signs the anchors with both generations at once (serial + 1, two signers needed). The running link services
+   restart. Then `setup edge-link kit --out DIR` and `setup upgrade --kit DIR` on the external server.
+   - For `callexec-x25519`: the external server seals new calls to the newest generation once it runs the new kit;
+     calls sealed to the old one before still open. Retire the old generation an hour after the new kit runs.
+   - For `edge-mcp-sign`: memory-callexec accepts every generation the anchors list; `edge-mcp` signs with the newest
+     once it runs the new kit.
+   - For `mfa-key` and `mfa-recovery-key`: re-seal the stored factors with the new key while the old one is still in
+     place: `packages/authcheck/src/cli/rekey.ts` (`--dry-run` first, then `--apply`, as the authcheck service).
+     Recovery codes made with the old recovery key keep needing it until
+     they are used or replaced.
+2. When the new kit runs and nothing needs the old generation any more (for `k_rt`, after the longest connection term
+   has passed; for the factor keys, after the re-seal), `deploy/compose/setup edge-link retire KEY-N` moves it out of
+   its service folder into `secrets/edge-link/retired/` (kept, never deleted; no service and no kit reads that folder).
+   For an anchored key the anchors are signed again without it. Then a new kit.
+
+The newest generation is never retired, an anchored key never has more than two generations (rotate refuses a third
+until the oldest is retired), and `sign-anchors` or `init` after a rotation keep exactly the generations that are in
+the folders. A lower or reused serial is refused by every service (`anchors_rollback`, `anchors_serial_reused`); a kit
+with a lower number is refused by the external installer. Certificates (CAs three years, the others 825 days) and the
+signers themselves are not rotated by the tool in this release.
+
+## The probe and its synthetic sign-in
+
+An optional service of the link, `probe`, looks at the external server from outside, the way an agent reaches it. It
+runs only when the link is started with `deploy/compose/setup edge-link up --probe` (compose profile `edge-probe`),
+and does nothing until it is switched on in the panel:
+
+- **edge.probe_enabled** (off by default) checks on a schedule (**edge.probe_interval_min**, 5 minutes) that the
+  external address answers and serves nothing extra. It connects to **edge.probe_connect_addr**, the external
+  listener in front of the external server; empty, the probe runs nothing and raises no alert.
+- **edge.synthetic_login_enabled** (off by default) also signs in from outside with a service account,
+  **edge.synthetic_login_account**, every **edge.synthetic_login_interval_min** minutes (60), and raises
+  `synthetic_login_failed` after two failures in a row. The account needs the password people type on the external
+  server — its directory password, or, in the agents variant, its password for agents from the page **Connect an agent**
+  (the file keeps its name `synthetic-ad-password`) — and an authenticator secret where a second factor is required
+  (always in the agents variant); it signs in through its own personal link. The synthetic sign-in was not tried in the
+  agents variant.
+
+The secrets of the synthetic sign-in are files in the probe's key folder, `MEMORY_HOME/secrets/edge-link/svc/probe`,
+mode `0600`, never in the settings: `synthetic-ad-password`, `synthetic-totp-secret` (base32) and `synthetic-link`
+(the account's personal link, taken on **Connect an agent** while `edge.personal_links` is on — turn it on for
+the moment of the issue if the installation keeps it off; the link keeps working after it is turned off again).
+They are read before every sign-in, so replacing one needs no restart.
+Without `synthetic-link` the synthetic sign-in reports "not set up" and raises no alert; the probe then runs only its
+checks of the root. The panel switches the probe and the synthetic sign-in on only while the probe service runs and
+reports in.
+
+## What is proven in this release
+
+The two-host mode was tested in this release: the install, an upgrade of both hosts, sign-in links
+and the uniform "not found" at the root through an upstream proxy. Writing from outside was exercised end to end on
+a one-host installation, not on a two-host one. The connectors of hosted
+assistants (Claude Team and Enterprise, ChatGPT Business and Enterprise) follow the vendors' documentation and were not
+tried against the live services. A truly offline external host and a real DMZ were not tried.
+
+## Known limits of this release
+
+- The internal offline kit (`tools/release/offline-kit.sh`) does not carry the link images: build them once with
+  network access (`setup edge-link images`).
+- Originals (files) are not exported: the link that `setup edge-link` sets up gives the exporter no account that
+  reads the stored files. Records, links and everything else are exported; agents on the external server get no file
+  downloads.
+- In the directory variant, `authcheck` holds the gateway's settings key (`svc/authcheck/settings-key-1`, see
+  "Security notes") and needs a way out to the domain controllers (`auth-dc`); `up` prints the host rule that narrows it, but applying and keeping
+  it is the operator's step. A key that opens only the directory settings is not built in this release.
+- The optional probe (profile `edge-probe`) looks at the external server's public address through `probe-egress`,
+  which has no host rule of its own.
+- Sign-in from outside checks passwords against Active Directory or, without a directory, against the password for
+  agents the product makes; no other directory is supported for it, and an installation does not move from one
+  variant to the other (that is a new key ceremony in a new key folder). Without a directory nobody switches a leaver
+  off automatically.
+- The agents variant was checked with stub commands and the rendered Compose configuration only: a run on a real host
+  without a directory was not part of this release's tests.
+- `setup edge-link one-server` was checked with stub commands only: a run on a real host, as root and as a user of
+  the docker group, was not part of this release's tests. There is no supported move from one server to two.
+- `setup edge-link open` and `setup edge-link one-server-upgrade` were checked with stub commands only: the wait
+  against real services after a start, the canary list after a real first switch-on, and the upgrade on a real host
+  (as root and as a user of the docker group) were not part of this release's tests.

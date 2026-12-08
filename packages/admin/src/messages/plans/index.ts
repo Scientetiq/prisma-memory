@@ -1,0 +1,17 @@
+import { localized } from "../../i18n/runtime";
+import * as en from "./en";
+import * as ru from "./ru";
+import * as de from "./de";
+import * as es from "./es";
+import * as fr from "./fr";
+export const PLAN_OP_TITLES = localized({ en: en.PLAN_OP_TITLES, ru: ru.PLAN_OP_TITLES, de: de.PLAN_OP_TITLES, es: es.PLAN_OP_TITLES, fr: fr.PLAN_OP_TITLES });
+export const PLAN_STATUS_TITLES = localized({ en: en.PLAN_STATUS_TITLES, ru: ru.PLAN_STATUS_TITLES, de: de.PLAN_STATUS_TITLES, es: es.PLAN_STATUS_TITLES, fr: fr.PLAN_STATUS_TITLES });
+export const PLAN_ITEM_TITLES = localized({ en: en.PLAN_ITEM_TITLES, ru: ru.PLAN_ITEM_TITLES, de: de.PLAN_ITEM_TITLES, es: es.PLAN_ITEM_TITLES, fr: fr.PLAN_ITEM_TITLES });
+export const PLAN_ITEM_BUTTONS = localized({ en: en.PLAN_ITEM_BUTTONS, ru: ru.PLAN_ITEM_BUTTONS, de: de.PLAN_ITEM_BUTTONS, es: es.PLAN_ITEM_BUTTONS, fr: fr.PLAN_ITEM_BUTTONS });
+export const PLAN_REASON_TITLES = localized({ en: en.PLAN_REASON_TITLES, ru: ru.PLAN_REASON_TITLES, de: de.PLAN_REASON_TITLES, es: es.PLAN_REASON_TITLES, fr: fr.PLAN_REASON_TITLES });
+export const PLAN_APPLY_REASONS = localized({ en: en.PLAN_APPLY_REASONS, ru: ru.PLAN_APPLY_REASONS, de: de.PLAN_APPLY_REASONS, es: es.PLAN_APPLY_REASONS, fr: fr.PLAN_APPLY_REASONS });
+export const PLANS_MORE = localized({ en: en.PLANS_MORE, ru: ru.PLANS_MORE, de: de.PLANS_MORE, es: es.PLANS_MORE, fr: fr.PLANS_MORE });
+export const PLANS_EMPTY = localized({ en: en.PLANS_EMPTY, ru: ru.PLANS_EMPTY, de: de.PLANS_EMPTY, es: es.PLANS_EMPTY, fr: fr.PLANS_EMPTY });
+export const PLAN_ITEM_CORRECTION = localized({ en: en.PLAN_ITEM_CORRECTION, ru: ru.PLAN_ITEM_CORRECTION, de: de.PLAN_ITEM_CORRECTION, es: es.PLAN_ITEM_CORRECTION, fr: fr.PLAN_ITEM_CORRECTION });
+export const PLAN_REASON_CORRECT_BULK = localized({ en: en.PLAN_REASON_CORRECT_BULK, ru: ru.PLAN_REASON_CORRECT_BULK, de: de.PLAN_REASON_CORRECT_BULK, es: es.PLAN_REASON_CORRECT_BULK, fr: fr.PLAN_REASON_CORRECT_BULK });
+export const PLANS_MESSAGES = localized({ en: en.PLANS_MESSAGES, ru: ru.PLANS_MESSAGES, de: de.PLANS_MESSAGES, es: es.PLANS_MESSAGES, fr: fr.PLANS_MESSAGES });

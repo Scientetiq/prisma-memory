@@ -43,13 +43,13 @@ The build on your server installs the packages pinned in `pnpm-lock.yaml` from t
 
 ### Pulled by the build on your server
 
-We publish no ready images. `deploy/compose/setup` pulls these base images by digest and builds on your server; their contents are under their publishers' licences.
+We publish no ready images. `deploy/compose/setup` (with `setup edge-link` for the external server's link) and `deploy/compose-edge/setup` pull these base images by digest and build on your server; their contents are under their publishers' licences.
 
 | Component | Licence | Where |
 | --- | --- | --- |
-| Node.js 22 on Debian bookworm (`node:22-bookworm-slim`) | Node.js: MIT; Debian packages: their own licences | `deploy/compose/images/app.Dockerfile`, `web.Dockerfile`, `demo-models.Dockerfile` |
-| PostgreSQL 16 with pgvector (`pgvector/pgvector:pg16`) | PostgreSQL License | `deploy/compose/images/db.Dockerfile` |
-| Caddy 2 on Alpine (`caddy:2.11.9-alpine`) | Caddy: Apache-2.0; Alpine packages: their own licences | `deploy/compose/images/proxy.Dockerfile` |
+| Node.js 22 on Debian bookworm (`node:22-bookworm-slim`) | Node.js: MIT; Debian packages: their own licences | `deploy/compose/images/app.Dockerfile`, `web.Dockerfile`, `demo-models.Dockerfile`, `inner.Dockerfile`, `relay.Dockerfile`; `deploy/compose-edge/images/edge.Dockerfile` |
+| PostgreSQL 16 with pgvector (`pgvector/pgvector:pg16`) | PostgreSQL License | `deploy/compose/images/db.Dockerfile`; `deploy/compose-edge/images/edge-pg.Dockerfile` |
+| Caddy 2 on Alpine (`caddy:2.11.9-alpine`) | Caddy: Apache-2.0; Alpine packages: their own licences | `deploy/compose/images/proxy.Dockerfile`; `deploy/compose-edge/images/front.Dockerfile` |
 | VersityGW 1.11.0 (`versity/versitygw`) | Apache-2.0 | `deploy/compose/compose.yaml` |
 | pnpm 10, through corepack | MIT | `package.json` |
 

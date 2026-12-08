@@ -1,0 +1,1643 @@
+#!/bin/sh
+# edge-link — the inside half of the external server: reached as `deploy/compose/setup edge-link COMMAND …` (setup
+# hands over in its clean process environment), on an install that `deploy/compose/setup` made.
+#
+#   setup edge-link images                 build (online) the images of the link and of the external server
+#   setup edge-link init --edge-name NAME --front builtin [--clients FILE]
+#                        [--edge-address IPv4 [--edge-pg-port N] [--link-subnet CIDR] [--link-egress-ip IPv4]]
+#                        [--link-network NET] [--edge-pg-ip IPv4] [--relay-link-ip IPv4]
+#                        [--relay-api-subnet CIDR] [--relay-api-ip IPv4] [--mfa-min required|optional|off]
+#                        [--password-source directory|agents]
+#                                          the key ceremony: every key, certificate and password of the link, the
+#                                          anchors signed by two of three signers; run again: changes nothing.
+#                                          Where the sign-in from outside checks passwords is derived, not asked: a new
+#                                          link asks the database (ldap.enabled on: directory, the company directory;
+#                                          off: agents, each person's password for agents) and says which; an existing
+#                                          link keeps the one its file records. --password-source agents is refused
+#                                          while a directory is switched on, and agents allows only --mfa-min required.
+#                                          --edge-address: two hosts (the external server's database at that address);
+#                                          without it: one host (the shared internal network NET).
+#                                          --front builtin (required): the edge trusts client addresses only from its
+#                                          built-in front; --front own is refused in this release (docs, "Front")
+#   setup edge-link up [--probe]           the database logins of the link roles, the canary list, then authcheck,
+#                                          exporter, intake, reconciler, memory-relay (and link-egress on two hosts),
+#                                          and memory-callexec once the anchors carry the keys of calls from outside;
+#                                          the relay address into the settings; --probe also starts the probe, which
+#                                          looks at the external server from outside through its public address
+#   setup edge-link canaries               the relay's canary list from the database (run it after export is first
+#                                          switched on and after "Recreate canaries"; prints only the number)
+#   setup edge-link sign-anchors [--clients FILE] [--mfa-min required|optional] [--without-calls]
+#                                          sign the anchors again (serial + 1, new key terms); with --clients the agent
+#                                          clients change; --mfa-min raises the second-factor floor (a lower one is
+#                                          refused and nothing is signed; without it the floor is kept; the last line
+#                                          names the floor in force); on a link made before calls from outside, the first run
+#                                          makes the keys of that lane and signs them in (then starts memory-callexec
+#                                          and restarts the gateway once); --without-calls signs the anchors without
+#                                          that lane (only before a rollback to a version without it); then make a new
+#                                          kit for the external server
+#   setup edge-link rotate KEY             add the next generation of KEY (authcheck-x25519, edge-auth-sign, k_rt,
+#                                          mfa-key, mfa-recovery-key, callexec-x25519, edge-mcp-sign) beside the old
+#                                          ones; the anchored four are signed into the anchors at once; then a new kit
+#   setup edge-link retire KEY-N           move an old generation out of its service folder (kept under
+#                                          secrets/edge-link/retired/, never the newest); then make a new kit
+#   setup edge-link kit --out DIR          the kit for the external server (format prisma-edge-kit/1) from local
+#                                          images only: no build, no pull, no network; refused while the anchors lack
+#                                          the keys of calls from outside (run sign-anchors first)
+#   setup edge-link status                 fingerprints, anchors serial, last kit number, the link services
+#   setup edge-link down                   stop the link services (the core keeps running)
+#   setup edge-link resume                 run by `setup upgrade` when the link is set up: build the link images of
+#                                          the new version when missing, then what `up` does
+#   setup edge-link one-server --edge-name NAME --front-cert FILE --front-key FILE --publish ADDR [--port N]
+#                        [--mfa-min required|optional|off] [--password-source directory|agents] [--clients FILE]
+#                        [--edge-home DIR] [--work-dir DIR] [--closed]
+#                                          the external part on this server, in one run under one lock: the link
+#                                          network, the images (when missing), init, up, then a kit in a temporary
+#                                          folder under DIR (default $TMPDIR or /tmp) that the external part's setup
+#                                          installs into its home (--edge-home, default ~/prisma-memory-edge; as root
+#                                          /var/lib/prisma-memory-edge); the folder is removed. Each step that is done
+#                                          already is skipped; an installed external part takes a new version with
+#                                          the kit's setup upgrade. Refused when MEMORY_SERVERS is two or the link
+#                                          has an --edge-address. Last, once the folder is gone, it opens the
+#                                          external access as open does (its outcome never changes the exit code of
+#                                          one-server); --closed skips the opening and changes nothing of the access,
+#                                          which is left as it is (nothing is stored: a later run without it opens)
+#   setup edge-link one-server-upgrade [--edge-home DIR] [--work-dir DIR] [--clients FILE]
+#                                          after setup upgrade on one server: the external part takes this version in
+#                                          one run under one lock: the images (when not built from HEAD), the anchors
+#                                          signed again (as sign-anchors), a kit in a temporary folder under DIR and
+#                                          its setup upgrade; the folder is removed. Up to date (the kit in use is the
+#                                          one the external part's state records as installed, names this commit and
+#                                          the current anchors serial, and the anchors carry the keys of calls, and
+#                                          no --clients is given): nothing changes. It opens and closes nothing. Refused
+#                                          on two servers and when no external part is installed in the home; a run
+#                                          that stopped half-way is repeated with the same command
+#   setup edge-link open [--check] [--wait SECONDS]
+#                                          open the external access through the gateway's own command
+#                                          (deploy/bin/memory-admin edge on): the export of the open records, sign-in
+#                                          from outside and writing with it, as far as the product's readiness gate
+#                                          allows. It asks nothing. First it waits (default 180 seconds, --wait 0: not
+#                                          at all) while the services have not reported yet; after the first export
+#                                          it writes the canary list; then it says what is open and what is missing.
+#                                          --check: only what would open, nothing changes (its exit code is the one
+#                                          the run would give, what would open counted as open). Exit code: 0 the export
+#                                          and sign-in are on; 4 the export is on, sign-in is not; 3 the export is
+#                                          closed, or the gateway refused or did not answer; 1 failed in the middle;
+#                                          2 wrong call. On two servers, run it after the kit's setup on the second
+#                                          server: that is the last step
+#
+# Keys: MEMORY_HOME/secrets/edge-link (0700; secrets 0400), made by tools/release/edge-keys.mjs inside a one-shot
+# container of the inner image without a network, the installing uid, a read-only root and only that folder writable.
+# No secret is ever printed, passed as an argument or put into the environment; an existing key is never replaced.
+# The non-secret choices of the link live in deploy/compose/.env.edge-link (0600), next to .env. The password source
+# agents adds its own line (EDGE_PASSWORD_SOURCE=agents); a directory link's file has none, as before.
+# One rule for both scripts: whoever recreates a core service uses the full list of compose files this installation
+# has — compose.yaml, the site additions (site/core-network.yaml, site/core-ca.yaml), the link layer and its link file.
+# edge-link never reads the site folder: setup judges it and records, each time it starts the core, which site
+# additions it used (MEMORY_HOME/site/core-compose). `resume` takes that record only with the random value of the run
+# of setup upgrade that wrote it (EDGE_LINK_SITE_RUN, or none when setup recorded nothing); any other value is refused.
+# Exit code: 0 done; 1 failed in the middle (run it again: nothing made is made again); 2 wrong call; 3 refused,
+# nothing changed. one-server: 3 means nothing changed for every check it makes before its first step (all its inputs,
+# the certificate and key, the commit, the tools, the external part's home and port); what only a later step can judge
+# (the content of --clients, a subnet of the link that a Docker network uses) refuses with 3 after earlier steps, and
+# the network, images, keys and services made by then stay: fix the cause and run the same command again.
+# open has codes of its own (above): they state what is open, not what the run changed.
+set -eu
+umask 077
+LC_ALL=C
+export LC_ALL
+
+say() { printf 'edge-link: %s\n' "$*"; }
+refuse() { printf 'edge-link: refused: %s\n' "$*" >&2; exit 3; }
+fail() { printf 'edge-link: failed: %s\n' "$*" >&2; printf 'edge-link: run the same command again to continue; nothing that exists is made again.\n' >&2; exit 1; }
+usage() {
+  [ -z "${1:-}" ] || printf 'edge-link: %s\n' "$1" >&2
+  # the header from its third line up to the line before "# Keys:"
+  awk 'NR >= 3 && /^# Keys:/ { exit } NR >= 3' "$SELF" | sed 's/^# \{0,1\}//' >&2
+  exit 2
+}
+
+SELF="$0"
+D="$(cd -- "$(dirname -- "$SELF")" && pwd -P)"
+REPO="$(cd -- "$D/../.." && pwd -P)"
+ENVF="$D/.env"
+LINKF="$D/.env.edge-link"
+STAGE=""; LOCKED=0
+# 1 inside one-server only: init and kit leave out the next steps they name when run on their own
+ONE_RUN=0
+# one-server: the temporary kit folder this run made with mktemp -d under the work folder (KIT_PARENT), nothing else
+KIT_TMP=""; KIT_PARENT=""
+# open: the file that keeps the gateway's standard error of one call
+OPEN_ERR=""
+# the temporary kit folder of this run, removed (only a direct child of KIT_PARENT named as mktemp made it); then forgotten
+kit_tmp_remove() {
+  if [ -n "$KIT_TMP" ] && [ -n "$KIT_PARENT" ]; then
+    case "${KIT_TMP#"$KIT_PARENT/prisma-edge-kit."}" in
+      "$KIT_TMP"|""|*/*) ;;
+      *) if [ -d "$KIT_TMP" ] && [ ! -L "$KIT_TMP" ]; then rm -rf -- "$KIT_TMP" || printf 'edge-link: warning: cannot remove the temporary kit folder %s: it holds the keys of the external part; remove it yourself\n' "$KIT_TMP" >&2; fi ;;
+    esac
+  fi
+  KIT_TMP=""
+  return 0
+}
+cleanup() {
+  [ -z "$STAGE" ] || rm -f "$STAGE"
+  [ -z "$OPEN_ERR" ] || rm -f "$OPEN_ERR"
+  kit_tmp_remove
+  return 0
+}
+trap cleanup 0
+# HUP, INT, QUIT, PIPE, TERM: through exit, so the exit trap runs (dash ends on an untrapped signal without it)
+trap 'exit 1' 1 2 3 13 15
+
+# ---------------------------------------------------------------- the install this link belongs to
+env_get() { sed -n "s/^$2=//p" "$1" | tail -n 1; }
+need_install() {
+  [ -f "$ENVF" ] && [ ! -L "$ENVF" ] || refuse "$ENVF is missing: install first with deploy/compose/setup"
+  H="$(env_get "$ENVF" MEMORY_HOME)"; ID="$(env_get "$ENVF" MEMORY_INSTANCE_ID)"
+  TUID="$(env_get "$ENVF" MEMORY_UID)"; TGID="$(env_get "$ENVF" MEMORY_GID)"
+  V="$(env_get "$ENVF" MEMORY_VERSION)"; C="$(env_get "$ENVF" MEMORY_COMMIT)"
+  # where the external part runs, as setup recorded it (empty: not chosen); edge-link never writes .env
+  SERVERS="$(env_get "$ENVF" MEMORY_SERVERS)"
+  case "$SERVERS" in ""|one|two) ;; *) refuse "MEMORY_SERVERS in $ENVF is neither one nor two" ;; esac
+  for v in "$H" "$ID" "$TUID" "$TGID" "$V"; do [ -n "$v" ] || refuse "$ENVF is incomplete: run deploy/compose/setup first"; done
+  case "$H" in /*) ;; *) refuse "MEMORY_HOME in $ENVF is not an absolute path" ;; esac
+  printf '%s\n' "$TUID $TGID" | grep -Eqx '[0-9]+ [0-9]+' || refuse "MEMORY_UID or MEMORY_GID in $ENVF is not a number"
+  printf '%s\n' "$V" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9_.-]{0,127}' || refuse "MEMORY_VERSION in $ENVF cannot be an image tag"
+  [ -f "$H/data/pg/PG_VERSION" ] || refuse "$H holds no database: install first with deploy/compose/setup"
+  [ -d "$H/secrets" ] && [ ! -L "$H/secrets" ] || refuse "$H/secrets is missing or a symbolic link"
+  K="$H/secrets/edge-link"
+  command -v docker >/dev/null 2>&1 || refuse "docker is not installed"
+  ME="$(id -u)"
+  [ "$ME" = 0 ] || [ "$ME" = "$TUID" ] || refuse "run as the installing user (uid $TUID) or as root"
+}
+lock() {
+  command -v flock >/dev/null 2>&1 || refuse "flock is not installed"
+  [ -d "$D/.setup.lock" ] && [ ! -L "$D/.setup.lock" ] && [ ! -L "$D/.setup.lock/holder" ] || refuse "$D/.setup.lock is missing or a link: install first with deploy/compose/setup"
+  if [ "${1:-}" = inherited ]; then
+    # resume: setup upgrade holds the lock and hands its descriptor 9 over; taking it again on that descriptor succeeds
+    # a subshell: in dash a failed redirection of a special built-in would end the script itself
+    ( : >&9 ) 2>/dev/null || refuse "resume runs only from deploy/compose/setup upgrade (no lock handed over)"
+    # and it must be the installer's own lock file, not any file a caller opened on 9: a random line written through 9
+    # must be the last line of the lock file (portable; setup never reads the file's content, one line per resume)
+    nonce="resume $(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')" || refuse "cannot read /dev/urandom"
+    ( printf '%s\n' "$nonce" >&9 ) 2>/dev/null && [ "$(tail -n 1 "$D/.setup.lock/holder")" = "$nonce" ] \
+      || refuse "descriptor 9 is not the lock of deploy/compose/setup ($D/.setup.lock/holder): resume runs only from setup upgrade"
+    flock -n 9 || refuse "the lock handed over is not held"
+    return 0
+  fi
+  # one-server runs the steps as functions of this process: the lock it took once covers all of them
+  [ "$LOCKED" = 0 ] || return 0
+  exec 9>>"$D/.setup.lock/holder"
+  flock -n 9 || refuse "another setup is running for $D"
+  LOCKED=1
+}
+MODE_FILE=""; SITE_NET_F=""; SITE_CA_F=""; SITE_HANDOVER=""
+# the password source of the link (directory or agents), from .env.edge-link (need_link) or chosen by init; AGENTS_F:
+# the overlay compose.edge-link-agents.yaml after the mode file when the source is agents (authcheck without auth-dc),
+# empty for a directory link, so a directory link's calls are the ones they always were
+PSRC=directory; AGENTS_F=""
+# the full list of this installation: the core, the site additions setup recorded (site_files), the link
+dc() {
+  docker compose --project-directory "$D" -f "$D/compose.yaml" ${SITE_NET_F:+-f} ${SITE_NET_F:+"$SITE_NET_F"} ${SITE_CA_F:+-f} ${SITE_CA_F:+"$SITE_CA_F"} \
+    -f "$D/compose.edge-link.yaml" -f "$D/$MODE_FILE" ${AGENTS_F:+-f} ${AGENTS_F:+"$AGENTS_F"} --env-file "$ENVF" --env-file "$LINKF" "$@" 9>&-
+}
+dc_line() {
+  printf 'docker compose --project-directory %s -f %s/compose.yaml%s%s -f %s/compose.edge-link.yaml -f %s/%s%s --env-file %s --env-file %s' \
+    "$D" "$D" "${SITE_NET_F:+ -f $SITE_NET_F}" "${SITE_CA_F:+ -f $SITE_CA_F}" "$D" "$D" "$MODE_FILE" "${AGENTS_F:+ -f $AGENTS_F}" "$ENVF" "$LINKF"
+}
+mine() { [ "$ME" != 0 ] || chown "$TUID:$TGID" "$1"; }
+# a directory of ours: made 0700 when missing; an existing one must be a directory of the installing user, closed
+own_dir() {
+  if [ -e "$1" ] || [ -L "$1" ]; then
+    [ -d "$1" ] && [ ! -L "$1" ] || refuse "$1 exists and is not a directory"
+    meta="$(stat -c '%u %a' -- "$1" 2>/dev/null || stat -f '%u %Lp' -- "$1")" || refuse "cannot read the owner of $1"
+    [ "$meta" = "$TUID 700" ] || refuse "$1 has owner and mode $meta, expected $TUID 700 (edge-link never changes it)"
+  else
+    mkdir -m 0700 -- "$1" || fail "cannot create $1"
+    mine "$1"
+  fi
+}
+have_image() { docker image inspect --format '{{.Id}}' "$1" >/dev/null 2>&1 9>&-; }
+# the ceremony tool in the inner image: no network, read-only root, the installing uid, only the given mounts
+keys() { # [docker run options …] -- tool arguments …
+  set -- "$@"
+  opts=""
+  while [ "$1" != -- ]; do opts="$opts $1"; shift; done; shift
+  # shellcheck disable=SC2086 # opts holds only -v options this script built from validated paths without spaces
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp \
+    --user "$TUID:$TGID" --pids-limit 64 --memory 512m $opts "prisma-memory-inner:$V" \
+    node --import tsx tools/release/edge-keys.mjs "$@" 9>&-
+}
+no_space() { case "$1" in *[[:space:]]*) refuse "$2 contains white space; edge-link needs paths without it" ;; esac; }
+
+is_ipv4() { printf '%s\n' "$1" | grep -Eqx '((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'; }
+ip_int() { printf '%s\n' "$1" | awk -F. '{ printf "%.0f\n", (($1 * 256 + $2) * 256 + $3) * 256 + $4 }'; }
+# IPv4 address $1 inside network $2 (a.b.c.d/len), not its network or broadcast address
+in_subnet() {
+  net="${2%/*}"; len="${2#*/}"
+  is_ipv4 "$net" && printf '%s\n' "$len" | grep -Eqx '(1[6-9]|2[0-9])' || return 1
+  size=$(awk -v l="$len" 'BEGIN { printf "%.0f\n", 2 ^ (32 - l) }')
+  a=$(ip_int "$1"); n=$(ip_int "$net")
+  [ "$(awk -v n="$n" -v s="$size" 'BEGIN { printf "%.0f\n", n % s }')" = 0 ] || return 1
+  [ "$a" -gt "$n" ] && [ "$a" -lt $((n + size - 1)) ]
+}
+
+is_cidr4() { is_ipv4 "${1%/*}" && printf '%s\n' "${1#*/}" | grep -Eqx '([0-9]|[12][0-9]|3[0-2])' && [ "${1%/*}" != "$1" ]; }
+# the first and last address of a.b.c.d/len, as integers
+cidr_bounds() {
+  awk -v n="$(ip_int "${1%/*}")" -v l="${1#*/}" 'BEGIN { s = 2 ^ (32 - l); f = n - (n % s); printf "%.0f %.0f\n", f, f + s - 1 }'
+}
+# two IPv4 networks share at least one address (an overlap, not an equal string)
+overlap() {
+  # shellcheck disable=SC2046 # two integers each
+  set -- $(cidr_bounds "$1") $(cidr_bounds "$2")
+  [ "$1" -le "$4" ] && [ "$3" -le "$2" ]
+}
+# The subnets this link creates: they must not overlap each other ($1: usage at init) nor any Docker network of the
+# host that is not of this project (refused by name), so a collision stops here and not half-way through compose.
+# the four db networks of the layer have fixed subnets (db/pg_hba.conf names them)
+LINK_DB_SUBNETS="172.31.254.16/28 172.31.254.32/28 172.31.254.48/28 172.31.254.64/28"
+link_subnets() { printf '%s\n' "$API_NET" $LINK_DB_SUBNETS; [ "$MODE" = network ] || printf '%s\n' "$OUT_NET"; }
+own_subnets_ok() {
+  mine="$(link_subnets)"
+  i=0
+  for a in $mine; do
+    i=$((i + 1)); j=0
+    for b in $mine; do j=$((j + 1)); [ "$j" -le "$i" ] || ! overlap "$a" "$b" || $1 "the subnets $b and $a of this link overlap: choose other ones (172.31.254.16/28, .32/28, .48/28 and .64/28 are fixed for its database networks)"; done
+  done
+}
+# lines "NAME SUBNET…" in, "MINE NAME SUBNET" out for each overlap with a network that is not of this project (a function:
+# a case pattern inside $( ) trips older shells)
+clashes() {
+  while read -r name subnets; do
+    case "$name" in "prisma-memory-${ID}_"*) continue ;; esac
+    for sn in $subnets; do is_cidr4 "$sn" || continue; for a in $mine; do ! overlap "$a" "$sn" || printf '%s %s %s\n' "$a" "$name" "$sn"; done; done
+  done
+}
+free_subnets() {
+  mine="$(link_subnets)"
+  ids="$(docker network ls -q 9>&-)" || refuse "cannot list the Docker networks"
+  [ -n "$ids" ] || return 0
+  # shellcheck disable=SC2086 # network ids, one word each
+  taken="$(docker network inspect --format '{{.Name}}{{range .IPAM.Config}} {{.Subnet}}{{end}}' $ids 9>&-)" || refuse "cannot read the Docker networks"
+  clash="$(printf '%s\n' "$taken" | clashes)"
+  [ -z "$clash" ] || refuse "a subnet of this link overlaps a Docker network of this host: $(printf '%s' "$clash" | head -n 1 | awk '{ printf "%s and %s (%s)", $1, $2, $3 }'); choose other subnets (--relay-api-subnet, --link-subnet) or remove that network"
+}
+
+# ---------------------------------------------------------------- images
+cmd_images() {
+  [ $# = 0 ] || usage "images takes no option"
+  need_install
+  build_link_images
+  E="$REPO/deploy/compose-edge/images"
+  [ -d "$E" ] || refuse "$E is not in this tree: the external server's images cannot be built"
+  for t in "edge-pg edge-pg edge-pg" "edge edge-mcp edge-mcp" "edge edge-auth edge-auth" "edge edge-logpump edge-logpump" "front edge-front edge-front"; do
+    set -- $t
+    [ -f "$E/$1.Dockerfile" ] || refuse "$E/$1.Dockerfile is missing"
+    say "build: prisma-memory-$3:$V"
+    docker build -f "$E/$1.Dockerfile" --target "$2" --build-arg "MEMORY_VERSION=$V" --build-arg "MEMORY_COMMIT=$C" \
+      -t "prisma-memory-$3:$V" "$REPO" 9>&- || fail "the build of prisma-memory-$3 failed (its output is above)"
+  done
+  say "images: done ($V)"
+}
+
+# inner and relay images of this version, with the one-host link file and placeholder link values (a build reads no
+# link value; the throwaway file is removed on exit)
+build_link_images() {
+  STAGE="$(mktemp "$D/.env.edge-link-build.XXXXXX")" || fail "cannot stage the build settings"
+  printf '%s\n' EDGE_LINK_MODE=network EDGE_LINK_NETWORK=unset EDGE_AUTH_DC_BRIDGE=pmad-build EDGE_RELAY_API_SUBNET=192.0.2.0/29 EDGE_RELAY_API_IP=192.0.2.2 EDGE_RELAY_LINK_IP=192.0.2.3 >"$STAGE"
+  say "build: prisma-memory-inner and prisma-memory-relay $V"
+  docker compose --project-directory "$D" -f "$D/compose.yaml" -f "$D/compose.edge-link.yaml" -f "$D/compose.edge-link-network.yaml" --env-file "$ENVF" --env-file "$STAGE" \
+    build --build-arg "MEMORY_VERSION=$V" --build-arg "MEMORY_COMMIT=$C" authcheck memory-relay 9>&- || fail "the image build failed (its output is above)"
+  rm -f "$STAGE"; STAGE=""
+}
+
+# ---------------------------------------------------------------- init: the key ceremony
+# the core alone (compose.yaml and .env): init asks the database before the link's file exists. $1: a script of db/,
+# run in a one-shot migrate container (the socket only), its standard output is the answer
+db_ask() { docker compose --project-directory "$D" -f "$D/compose.yaml" --env-file "$ENVF" run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s <"$D/db/$1" 9>&-; }
+# The password source of the link (PSRC; O_PSRC: --password-source or empty). An existing link keeps the one its file
+# records (absent = directory): nothing is derived, an option against it is refused. A new link asks the database
+# (db/edge-link-source: ldap.enabled on → directory, off → agents) and says one line; an answer it does not get is a
+# refusal, never a guess. --password-source agents over a directory that is switched on is refused (a directory link
+# wins); directory without one is allowed, with a line.
+init_source() {
+  if [ -e "$LINKF" ] || [ -L "$LINKF" ]; then
+    [ -f "$LINKF" ] && [ ! -L "$LINKF" ] || refuse "$LINKF is not a regular file"
+    PSRC="$(link_source)" || exit 3
+    [ -z "$O_PSRC" ] || [ "$O_PSRC" = "$PSRC" ] \
+      || refuse "$LINKF records the password source $PSRC: --password-source $O_PSRC is refused, a link keeps the source it was made with (another one is a new link); nothing was changed"
+    sig="$(signed_source)" || exit 3
+    [ -z "$sig" ] || [ "$sig" = "$PSRC" ] \
+      || refuse "$LINKF records the password source $PSRC, but the anchors in $K are signed for $sig: restore $LINKF as init wrote it; nothing was changed"
+    return 0
+  fi
+  db="$(db_ask edge-link-source)" \
+    || refuse "the database did not say whether a company directory is switched on (ldap.enabled; the line above names the cause): start the installation with deploy/compose/setup and run init again; nothing was changed"
+  case "$db" in directory|agents) ;; *) refuse "the database answered something other than directory or agents about ldap.enabled; nothing was changed" ;; esac
+  case "$O_PSRC:$db" in
+    agents:directory) refuse "--password-source agents is refused: a company directory is switched on here (ldap.enabled), and a directory link wins; nothing was changed" ;;
+    directory:agents) PSRC=directory
+      line="variant: directory (--password-source directory) - passwords are checked against the directory; ldap.enabled is off here, so the readiness page of the panel names what the directory still lacks" ;;
+    *) PSRC="$db"
+      if [ "$PSRC" = directory ]; then line="variant: directory - passwords are checked against the directory (ldap.enabled is on)"
+      else line="variant: agents - there is no directory: people sign in from outside with their password for agents (shown in the workplace)"; fi ;;
+  esac
+  # a key folder kept from an earlier link: its anchors are signed for one source, a new link file must not say another
+  sig="$(signed_source)" || exit 3
+  [ -z "$sig" ] || [ "$sig" = "$PSRC" ] \
+    || refuse "the anchors in $K are signed for the password source $sig, but this init would make a link for $PSRC: a link keeps the source its anchors were signed with; nothing was changed"
+  say "$line"
+}
+# The password source the signed anchors in K carry (absent = directory), read the way lane_state reads them: the
+# ceremony writes the document with two spaces of indentation, so a top-level field is a line of its own. Nothing when K
+# holds no anchors yet; a field that cannot be read is a refusal.
+signed_source() {
+  af="$K/etc/anchors/trust-anchors.json"
+  [ -f "$af" ] && [ ! -L "$af" ] || return 0
+  v="$(sed -n 's/^  "password_source": "\([a-z]*\)",\{0,1\}$/\1/p' "$af")" || refuse "cannot read $af"
+  case "$v" in
+    directory|agents) echo "$v" ;;
+    "") ! grep -q '"password_source"' "$af" || refuse "$af: its password_source cannot be read; restore the key folder from backup"
+        echo directory ;;
+    *) refuse "$af: its password_source is neither directory nor agents; restore the key folder from backup" ;;
+  esac
+}
+# the password source .env.edge-link records: no line is directory, EDGE_PASSWORD_SOURCE=agents is agents
+link_source() {
+  src="$(env_get "$LINKF" EDGE_PASSWORD_SOURCE)"
+  case "$src" in
+    "") echo directory ;;
+    agents) echo agents ;;
+    *) refuse "$LINKF: EDGE_PASSWORD_SOURCE=$src; init writes that line only as EDGE_PASSWORD_SOURCE=agents (restore the file as init wrote it)" ;;
+  esac
+}
+# the shared network of the link on one server (link mode network): its default name and subnet; edge-pg's default
+# address and the relay's lie in it, and the external part's setup wants a /24 that holds edge-pg's address
+ONE_NET=prisma-edge-link
+ONE_SUBNET=172.31.251.0/24
+cmd_init() {
+  NAME=""; NET=""; PG_IP=""; RL_IP=""; API_NET="172.31.254.0/28"; API_IP="172.31.254.2"; ADDR=""; OUT_NET=""; EG_IP=""
+  PG_PORT=""; MFA=required; PROXY=""; FRONT=""; CLIENTS=""; O_PSRC=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --edge-name|--link-network|--edge-pg-ip|--relay-link-ip|--relay-api-subnet|--relay-api-ip|--edge-pg-port|--proxy-cidr|--mfa-min|\
+      --edge-address|--link-subnet|--link-egress-ip|--front|--clients|--password-source)
+        [ $# -ge 2 ] && [ -n "$2" ] || usage "$1 needs a value" ;;
+      -h|--help) usage ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    case "$1" in
+      --edge-name) NAME="$2" ;; --link-network) NET="$2" ;; --edge-pg-ip) PG_IP="$2" ;; --relay-link-ip) RL_IP="$2" ;;
+      --relay-api-subnet) API_NET="$2" ;; --relay-api-ip) API_IP="$2" ;; --edge-pg-port) PG_PORT="$2" ;; --mfa-min) MFA="$2" ;;
+      --proxy-cidr) PROXY="$PROXY $2" ;; --edge-address) ADDR="$2" ;; --link-subnet) OUT_NET="$2" ;; --link-egress-ip) EG_IP="$2" ;;
+      --front) FRONT="$2" ;; --clients) CLIENTS="$2" ;; --password-source) O_PSRC="$2" ;;
+    esac
+    shift 2
+  done
+  [ -n "$NAME" ] || usage "--edge-name is required: the public DNS name of the external server"
+  printf '%s\n' "$NAME" | grep -Eqx '([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}' || usage "--edge-name: a lower-case DNS name with a dot"
+  case "$FRONT" in
+    builtin) [ -z "$PROXY" ] || usage "--front builtin: the edge trusts only its built-in front; --proxy-cidr goes with --front own, which this release refuses" ;;
+    own) usage "--front own is refused in this release: the external server always runs its built-in front, so every request reaches the edge processes from 172.31.250.2; put your reverse proxy in front of that front and name it on the external server (deploy/compose-edge/setup --upstream-proxy)" ;;
+    *) usage "--front is required: builtin (the front of deploy/compose-edge; the only one in this release)" ;;
+  esac
+  if [ -n "$ADDR" ]; then
+    MODE=address
+    [ -z "$NET" ] && [ -z "$PG_IP" ] || usage "--edge-address (two hosts) and --link-network/--edge-pg-ip (one host) exclude each other"
+    is_ipv4 "$ADDR" || usage "--edge-address: the IPv4 address of the external host where its database is published"
+    [ -n "$PG_PORT" ] || PG_PORT=5432
+    [ -n "$OUT_NET" ] || OUT_NET="172.31.253.0/29"
+    [ -n "$RL_IP" ] || RL_IP="172.31.253.2"
+    [ -n "$EG_IP" ] || EG_IP="172.31.253.3"
+  else
+    MODE=network
+    [ -z "$OUT_NET" ] && [ -z "$EG_IP" ] || usage "--link-subnet and --link-egress-ip belong to the two-host link (--edge-address)"
+    [ -n "$NET" ] || NET="$ONE_NET"; [ -n "$PG_IP" ] || PG_IP="172.31.251.10"; [ -n "$RL_IP" ] || RL_IP="172.31.251.20"
+    [ -z "$PG_PORT" ] || [ "$PG_PORT" = 5432 ] || usage "--edge-pg-port: on a shared network the external server's database listens on 5432"
+    PG_PORT=5432
+    is_ipv4 "$PG_IP" || usage "--edge-pg-ip $PG_IP is not an IPv4 address"
+    [ "$PG_IP" != "$RL_IP" ] || usage "--edge-pg-ip and --relay-link-ip must differ"
+  fi
+  case "$MFA" in required|optional|off) ;; *) usage "--mfa-min: required, optional or off" ;; esac
+  case "$O_PSRC" in ""|directory|agents) ;; *) usage "--password-source: directory or agents" ;; esac
+  [ "$O_PSRC:$MFA" != agents:optional ] && [ "$O_PSRC:$MFA" != agents:off ] \
+    || usage "--password-source agents: the second factor is required there (--mfa-min required, the default)"
+  for c in $PROXY; do printf '%s\n' "$c" | grep -Eqx '[0-9a-fA-F:.]+/[0-9]{1,3}' || usage "--proxy-cidr $c: an address with /length"; done
+  BRIDGE=pmle-0; AD_BRIDGE=pmad-0 # their real names come from the instance id below
+  check_link usage
+  own_subnets_ok usage
+  need_install
+  # the link agrees with where setup recorded that the external part runs (no record: either mode)
+  case "$SERVERS:$MODE" in
+    one:address) refuse "$ENVF records MEMORY_SERVERS=one (the external part on this server), but --edge-address links to a second server: use deploy/compose/setup edge-link one-server, or correct MEMORY_SERVERS in $ENVF" ;;
+    two:network) refuse "$ENVF records MEMORY_SERVERS=two (the external part on a second server): give its address with --edge-address, or correct MEMORY_SERVERS in $ENVF" ;;
+  esac
+  short="$(printf '%s' "$ID" | tr -cd 'a-z0-9' | cut -c1-10)"
+  AD_BRIDGE="pmad-$short"; [ "$MODE" = network ] || BRIDGE="pmle-$short"
+  check_link refuse
+  lock
+  free_subnets
+  no_space "$H" "MEMORY_HOME"
+  CLIENT_MOUNT=""
+  if [ -n "$CLIENTS" ]; then
+    case "$CLIENTS" in /*) ;; *) usage "--clients needs an absolute path" ;; esac
+    no_space "$CLIENTS" "--clients"
+    [ -f "$CLIENTS" ] && [ ! -L "$CLIENTS" ] && [ -r "$CLIENTS" ] || refuse "$CLIENTS is not a readable regular file"
+    CLIENT_MOUNT="-v $CLIENTS:/run/edge-link-clients.json:ro"
+  fi
+  have_image "prisma-memory-inner:$V" || refuse "the image prisma-memory-inner:$V is missing: run deploy/compose/setup edge-link images first (or load the offline kit)"
+  init_source
+  [ "$PSRC" != agents ] || [ "$MFA" = required ] \
+    || refuse "--mfa-min $MFA is refused for the password source agents: the second factor is required there (the default); nothing was changed"
+  # agents: the gateway applies these anchors from the link folder and refuses a serial lower than one it applied; a
+  # ceremony in a key folder without anchors signs serial 1, so it is refused while the database has applied any
+  if [ "$PSRC" = agents ] && [ ! -e "$K/etc/anchors/trust-anchors.json" ]; then
+    applied="$(db_ask edge-link-applied)" \
+      || refuse "the database did not say which anchors of the external part it has applied (the line above names the cause); nothing was changed"
+    printf '%s\n' "$applied" | grep -Eqx '[0-9]{1,18}' || refuse "the database answered something other than the serial of applied anchors; nothing was changed"
+    [ "$applied" = 0 ] || refuse "the database has applied anchors of the external part up to serial $applied, but $K holds none: a new key ceremony would sign serial 1, which the gateway refuses as a rollback; restore $K from backup (docs/backup.md); nothing was changed"
+  fi
+
+  want="$(link_text)"
+  if [ "$MODE" = network ]; then LINK_HOST="$PG_IP"; PG_ARGS=""
+  else LINK_HOST="$ADDR"; PG_ARGS="--relay-pg-host $EG_IP --relay-pg-port 5432"; fi
+  if [ -e "$LINKF" ] || [ -L "$LINKF" ]; then
+    [ -f "$LINKF" ] && [ ! -L "$LINKF" ] || refuse "$LINKF is not a regular file"
+    [ "$(cat "$LINKF")" = "$want" ] || refuse "$LINKF holds other values than this command: the link was set up with other options (keep them, or restore the file)"
+  else
+    STAGE="$(mktemp "$D/.env.edge-link.XXXXXX")" || fail "cannot stage $LINKF"
+    printf '%s\n' "$want" >"$STAGE" || fail "cannot write $LINKF"
+    mine "$STAGE"
+    ln "$STAGE" "$LINKF" 2>/dev/null || fail "$LINKF appeared meanwhile; edge-link does not overwrite it"
+    rm -f "$STAGE"; STAGE=""
+  fi
+
+  own_dir "$K"
+  set --
+  for c in $PROXY; do set -- "$@" --proxy-cidr "$c"; done
+  [ -z "$CLIENTS" ] || set -- "$@" --clients /run/edge-link-clients.json
+  [ "$PSRC" != agents ] || set -- "$@" --password-source agents
+  say "keys: the ceremony runs in prisma-memory-inner:$V (no network); it prints only public keys and fingerprints"
+  # shellcheck disable=SC2086 # CLIENT_MOUNT and PG_ARGS hold options built above from checked values without spaces
+  keys -v "$K:/keys" $CLIENT_MOUNT -- init --dir /keys --edge-name "$NAME" --link-mode "$MODE" --link-host "$LINK_HOST" --link-port "$PG_PORT" \
+    $PG_ARGS --relay-api-ip "$API_IP" --front "$FRONT" --mfa-min "$MFA" "$@" || {
+      rc=$?; [ "$rc" = 3 ] && refuse "the key ceremony refused (the line above names the file); nothing was replaced"
+      fail "the key ceremony failed (exit $rc)"; }
+  if [ "$FRONT" = builtin ]; then say "anchors: the external server trusts client addresses only from its built-in front (172.31.250.2/32)"
+  else say "anchors: the external server trusts client addresses from your reverse proxy:$PROXY"; fi
+  if [ "$MODE" = address ]; then say "link: two hosts; the relay reaches $ADDR:$PG_PORT through link-egress only"
+  else say "link: one host, the internal network $NET"; fi
+
+  # copies the link needs from the core, and the link's role passwords for the login step: hard links, never rewritten.
+  # The gateway's settings key goes to authcheck only for a directory link (it decrypts the directory's bind password);
+  # an agents link's authcheck reads no setting that is sealed with it, so it never gets the key
+  [ "$PSRC" = agents ] || link_file "$H/secrets/gateway/settings-key-1" "$K/svc/authcheck/settings-key-1"
+  own_dir "$K/logins"
+  for r in authcheck:memory_authcheck exporter:memory_exporter intake:memory_intake reconciler:memory_reconciler probe:memory_probe; do
+    link_file "$K/svc/${r%%:*}/pg-${r#*:}" "$K/logins/pg-${r#*:}"
+  done
+  for d in "$H/data/edge-link" "$H/data/edge-link/authcheck" "$H/data/edge-link/exporter" "$H/data/edge-link/intake" \
+           "$H/data/edge-link/reconciler" "$H/data/edge-link/probe" "$H/data/edge-link/relay" "$H/data/edge-link/relay-canaries" "$H/run/authcheck"; do own_dir "$d"; done
+  lane_links >/dev/null
+  if [ "$ONE_RUN" = 1 ]; then say "init: done"
+  else say "init: done. Next: deploy/compose/setup edge-link up, then deploy/compose/setup edge-link kit --out DIR"; say_agents_facts; fi
+}
+# The password source agents (no company directory): the three facts an installer is told at the end of init, up and
+# one-server, and by open in place of the directory's sentences. Nothing here confirms an administrator or changes a
+# setting: the last fact only names the command an administrator runs on this server.
+say_agents_facts() {
+  [ "$PSRC" = agents ] || return 0
+  say "each person sets up the second factor in the workplace and finds the login and the password for agents on the page \"Connect an agent\""
+  say "every active account is admitted from outside unless an administrator has switched that person or the default off - both in the panel, External access"
+  say "to change protected settings from the panel later, confirm an administrator on this server: deploy/bin/memory-admin personal-admin confirm --login <login> (the login must be linked to a person and have the panel's own code)"
+}
+# The lane of calls from outside (contracts/edge/calls.md): its folders always (the gateway mounts run/calls on every
+# link), and once the ceremony made its files (init, or the first sign-anchors on an older link): the executor's role
+# password for the login step and the gateway's token verifier, as hard links. Prints "new" when the verifier link was
+# made by this run (the gateway reads it at start only).
+lane_links() {
+  for d in "$H/data/edge-link" "$H/data/edge-link/callexec" "$H/run/calls"; do own_dir "$d"; done
+  [ -d "$K/svc/callexec" ] || return 0
+  own_dir "$K/logins"
+  link_file "$K/svc/callexec/pg-memory_callexec" "$K/logins/pg-memory_callexec"
+  v_new=0
+  [ -e "$H/secrets/gateway/calls-token-verifier" ] || [ -L "$H/secrets/gateway/calls-token-verifier" ] || v_new=1
+  link_file "$K/svc/gateway/calls-token-verifier" "$H/secrets/gateway/calls-token-verifier"
+  [ "$v_new" = 0 ] || echo new
+}
+# $2 becomes the same file as $1 (a hard link); an existing $2 must have the same bytes
+link_file() {
+  [ -f "$1" ] && [ ! -L "$1" ] || refuse "$1 is missing or not a regular file"
+  if [ -e "$2" ] || [ -L "$2" ]; then
+    [ -f "$2" ] && [ ! -L "$2" ] && cmp -s "$1" "$2" || refuse "$2 differs from $1: restore it from backup (never replaced)"
+  else
+    ln "$1" "$2" || fail "cannot link $2"
+  fi
+}
+
+# ---------------------------------------------------------------- the link settings (.env.edge-link)
+# The values of the link: checked by init before it writes them, and again on every read ($1: usage at init, refuse_env
+# on a read), so a hand-edited file never reaches compose or a printed host rule.
+refuse_env() { refuse "$LINKF: $* (restore the file as init wrote it)"; }
+check_link() {
+  bad="$1"
+  case "$MODE" in
+    network)
+      printf '%s\n' "$NET" | grep -Eqx '[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}' || $bad "EDGE_LINK_NETWORK (--link-network) $NET is not a Docker network name"
+      is_ipv4 "$RL_IP" || $bad "EDGE_RELAY_LINK_IP (--relay-link-ip) $RL_IP is not an IPv4 address" ;;
+    address)
+      is_ipv4 "$ADDR" || $bad "EDGE_LINK_ADDR (--edge-address) $ADDR is not the IPv4 address of the external host"
+      printf '%s\n' "$PG_PORT" | grep -Eqx '[1-9][0-9]{0,4}' && [ "$PG_PORT" -le 65535 ] || $bad "EDGE_LINK_PORT (--edge-pg-port) $PG_PORT is not a port"
+      for ip in "$RL_IP" "$EG_IP"; do in_subnet "$ip" "$OUT_NET" || $bad "$ip is not a host address of EDGE_LINK_SUBNET (--link-subnet) $OUT_NET (a /16 to /29)"; done
+      [ "$RL_IP" != "$EG_IP" ] || $bad "EDGE_RELAY_LINK_IP and EDGE_LINK_EGRESS_IP (--relay-link-ip, --link-egress-ip) must differ"
+      printf '%s\n' "$BRIDGE" | grep -Eqx 'pmle-[a-z0-9]{1,10}' || $bad "EDGE_LINK_EGRESS_BRIDGE $BRIDGE is not a bridge name pmle-…" ;;
+    *) $bad "EDGE_LINK_MODE is neither network nor address" ;;
+  esac
+  printf '%s\n' "$AD_BRIDGE" | grep -Eqx 'pmad-[a-z0-9]{1,10}' || $bad "EDGE_AUTH_DC_BRIDGE $AD_BRIDGE is not a bridge name pmad-… (MEMORY_INSTANCE_ID needs a letter or digit)"
+  is_ipv4 "$API_IP" && in_subnet "$API_IP" "$API_NET" || $bad "EDGE_RELAY_API_IP (--relay-api-ip) $API_IP is not a host address of EDGE_RELAY_API_SUBNET (--relay-api-subnet) $API_NET (a /16 to /29)"
+}
+# the file, exactly as init writes it for these values (the password source agents adds its last line; directory none)
+link_text() {
+  if [ "$MODE" = network ]; then
+    printf '%s\n' "EDGE_LINK_MODE=network" "EDGE_LINK_NETWORK=$NET" "EDGE_AUTH_DC_BRIDGE=$AD_BRIDGE" "EDGE_RELAY_API_SUBNET=$API_NET" "EDGE_RELAY_API_IP=$API_IP" "EDGE_RELAY_LINK_IP=$RL_IP"
+  else
+    printf '%s\n' "EDGE_LINK_MODE=address" "EDGE_LINK_ADDR=$ADDR" "EDGE_LINK_PORT=$PG_PORT" "EDGE_LINK_SUBNET=$OUT_NET" "EDGE_LINK_EGRESS_IP=$EG_IP" \
+      "EDGE_LINK_EGRESS_BRIDGE=$BRIDGE" "EDGE_AUTH_DC_BRIDGE=$AD_BRIDGE" "EDGE_RELAY_API_SUBNET=$API_NET" "EDGE_RELAY_API_IP=$API_IP" "EDGE_RELAY_LINK_IP=$RL_IP"
+  fi
+  [ "$PSRC" != agents ] || printf '%s\n' "EDGE_PASSWORD_SOURCE=agents"
+}
+
+# ---------------------------------------------------------------- up / down / status
+need_link() {
+  [ -f "$LINKF" ] && [ ! -L "$LINKF" ] || refuse "$LINKF is missing: run deploy/compose/setup edge-link init first"
+  MODE="$(env_get "$LINKF" EDGE_LINK_MODE)"; NET="$(env_get "$LINKF" EDGE_LINK_NETWORK)"; RL_IP="$(env_get "$LINKF" EDGE_RELAY_LINK_IP)"
+  API_NET="$(env_get "$LINKF" EDGE_RELAY_API_SUBNET)"; API_IP="$(env_get "$LINKF" EDGE_RELAY_API_IP)"; ADDR="$(env_get "$LINKF" EDGE_LINK_ADDR)"
+  PG_PORT="$(env_get "$LINKF" EDGE_LINK_PORT)"; OUT_NET="$(env_get "$LINKF" EDGE_LINK_SUBNET)"; EG_IP="$(env_get "$LINKF" EDGE_LINK_EGRESS_IP)"
+  BRIDGE="$(env_get "$LINKF" EDGE_LINK_EGRESS_BRIDGE)"; AD_BRIDGE="$(env_get "$LINKF" EDGE_AUTH_DC_BRIDGE)"
+  PSRC="$(link_source)" || exit 3
+  check_link refuse_env
+  own_subnets_ok refuse_env
+  [ "$(cat "$LINKF")" = "$(link_text)" ] || refuse_env "its lines are not the ones init writes (a line missing, repeated, reordered or unknown)"
+  MODE_FILE="compose.edge-link-$MODE.yaml"
+  AGENTS_F=""; need="etc/anchors/trust-anchors.json etc/anchor-signers.pub svc/relay/bridge.json svc/authcheck/settings-key-1 logins/pg-memory_authcheck"
+  if [ "$PSRC" = agents ]; then
+    AGENTS_F="$D/compose.edge-link-agents.yaml"
+    [ -f "$AGENTS_F" ] || refuse "$LINKF records the password source agents, but this tree has no deploy/compose/compose.edge-link-agents.yaml"
+    need="etc/anchors/trust-anchors.json etc/anchor-signers.pub svc/relay/bridge.json logins/pg-memory_authcheck"
+  fi
+  sig="$(signed_source)" || exit 3
+  [ -z "$sig" ] || [ "$sig" = "$PSRC" ] \
+    || refuse "$LINKF records the password source $PSRC, but the anchors in $K are signed for $sig: restore $LINKF as init wrote it; nothing was started or changed"
+  for f in $need; do
+    [ -f "$K/$f" ] && [ ! -L "$K/$f" ] || refuse "$K/$f is missing: run deploy/compose/setup edge-link init"
+  done
+  LINK_SERVICES="authcheck exporter intake reconciler memory-relay"
+  [ "$MODE" = network ] || LINK_SERVICES="$LINK_SERVICES link-egress"
+  lane_state
+  site_files
+}
+# LANE=1 when the signed anchors carry the keys of calls from outside and the ceremony made the executor's folder:
+# memory-callexec is then one of the link services (it stays idle while edge.c2_enabled is off)
+lane_state() {
+  LANE=0
+  if grep -q '"call_keys"' "$K/etc/anchors/trust-anchors.json" && [ -d "$K/svc/callexec" ]; then
+    LANE=1; LINK_SERVICES="$LINK_SERVICES memory-callexec"
+  fi
+}
+# The site additions of this installation, from what setup recorded when it last started the core (the site folder
+# itself is never read here): MEMORY_HOME/site/core-compose, three lines network=0|1, ca=0|1, run=<32 hex digits>,
+# the installing user's, mode 0600, in MEMORY_HOME/site (0700). No record: no site additions, unless .env names a site
+# folder (then setup has not started the core with it yet: refused). resume (SITE_HANDOVER, from setup upgrade): the
+# record must carry the run value setup handed over, or none when setup recorded nothing; a value that does not match
+# is refused, so nothing from outside the record can add a site file.
+site_files() {
+  SITE_NET_F=""; SITE_CA_F=""
+  rec="$H/site/core-compose"
+  site_dir="$(env_get "$ENVF" MEMORY_SITE_DIR)"
+  if [ ! -e "$rec" ] && [ ! -L "$rec" ]; then
+    [ -z "$site_dir" ] || refuse "$ENVF names a site folder, but setup has not recorded its additions to the core ($rec): run deploy/compose/setup first"
+    [ -z "$SITE_HANDOVER" ] || [ "$SITE_HANDOVER" = none ] || refuse "the site record handed over by setup upgrade does not exist ($rec): resume runs only from setup upgrade"
+    return 0
+  fi
+  [ -d "$H/site" ] && [ ! -L "$H/site" ] || refuse "$H/site is not a directory or is a symbolic link"
+  [ -f "$rec" ] && [ ! -L "$rec" ] || refuse "$rec is not a regular file"
+  meta="$(stat -c '%u %a' -- "$H/site" 2>/dev/null || stat -f '%u %Lp' -- "$H/site")" || refuse "cannot read the owner of $H/site"
+  [ "$meta" = "$TUID 700" ] || refuse "$H/site has owner and mode $meta, expected $TUID 700 (setup made it so)"
+  meta="$(stat -c '%u %a' -- "$rec" 2>/dev/null || stat -f '%u %Lp' -- "$rec")" || refuse "cannot read the owner of $rec"
+  [ "$meta" = "$TUID 600" ] || refuse "$rec has owner and mode $meta, expected $TUID 600 (setup made it so)"
+  [ "$(grep -c '' "$rec")" = 3 ] && sed -n 1p "$rec" | grep -Eqx 'network=[01]' && sed -n 2p "$rec" | grep -Eqx 'ca=[01]' \
+    && sed -n 3p "$rec" | grep -Eqx 'run=[0-9a-f]{32}' || refuse "$rec is not the record setup writes: run deploy/compose/setup again"
+  case "$SITE_HANDOVER" in
+    "") ;;
+    "$(sed -n 's/^run=//p' "$rec")") ;;
+    *) refuse "the site record $rec is not the one setup upgrade handed over: resume runs only from setup upgrade, right after setup recorded it" ;;
+  esac
+  if [ "$(sed -n 1p "$rec")" = network=1 ]; then
+    [ -f "$D/site/core-network.yaml" ] || refuse "setup recorded the site network, but this tree has no deploy/compose/site/core-network.yaml"
+    SITE_NET_F="$D/site/core-network.yaml"
+  fi
+  if [ "$(sed -n 2p "$rec")" = ca=1 ]; then
+    [ -f "$D/site/core-ca.yaml" ] || refuse "setup recorded extra trusted roots, but this tree has no deploy/compose/site/core-ca.yaml"
+    [ -d "$H/site/ca" ] && [ ! -L "$H/site/ca" ] && [ -f "$H/site/ca/bundle.pem" ] && [ ! -L "$H/site/ca/bundle.pem" ] \
+      || refuse "setup recorded extra trusted roots, but $H/site/ca/bundle.pem is missing: run deploy/compose/setup again"
+    SITE_CA_F="$D/site/core-ca.yaml"
+  fi
+  return 0
+}
+# one line for the summary of up and for status
+site_say() {
+  [ -n "$SITE_NET_F$SITE_CA_F" ] || return 0
+  what=""; [ -z "$SITE_NET_F" ] || what="the site network (site/core-network.yaml)"
+  [ -z "$SITE_CA_F" ] || what="${what:+$what and }the extra trusted roots (site/core-ca.yaml)"
+  say "site additions in use: the gateway keeps $what, as setup recorded them in $H/site/core-compose"
+}
+cmd_up() {
+  PROBE=0
+  case "${1:-}" in "") ;; --probe) PROBE=1; shift ;; *) usage "up: the only option is --probe" ;; esac
+  [ $# = 0 ] || usage "up: the only option is --probe"
+  need_install; lock; need_link
+  do_up
+  [ "$ONE_RUN" = 1 ] || say_agents_facts
+}
+# agents: authcheck's folder holds no settings key of the gateway (settings-key-N, or the older settings-key; init never
+# puts one there, it opens only ldap.bind_password); up (and resume, and one-server's up) refuses one that appears
+# before any service starts
+no_settings_key() {
+  [ "$PSRC" = agents ] || return 0
+  for f in "$K/svc/authcheck/settings-key" "$K/svc/authcheck"/settings-key-*; do
+    [ -e "$f" ] || [ -L "$f" ] || continue
+    refuse "$f is there, but $LINKF records the password source agents: authcheck holds no settings key of the gateway there (init never puts one in that folder); move it out of $K/svc/authcheck, then run this again"
+  done
+}
+# An agents link is rendered with its own file list before anything of it starts: the overlay REPLACES authcheck's
+# networks (!override); a Compose that added them to the layer's instead would leave authcheck on auth-dc, its way out.
+# Compose renders YAML: a service two spaces in under services, its keys four, its networks six.
+agents_render() {
+  nets="$(dc config 2>/dev/null | awk '
+    /^[^ ]/ { s = ($0 == "services:"); a = 0; next }
+    s && /^  [^ ]/ { a = ($0 == "  authcheck:"); n = 0; if (a) seen = 1; next }
+    a && /^    [^ ]/ { n = ($0 ~ /^    networks:/); next }
+    a && n && /^      [^ ]/ { k = ($1 == "-") ? $2 : $1; sub(/:$/, "", k); gsub(/"/, "", k); print k }
+    END { if (!seen) exit 1 }')" \
+    || refuse "Docker Compose did not render the check service authcheck with $AGENTS_F ($(dc_line) config); nothing was started"
+  case " $(printf '%s\n' "$nets" | tr '\n' ' ') " in
+    *" auth-dc "*) refuse "this Docker Compose keeps the check service authcheck on the network auth-dc although $AGENTS_F replaces its networks, so authcheck would have a way out: update Docker Compose (2.40.3 or later, as deploy/compose/setup asks); nothing was started" ;;
+  esac
+}
+do_up() {
+  no_settings_key
+  [ "$PSRC" != agents ] || agents_render
+  for i in inner relay; do have_image "prisma-memory-$i:$V" || refuse "the image prisma-memory-$i:$V is missing: run deploy/compose/setup edge-link images"; done
+  free_subnets
+  if [ "$MODE" = network ]; then
+    internal="$(docker network inspect --format '{{.Internal}}' "$NET" 9>&- 2>/dev/null)" \
+      || refuse "the link network $NET does not exist: create it as an internal network (see docs/external-server.md)"
+    [ "$internal" = true ] || refuse "the link network $NET is not internal: it would give the relay a way out"
+  fi
+  [ -d "$H/data/edge-link/relay-canaries" ] || own_dir "$H/data/edge-link/relay-canaries"
+  lane_links >/dev/null
+  say "database: the logins of the link roles"
+  dc run --rm -T --no-deps --pull never -v "$K/logins:/run/link-logins:ro" -e CREDENTIALS_DIRECTORY=/run/link-logins \
+    --entrypoint /bin/bash migrate -s <"$D/db/edge-link-logins" || fail "the link role logins failed (the line above names the cause)"
+  write_canaries
+  probe=""; [ "${PROBE:-0}" = 0 ] || probe="--profile edge-probe"
+  say "start: $LINK_SERVICES${probe:+ probe} (and the gateway again, for the sign-in socket)"
+  # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names, probe empty or one fixed option
+  dc $probe up -d --no-build --pull never --wait --wait-timeout 300 db s3 gateway $LINK_SERVICES ${probe:+probe} \
+    || fail "the link services did not start: $(dc_line) logs $LINK_SERVICES"
+  if [ "$LANE" = 1 ]; then
+    # compose does not recreate an unchanged running gateway: one without its calls socket is restarted here
+    running="$(dc ps --services --status running 2>/dev/null | tr '\n' ' ')" || running=""
+    lane_gateway_socket
+  fi
+  STAGE="$(mktemp "$H/secrets/.new/edge-link-provision.XXXXXX")" || fail "cannot stage the relay setting"
+  printf '%s\n' '{"format":"prisma-provision/1","items":[{"category":"edge","key":"bridge_url","value":"https://memory-relay:8445"}]}' >"$STAGE"
+  MEMORY_COMPOSE_DIR="$D" "$REPO/deploy/bin/memory-admin" provision apply - <"$STAGE" 9>&- || fail "the setting edge.bridge_url was not stored (memory-admin provision apply)"
+  rm -f "$STAGE"; STAGE=""
+  say "up: done. The link services run; export to the external server starts once the external access is opened: deploy/compose/setup edge-link open, once the external server runs (on two servers: after the kit's setup there), or an administrator in the panel"
+  if [ "$LANE" = 1 ]; then say "calls from outside: memory-callexec runs and stays idle until edge.c2_enabled is switched on in the panel"
+  else say "calls from outside: their keys are not in the anchors yet; deploy/compose/setup edge-link sign-anchors makes them, then a new kit"; fi
+  site_say
+  if [ "$MODE" = address ]; then
+    # forwarded traffic (DOCKER-USER) and the internal host's own listeners (INPUT): the values were checked by need_link
+    say "two hosts: link-egress reaches only $ADDR:$PG_PORT; a host rule can enforce the same below Docker:"
+    say "  iptables -I DOCKER-USER -i $BRIDGE ! -o $BRIDGE -j DROP"
+    say "  iptables -I DOCKER-USER -i $BRIDGE -p tcp -d $ADDR --dport $PG_PORT -j ACCEPT"
+    say "  iptables -I INPUT -i $BRIDGE -j DROP"
+  fi
+  [ "$PSRC" = agents ] || directory_rule
+  say "after export is first switched on, and after \"Recreate canaries\": deploy/compose/setup edge-link canaries"
+}
+# authcheck holds the gateway's settings key and parses what the external server sends: its network auth-dc has a way
+# out (to the directory servers). The host rule below narrows that bridge to the directory servers of the settings;
+# up prints it, the operator applies it. iptables holds addresses, not names: a server given by name is printed with the
+# addresses this host resolves it to now (apply again when they change), or with a placeholder when it does not resolve.
+directory_rule() {
+  if ! servers="$(dc run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s <"$D/db/edge-link-directory")"; then
+    say "warning: the directory servers were not read from the settings; the host rule for $AD_BRIDGE is not printed (run up again)"
+    return 0
+  fi
+  say "authcheck reaches the directory through the bridge $AD_BRIDGE; a host rule narrows it to the configured directory servers:"
+  say "  iptables -I DOCKER-USER -i $AD_BRIDGE ! -o $AD_BRIDGE -j DROP"
+  n=0
+  # a here-document, not a word list: no field of a setting is ever globbed or split further
+  while read -r host port rest; do
+    [ -n "$host" ] || continue
+    if [ -z "$rest" ] && printf '%s\n' "$host" | grep -Eqx '[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?' \
+      && printf '%s\n' "$port" | grep -Eqx '[1-9][0-9]{0,4}' && [ "$port" -le 65535 ]; then
+      if printf '%s\n' "$host" | grep -Eqx '([0-9]{1,3}[.]){3}[0-9]{1,3}'; then
+        say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d $host --dport $port -j ACCEPT"; n=$((n + 1))
+      elif addrs="$(getent ahostsv4 "$host" 2>/dev/null | awk '$1 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ && !seen[$1]++ { print $1 }')" && [ -n "$addrs" ]; then
+        # addrs holds only dotted IPv4 addresses (the awk filter): splitting it is safe
+        for a in $addrs; do say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d $a --dport $port -j ACCEPT"; n=$((n + 1)); done
+        say "  # $host resolves now to $(printf '%s ' $addrs | sed 's/ $//'): apply the lines again if its addresses change"
+      else
+        say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d <address of $host> --dport $port -j ACCEPT"; n=$((n + 1))
+        say "  # $host does not resolve on this host: put its address in place of <address of $host> before applying the rule"
+      fi
+    else
+      say "warning: a directory server entry that is not a plain host name and port is left out of the rule"
+    fi
+  done <<SERVERS
+$servers
+SERVERS
+  say "  iptables -I INPUT -i $AD_BRIDGE -j DROP"
+  [ "$n" -gt 0 ] || say "no directory server is configured yet (ldap.servers): run up again after setting them, to print their lines"
+}
+cmd_down() {
+  [ $# = 0 ] || usage "down takes no option"
+  need_install; lock; need_link
+  # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names
+  dc stop $LINK_SERVICES memory-callexec probe || fail "the link services did not stop"
+  say "down: the link services are stopped; the core runs on"
+}
+
+# ---------------------------------------------------------------- canaries
+# The relay's canary list: from the control database (a one-shot migrate container, the socket only) into
+# MEMORY_HOME/data/edge-link/relay-canaries/canaries.json (0600, the installing uid), replaced by rename; the relay reads
+# it on every search. Only the number of markers is printed.
+write_canaries() {
+  dir="$H/data/edge-link/relay-canaries"
+  STAGE="$(mktemp "$dir/.canaries.XXXXXX")" || fail "cannot stage the canary list in $dir"
+  dc run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s <"$D/db/edge-link-canaries" >"$STAGE" \
+    || fail "the canary list was not read (the line above names the cause); the relay keeps its last list"
+  grep -Eqx '\{"format" ?: ?"memory-bridge-canaries/1", ?"markers" ?: ?\[("CANARY-[0-9a-f]{32}"(, ?"CANARY-[0-9a-f]{32}")*)?\]\}' "$STAGE" \
+    || fail "the database answered something other than a canary list; the relay keeps its last list"
+  [ "$(grep -c '' "$STAGE")" = 1 ] || fail "the database answered more than one line; the relay keeps its last list"
+  n="$(grep -o 'CANARY-' "$STAGE" | wc -l | tr -d ' ')"
+  chmod 0600 "$STAGE" && mine "$STAGE" && mv -f "$STAGE" "$dir/canaries.json" || fail "cannot put the canary list in place"
+  STAGE=""
+  say "canaries: the relay's list holds $n marker(s)"
+}
+cmd_canaries() {
+  [ $# = 0 ] || usage "canaries takes no option"
+  need_install; lock; need_link
+  [ -d "$H/data/edge-link/relay-canaries" ] || own_dir "$H/data/edge-link/relay-canaries"
+  write_canaries
+}
+
+# ---------------------------------------------------------------- open: the external access, through the gateway
+# The installer changes the access only through the gateway's own command (deploy/bin/memory-admin edge on, over the
+# gateway's command-line socket) and prints its answer: what the product's readiness gate refuses stays closed.
+OPEN_FIRST='external: export=(on|off) sign_in=(on|off) writing=(on|off) directory=(yes|no) links=[0-9]+'
+switch_words() { case "$1" in export) echo "export of the open records" ;; sign_in) echo "sign-in from outside" ;; writing) echo "writing from outside" ;; *) echo "$1" ;; esac; }
+# memory-admin edge on [--check], as do_up calls the wrapper: ANS (standard output), ANS_RC, ANS_ERR (standard error),
+# ANS_FIRST (the first line), ANS_OK=1 when the gateway answered with its first line. Never ends the script.
+edge_call() {
+  ANS_RC=0
+  ANS="$(MEMORY_COMPOSE_DIR="$D" "$REPO/deploy/bin/memory-admin" edge on "$@" 2>"$OPEN_ERR" 9>&- </dev/null)" || ANS_RC=$?
+  ANS_ERR="$(cat "$OPEN_ERR" 2>/dev/null)" || ANS_ERR=""
+  ANS_FIRST="$(printf '%s\n' "$ANS" | head -n 1)"
+  ANS_OK=0
+  case "$ANS_RC" in 0|1) if printf '%s\n' "$ANS_FIRST" | grep -Eqx "$OPEN_FIRST"; then ANS_OK=1; fi ;; esac
+  return 0
+}
+ans_field() { printf '%s\n' "$ANS_FIRST" | tr ' ' '\n' | sed -n "s/^$1=//p"; }
+# The codes of the answer that may clear by themselves within minutes of a start (the services have not reported yet),
+# space-separated: authcheck_not_ready only where a company directory is connected or the link's password source is
+# agents (authcheck needs no directory there), and a reason of writing only when
+# the anchors of this link carry the keys of calls (otherwise writing cannot open on this link: waiting would not help).
+clearable() {
+  printf '%s\n' "$ANS" | awk -v lane="$LANE" -v dir="$(ans_field directory)" -v src="$PSRC" '
+    /^not open: / { sw = substr($0, 11); next }
+    /^  - .*\[[a-z0-9_]+\]$/ {
+      if (sw == "" || (sw == "writing" && lane != 1)) next
+      c = $0; sub(/.*\[/, "", c); sub(/\]$/, "", c)
+      if (c == "run_mode_user" || c == "anchors_unknown" || c == "callexec_not_ready" || (c == "authcheck_not_ready" && (dir == "yes" || src == "agents"))) print c
+      next
+    }
+    { sw = "" }' | sort -u | tr '\n' ' ' | sed 's/ $//'
+}
+# Sign-in from outside is closed and no company directory is connected: every sentence of this case lives here.
+say_no_directory() { # the export: on|off
+  if [ "$1" = on ]; then
+    say "this link checks passwords against a company directory (Active Directory); none is connected here, so open records are exported but nobody can sign in from outside yet"
+  else
+    say "this link checks passwords against a company directory (Active Directory); none is connected here, so nobody can sign in from outside yet"
+  fi
+}
+canary_count() {
+  f="$H/data/edge-link/relay-canaries/canaries.json"
+  if [ -f "$f" ]; then grep -o 'CANARY-' "$f" | wc -l | tr -d ' '; else echo 0; fi
+}
+# the relay's canary list after the export opened: again every 10 seconds until it holds a marker, at most 120 seconds;
+# a failure here is a warning, never the outcome of open
+open_canaries() {
+  [ -d "$H/data/edge-link/relay-canaries" ] || return 0
+  t=0; t0="$(date +%s)"
+  while :; do
+    ( trap '[ -z "$STAGE" ] || rm -f "$STAGE"' 0; write_canaries ) >/dev/null 2>&1 || true
+    m="$(canary_count)"
+    if [ "$m" -gt 0 ]; then say "canaries: the relay's list holds $m marker(s)"; return 0; fi
+    [ "$t" -lt 120 ] && [ $(($(date +%s) - t0)) -lt 120 ] || break
+    sleep 10; t=$((t + 10))
+  done
+  say "warning: the relay's canary list holds no marker yet (they are planted within minutes of the first export): run deploy/compose/setup edge-link canaries a little later; until then the reconciler's run fails"
+}
+# what the gateway answered, in plain lines (the codes stay at the end of each reason)
+open_report() {
+  e="$(ans_field export)"; s="$(ans_field sign_in)"; w="$(ans_field writing)"; n="$(ans_field links)"
+  say "external access now: export of the open records $e, sign-in from outside $s, writing from outside $w"
+  words=""
+  for x in $(printf '%s\n' "$ANS" | sed -n 's/^opened: //p' | head -n 1); do
+    case "$x" in export|sign_in|writing) words="${words:+$words, }$(switch_words "$x")" ;; esac
+  done
+  say "opened by this run: ${words:-nothing}"
+  case "$n" in
+    0) say "no company address exists yet; once one exists, people see it on the page \"Connect an agent\" of the workplace" ;;
+    1) say "1 company address exists; people see it on the page \"Connect an agent\" of the workplace" ;;
+    *) say "$n company addresses exist; people see them on the page \"Connect an agent\" of the workplace" ;;
+  esac
+  # the kinds whose address the product makes only once the second factor is required for everyone (as the gateway said)
+  wt="$(printf '%s\n' "$ANS" | sed -n 's/^waiting for a required second factor: //p' | head -n 1)"
+  [ -z "$wt" ] || say "waiting for a required second factor: $wt"
+  # agents: sign-in from outside needs no directory, so the directory's sentences would be false there; the facts of
+  # that variant take their place (one-server says them once, after its last step)
+  if [ "$PSRC" = agents ]; then [ "$ONE_RUN" = 1 ] || say_agents_facts
+  else [ "$s" = on ] || [ "$(ans_field directory)" = yes ] || say_no_directory "$e"; fi
+  closed=0; insec=0
+  # "advice:" — what opened although weaker than the product recommends (the basic mode never keeps a switch closed for
+  # it); its lines come under what opened, each "  - <sentence> [<code>]", and change neither the outcome nor the exit code
+  while IFS= read -r l; do
+    case "$l" in
+      "advice:") insec=1; say "opened, but weaker than the product recommends (an administrator may change it in the panel):" ;;
+      "not open: "*) closed=1; insec=1; say "$(switch_words "${l#not open: }") is not open:" ;;
+      "  - "*) [ "$insec" = 0 ] || say "$l" ;;
+      *) insec=0 ;;
+    esac
+  done <<ANSWER
+$ANS
+ANSWER
+  if [ "$LANE" != 1 ]; then
+    if [ "$MODE" = network ]; then say "writing from outside cannot open on this link until its anchors carry the keys of calls from outside: deploy/compose/setup edge-link one-server-upgrade signs them in"
+    else say "writing from outside cannot open on this link until its anchors carry the keys of calls from outside: deploy/compose/setup edge-link sign-anchors, then a new kit for the external server"; fi
+  fi
+  [ "$closed" = 0 ] || say "When these are done, run deploy/compose/setup edge-link open again, or an administrator opens it in the panel."
+}
+# the gateway gave no answer of its own (exit 1 without the first line: refused; 3: not reachable) or one that is not
+# understood: returns the exit code of open. $1: 1 when the failed call was the changing one (after a good check): then
+# what it changed is not known
+open_refused() {
+  o_unknown='edge-link: it is not known whether anything opened: deploy/compose/setup edge-link open --check tells what is open now'
+  if [ "$ANS_RC" = 3 ]; then
+    [ -z "$ANS_ERR" ] || printf '%s\n' "$ANS_ERR" >&2
+    if [ "$1" = 1 ]; then
+      printf 'edge-link: refused: the gateway did not answer the opening call (deploy/bin/memory-admin, exit 3, said why above)\n' >&2
+      printf '%s\n' "$o_unknown" >&2
+    else
+      printf 'edge-link: refused: the gateway did not answer (deploy/bin/memory-admin, exit 3, said why above); nothing was opened\n' >&2
+    fi
+    return 3
+  fi
+  if [ "$ANS_RC" = 1 ] && [ -z "$ANS" ]; then
+    printf '%s\n' "${ANS_ERR:-no message}" | sed 's/^/edge-link: refused by the gateway: /' >&2
+    case "$ANS_ERR" in
+      *edge_open_needs_person*) printf 'edge-link: this installation'"'"'s own rules ask for a person: an administrator opens it in the panel\n' >&2 ;;
+    esac
+    [ "$1" != 1 ] || printf '%s\n' "$o_unknown" >&2
+    return 3
+  fi
+  printf 'edge-link: failed: the answer of deploy/bin/memory-admin edge on was not understood (exit %s); as it came:\n' "$ANS_RC" >&2
+  [ -z "$ANS" ] || printf '%s\n' "$ANS" >&2
+  [ -z "$ANS_ERR" ] || printf '%s\n' "$ANS_ERR" >&2
+  [ "$1" != 1 ] || printf '%s\n' "$o_unknown" >&2
+  return 1
+}
+# The body of open (one-server runs it under its own lock, once the external part is in place). $1: 1 for --check,
+# $2: the seconds to wait. Returns the exit code of open (0, 4, 3, 1); never ends the script itself.
+do_open() {
+  o_check="$1"; o_wait="$2"
+  OPEN_ERR="$(mktemp "$D/.edge-open.XXXXXX")" || { OPEN_ERR=""; printf 'edge-link: failed: cannot make a temporary file in %s\n' "$D" >&2; return 1; }
+  edge_call --check
+  waited=0; t0="$(date +%s)"; said=0
+  while [ "$waited" -lt "$o_wait" ] && [ $(($(date +%s) - t0)) -lt "$o_wait" ]; do
+    if [ "$ANS_OK" = 1 ]; then
+      codes="$(clearable)"
+      [ -n "$codes" ] || break
+      [ "$said" = 1 ] || say "open: waiting up to $o_wait seconds, checking every 5, for what clears once the services have reported: $codes"
+    elif [ "$ANS_RC" = 3 ]; then
+      [ "$said" = 1 ] || say "open: waiting up to $o_wait seconds, checking every 5, for the gateway's command line to answer"
+    else
+      break
+    fi
+    said=1
+    sleep 5; waited=$((waited + 5))
+    edge_call --check
+  done
+  # the changing call only after an answer of the gateway itself
+  o_sent=0
+  [ "$o_check" = 1 ] || [ "$ANS_OK" != 1 ] || { o_sent=1; edge_call; }
+  if [ "$ANS_OK" != 1 ]; then
+    rc=0; open_refused "$o_sent" || rc=$?
+  else
+    if [ "$o_check" = 1 ]; then printf '%s\n' "$ANS"
+    else
+      if [ "$(ans_field export)" = on ]; then
+        case " $(printf '%s\n' "$ANS" | sed -n 's/^opened: //p' | head -n 1) " in
+          *" export "*) open_canaries ;;
+          *) [ "$(canary_count)" != 0 ] || open_canaries ;;
+        esac
+      fi
+      open_report
+    fi
+    # with --check, what would open counts as open: the code is the one the run would give
+    o_would=" "; [ "$o_check" != 1 ] || o_would=" $(printf '%s\n' "$ANS" | sed -n 's/^would open: //p' | head -n 1) "
+    o_exp="$(ans_field export)"; case "$o_would" in *" export "*) o_exp=on ;; esac
+    o_sin="$(ans_field sign_in)"; case "$o_would" in *" sign_in "*) o_sin=on ;; esac
+    if [ "$o_exp" != on ]; then rc=3
+    elif [ "$o_sin" = on ]; then rc=0
+    else rc=4; fi
+  fi
+  rm -f "$OPEN_ERR"; OPEN_ERR=""
+  return "$rc"
+}
+cmd_open() {
+  O_CHECK=0; O_WAIT=180
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --check) O_CHECK=1; shift ;;
+      --wait)
+        [ $# -ge 2 ] && [ -n "$2" ] || usage "--wait needs a number of seconds"
+        printf '%s\n' "$2" | grep -Eqx '(0|[1-9][0-9]{0,4})' || usage "--wait: a number of seconds from 0 to 99999"
+        O_WAIT="$2"; shift 2 ;;
+      -h|--help) usage ;;
+      *) usage "open: unknown argument: $1" ;;
+    esac
+  done
+  need_install; lock; need_link
+  rc=0; do_open "$O_CHECK" "$O_WAIT" || rc=$?
+  exit "$rc"
+}
+
+# ---------------------------------------------------------------- anchors again
+cmd_sign_anchors() {
+  CLIENTS=""; WITHOUT=""; MFAMIN=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --clients) [ $# -ge 2 ] && [ -n "$2" ] || usage "--clients needs a file"; CLIENTS="$2"; shift 2 ;;
+      --mfa-min) [ $# -ge 2 ] || usage "--mfa-min: required or optional"; MFAMIN="$2"; shift 2
+        case "$MFAMIN" in required|optional) ;; *) usage "--mfa-min: required or optional (a re-sign never lowers the floor)" ;; esac ;;
+      --without-calls) WITHOUT=--without-calls; shift ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+  done
+  need_install; lock; need_link
+  sign_anchors_body
+}
+# The anchors signed again (CLIENTS, MFAMIN, WITHOUT), the lane of calls brought up or stopped, the link services
+# restarted: under the lock, after need_link. one-server-upgrade runs it with ONE_RUN=1 (it names no next step then).
+sign_anchors_body() {
+  set --; CLIENT_MOUNT=""
+  if [ -n "$CLIENTS" ]; then
+    case "$CLIENTS" in /*) ;; *) usage "--clients needs an absolute path" ;; esac
+    no_space "$CLIENTS" "--clients"
+    [ -f "$CLIENTS" ] && [ ! -L "$CLIENTS" ] && [ -r "$CLIENTS" ] || refuse "$CLIENTS is not a readable regular file"
+    CLIENT_MOUNT="-v $CLIENTS:/run/edge-link-clients.json:ro"; set -- --clients /run/edge-link-clients.json
+  fi
+  [ -z "$MFAMIN" ] || set -- "$@" --mfa-min "$MFAMIN"
+  [ -z "$WITHOUT" ] || set -- "$@" "$WITHOUT"
+  # shellcheck disable=SC2086 # CLIENT_MOUNT holds one -v option built from a checked path without spaces
+  keys -v "$K:/keys" $CLIENT_MOUNT -- anchors --dir /keys "$@" || {
+    rc=$?; [ "$rc" = 3 ] && refuse "the anchors were not signed again (the line above names the cause); nothing was replaced"
+    fail "signing the anchors again failed (exit $rc)"; }
+  was="$LANE"
+  LINK_SERVICES="${LINK_SERVICES% memory-callexec}"; lane_state
+  running="$(dc ps --services --status running 2>/dev/null | tr '\n' ' ')" || running=""
+  if [ "$LANE" = 1 ]; then
+    lane_links >/dev/null || exit $?
+    # decided by what runs, not by whether the anchors carried the lane before: a run that stopped after signing is
+    # finished by the same command again, and a run with nothing left to do starts and restarts nothing here
+    lane_executor_up
+    lane_gateway_socket
+    if [ "$was" = 0 ]; then
+      # this version exports each person's write places with their real value, the copy has them false: one full
+      # publish of the projection, queued once, with the first anchors that carry the lane and while the link runs (the
+      # edge takes it once it runs the new kit), so that the reconciler waits for it instead of alarming
+      # reconcile_missing for every person who may write
+      case " $running " in
+        *" memory-relay "*)
+          say "edge copy: one full publish of the people's places is queued (the write places of this version)"
+          printf '%s\n' "psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d memory_control -tAc \"SELECT edge_enqueue_publish(ARRAY['00000000-0000-0000-0000-000000000000']::uuid[], 'upgrade', 'projection')\" >/dev/null" \
+            | dc run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s || fail "the publish of the people's places was not queued (the line above names the cause)" ;;
+      esac
+      say "calls from outside: their keys are in the anchors; memory-callexec stays idle until edge.c2_enabled is switched on in the panel"
+    fi
+  else
+    case " $running " in *" memory-callexec "*) dc stop memory-callexec >/dev/null || fail "memory-callexec did not stop" ;; esac
+    [ -z "$WITHOUT" ] || say "anchors: signed without the calls from outside; memory-callexec is stopped, and a kit is refused until they are signed in again"
+  fi
+  restart_running
+  if [ "$ONE_RUN" = 1 ]; then say "anchors: signed again"
+  else say "anchors: signed again. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server"; fi
+  # the floor the new anchors carry, as link.json records it (the re-sign wrote both)
+  floor="$(sed -n 's/^  "mfa_min": "\(.*\)",$/\1/p' "$K/link.json" | head -n 1)"
+  case "$floor" in required|optional|off) say "second-factor floor in force: $floor" ;; *) say "second-factor floor in force: see $K/link.json (mfa_min)" ;; esac
+}
+# The lane's processes, decided by what runs ($running: the services running now; sign-anchors and up, with the lane in
+# the anchors). The executor: when the relay runs and the executor does not, its login first, then the executor (when
+# the relay does not run, `up` starts both). The gateway: it opens the calls socket and reads its token verifier at
+# start only, so when it runs and MEMORY_HOME/run/calls/calls.sock is not a socket, it is restarted.
+lane_executor_up() {
+  case " $running " in *" memory-relay "*) ;; *) return 0 ;; esac
+  case " $running " in *" memory-callexec "*) return 0 ;; esac
+  say "database: the logins of the link roles"
+  dc run --rm -T --no-deps --pull never -v "$K/logins:/run/link-logins:ro" -e CREDENTIALS_DIRECTORY=/run/link-logins \
+    --entrypoint /bin/bash migrate -s <"$D/db/edge-link-logins" || fail "the link role logins failed (the line above names the cause)"
+  dc up -d --no-build --pull never --wait --wait-timeout 300 memory-callexec || fail "memory-callexec did not start: $(dc_line) logs memory-callexec"
+  running="$running memory-callexec "
+}
+lane_gateway_socket() {
+  case " $running " in *" gateway "*) ;; *) return 0 ;; esac
+  [ ! -S "$H/run/calls/calls.sock" ] || return 0
+  say "restart: the gateway, to open the calls socket"
+  dc restart gateway >/dev/null || fail "the gateway did not restart"
+}
+# the services read their keys and the anchors at start: restart the ones that run
+restart_running() {
+  running="$(dc ps --services --status running 2>/dev/null | tr '\n' ' ')" || running=""
+  for s in $LINK_SERVICES; do case " $running " in *" $s "*) dc restart "$s" >/dev/null || fail "$s did not restart" ;; esac; done
+}
+
+# ---------------------------------------------------------------- rotation (docs/external-server.md, "Rotation")
+cmd_rotate() {
+  [ $# = 1 ] || usage "rotate takes one key name: authcheck-x25519, edge-auth-sign, k_rt, mfa-key, mfa-recovery-key, callexec-x25519 or edge-mcp-sign"
+  case "$1" in authcheck-x25519|edge-auth-sign|k_rt|mfa-key|mfa-recovery-key|callexec-x25519|edge-mcp-sign) ;; *) usage "rotate: unknown key $1" ;; esac
+  need_install; lock; need_link
+  keys -v "$K:/keys" -- rotate --dir /keys --key "$1" || {
+    rc=$?; [ "$rc" = 3 ] && refuse "no new generation of $1 was made (the line above names the cause); nothing was replaced"
+    fail "the rotation of $1 failed (exit $rc)"; }
+  restart_running
+  case "$1" in
+    mfa-key|mfa-recovery-key) say "rotate: $1 has a new generation; re-seal the stored factors with it (docs, \"Rotation\") before you retire the old one" ;;
+    *) say "rotate: $1 has a new generation. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server" ;;
+  esac
+}
+cmd_retire() {
+  [ $# = 1 ] || usage "retire takes one key file name: NAME-N"
+  printf '%s\n' "$1" | grep -Eqx '(authcheck-x25519|edge-auth-sign|k_rt|mfa-key|mfa-recovery-key|callexec-x25519|edge-mcp-sign)-[1-9][0-9]{0,4}' || usage "retire: $1 is not a key generation NAME-N"
+  need_install; lock; need_link
+  keys -v "$K:/keys" -- retire --dir /keys --file "$1" || {
+    rc=$?; [ "$rc" = 3 ] && refuse "$1 was not retired (the line above names the cause); nothing was moved"
+    fail "retiring $1 failed (exit $rc)"; }
+  restart_running
+  say "retire: $1 is kept under $K/retired and no service reads it. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server"
+}
+
+# ---------------------------------------------------------------- resume (setup upgrade)
+cmd_resume() {
+  [ $# = 0 ] || usage "resume takes no option"
+  # the run value setup upgrade hands over with its lock: the record it wrote in this run, or none
+  SITE_HANDOVER="${EDGE_LINK_SITE_RUN:-}"
+  need_install; lock inherited
+  [ "$SITE_HANDOVER" = none ] || printf '%s\n' "$SITE_HANDOVER" | grep -Eqx '[0-9a-f]{32}' \
+    || refuse "resume runs only from deploy/compose/setup upgrade (no site record of this run handed over)"
+  need_link
+  have_image "prisma-memory-inner:$V" && have_image "prisma-memory-relay:$V" || build_link_images
+  do_up
+}
+cmd_status() {
+  [ $# = 0 ] || usage "status takes no option"
+  need_install; need_link
+  keys -v "$K:/keys:ro" -- show --dir /keys || fail "cannot read the link summary"
+  seq="none"; [ ! -f "$K/kit/kit.seq" ] || seq="$(cat "$K/kit/kit.seq")"
+  say "last kit number: $seq"
+  site_say
+  # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names
+  [ "$LANE" = 1 ] || say "calls from outside: their keys are not in the anchors yet (deploy/compose/setup edge-link sign-anchors)"
+  dc ps $LINK_SERVICES 2>/dev/null || true
+}
+
+# ---------------------------------------------------------------- kit
+cmd_kit() {
+  OUT=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --out) [ $# -ge 2 ] && [ -n "$2" ] || usage "--out needs a directory"; OUT="$2"; shift 2 ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+  done
+  [ -n "$OUT" ] || usage "--out DIR is required"
+  need_install; lock; need_link
+  # one round (docs/external-server.md, "Upgrading"): the kit carries the anchors with the keys of calls from outside, so
+  # the external server gets the new build and those anchors together; an earlier build never sees them
+  [ "$LANE" = 1 ] || refuse "the anchors do not carry the keys of calls from outside yet: run deploy/compose/setup edge-link sign-anchors first (after setup upgrade and setup edge-link images), then make the kit"
+  kit_tools
+  parent="$(cd -P -- "$(dirname -- "$OUT")" 2>/dev/null && pwd -P)" || refuse "the parent directory of $OUT does not exist"
+  OUT="${parent%/}/$(basename -- "$OUT")"
+  no_space "$OUT" "--out"
+  case "$OUT/" in "$REPO/"*|"$H/"*) refuse "the kit directory must lie outside the clone and outside MEMORY_HOME" ;; esac
+  [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || refuse "$OUT exists: the kit is written into a new directory"
+  IMAGES="edge-pg edge-mcp edge-auth edge-logpump edge-front"
+  for i in $IMAGES; do have_image "prisma-memory-$i:$V" || refuse "the image prisma-memory-$i:$V is missing: run deploy/compose/setup edge-link images (the kit never builds or pulls)"; done
+  kit_tree
+  for i in $IMAGES; do
+    rev="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "prisma-memory-$i:$V" 9>&-)" || refuse "cannot read the revision of prisma-memory-$i:$V"
+    [ "$rev" = "$COMMIT" ] || refuse "the image prisma-memory-$i:$V was built from ${rev:-an unknown revision}, not from $COMMIT (HEAD of $REPO): run deploy/compose/setup upgrade for this tree, then deploy/compose/setup edge-link images"
+  done
+
+  # the number: strictly greater than the last kit's, and not below the time in seconds
+  last=0
+  if [ -f "$K/kit/kit.seq" ]; then last="$(cat "$K/kit/kit.seq")"; printf '%s\n' "$last" | grep -Eqx '[1-9][0-9]{0,15}' || refuse "$K/kit/kit.seq is damaged"; fi
+  now="$(date -u +%s)"; SEQ=$((last + 1)); [ "$now" -le "$SEQ" ] || SEQ="$now"
+
+  mkdir -m 0700 -- "$OUT" || fail "cannot create $OUT"
+  for d in images etc etc/anchors secrets secrets/edge-mcp secrets/edge-auth secrets/edge-pg; do mkdir -m 0700 -- "$OUT/$d"; done
+  say "kit: $OUT (number $SEQ)"
+  for i in $IMAGES; do
+    say "save: prisma-memory-$i:$V"
+    docker save -o "$OUT/images/$i.tar" "prisma-memory-$i:$V" 9>&- || fail "docker save of prisma-memory-$i failed; the kit at $OUT is incomplete (no KIT.sig)"
+  done
+  # tar run by root restores the archive's modes whatever the umask (git writes folders 775 and files 664 by default):
+  # close the copied tree for group and others at once, as GNU and busybox tar leave it either way
+  git -C "$REPO" archive --format=tar HEAD deploy/compose-edge | (cd "$OUT" && tar -xf - && mv deploy/compose-edge compose-edge && rmdir deploy) \
+    && chmod -R go-w "$OUT/compose-edge" || fail "cannot copy deploy/compose-edge into the kit"
+  cp -p "$K/etc/anchor-signers.pub" "$K/etc/edge-tls-ca.crt" "$OUT/etc/" && cp -p "$K/etc/anchors/"trust-anchors.json* "$OUT/etc/anchors/" \
+    && cp -p "$K/kit/kit-signing.pub" "$OUT/" || fail "cannot copy the public files"
+  for p in edge-mcp edge-auth edge-pg; do cp -p "$K/edge/$p/"* "$OUT/secrets/$p/" || fail "cannot copy the files of $p"; done
+  # the lane of calls from outside: edge-mcp's signing keys and the verifier of the relay role edge_calls
+  cp -p "$K/edge/calls/"edge-mcp-sign-* "$OUT/secrets/edge-mcp/" && cp -p "$K/edge/calls/calls.verifiers" "$OUT/secrets/edge-pg/" \
+    || fail "cannot copy the files of the calls from outside"
+  # the external server refuses any file under secrets/ that group or others can read (certificates included)
+  chmod -R go= "$OUT/secrets" || fail "cannot close $OUT/secrets"
+  # the tool runs as the installing uid: under root the kit belongs to that uid before the tool writes into it
+  [ "$ME" != 0 ] || chown -R "$TUID:$TGID" "$OUT" || fail "cannot give $OUT to uid $TUID"
+  keys -v "$K:/keys:ro" -v "$OUT:/kit" -- skill --dir /keys --out /kit/skill || fail "the signed skill was not made"
+
+  anchors_serial="$(sed -n 's/^  "serial": \([0-9]*\),$/\1/p' "$K/etc/anchors/trust-anchors.json")"
+  [ -n "$anchors_serial" ] || fail "cannot read the serial of the anchors"
+  edge_name="$(sed -n 's/^  "edge_name": "\(.*\)",$/\1/p' "$K/link.json")"
+  pg_host="$(sed -n 's/^  "link_host": "\(.*\)",$/\1/p' "$K/link.json")"; pg_port="$(sed -n 's/^  "link_port": \([0-9]*\),$/\1/p' "$K/link.json")"
+  if [ "$MODE" = network ]; then link_rec="link network $NET $pg_host $pg_port"; else link_rec="link address $pg_host $pg_port"; fi
+  is_ipv4 "$pg_host" && printf '%s\n' "$pg_port" | grep -Eqx '[1-9][0-9]{0,4}' || fail "cannot read the link of $K/link.json"
+  {
+    printf 'format prisma-edge-kit/1\nversion %s\ncommit %s\nseq %s\ninstance %s\ncreated %s\nedge-name %s\n' \
+      "$V" "$COMMIT" "$SEQ" "$ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$edge_name"
+    printf 'anchors-serial %s\nanchors-sha256 %s\nsigners-sha256 %s\n%s\n' "$anchors_serial" \
+      "$(sha256sum <"$OUT/etc/anchors/trust-anchors.json" | cut -c1-64)" "$(sha256sum <"$OUT/etc/anchor-signers.pub" | cut -c1-64)" "$link_rec"
+    for i in $IMAGES; do printf 'image prisma-memory-%s:%s images/%s.tar %s\n' "$i" "$V" "$i" "$(docker image inspect --format '{{.Id}}' "prisma-memory-$i:$V" 9>&-)"; done
+  } >"$OUT/KIT" || fail "cannot write KIT"
+  # every file but the kit's own two at its root: a file of that name deeper in the tree is listed like any other
+  (cd "$OUT" && find . -type f ! -path ./KIT.sig ! -path ./SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r f; do sha256sum "$f"; done) >"$OUT/SHA256SUMS" \
+    || fail "cannot write SHA256SUMS"
+  [ "$ME" != 0 ] || chown -R "$TUID:$TGID" "$OUT" || fail "cannot give $OUT to uid $TUID"
+  # the signature covers SHA256SUMS, which covers KIT and every other file: nothing in the kit can change unseen
+  keys -v "$K:/keys:ro" -v "$OUT:/kit" -- sign --dir /keys --namespace prisma-edge-kit --file /kit/SHA256SUMS || fail "the kit was not signed"
+  keys -v "$K:/keys:ro" -v "$OUT:/kit:ro" -- verify --dir /keys --namespace prisma-edge-kit --file /kit/SHA256SUMS || fail "the kit signature does not verify"
+  mv "$OUT/SHA256SUMS.sig" "$OUT/KIT.sig" || fail "cannot name the kit signature"
+  (cd "$OUT" && sha256sum -c --quiet SHA256SUMS) || fail "the kit does not match its own SHA256SUMS"
+  find "$OUT" -type f -exec chmod a-w {} + || fail "cannot make the kit files read-only"
+  # the external server refuses a kit with any path that group or others can write: never hand one over
+  chmod -R go-w "$OUT" || fail "cannot close $OUT for group and others"
+  open_paths="$(cd "$OUT" && find . \( -perm -020 -o -perm -002 \) | head -n 1)" || fail "cannot read the modes of $OUT"
+  [ -z "$open_paths" ] || fail "$OUT/${open_paths#./} can be written by group or others: the external server would refuse this kit"
+
+  STAGE="$(mktemp "$K/kit/.seq.XXXXXX")" || fail "cannot stage the kit number"
+  printf '%s\n' "$SEQ" >"$STAGE" && mv -f "$STAGE" "$K/kit/kit.seq" || fail "the kit is complete but its number was not recorded: do not make another kit before this is fixed"
+  STAGE=""
+  printf '%s\n' "Kit: $OUT" "Number: $SEQ" "SHA256SUMS sha256: $(sha256sum <"$OUT/SHA256SUMS" | cut -c1-64) — compare it on the external server with the line its setup prints"
+  # one-server installs the kit from its temporary folder and removes it: there is nothing to carry
+  # the last step of the path by hand, named before the last line (which stays how to carry the kit)
+  [ "$ONE_RUN" = 1 ] || printf '%s\n' "Last step, once the kit's setup has run on the external server: deploy/compose/setup edge-link open on this server opens the external access as far as the product allows. Skip it to keep the access closed."
+  [ "$ONE_RUN" = 1 ] || printf '%s\n' "The kit holds the external server's secrets: carry it like a key, then delete the copies."
+}
+# what kit refuses in the clone before it writes anything; one-server runs the same two before its first step
+kit_tools() {
+  command -v sha256sum >/dev/null 2>&1 || refuse "sha256sum is not installed (package coreutils)"
+  command -v git >/dev/null 2>&1 && [ -e "$REPO/.git" ] || refuse "the kit takes deploy/compose-edge from the git clone at $REPO: no git or no clone"
+}
+kit_tree() { # sets COMMIT, the HEAD of the clone
+  [ -n "$(git -C "$REPO" ls-tree -r --name-only HEAD -- deploy/compose-edge 2>/dev/null)" ] || refuse "deploy/compose-edge is not in the commit of this clone"
+  COMMIT="$(git -C "$REPO" rev-parse HEAD)" || fail "git rev-parse failed"
+  # the kit is one commit: deploy/compose-edge exactly as committed, and images built from that same commit
+  changes="$(git -C "$REPO" status --porcelain --untracked-files=all -- deploy/compose-edge)" || refuse "git status failed in $REPO"
+  [ -z "$changes" ] || refuse "deploy/compose-edge has changes that are not committed: the kit carries commit $COMMIT; commit or drop them first"
+}
+
+# ---------------------------------------------------------------- one server: the whole external part in one run
+is_port() { printf '%s\n' "$1" | grep -Eqx '[1-9][0-9]{0,4}' && [ "$1" -le 65535 ]; }
+# the real path of a folder that may not exist yet (its parent must)
+real_dir() {
+  if [ -d "$1" ]; then (cd -P -- "$1" && pwd -P)
+  else p="$(cd -P -- "$(dirname -- "$1")" 2>/dev/null && pwd -P)" || return 1; printf '%s/%s\n' "${p%/}" "$(basename -- "$1")"; fi
+}
+# $1 lies in $2 or is $2 (real paths)
+inside() { case "$1/" in "${2%/}/"*) return 0 ;; esac; return 1; }
+# The checks of the external part's setup that step 5 would make, made by one-server before its first step. Every line
+# between a ">>> deploy/compose-edge/setup" mark and the next "<<<" is a line of deploy/compose-edge/setup, character
+# for character but the indentation (the edge-link suite compares them), run in a subshell under that setup's names:
+# the check here and the check of step 5 cannot disagree.
+# >>> deploy/compose-edge/setup
+need_tool() { command -v "$1" >/dev/null 2>&1 || refuse "$1 is not installed: $2"; }
+sum256() { # file (or stdin with -) -> 64 hex
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum ${1:+"$1"} | cut -c1-64
+  else shasum -a 256 ${1:+"$1"} | cut -c1-64
+  fi
+}
+meta() { stat -c '%u %a' -- "$1" 2>/dev/null || stat -f '%u %Lp' -- "$1"; }
+check_owned() { # path dir|file
+  [ ! -L "$1" ] || refuse "$1 is a symbolic link"
+  if [ "$2" = dir ]; then [ -d "$1" ] || refuse "$1 is not a directory"; else [ -f "$1" ] || refuse "$1 is not a regular file"; fi
+  m="$(meta "$1")" || refuse "cannot read the owner and mode of $1"
+  set -- "$1" "$2" $m
+  [ "$3" = "$ME_UID" ] || refuse "$1 belongs to uid $3, not to $ME_UID"
+  [ $((0$4 & 077)) -eq 0 ] || refuse "$1 has mode $4; group and others must have no access"
+}
+# <<<
+# check_front_cert: the certificate and key (found readable regular files already) for the external name
+edge_front_cert() (
+  OPT_CERT="$O_CERT"; OPT_KEY="$O_KEY"; K_NAME="$O_NAME"
+  # >>> deploy/compose-edge/setup
+  need_tool openssl "the front certificate is checked with it"
+  openssl x509 -noout -in "$OPT_CERT" 2>/dev/null || refuse "$OPT_CERT is not a PEM certificate"
+  openssl x509 -noout -checkend 86400 -in "$OPT_CERT" >/dev/null 2>&1 || refuse "$OPT_CERT expires within a day or has expired"
+  [ "$(openssl x509 -noout -pubkey -in "$OPT_CERT" 2>/dev/null | sum256)" = "$(openssl pkey -pubout -in "$OPT_KEY" 2>/dev/null | sum256)" ] \
+    || refuse "$OPT_KEY is not the key of $OPT_CERT"
+  openssl x509 -noout -checkhost "$K_NAME" -in "$OPT_CERT" 2>/dev/null | grep -q 'does match' \
+    || refuse "$OPT_CERT is not valid for the external name $K_NAME of the kit"
+  # <<<
+)
+# pick_home's grammar of the home, then check_home install: an existing home holds only what setup makes there
+edge_home_ok() (
+  H="$EH"; ME_UID="$ME"
+  # >>> deploy/compose-edge/setup
+  printf '%s\n' "$H" | grep -Eqx '(/[A-Za-z0-9._-]+)+' || refuse "the home ($H): an absolute path of letters, digits, . _ - and / only"
+  case "/$H/" in */./*|*/../*) refuse "the home ($H) must not contain . or .. parts" ;; esac
+  # <<<
+  # >>> deploy/compose-edge/setup
+    if [ -e "$H" ] || [ -L "$H" ]; then
+      check_owned "$H" dir
+      for e in "$H"/* "$H"/.[!.]* "$H"/..?*; do
+        [ -e "$e" ] || [ -L "$e" ] || continue
+        case "${e##*/}" in .env|state|kit|front-tls|run|.lock) ;; *) refuse "the home $H holds ${e##*/}, which setup never makes there: choose a new or empty directory with --home DIR" ;; esac
+      done
+      [ ! -f "$H/state/seq" ] || refuse "$H holds an installed external server (state/seq): use setup upgrade"
+    else
+      [ -d "$(dirname -- "$H")" ] || refuse "the parent directory of $H does not exist"
+    fi
+  # <<<
+)
+# check_port: nothing else listens on the front's port (any address)
+edge_port_free() (
+  PROJECT=prisma-edge; PORT="$O_PORT"
+  # >>> deploy/compose-edge/setup
+  running="$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" 2>/dev/null)" || refuse "docker ps failed while looking for a running $PROJECT"
+  [ -z "$running" ] || return 0
+  # fails closed: without ss, or when ss fails, nobody can say the port is free
+  need_tool ss "setup checks with it that the port of the front is free (package iproute2)"
+  listening="$(ss -Hltn 2>/dev/null)" || refuse "ss failed: setup cannot tell whether port $PORT is free"
+  ! printf '%s\n' "$listening" | awk '{ print $4 }' | grep -Eq "[:.]$PORT\$" \
+    || refuse "port $PORT is already in use on this host: free it, or publish the front on another port with --port N"
+  # <<<
+)
+# of the compose folders on standard input, one line for each that lies under a kit folder of this home (EH, EH_REAL)
+own_kit_dirs() {
+  while IFS= read -r w; do
+    case "$w" in
+      */../*|*/./*) ;;
+      "$EH/kit/"?*|"$EH_REAL/kit/"?*) echo own ;;
+    esac
+  done
+}
+# before the first step: what the later steps would refuse, as far as it can be known now
+one_prechecks() {
+  edge_front_cert || exit $?
+  kit_tools
+  head_c="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" || head_c=""
+  [ -n "$head_c" ] && [ "$head_c" = "$C" ] \
+    || refuse "this clone is at ${head_c:-no commit}, the install runs ${C:-no recorded commit} (MEMORY_COMMIT in $ENVF): run deploy/compose/setup upgrade first"
+  kit_tree
+  # installed in this home already: step 5 installs nothing
+  [ ! -f "$EH/state/seq" ] || return 0
+  edge_home_ok || exit $?
+  # no other home may hold the external part, and the front's port must be free
+  others="$(docker ps -aq --filter label=com.docker.compose.project=prisma-edge)" || refuse "docker ps failed while looking for a container of prisma-edge"
+  if [ -n "$others" ]; then
+    # a container started from a kit of this home (an install here that failed after it had started containers) is
+    # this home's own: a retry in the same home goes on; one of another home is refused below
+    dirs="$(docker ps -a --filter label=com.docker.compose.project=prisma-edge --format '{{.Label "com.docker.compose.project.working_dir"}}')" \
+      || refuse "docker ps failed while reading the folders of the containers of prisma-edge"
+    total="$(printf '%s\n' "$others" | grep -c . || :)"
+    own="$(printf '%s\n' "$dirs" | own_kit_dirs | grep -c . || :)"
+    [ "$own" -lt "$total" ] || others=""
+  fi
+  [ -z "$others" ] || refuse "a container of the external part (Docker compose project prisma-edge) exists, but $EH holds no installed external part (no state/seq): it is installed already from another home; run one-server with that home as --edge-home DIR (docker ps -a --filter label=com.docker.compose.project=prisma-edge --format '{{.Label \"com.docker.compose.project.working_dir\"}}' shows the folder in use, HOME/kit/KIT/compose-edge)"
+  edge_port_free || exit $?
+}
+cmd_one_server() {
+  O_NAME=""; O_CERT=""; O_KEY=""; O_PUBLISH=""; O_PORT=443; O_MFA=""; O_CLIENTS=""; O_EHOME=""; O_WORK=""; O_CLOSED=0; O_SRC=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --closed) O_CLOSED=1; shift; continue ;;
+      --edge-name|--front-cert|--front-key|--publish|--port|--mfa-min|--clients|--edge-home|--work-dir|--password-source)
+        [ $# -ge 2 ] && [ -n "$2" ] || usage "$1 needs a value" ;;
+      -h|--help) usage ;;
+      *) usage "one-server: unknown argument: $1" ;;
+    esac
+    case "$1" in
+      --edge-name) O_NAME="$2" ;; --front-cert) O_CERT="$2" ;; --front-key) O_KEY="$2" ;; --publish) O_PUBLISH="$2" ;;
+      --port) O_PORT="$2" ;; --mfa-min) O_MFA="$2" ;; --clients) O_CLIENTS="$2" ;; --edge-home) O_EHOME="$2" ;; --work-dir) O_WORK="$2" ;;
+      --password-source) O_SRC="$2" ;;
+    esac
+    shift 2
+  done
+  # every input is checked before anything changes
+  [ -n "$O_NAME" ] || usage "--edge-name is required: the public DNS name agents use to reach the external part"
+  printf '%s\n' "$O_NAME" | grep -Eqx '([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}' || usage "--edge-name: a lower-case DNS name with a dot"
+  [ -n "$O_CERT" ] && [ -n "$O_KEY" ] || usage "--front-cert and --front-key are required: the TLS certificate (PEM, full chain) of the external name and its key"
+  [ -n "$O_PUBLISH" ] || usage "--publish is required: the IPv4 address of this server on which agents on the internet reach the external part"
+  is_ipv4 "$O_PUBLISH" || usage "--publish: an IPv4 address"
+  is_port "$O_PORT" || usage "--port: a port number from 1 to 65535"
+  case "$O_MFA" in ""|required|optional|off) ;; *) usage "--mfa-min: required, optional or off" ;; esac
+  case "$O_SRC" in ""|directory|agents) ;; *) usage "--password-source: directory or agents" ;; esac
+  [ "$O_SRC:$O_MFA" != agents:optional ] && [ "$O_SRC:$O_MFA" != agents:off ] \
+    || usage "--password-source agents: the second factor is required there (--mfa-min required, the default)"
+  for o in "--front-cert $O_CERT" "--front-key $O_KEY" "--clients $O_CLIENTS" "--edge-home $O_EHOME" "--work-dir $O_WORK"; do
+    v="${o#* }"; [ -n "$v" ] || continue
+    case "$v" in /*) ;; *) usage "${o%% *} needs an absolute path" ;; esac
+    no_space "$v" "${o%% *}"
+  done
+  for f in "$O_CERT" "$O_KEY" ${O_CLIENTS:+"$O_CLIENTS"}; do
+    [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || refuse "$f is not a readable regular file"
+  done
+  need_install
+  [ "$SERVERS" != two ] || refuse "$ENVF records MEMORY_SERVERS=two: the external part runs on a second server (docs/external-server.md); one-server sets it up on this server only"
+  if [ -f "$LINKF" ] && [ "$(env_get "$LINKF" EDGE_LINK_MODE)" = address ]; then
+    refuse "the link in $LINKF is set up for a second server (EDGE_LINK_MODE=address): one-server does not change it"
+  fi
+  if [ -f "$K/link.json" ]; then
+    have="$(sed -n 's/^  "edge_name": "\(.*\)",$/\1/p' "$K/link.json")"
+    [ -z "$have" ] || [ "$have" = "$O_NAME" ] || refuse "the keys of the link were made for $have, not $O_NAME: run one-server with --edge-name $have"
+  fi
+  # an existing link keeps its password source: an option against it is refused before the first step
+  if [ -n "$O_SRC" ] && [ -f "$LINKF" ]; then
+    have="$(link_source)" || exit 3
+    [ "$have" = "$O_SRC" ] || refuse "$LINKF records the password source $have: --password-source $O_SRC is refused, a link keeps the source it was made with (another one is a new link); nothing was changed"
+  fi
+  one_places
+  one_prechecks
+  ONE_RUN=1; ONE_ALREADY=0
+  lock
+  say "one server: the external part on this server, as https://$O_NAME on $O_PUBLISH:$O_PORT"
+  one_network
+  one_images "step 2 of 5"
+  set -- --edge-name "$O_NAME" --front builtin
+  [ -z "$O_MFA" ] || set -- "$@" --mfa-min "$O_MFA"
+  [ -z "$O_SRC" ] || set -- "$@" --password-source "$O_SRC"
+  [ -z "$O_CLIENTS" ] || set -- "$@" --clients "$O_CLIENTS"
+  say "step 3 of 5, keys: init $*"
+  cmd_init "$@"
+  say "step 4 of 5, link services: up"
+  cmd_up
+  one_edge
+  # the kit's secrets are in the external part's home now: the temporary folder goes before the access opens
+  kit_tmp_remove
+  egress="egress rules: until the four iptables rules of deploy/compose-edge/README.md \"Egress log\", step 1, are applied (the external part's setup prints them), the front can open connections to this server's own addresses; they can be applied before this command, the bridge pm-edge-public is fixed"
+  if [ "$ONE_ALREADY" = 1 ]; then
+    # this run installed nothing: it states no address it did not set (what is open, the opening step below says)
+    say "one server: the external part was installed already in $EH; nothing was installed again (the link network, the images, the keys and the link services are in place)"
+    say "$egress"
+  else
+    say "one server: done: the link network, the images, the keys, the link services and the external part are in place"
+    say "the external part: https://$O_NAME on $O_PUBLISH:$O_PORT"
+    say "$egress"
+  fi
+  one_open
+  return 0
+}
+# The external part's home (EH, its real path EH_REAL), as its setup chooses it, and the parent of the temporary kit
+# folder (KIT_PARENT_REAL, from O_WORK): each outside the clone and MEMORY_HOME, and the work folder outside the home
+one_places() {
+  if [ -n "$O_EHOME" ]; then EH="$O_EHOME"
+  elif [ "$ME" = 0 ]; then EH=/var/lib/prisma-memory-edge
+  else case "${HOME:-}" in /*) EH="$HOME/prisma-memory-edge" ;; *) refuse "HOME is not set: pass --edge-home DIR" ;; esac
+  fi
+  EH_REAL="$(real_dir "$EH")" || refuse "the parent folder of the external part's home $EH does not exist"
+  H_REAL="$(cd -P -- "$H" && pwd -P)" || refuse "cannot enter $H"
+  ! inside "$EH_REAL" "$REPO" && ! inside "$EH_REAL" "$H_REAL" || refuse "the external part's home $EH must lie outside the clone ($REPO) and outside MEMORY_HOME ($H)"
+  ! inside "$REPO" "$EH_REAL" && ! inside "$H_REAL" "$EH_REAL" || refuse "the external part's home $EH must not hold the clone or MEMORY_HOME"
+  # the parent of the temporary kit folder: outside the clone, MEMORY_HOME and the external part's home
+  O_WORK="${O_WORK:-${TMPDIR:-/tmp}}"
+  [ ! -L "$O_WORK" ] || refuse "the work folder $O_WORK is a symbolic link: give the folder it points to with --work-dir DIR"
+  [ -d "$O_WORK" ] || refuse "the work folder $O_WORK is not a directory"
+  KIT_PARENT_REAL="$(cd -P -- "$O_WORK" && pwd -P)" || refuse "cannot enter the work folder $O_WORK"
+  no_space "$KIT_PARENT_REAL" "the work folder"
+  for p in "$REPO" "$H_REAL" "$EH_REAL"; do
+    ! inside "$KIT_PARENT_REAL" "$p" || refuse "the work folder $O_WORK lies in $p: the temporary kit holds the keys of the external part; give a folder outside the clone, MEMORY_HOME and the external part's home with --work-dir DIR"
+  done
+}
+# the last step: the external access opens as far as the product's readiness gate allows; the installation is done
+# whatever the gateway answers, so the outcome never changes the exit code of one-server
+one_open() {
+  if [ "$O_CLOSED" = 1 ]; then
+    say "the opening step was skipped (--closed): the external access is left as it is; open it later with deploy/compose/setup edge-link open, or an administrator opens it in the panel"
+    say_agents_facts
+    return 0
+  fi
+  say "last step, the external access: open, as deploy/compose/setup edge-link open does"
+  do_open 0 180 || :
+  say_agents_facts
+}
+# step 1: the shared network of the link (internal, ONE_SUBNET): made when missing, after no Docker network overlaps it
+one_network() {
+  if internal="$(docker network inspect --format '{{.Internal}}' "$ONE_NET" 9>&- 2>/dev/null)"; then
+    [ "$internal" = true ] || refuse "the Docker network $ONE_NET exists and is not internal: it would give the relay and the external database a way out; remove it (docker network rm $ONE_NET) and run one-server again"
+    nets="$(docker network inspect --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' "$ONE_NET" 9>&-)" || refuse "cannot read the subnet of $ONE_NET"
+    # shellcheck disable=SC2086 # subnets, one word each
+    set -- $nets
+    [ $# = 1 ] && [ "$1" = "$ONE_SUBNET" ] || refuse "the Docker network $ONE_NET holds ${nets:-no subnet}, not $ONE_SUBNET: remove it (docker network rm $ONE_NET) and run one-server again"
+    say "step 1 of 5, link network: $ONE_NET exists (internal, $ONE_SUBNET)"
+    return 0
+  fi
+  mine="$ONE_SUBNET"
+  ids="$(docker network ls -q 9>&-)" || refuse "cannot list the Docker networks"
+  if [ -n "$ids" ]; then
+    # shellcheck disable=SC2086 # network ids, one word each
+    taken="$(docker network inspect --format '{{.Name}}{{range .IPAM.Config}} {{.Subnet}}{{end}}' $ids 9>&-)" || refuse "cannot read the Docker networks"
+    clash="$(printf '%s\n' "$taken" | clashes)"
+    [ -z "$clash" ] || refuse "$ONE_SUBNET, the subnet of the link network, overlaps a Docker network of this host: $(printf '%s' "$clash" | head -n 1 | awk '{ printf "%s (%s)", $2, $3 }'); remove that network or set the link up by hand (docs/external-server.md)"
+  fi
+  docker network create --internal --subnet "$ONE_SUBNET" "$ONE_NET" >/dev/null 9>&- || fail "the link network $ONE_NET was not created"
+  say "step 1 of 5, link network: $ONE_NET created (internal, $ONE_SUBNET)"
+}
+# the images of this version (step 2 of one-server, $1 the label of the step); skipped when the five of the kit carry the
+# revision of HEAD (as kit checks) and the link's two exist
+one_images() {
+  step="$1"
+  head_c="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" || head_c=""
+  missing=""
+  for i in inner relay; do have_image "prisma-memory-$i:$V" || missing="$missing prisma-memory-$i:$V"; done
+  for i in edge-pg edge-mcp edge-auth edge-logpump edge-front; do
+    rev="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "prisma-memory-$i:$V" 9>&- 2>/dev/null)" || rev=""
+    [ -n "$head_c" ] && [ "$rev" = "$head_c" ] || missing="$missing prisma-memory-$i:$V"
+  done
+  if [ -z "$missing" ]; then say "$step, images: every image of $V is here, built from $head_c"; return 0; fi
+  say "$step, images: building (missing, or not built from ${head_c:-this commit}:$missing)"
+  cmd_images
+}
+# A kit in a new temporary folder of the work folder (KIT_TMP, removed by kit_tmp_remove or at exit), handed back to
+# root when root runs this; $1 the label of the step, $2 what follows (install or upgrade)
+one_kit_tmp() {
+  KIT_PARENT="$KIT_PARENT_REAL"
+  KIT_TMP="$(mktemp -d "$KIT_PARENT/prisma-edge-kit.XXXXXX")" || { KIT_TMP=""; fail "cannot make a temporary folder in $KIT_PARENT"; }
+  chmod 0700 "$KIT_TMP" || fail "cannot close $KIT_TMP"
+  for p in "$REPO" "$H_REAL" "$EH_REAL"; do ! inside "$KIT_TMP" "$p" || fail "the temporary folder $KIT_TMP lies in $p"; done
+  say "$1: a kit in $KIT_TMP (removed at the end), then its setup $2"
+  cmd_kit --out "$KIT_TMP/kit"
+  # kit gave the kit to the installing user; the external part's setup wants its secrets to belong to whoever runs it
+  [ "$ME" != 0 ] || chown -R 0:0 "$KIT_TMP/kit" || fail "cannot give $KIT_TMP/kit back to root"
+}
+# step 5: the external part from a kit in a temporary folder, unless it is installed already
+one_edge() {
+  if [ -f "$EH/state/seq" ]; then
+    say "step 5 of 5, external part: installed already in $EH (kit $(cat "$EH/state/seq" 2>/dev/null)); a new version goes in with deploy/compose/setup edge-link one-server-upgrade${O_EHOME:+ --edge-home $O_EHOME}, after deploy/compose/setup upgrade (it makes a new kit and runs its setup upgrade)"
+    ONE_ALREADY=1
+    return 0
+  fi
+  one_kit_tmp "step 5 of 5, external part" install
+  sums="$(sha256sum <"$KIT_TMP/kit/SHA256SUMS" | cut -c1-64)" || fail "cannot read the sum of $KIT_TMP/kit/SHA256SUMS"
+  relay="$(env_get "$LINKF" EDGE_RELAY_LINK_IP)"
+  is_ipv4 "$relay" || fail "cannot read EDGE_RELAY_LINK_IP from $LINKF"
+  set -- install --kit "$KIT_TMP/kit" --sums "$sums" --relay-addr "$relay" --front-cert "$O_CERT" --front-key "$O_KEY" \
+    --publish "$O_PUBLISH" --port "$O_PORT"
+  [ -z "$O_EHOME" ] || set -- "$@" --home "$O_EHOME"
+  /bin/sh "$KIT_TMP/kit/compose-edge/setup" "$@" </dev/null 9>&- \
+    || fail "the external part was not installed (its setup said why above); the link services run on: fix the cause and run one-server again, it makes a new kit"
+}
+
+# ---------------------------------------------------------------- one server: the external part takes this version
+# Up to date: the kit in use (EDGE_KIT_DIR of the external part's .env, a folder of its home's kit/, its file KIT) is the
+# one the external part's state records as installed (its seq is state/seq and its anchors serial state/anchors-serial,
+# the records its setup writes last, after the start succeeded), it names HEAD and the link's current anchors serial,
+# and the anchors carry the keys of calls. A setup stopped after it wrote .env and before those records (killed, a
+# reboot) leaves .env naming the new kit: the seq tells it. Otherwise UP_WHY says what differs, or what could not be
+# read: then the run never skips.
+one_up_to_date() {
+  UP_WHY=""
+  kdir="$(env_get "$EH/.env" EDGE_KIT_DIR 2>/dev/null)" || kdir=""
+  k_rest=""
+  case "$kdir" in
+    */../*|*/./*|*/..|*/.) ;;
+    "$EH/kit/"[0-9]*) k_rest="${kdir#"$EH/kit/"}" ;;
+    "$EH_REAL/kit/"[0-9]*) k_rest="${kdir#"$EH_REAL/kit/"}" ;;
+  esac
+  case "$k_rest" in
+    ""|*/*) UP_WHY="the installed kit cannot be told: $EH/.env names no kit folder under $EH/kit (EDGE_KIT_DIR)"; return 1 ;;
+  esac
+  [ -d "$kdir" ] && [ ! -L "$kdir" ] && [ -f "$kdir/KIT" ] && [ -r "$kdir/KIT" ] \
+    || { UP_WHY="the installed kit cannot be told: $kdir/KIT cannot be read"; return 1; }
+  k_commit="$(sed -n 's/^commit \([0-9a-f]\{40\}\)$/\1/p' "$kdir/KIT" 2>/dev/null | head -n 1)"
+  k_serial="$(sed -n 's/^anchors-serial \([1-9][0-9]*\)$/\1/p' "$kdir/KIT" 2>/dev/null | head -n 1)"
+  k_seq="$(sed -n 's/^seq \([1-9][0-9]*\)$/\1/p' "$kdir/KIT" 2>/dev/null | head -n 1)"
+  s_seq="$(sed -n 's/^\([1-9][0-9]*\)$/\1/p' "$EH/state/seq" 2>/dev/null | head -n 1)"
+  s_serial="$(sed -n 's/^\([1-9][0-9]*\)$/\1/p' "$EH/state/anchors-serial" 2>/dev/null | head -n 1)"
+  a_serial="$(sed -n 's/^  "serial": \([0-9]*\),$/\1/p' "$K/etc/anchors/trust-anchors.json")"
+  [ -n "$k_commit" ] && [ -n "$k_serial" ] && [ -n "$k_seq" ] \
+    || { UP_WHY="the installed kit cannot be told: the commit, the seq or the anchors serial of $kdir/KIT cannot be read"; return 1; }
+  [ -n "$s_seq" ] && [ -n "$s_serial" ] \
+    || { UP_WHY="the installed kit cannot be told: $EH/state/seq or $EH/state/anchors-serial cannot be read"; return 1; }
+  [ -n "$a_serial" ] || { UP_WHY="the installed kit cannot be told: the serial of the link's anchors cannot be read"; return 1; }
+  [ "$k_seq" = "$s_seq" ] && [ "$k_serial" = "$s_serial" ] \
+    || { UP_WHY="the last install or upgrade of the external part did not finish: $EH/.env names the kit of seq $k_seq (anchors serial $k_serial), its state records seq $s_seq (anchors serial $s_serial)"; return 1; }
+  [ "$k_commit" = "$head_c" ] || { UP_WHY="the installed kit was made from $k_commit, this clone is at $head_c"; return 1; }
+  [ "$k_serial" = "$a_serial" ] || { UP_WHY="the installed kit carries anchors serial $k_serial, the link's anchors are at serial $a_serial"; return 1; }
+  [ "$LANE" = 1 ] || { UP_WHY="the link's anchors do not carry the keys of calls from outside yet"; return 1; }
+  return 0
+}
+cmd_one_server_upgrade() {
+  O_EHOME=""; O_WORK=""; O_CLIENTS=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --edge-home|--work-dir|--clients) [ $# -ge 2 ] && [ -n "$2" ] || usage "$1 needs a value" ;;
+      -h|--help) usage ;;
+      *) usage "one-server-upgrade: unknown argument: $1" ;;
+    esac
+    case "$1" in --edge-home) O_EHOME="$2" ;; --work-dir) O_WORK="$2" ;; --clients) O_CLIENTS="$2" ;; esac
+    shift 2
+  done
+  for o in "--clients $O_CLIENTS" "--edge-home $O_EHOME" "--work-dir $O_WORK"; do
+    v="${o#* }"; [ -n "$v" ] || continue
+    case "$v" in /*) ;; *) usage "${o%% *} needs an absolute path" ;; esac
+    no_space "$v" "${o%% *}"
+  done
+  if [ -n "$O_CLIENTS" ]; then
+    [ -f "$O_CLIENTS" ] && [ ! -L "$O_CLIENTS" ] && [ -r "$O_CLIENTS" ] || refuse "$O_CLIENTS is not a readable regular file"
+  fi
+  need_install
+  two="the external part runs on a second server: upgrade it with the two-server steps of docs/external-server.md, \"Upgrading\": deploy/compose/setup edge-link images, then sign-anchors, then kit --out DIR; then, on that server, DIR/compose-edge/setup upgrade --kit DIR"
+  [ "$SERVERS" != two ] || refuse "$ENVF records MEMORY_SERVERS=two: $two"
+  [ -f "$LINKF" ] || refuse "$LINKF is missing: there is no external part on this server to upgrade; set it up with deploy/compose/setup edge-link one-server"
+  [ "$(env_get "$LINKF" EDGE_LINK_MODE)" != address ] || refuse "the link in $LINKF is set up for a second server (EDGE_LINK_MODE=address): $two"
+  one_places
+  [ -f "$EH/state/seq" ] || refuse "$EH holds no installed external part (no state/seq): install it with deploy/compose/setup edge-link one-server${O_EHOME:+ --edge-home $O_EHOME}"
+  # before anything changes: what the later steps would refuse
+  kit_tools
+  head_c="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" || head_c=""
+  [ -n "$head_c" ] && [ "$head_c" = "$C" ] \
+    || refuse "this clone is at ${head_c:-no commit}, the install runs ${C:-no recorded commit} (MEMORY_COMMIT in $ENVF): run deploy/compose/setup upgrade first"
+  kit_tree
+  ONE_RUN=1
+  lock; need_link
+  # with --clients the agent clients change: never skipped (the anchors are signed again with them, then a new kit)
+  if [ -n "$O_CLIENTS" ]; then
+    UP_WHY="--clients $O_CLIENTS: the anchors are signed again with its agent clients, then a new kit"
+  elif one_up_to_date; then
+    say "one-server-upgrade: up to date: the external part in $EH runs the kit of $head_c with the anchors of serial $a_serial and the keys of calls; nothing was changed"
+    return 0
+  fi
+  say "one-server-upgrade: $UP_WHY"
+  # the anchors are signed by two of the three signers: refused here, before the images or the anchors change
+  n=0; for i in 1 2 3; do [ ! -f "$K/signers/signer-$i" ] || [ -L "$K/signers/signer-$i" ] || n=$((n + 1)); done
+  [ "$n" -ge 2 ] || refuse "signing the anchors needs two of the three signer keys in $K/signers (signer-1, signer-2, signer-3); $n is in place: bring one back from offline storage while this runs; nothing was changed"
+  one_images "step 1 of 4"
+  say "step 2 of 4, anchors: signed again (as deploy/compose/setup edge-link sign-anchors)"
+  CLIENTS="$O_CLIENTS"; WITHOUT=""; MFAMIN=""
+  sign_anchors_body
+  one_kit_tmp "step 3 of 4, kit" upgrade
+  say "step 4 of 4, external part: setup upgrade from the new kit"
+  set -- upgrade --kit "$KIT_TMP/kit"
+  [ -z "$O_EHOME" ] || set -- "$@" --home "$O_EHOME"
+  /bin/sh "$KIT_TMP/kit/compose-edge/setup" "$@" </dev/null 9>&- \
+    || fail "the external part was not upgraded (its setup said why above): fix the cause and run deploy/compose/setup edge-link one-server-upgrade again, it makes a new kit"
+  kit_tmp_remove
+  say "one-server-upgrade: done: the external part in $EH runs the kit of $head_c; the external access is as it was (this command opens and closes nothing)"
+}
+
+case "${1:-}" in
+  one-server) shift; cmd_one_server "$@" ;;
+  one-server-upgrade) shift; cmd_one_server_upgrade "$@" ;;
+  images) shift; cmd_images "$@" ;;
+  init) shift; cmd_init "$@" ;;
+  up) shift; cmd_up "$@" ;;
+  down) shift; cmd_down "$@" ;;
+  status) shift; cmd_status "$@" ;;
+  kit) shift; cmd_kit "$@" ;;
+  canaries) shift; cmd_canaries "$@" ;;
+  open) shift; cmd_open "$@" ;;
+  sign-anchors) shift; cmd_sign_anchors "$@" ;;
+  resume) shift; cmd_resume "$@" ;;
+  rotate) shift; cmd_rotate "$@" ;;
+  retire) shift; cmd_retire "$@" ;;
+  ""|-h|--help) usage ;;
+  *) usage "unknown command: $1" ;;
+esac

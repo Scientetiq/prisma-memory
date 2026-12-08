@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# edge-link-logins — the database logins of the six roles of the external-server link, run by
+# `deploy/compose/setup edge-link up` in a one-shot container of the `migrate` service (db image, no network, the
+# server's unix socket, user postgres with `trust` on the socket only). The script reaches the container on stdin:
+#   docker compose … run --rm -T --no-deps -v <home>/secrets/edge-link/logins:/run/link-logins:ro \
+#     -e CREDENTIALS_DIRECTORY=/run/link-logins --entrypoint /bin/bash migrate -s < deploy/compose/db/edge-link-logins
+# For each of memory_authcheck, memory_exporter, memory_intake, memory_reconciler, memory_probe and memory_callexec: with
+# its password file pg-<role> the role gets LOGIN and that password; without it the role is NOLOGIN with no password
+# (the schema creates the six roles NOLOGIN, and an install without the link never runs this script). pg-memory_callexec
+# exists once the anchors carry the keys of calls from outside (setup edge-link init, or sign-anchors on an older link);
+# without that file a database whose schema has no memory_callexec yet (an earlier version) is left as it is.
+# A password is read by psql itself (\set from `cat <file>`) in a session that logs no statement: it is never in an
+# argument, the environment, the output or the server log. Every statement is a literal of this script.
+# Exit codes: 0 done; 1 the SQL failed; 2 refused before any write (a password file, the folder, the socket).
+set -euo pipefail
+for _v in $(compgen -e); do case "$_v" in PG*) unset "$_v" ;; esac; done
+unset PSQLRC _v
+export LC_ALL=C
+umask 077
+
+readonly SOCKET=/var/run/postgresql
+readonly ROLES="memory_authcheck memory_exporter memory_intake memory_reconciler memory_probe memory_callexec"
+readonly RE_PASSWORD='[A-Za-z0-9_-]{32,}'
+refuse() { echo "edge-link-logins: $* — nothing was changed" >&2; exit 2; }
+
+CRED="${CREDENTIALS_DIRECTORY:-}"
+[ -n "$CRED" ] && [ -d "$CRED" ] || refuse "CREDENTIALS_DIRECTORY is not set or not a directory"
+export CREDENTIALS_DIRECTORY="$CRED"
+ARGS=(); PRESENT=""; n=0
+for role in $ROLES; do
+  f="$CRED/pg-$role"
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || refuse "pg-$role is not a readable regular file"
+    [ "$(grep -c '' "$f")" = 1 ] && grep -Eqx "$RE_PASSWORD" "$f" || refuse "pg-$role is not one line of 32 or more characters A-Z a-z 0-9 _ -"
+    ARGS+=(-v "has_$role=true"); PRESENT="$PRESENT $role"; n=$((n + 1))
+  else
+    ARGS+=(-v "has_$role=false")
+  fi
+done
+for a in $PRESENT; do for b in $PRESENT; do
+  if [ "$a" \< "$b" ] && cmp -s "$CRED/pg-$a" "$CRED/pg-$b"; then refuse "pg-$a and pg-$b hold the same password"; fi
+done; done
+pg_isready -q -h "$SOCKET" -U postgres -d postgres >/dev/null 2>&1 || refuse "the database server does not answer on $SOCKET"
+
+psql -X -q -v ON_ERROR_STOP=1 -U postgres -h "$SOCKET" -d postgres "${ARGS[@]}" <<'SQL' || { echo "edge-link-logins: the role logins failed (postgres database)" >&2; exit 1; }
+SET log_statement = 'none';
+SET log_min_error_statement = 'panic';
+SET log_min_duration_statement = -1;
+SET log_min_duration_sample = -1;
+SET log_transaction_sample_rate = 0;
+\if :has_memory_authcheck
+\set pw `cat "$CREDENTIALS_DIRECTORY/pg-memory_authcheck"`
+ALTER ROLE memory_authcheck LOGIN PASSWORD :'pw';
+\else
+ALTER ROLE memory_authcheck NOLOGIN PASSWORD NULL;
+\endif
+\if :has_memory_exporter
+\set pw `cat "$CREDENTIALS_DIRECTORY/pg-memory_exporter"`
+ALTER ROLE memory_exporter LOGIN PASSWORD :'pw';
+\else
+ALTER ROLE memory_exporter NOLOGIN PASSWORD NULL;
+\endif
+\if :has_memory_intake
+\set pw `cat "$CREDENTIALS_DIRECTORY/pg-memory_intake"`
+ALTER ROLE memory_intake LOGIN PASSWORD :'pw';
+\else
+ALTER ROLE memory_intake NOLOGIN PASSWORD NULL;
+\endif
+\if :has_memory_reconciler
+\set pw `cat "$CREDENTIALS_DIRECTORY/pg-memory_reconciler"`
+ALTER ROLE memory_reconciler LOGIN PASSWORD :'pw';
+\else
+ALTER ROLE memory_reconciler NOLOGIN PASSWORD NULL;
+\endif
+\if :has_memory_probe
+\set pw `cat "$CREDENTIALS_DIRECTORY/pg-memory_probe"`
+ALTER ROLE memory_probe LOGIN PASSWORD :'pw';
+\else
+ALTER ROLE memory_probe NOLOGIN PASSWORD NULL;
+\endif
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'memory_callexec') AS callexec_role \gset
+\if :has_memory_callexec
+\set pw `cat "$CREDENTIALS_DIRECTORY/pg-memory_callexec"`
+ALTER ROLE memory_callexec LOGIN PASSWORD :'pw';
+\elif :callexec_role
+ALTER ROLE memory_callexec NOLOGIN PASSWORD NULL;
+\endif
+\unset pw
+SQL
+echo "edge-link-logins: $n of 6 link role logins set"

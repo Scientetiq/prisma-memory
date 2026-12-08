@@ -1,0 +1,262 @@
+# MCP contract: version history
+
+The version number of the MCP contract `contracts/mcp-tools.json` (the tool catalogue) is `server.version`. The REST
+contract `contracts/openapi-ingest.yaml` carries the same number in `info.version`; a version that changes only REST
+says so. Tool outputs are strict (`additionalProperties: false`, closed enums). A client caches the tool listing for
+up to 300 s, or until a long agent session restarts, and a client holding an older listing rejects a response with
+new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
+version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
+
+## 0.47.0
+
+Wording only: nine Russian field descriptions in the output schemas of five tools
+(`contracts/locales/ru/mcp-tools.json`) drop a stray release label, and the REST description of
+`BackupsReport.last.consistent` says "older backups" for backups without `manifest.txt`. No MCP tool, field, value,
+code or route changes: agent sessions need no restart.
+
+## 0.46.0
+
+The gateway's own agent sign-ins are removed (the built-in sign-in server and the sign-in through the identity
+provider inside); agents connect through the external part. No MCP tool or field changes: agent sessions need no
+restart; a new session reads the new skill section. Personal and service keys on `/mcp` are as at 0.44.0.
+
+- The skill section of the instructions names the skill `prisma-memory` 2.1.2: outside, every space shows the role
+  `reader`, which is not a limit on writing there (`memory_me.writing` and the tool list say whether the connection
+  writes).
+- `GET /api/v1/admin/external/team-links` gains `waiting`: the client kinds whose company address the product makes
+  only once the second-factor mode in force is `required` (`contracts/edge/links.md`, section 17).
+- A settings save that would take the second-factor mode in force below `required` while a live company address of
+  such a kind made by the product exists is refused (`400 invalid_argument`, problem code `mfa_needed_for_root_links`
+  on `edge.mfa_mode`, naming those addresses).
+- Under a lower mode the panel refuses to unblock or reissue such an address, or to give an address made by the product
+  such a kind (`PATCH`, `…/reissue`, `…/unfreeze` of `/api/v1/admin/external/team-links/{id}`:
+  `409 mfa_needed_for_root_links`); a reissue keeps the address the product's.
+- These answer the unknown-path `404`: the protected-resource metadata (both paths), the authorization-server
+  metadata, `/oauth/authorize`, `/oauth/authorize/continue`, `/oauth/token`, `/oauth/revoke`, `/oauth/register`,
+  `GET /api/v1/me/oauth/tx/{id}`, `POST /api/v1/me/oauth/consent`, `GET /api/v1/me/connections/config` and the three
+  routes under `/api/v1/admin/agent-auth`. Their schemas and the error codes `oauth_tx_gone`, `oauth_tx_decided`,
+  `oauth_fresh_login`, `oauth_csrf`, `oauth_person_inactive` and `oauth_session_ended` are gone.
+- A `mem_oat_` token or a JSON Web Token gets `401` on every route; the `401` of `/mcp` carries a bare `Bearer`
+  challenge.
+- The `agent_auth.*` and `oauth.*` settings are retired: each item of `GET /api/v1/admin/settings` for one carries
+  `retired: true`; a write that would change one is refused through every door (`400 invalid_argument`), a write that
+  repeats the stored value passes.
+- `GET /api/v1/me/nav`: `oauth_enabled` is always `false`. `PUT /api/v1/admin/settings`: `oauth_connections_revoked`
+  is always `0`. The health check `oauth` is always `ok`.
+- Connections of the origins `keycloak` and `builtin` are revoked once by the upgrade and stay in the history.
+- `server.auth` of the MCP contract names API keys only.
+
+## 0.45.0
+
+No tool in `contracts/mcp-tools.json` changes. Two changes:
+
+- REST: the answer of a settings save (`PUT /api/v1/admin/settings`) gains `advice` — in the basic mode, the reasons
+  of the advice kind present when the save went through (`code`, `title` in the caller's language, `keys`). The audit
+  record `settings_update` carries the same codes and keys. In advanced these reasons refuse the save as before.
+- The external server: where an administrator sets `edge.record_link_base`, `memory_me` gains `record_links` (`base`,
+  the address of the workplace) and the instructions gain one line on showing records as links. Without the setting
+  every answer is as at 0.44.0. An agent connected from outside sees the new field after its session restarts.
+
+## 0.44.0
+
+REST only: sign-in from outside without a directory. No MCP tool, field or text served to agents changes: agent
+sessions need no restart. Where the signed edge anchors say `password_source: directory` (or say nothing), every
+answer below is as at 0.43.0 apart from the new fields.
+
+- `POST /api/v1/me/external/agent-password/reveal` and `POST /api/v1/me/external/agent-password/renew`: the person's
+  password for agents — made at the first show, renewed on request (a renewal ends the person's outside sessions,
+  grants and connections). Only where the anchors say `password_source: agents`; elsewhere `404`. The value is only in
+  the answer (`Cache-Control: no-store`).
+- `GET /api/v1/me/external` gains `password_source` (`directory` or `agents`) and, in agents, `agent_password`
+  (`exists`, `created_at`, `login`; never the value). `notices[].kind` may be `agent_password_renewed`.
+- `GET /api/v1/admin/external/people`: each item gains `admitted_by`, `agent_password`, `inside_seen_at` and `factor`
+  (`set` or `none`). Without a directory, `…/{id}/disable` leaves an off row for a person without a row, and
+  `…/{id}/enable` admits a person (`first_confirm = admin`) and confirms the account state at once.
+- `GET /api/v1/admin/local-accounts` gains `password_source` and per item `outside`; without a directory, switching an
+  account off switches its access from outside off too.
+- `GET /api/v1/admin/external/status` gains `password_source`, `admit_default`, `idle_days`, `personal_rule` (`sso` or
+  `local`) and, while the rule is `local`, `personal_admins` and `personal_you`.
+- `POST /api/v1/admin/personal-admins` and `DELETE /api/v1/admin/personal-admins/{login}` (admin listener): confirm or
+  end a personal administrator while the directory is not enabled and the mode is basic.
+- `Error.code` may be `personal_admin_self`, `personal_admin_not_ready` or `directory_present`.
+
+## 0.43.0
+
+REST only: the gate of sign-in and writing from outside waits for less. No MCP tool, field or text served to agents
+changes: agent sessions need no restart.
+
+- `GET /api/v1/admin/readiness`, `gate[].failed`: no flag gives `setting_e5_hostile_bridge` in either mode; the
+  confirmation `e5_hostile_bridge` is still accepted by `POST /api/v1/admin/security-attestations` and listed. In
+  basic, `setting_alerts_mail`, `setting_alert_recipients` and `alert_mail_stale` are no longer given; advanced gives
+  them as before.
+- `gate[].warnings[].id` may be `alert_mail` (basic, sign-in and writing): alert e-mail does not work, so alerts are
+  shown only in the panel. A reader with a closed list of ids treats an unknown id as a warning.
+- `POST /api/v1/first-run`: when the first administrator is written and `admin.alert_recipients` is empty, a login that
+  is a deliverable address becomes the list, with a `setting_change` event of the key (`by: product`).
+
+## 0.42.0
+
+REST only: sign-in from outside opens with its defaults. No MCP tool, field or text served to agents changes: agent
+sessions need no restart.
+
+- `GET /api/v1/me/external` gains `external` — `on` while sign-in from outside is open, `off` while it is not and the
+  installation is linked to an external part, `none` otherwise; the same for every caller — and `writing`, true while
+  sign-in is open and writing from outside is switched on with at least one action. A reader that meets neither field
+  reads `external` from `login_enabled` and `writing` as false.
+- The Codex command in `programs[]` no longer passes `--oauth-resource`.
+- `PUT /api/v1/admin/settings` may answer `also_changed` — the settings the product saved together with the batch (a
+  batch that opens sign-in from outside also opens writing from outside, once per installation) — and
+  `writing_not_opened` — `[{ code, title }]`, why writing could not be opened with it.
+- `GET /api/v1/admin/external/team-links`: a company link the product made while sign-in from outside is on has
+  `issued_by` equal to `product:default`; no new field.
+
+## 0.41.0
+
+REST only: company links. No MCP tool, field or text served to agents changes: agent sessions need no restart.
+
+A team link can be a company link that employees see (`staff_visible`): the workplace shows every employee whose
+access from outside is on the ready address of that kind of agent.
+
+- New route `GET /api/v1/me/external/agent-addresses`: `{ items: [{ kind, client_id, url }] }`, the clear MCP address
+  of the company link of each kind, with `Cache-Control: no-store`; `403 external_not_allowed` with `details.reasons`
+  while the person's access from outside is not on.
+- `GET /api/v1/me/external` gains `personal_links` (the new setting `edge.personal_links`, default off) and `agents`
+  (the kinds of agent the person may connect, the names of organisation connectors, whether a company link gives an
+  address — never the address itself). `has_address` is true only when the addresses route really gives that kind an
+  address: the sealed code opens with the keys the gateway holds and the address can be built.
+- `POST /api/v1/me/external/link` and `POST /api/v1/me/external/link/reissue` refuse with `403 personal_links_off`
+  while personal links are off; links issued earlier keep working.
+- Panel team links: `staff_visible` in the body of create, change and reissue (a reissue without it keeps the link's
+  value) and in every row and answer; `client_ids` in each client kind; `409 team_link_staff_exists` for a second
+  live company link of a kind; `409 link_state` with `details.reissue_required: true` for a change that turns
+  `staff_visible` on. In the list, a company link also carries `address_available` (false — its sealed code does not
+  open with the keys the gateway holds, so employees get no address until it is reissued). A reissue into an
+  organisation connector sends no sealed code to the database.
+- A client listed in `edge.disabled_clients` is offered to nobody: not in `agents`, not in the addresses (a kind takes
+  its next enabled client) and not in the panel's `client_kinds`; a kind with none left is not offered and is
+  `400 link_client_kind` in the panel. `programs[]` is unchanged.
+
+## 0.40.0
+
+REST only, and only descriptions. `GET /api/v1/me/external/notices` never lists the notice kind `optin_enabled` ("you
+turned on access from outside"), stored rows of it included: access from outside is on by the group rule, so it says
+nothing new; the count of new banners in `GET /api/v1/me/external` counts only what that list shows.
+`POST /api/v1/me/external/enable` still queues that notice with its e-mail, and its description now says so. No route,
+parameter, field, schema or MCP tool changes. Outside these files, texts served to agents say "agent" where they said
+"program" or "app", with the same code, status and meaning: the refusals `external_access_off`, `client_disabled`,
+`mfa_login_required`, `consent_required` and `connection_invalid` (`contracts/edge/error-codes.json`), and the
+`error_description` of the built-in sign-in for `invalid_client`, `invalid_redirect_uri`, `invalid_client_metadata` and
+for `temporarily_unavailable` of dynamic registration over the limits `per_day_net`, `per_day_trusted`, `per_day` and
+`max_clients`. Agent sessions need no restart.
+
+## 0.39.0
+
+REST only. No MCP tool or text served to agents changes: agent sessions need no restart.
+
+The workspace sign-in can close the directory password: the new setting `ldap.password_login` (default `true`) set to
+`false` while sign-in through the identity provider is on leaves only the identity provider's button on the page.
+`GET /api/v1/auth/methods` then answers `ldap.enabled: false` with empty `domains` (the shape is unchanged, so an older
+sign-in page reads it safely), and `POST /api/v1/auth/ldap` refuses with `403` and the new code
+`ldap_password_login_off` before the directory is contacted: no failure is counted and no session is issued. The sign-in
+from outside keeps checking the directory password as before.
+
+Descriptions only: the header `X-On-Behalf-Of`, the property `system` of a person's identities and `basis_source` of a
+role assignment now say what their values are: identifiers of the systems an installation may record identities (or the
+basis of an assignment) from, none of which an installation needs; `other` is any other system. No value is added,
+renamed or removed. The description of `GET /api/v1/admin/audit/archive/{partition}/{part}` now says where the title
+and hint of the alert `audit_archive_download_mismatch` come from in a language other than English:
+`contracts/locales/<lang>/audit-codes.json`, Russian included; the code catalogue `contracts/edge/audit-codes.json`
+holds English only.
+
+## 0.38.0
+
+A finding of the open-data check in a shared open space no longer refuses a new record (contract
+`contracts/edge/calls.md`, 11). A note or document of a person's own key headed for an open team, project or `org`
+that the check finds something in is saved closed in the author's personal space (`class: closed`, `space` — the
+personal one, `open_check.result: closed`), with the intended space kept on the record as a mark; nothing appears in
+the shared space. A document through the converter whose text fails after conversion is moved there, the original to
+the closed storage. "Not checked" (the check busy, out of time or failed) stays the refusal, nothing saved. Moves
+(`memory_promote`), connectors, services, new versions and meeting hand-overs keep the refusal. The texts of
+`memory_remember`, `memory_upload` and the `open_check` error say so; the skill `prisma-memory` is 2.1.0 (its
+`references/open-check.md`). **Restart agent sessions** after the deployment.
+
+A new tool `memory_project_create` (contract `contracts/edge/calls.md`, 9.8) creates a project space of the open class
+owned by the caller, without other members: the person adds colleagues in the workplace. The name, the description and
+the slug pass the open-data check as for `memory_space_create`, and `limits.projects_per_person` applies. For agents
+inside the setting `access.agent_project_create` decides: `workplace` (the default) refuses the call with
+`human_confirmation_required` and the workplace section where the person creates the project, `allow` creates it.
+`memory_manage` gains the action `project_create`. From outside the slug always gets a random suffix, taken or not, so
+the answer never tells whether a slug is in use.
+
+REST, for the administrators: the pause of calls from outside (contract `contracts/edge/calls.md`, 13.2).
+`GET /api/v1/admin/external/paused` lists the people whose calls from outside are paused (newest first, at most 200),
+and `POST /api/v1/admin/external/people/{id}/resume` lifts the pause: the connections work again, the counters start
+from zero and the person gets a mail. The workplace answer `GET /api/v1/records/{id}/readers` gains the field
+`written_from_outside`: `{program}` when a call from outside wrote the record (the program's title, `null` when no
+longer known), `null` otherwise, and `intended_space`: `{slug, name}` of the shared space the open-data check kept the
+record out of (to its author only), `null` otherwise.
+
+## 0.37.0
+
+REST only. Sign-in links (`contracts/edge/links.md`): a person in the workspace reads, issues and reissues their own
+link (`GET` and `POST /api/v1/me/external/link`, `POST /api/v1/me/external/link/reissue`); an administrator in a
+personal session manages team links on the administrator listener (`/api/v1/admin/external/team-links`: list with the
+client kinds of the anchors, create, change, reissue, freeze, unfreeze, remove) and revokes a person's own link
+(`POST /api/v1/admin/external/people/{id}/link/revoke`). The clear link is answered once, by the
+call that draws it. No MCP tool, output schema or text changes: agent sessions need no restart.
+
+## 0.36.0
+
+A shorter `memory_search` answer for agents. With `access.mcp_response_detail` = `lean` (the default), the
+structured answer no longer carries:
+
+- `score` in any hit: the order of the hits is the ranking;
+- `space` in a hit whose home space is the one space named in `filters.space` (`me` and `org` included): the field
+  would repeat the request. Without `filters.space`, and on a hit placed in that space from another one, `space` stays.
+  The home space is also the second segment of the hit's `path`.
+
+The full answer (`full`), REST and the workplace keep both fields. The canonical output schema is unchanged; the
+served lean schema no longer requires `score` and `space`, and their descriptions say when they are present.
+
+Interface languages. No MCP tool or text changes for them: tools and instructions stay English, with the Russian copy
+for `locale.mcp_language` = `ru`. The REST answers of the sign-in methods (`/api/v1/auth/methods` and
+`/api/v1/admin-auth/methods`) carry the `locale` object (`UiLocale`): `language` (`locale.language`), `timezone` and
+`supported` (`locale.languages`, the interface languages the installation offers). The interface language codes are
+en, ru, de, es and fr.
+
+The name of the system (REST). With the setting `locale.product_name` set, the `locale` object of both sign-in
+methods answers carries `product_name`, a field `UiLocale` already declared; with the setting empty both answers stay
+as they were. The common subjects of the mail journal (`GET /api/v1/admin/mail`) carry that name and are in the
+language of the reader of the journal. No MCP tool, field or text changes for this part: agents keep the software's
+name.
+
+“My sources” in the workspace (REST): `GET` and `POST /api/v1/me/connectors`, `DELETE /api/v1/me/connectors/{id}`,
+and `POST /api/v1/me/connectors/{id}/webhook-secret/rotate`, `…/pause`, `…/resume`, `…/reconfirm`. A person in the
+workspace manages their own signed webhook sources, whose items go to their personal space as closed records.
+`GET /api/v1/me/nav` has the field `sources_enabled` while the installation takes deliveries from sources.
+
+Setup mode (REST, admin plane): `GET /api/v1/admin/setup-mode` (the state), `POST /api/v1/admin/setup-mode/close`
+(optional `revoke_system_keys`; the answer adds `closed` and `system_keys_revoked`) and `POST /api/v1/admin/setup-mode/open`
+(1 to 72 hours, an administrator in a personal session only). `POST /api/v1/first-run` answers `setup_mode` when it
+opened it. New error codes `setup_mode_advanced`, `setup_mode_extend_refused`, `setup_mode_closed` and `last_admin_role`
+(`DELETE /api/v1/admin/grants/{id}`, and the reason of a people import row). No MCP tool, field or text changes for this
+part.
+
+`contracts/openapi-ingest.yaml` shares the version number. Restart agent sessions so that clients fetch the new tool
+listing and output schemas.
+
+## 0.35.0
+
+The first public version.
+
+- Server id: `prisma-memory`. MCP clients choose their own connection names.
+- Outputs are strict. A client that connected before the deployment must restart agent sessions so that it fetches
+  the current tool listing.
+- Texts are English by default: tool titles and descriptions, schema descriptions, instructions, resources and
+  prompts. With the setting `locale.mcp_language` = `ru`, the gateway serves the Russian texts of
+  `contracts/locales/ru/mcp-tools.json` over the same schemas; names, schemas, codes and limits are shared.
+- The REST contract is `contracts/openapi-ingest.yaml`, titled "Prisma Memory · Gateway REST API". It is served on
+  `/api/v1/…` by the same gateway that serves MCP on `/mcp`.
+- The project line of the instructions reads «Project memory: space <slug>».
+- Audit actor labels are English display labels, for example "me".
+- Examples use reserved domains (`corp.test`, `example.com`) and made-up names.

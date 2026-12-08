@@ -1,0 +1,26 @@
+{
+  "name": "@memory/edge-sync",
+  "version": "0.3.1",
+  "private": true,
+  "license": "LicenseRef-Prisma-Memory",
+  "type": "module",
+  "description": "Inner services that synchronise with the external server: memory-exporter, memory-intake, memory-reconciler. They do not start without their keys",
+  "exports": { "./exporter": "./src/exporter.ts", "./intake": "./src/intake.ts", "./reconciler": "./src/reconciler.ts" },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@memory/shared": "workspace:*",
+    "@memory/wire": "workspace:*",
+    "minio": "^8.0.5",
+    "pg": "^8.23.0",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.1.12"
+  }
+}

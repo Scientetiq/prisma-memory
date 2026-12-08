@@ -1,0 +1,31 @@
+// German texts of the storage checks of the health answer (table ../storage-check.ts). Bucket names, addresses, setting keys and probe and error codes stay as written; the class words are those of the storage settings.
+import { overlay } from "@memory/shared/i18n-overlay";
+import type { STORAGE_CHECK } from "../storage-check.ts";
+export default overlay<typeof STORAGE_CHECK>()({
+  open_not_configured: "der Speicher der offenen Klasse ist nicht eingerichtet",
+  closed_not_configured: "der Speicher der geschlossenen Klasse ist nicht eingerichtet",
+  open_unavailable: "der Bucket der offenen Klasse ist nicht erreichbar ({at})",
+  closed_unavailable: "der Bucket der geschlossenen Klasse ist nicht erreichbar ({at})",
+  one_bucket: "die Trennung der Speicher ist verletzt: Beide Klassen legen ihre Originale in einem Bucket „{bucket}“ unter {at} ab; geben Sie der geschlossenen Klasse einen eigenen Bucket und ein eigenes Schlüsselpaar. Anfragen an das Gedächtnis werden abgelehnt, bis das behoben ist.",
+  one_key_pair: "die Trennung der Speicher ist verletzt: Beide Klassen nutzen unter {at} ein gemeinsames Schlüsselpaar; {fix}",
+  fix: "jede Klasse braucht ein eigenes Schlüsselpaar, das nur ihren eigenen Bucket erreicht (storage.access_key_open, storage.access_key_closed). Anfragen an das Gedächtnis werden abgelehnt, bis das behoben ist.",
+  broken: "die Trennung der Speicher ist verletzt: {what}; {fix}",
+  reaches_closed: "der Schlüssel der offenen Klasse erreicht den geschlossenen Bucket „{bucket}“ unter {at} ({probes})",
+  reaches_open: "der Schlüssel der geschlossenen Klasse erreicht den offenen Bucket „{bucket}“ unter {at} ({probes})",
+  unclear: "die Trennung der Speicher konnte nicht geprüft werden: {list}. Sie wird bei der nächsten Gesundheitsprüfung erneut geprüft.",
+  unclear_closed: "der Schlüssel der offenen Klasse am geschlossenen Bucket „{bucket}“ ({at}) – {answers}",
+  unclear_open: "der Schlüssel der geschlossenen Klasse am offenen Bucket „{bucket}“ ({at}) – {answers}",
+  unclear_failed: "die Trennung der Speicher konnte nicht geprüft werden: {reason}",
+  violation_stands: "{earlier} Die letzte Prüfung brachte keine eindeutige Antwort; die zuvor nachgewiesene Verletzung bleibt bestehen, bis eine Prüfung die Trennung nachweist oder sich die Speichereinstellungen ändern.",
+  ok: "der offene Bucket lehnt den Schlüssel der geschlossenen Klasse ab, und der geschlossene Bucket lehnt den Schlüssel der offenen Klasse ab (Bucket-Prüfung, Auflisten, Lesen, Schreiben, Löschen von Probeschlüsseln unter isolation-probe/; eine Berechtigung, die eine Bucket-Richtlinie auf andere Schlüsselpräfixe beschränkt, sehen diese Proben nicht)",
+  probe_bucket_check: "Bucket-Prüfung",
+  probe_listing: "Auflisten",
+  probe_read: "Lesen",
+  probe_write: "Schreiben",
+  probe_delete: "Löschen",
+  reason_no_answer: "keine Antwort innerhalb von {sec} s",
+  reason_unrecognised_code: "ein nicht erkannter Fehlercode",
+  reason_no_code: "ein Fehler ohne Code",
+  reason_probe_object: "das Probeobjekt des Buckets konnte mit dessen eigenem Schlüssel nicht bestätigt oder geschrieben werden ({why})",
+  address_unparsed: "eine Adresse, die sich nicht lesen lässt",
+});

@@ -1,0 +1,1364 @@
+{
+  "format": "prisma-code-texts/1",
+  "$comment": "Spanish texts of contracts/edge/audit-codes.json, keyed by code: title and hint, any subset. A code left out is shown in English. Placeholders and setting keys stay as written.",
+  "codes": {
+    "audit_spool_rejected": {
+      "title": "Evento de servicio no pasado al registro",
+      "hint": "El registro rechazó un evento de la cola intermedia (el tipo de evento no figura en el catálogo enums.json o no está permitido para este servicio en audit_spool_types). La fila permanece en la cola audit_spool marcada con rejected_at y ya no se vuelve a tomar; cuando se corrige el catálogo, quien es titular del esquema la devuelve a la cola"
+    },
+    "audit_spool_backlog": {
+      "title": "La cola de eventos de servicio está creciendo",
+      "hint": "En una pasada de transferencia se alcanzó el límite del lote y siguen quedando filas en audit_spool: un servicio escribe eventos más rápido de lo que el worker los traslada, posiblemente por intentos de adivinar contraseñas o por un servicio defectuoso. Comprueba el origen en el registro"
+    },
+    "breakglass_opened": {
+      "title": "Acceso de emergencia abierto",
+      "hint": "Se abrió un periodo de acceso de emergencia desde el servidor bastión: comprueba quién lo abrió y por qué, y ciérralo cuando termine el trabajo"
+    },
+    "breakglass_failed": {
+      "title": "Intento fallido de acceso de emergencia",
+      "hint": "Las mitades de la clave de emergencia no coincidían o la petición no vino del servidor bastión. Si no es un simulacro, trátalo como un incidente"
+    },
+    "anchors_changed": {
+      "title": "Nuevas anclas de confianza aplicadas",
+      "hint": "Se aceptó un archivo de anclas firmado con un número mayor. Comprueba el número y los firmantes según el procedimiento de la versión. retire es el «documento de retirada»: las anclas internas han terminado y no hay modo de seguridad mínimo"
+    },
+    "anchors_rejected": {
+      "title": "Archivo de anclas rechazado",
+      "hint": "La firma no coincidía o el número es menor que el del archivo aplicado: se conserva el archivo anterior. Comprueba quién puso el archivo en el directorio de anclas. reason anchors_row_mismatch: la fila de anclas de la base de datos difiere del documento firmado (se escribió sin pasar por el cargador de la puerta de enlace, o una reversión la dejó sin columnas): kind es inner o edge; con el proceso workers, los workers no confirmaron esa fila y esta no levanta el modo de seguridad mínimo; via indica quién la aplicó"
+    },
+    "pin_mismatch": {
+      "title": "El ajuste fijado difiere de las anclas",
+      "hint": "El valor de la base de datos no coincidía con el valor fijado en las anclas: el ajuste se trata como no definido y el servicio que lo necesita queda desactivado. Restablece el valor o vuelve a firmar las anclas"
+    },
+    "policy_mismatch": {
+      "title": "El archivo de política de ajustes no coincide con las anclas",
+      "hint": "Una versión cambió settings-policy.json, pero las anclas están firmadas con el hash anterior: los cambios de ajustes quedan cerrados hasta que se vuelvan a firmar las anclas"
+    },
+    "admin_login_failures": {
+      "title": "Serie de inicios de sesión fallidos en la administración",
+      "hint": "Cinco o más fallos para un mismo nombre de usuario o dirección en 15 minutos. Comprueba si alguien está intentando adivinar el acceso"
+    },
+    "admin_disabled": {
+      "title": "Cuenta de administración desactivada",
+      "hint": "Otra persona de la administración o una herramienta de incidentes revocó todas las sesiones de esta cuenta de administración"
+    },
+    "admin_session_ended": {
+      "title": "Sesión de administración cerrada",
+      "hint": "Otra persona de la administración cerró una sesión de esta cuenta. Cerrar las sesiones una por una no evita la alerta de revocación masiva admin_disabled"
+    },
+    "admin_sso_login_disabled": {
+      "title": "Inicio de sesión único de la administración desactivado",
+      "hint": "admin.sso_login_enabled pasó a false: no puede iniciarse ninguna sesión personal, por lo que el administrador local puede reconocer las demás alertas altas y de aviso inmediato. Esta alerta nunca se reconoce bajo esa excepción: solo desde una sesión personal. Su fila se conserva mientras dure la desactivación, reconocida o no; cuando termina, durante 180 días desde el más reciente de last_at y acked_at. Comprueba quién lo desactivó y por qué"
+    },
+    "webauthn_key_removed": {
+      "title": "Llave de administración eliminada",
+      "hint": "El titular de una llave WebAuthn u otra persona de la administración la desactivó. Comprueba que la persona de la administración conserva al menos admin.webauthn_min_keys llaves"
+    },
+    "webauthn_clone": {
+      "title": "Posible copia de una llave de administración",
+      "hint": "El contador de firmas de la llave no aumentó: la llave puede haberse copiado. La llave queda desactivada y hace falta una revisión"
+    },
+    "admin_role_changed": {
+      "title": "Rol de administración concedido o revocado",
+      "hint": "Cambió el rol «Administración de la memoria» o «Auditoría de seguridad». Comprueba que es un cambio previsto. via cli: por una restauración en el servidor. action unverified: la vigilancia del esquema encontró una asignación de rol activa hecha fuera de la sesión personal de la administración (o anterior al registro): revísala y, si hay dudas, elimínala"
+    },
+    "obo_key_registered": {
+      "title": "Clave de servicio «en nombre de» registrada",
+      "hint": "Un servicio recibió una clave que usa para leer en nombre de personas. Compárala con la solicitud de quien es responsable del servicio"
+    },
+    "settings_anchored_changed": {
+      "title": "Cambio en un ajuste de la clase «anclado»",
+      "hint": "Las anclas no están en vigor, de modo que una sola persona de la administración cambió un ajuste de dirección o credenciales de un sistema externo. Comprueba que es un cambio previsto. En el modo basic la gravedad es media, salvo en las claves de inicio de sesión, el correo, el plano de administración, los proxies de confianza y las redes de claves de sistema; si se cambia el correo, el aviso llega también a los destinatarios anteriores"
+    },
+    "strict_mode_enabled": {
+      "title": "Modo estricto de administración activado",
+      "hint": "Es el código anterior de la activación de advanced: se emite junto con security_mode_enabled durante una versión más para que no se pierdan las reglas creadas para él. Los indicadores del plano de administración pasan a valores estrictos y se revocan las claves de sistema. Crea las reglas nuevas sobre security_mode_enabled"
+    },
+    "audit_ship_failed": {
+      "title": "El registro no llega al receptor externo",
+      "hint": "El envío del registro al exterior lleva más de 30 minutos fallando. Comprueba el receptor y el ajuste observability.audit_ship_target"
+    },
+    "audit_ship_mismatch": {
+      "title": "El número de eventos del registro no coincide con lo enviado",
+      "hint": "Una conciliación diaria encontró huecos; los eventos que faltaban se enviaron de nuevo. Si se repite, investígalo"
+    },
+    "mail_transport_held": {
+      "title": "El correo no sale: el servidor de correo rechazó el cifrado o el inicio de sesión",
+      "hint": "El servidor de correo no permitió establecer el cifrado (STARTTLS o TLS, certificado) o rechazó el nombre de usuario y la contraseña del correo (código en error_code). Es un fallo de configuración o del servidor, no un rechazo de quien recibe: el correo espera en la cola y no se pierde, y el envío queda en pausa: el inicio de sesión se intenta como máximo una vez por hora, sin reintentar la contraseña, y el cifrado con una pausa creciente. Sin cifrado no se envía correo. Corrige la sección «Correo (SMTP)»: al guardar, la cola sale de inmediato; si lo que arreglaste fue el propio servidor de correo, selecciona «Enviar mensaje de prueba»; si funciona, la cola también sale de inmediato"
+    },
+    "audit_write_failed": {
+      "title": "Fallo al escribir en el registro de auditoría: los eventos esperan en la bandeja de salida de auditoría",
+      "hint": "La puerta de enlace o un worker no pudo escribir eventos de auditoría en la base de datos del registro de auditoría (memory_audit). Se conservan en la bandeja de salida de auditoría de la base de datos de control y se trasladan al registro cuando este responde, con la marca spooled y la hora original. Comprueba la base de datos del registro de auditoría y sus conexiones; mientras no responde, la bandeja de salida crece (consulta la comprobación de estado audit_outbox)"
+    },
+    "audit_outbox_rejected": {
+      "title": "El registro de auditoría rechazó eventos de la bandeja de salida",
+      "hint": "Las filas de audit_outbox que el registro no acepta (tipo de evento desconocido, datos mal formados) se conservan marcadas como rechazadas con un código y no se reintentan. Búscalas con SELECT id, reject_code FROM audit_outbox WHERE rejected_at IS NOT NULL; es un error de la versión"
+    },
+    "audit_archive_failed": {
+      "title": "Falló el archivo de auditoría de un mes",
+      "hint": "La tarea audit_archive no pudo exportar, verificar o descartar un mes del registro de auditoría (el error indica el paso: almacenamiento, verificación, un recuento de filas que cambió, eventos de otra instancia). No se descartó nada: el mes permanece en el registro de auditoría y se vuelve a exportar a las seis horas. Comprueba el almacenamiento de registros cerrados y audit_archive_runs en la base de datos de auditoría"
+    },
+    "audit_archive_waiting": {
+      "title": "Hay meses del registro de auditoría esperando el archivo desde hace más de siete días",
+      "hint": "Los meses anteriores a observability.audit_retention_months llevan más de siete días sin archivarse (modo export) o sin descartarse tras un archivo verificado (modo export_and_drop): el almacenamiento de registros cerrados no está configurado, la exportación sigue fallando (consulta audit_archive_failed) o el descarte lo retienen la ventana nocturna o el envío de auditoría. No se pierde nada: los meses permanecen en el registro de auditoría. El elemento audit_archive de «Preparación» muestra lo mismo; el estado de cada mes está en audit_archive_runs"
+    },
+    "system_key_used": {
+      "title": "Se presentó una clave de sistema desactivada",
+      "hint": "admin.system_key_admin está desactivado y aun así alguien presentó una clave de sistema. Localiza el script o a la persona por la dirección"
+    },
+    "directory_groups_stale": {
+      "title": "Caducó la pertenencia a grupos del directorio",
+      "hint": "Los grupos del directorio vinculados a espacios no se verificaron durante ldap.group_stale_hours (directorio inaccesible o desactivado, grupo eliminado): sus integrantes perdieron la pertenencia a través de esos grupos (groups: grupos; removed: pertenencias; hours: caducidad). Se emite una vez por interrupción cuando se retiró alguna pertenencia. Una sincronización fallida se reintenta al cabo de 1, 2, 5… minutos; «Sincronizar ahora» en Inicio de sesión y LDAP verifica al instante; una sincronización correcta restablece la pertenencia, salvo en un grupo que supera ldap.group_max_members: sube el límite y sincroniza, o desvincula el grupo («Preparación» los enumera)"
+    },
+    "admin_route_unclassified": {
+      "title": "Ruta de la API de administración sin clase",
+      "hint": "Llegó una petición a una ruta que no figura en contracts/admin/admin-routes.json y se rechazó. Es un error de la versión"
+    },
+    "identity_links_changed": {
+      "title": "Vínculos de cuenta modificados",
+      "hint": "Una carga de la tabla organizativa o una persona de la administración cambió el vínculo de una persona con una cuenta. Se envió un correo electrónico a la persona"
+    },
+    "admin_login": {
+      "title": "Inicio de sesión en la administración",
+      "hint": "Una persona de la administración inició sesión en el panel (evento de registro admin, op admin_login)"
+    },
+    "approval_requested": {
+      "title": "Nueva solicitud de segunda firma",
+      "hint": "Otra persona de la administración o de la auditoría de seguridad debe firmar o rechazar la solicitud en la página «Segundas firmas»"
+    },
+    "approval_executed": {
+      "title": "Acción con segunda firma ejecutada",
+      "hint": "La solicitud se firmó y la ejecutó quien la había pedido"
+    },
+    "webauthn_key_added": {
+      "title": "Llave de administración añadida",
+      "hint": "Una persona de la administración registró una nueva llave WebAuthn. Con el acceso de emergencia, esta misma alerta es alta e inmediata: la llave se añadió sin pasar por el inicio de sesión normal; comprueba quién abrió el periodo"
+    },
+    "tool_session_issued": {
+      "title": "Sesión emitida para una herramienta",
+      "hint": "Una persona de la administración emitió una sesión para una herramienta en el propio servidor"
+    },
+    "obo_read_many_people": {
+      "title": "Un servicio leyó en nombre de muchas personas",
+      "hint": "En un día el servicio leyó en nombre de más personas que access.obo_read_alert_people_day. Compáralo con la finalidad del servicio"
+    },
+    "obo_read_no_consent": {
+      "title": "Lectura en nombre de otra persona sin consentimiento",
+      "hint": "Un servicio actuó en nombre de una persona que no ha dado su consentimiento: la lectura se limita a lo que ve el propio servicio (también es el motivo de auth_failure). El evento se escribe solo cuando se rechaza"
+    },
+    "audit_ship_lag": {
+      "title": "El envío del registro va con retraso",
+      "hint": "El envío del registro al exterior lleva un retraso de más de 10 minutos"
+    },
+    "session_ip_changed": {
+      "title": "Sesión de administración desde otra dirección",
+      "hint": "Se revocó la sesión: cambió la dirección del navegador. Si la persona de la administración no cambió de red, revísalo"
+    },
+    "admin_logout": {
+      "title": "Cierre de sesión en la administración",
+      "hint": "op admin_logout"
+    },
+    "admin_session_revoke": {
+      "title": "Sesiones de administración revocadas",
+      "hint": "op admin_session_revoke; approvals_cancelled: cuántas solicitudes de segunda firma abiertas se cancelaron junto con las sesiones"
+    },
+    "admin_session_end": {
+      "title": "Sesión de otra persona de la administración cerrada",
+      "hint": "op admin_session_end: una sesión por id; junto con ella, la alerta alta admin_session_ended"
+    },
+    "admin_session_end_current": {
+      "title": "La persona de la administración cerró su sesión actual",
+      "hint": "op admin_session_end_current: cierre de sesión"
+    },
+    "admin_session_end_own": {
+      "title": "La persona de la administración cerró otra de sus propias sesiones",
+      "hint": "op admin_session_end_own: solo una entrada de registro, sin alerta"
+    },
+    "alert_ack": {
+      "title": "Alerta reconocida",
+      "hint": "op alert_ack: quién la reconoció (by_kind: person, admin_local, system); excepción: no_admin_listener o sso_login_disabled, cuando el administrador local reconoció una alerta alta o de aviso inmediato"
+    },
+    "audit_archive_download": {
+      "title": "Descarga del archivo de auditoría iniciada",
+      "hint": "op audit_archive_download: un evento estricto escrito antes del primer byte de la descarga de una parte o del manifiesto de un mes archivado; si el registro no responde, se rechaza la descarga. Registra el inicio, no la entrega: si unos bytes no superan el manifiesto, les sigue audit_archive_download_mismatch, que nombra este evento en download_event_id. part: un número de parte o el manifiesto; bytes y sha256: tomados del manifiesto. Roles memory_admin, security_auditor"
+    },
+    "audit_archive_download_mismatch": {
+      "title": "Los bytes descargados del archivo de auditoría difieren del hash registrado",
+      "hint": "op audit_archive_download_mismatch y una alerta alta: una parte del archivo de auditoría no superó la comprobación del tamaño o del SHA-256 registrados durante la descarga y la respuesta se cortó. Considera fallida la descarga que nombra download_event_id y no restaures sus bytes; comprueba el bucket de registros cerrados y compara el manifiesto con audit_archive_runs antes de reintentar. reason: hash_mismatch, size_short, size_long. Una alerta única por descarga, conservada 180 días desde last_at"
+    },
+    "models_test": {
+      "title": "Conexión de modelo probada",
+      "hint": "op models_test: una persona de la administración probó una conexión de modelo en el panel. La sonda envía solo datos sintéticos integrados, no guarda nada y no concede ningún permiso. role: chat, embeddings, rerank o unknown; host: solo el host y el puerto: null si se rechazó antes de leer el cuerpo o falta la dirección o no se puede interpretar; invalid para un host o puerto que no se puede mostrar; code: el resultado o el código de rechazo; data_policy_bypassed: null si la prueba no se inició. Seis pruebas por minuto y sesión; al superar el límite, code rate_limited. Nunca una clave, su huella ni texto del proveedor"
+    },
+    "webauthn_register": {
+      "title": "Registro de una llave WebAuthn",
+      "hint": "op webauthn_register"
+    },
+    "webauthn_remove": {
+      "title": "Eliminación de una llave WebAuthn",
+      "hint": "op webauthn_remove"
+    },
+    "webauthn_label": {
+      "title": "Nueva etiqueta de una llave WebAuthn",
+      "hint": "op webauthn_label: la persona cambió la etiqueta de su propia llave; el evento no contiene el texto de la etiqueta"
+    },
+    "stepup": {
+      "title": "Llave tocada de nuevo",
+      "hint": "op stepup"
+    },
+    "tool_session": {
+      "title": "Sesión para una herramienta",
+      "hint": "op tool_session"
+    },
+    "approval_request": {
+      "title": "Solicitud de segunda firma",
+      "hint": "op approval_request"
+    },
+    "approval_approve": {
+      "title": "Solicitud firmada",
+      "hint": "op approval_approve"
+    },
+    "approval_reject": {
+      "title": "Solicitud rechazada",
+      "hint": "op approval_reject"
+    },
+    "approval_cancel": {
+      "title": "Solicitud cancelada",
+      "hint": "op approval_cancel"
+    },
+    "approval_execute": {
+      "title": "Solicitud ejecutada",
+      "hint": "op approval_execute"
+    },
+    "setting_change": {
+      "title": "Ajuste cambiado",
+      "hint": "op setting_change: el valor depende del modo de auditoría del archivo de política (value, fingerprint, keys_only)"
+    },
+    "strict_mode": {
+      "title": "Modo estricto",
+      "hint": "op strict_mode"
+    },
+    "anchors_apply": {
+      "title": "Anclas aplicadas",
+      "hint": "op anchors_apply"
+    },
+    "anchors_reject": {
+      "title": "Anclas rechazadas",
+      "hint": "op anchors_reject; applied_via: cómo llegó el archivo (start: al iniciar el proceso, sighup: por señal, cli: desde la línea de comandos)"
+    },
+    "anchors_draft": {
+      "title": "Borrador de anclas exportado",
+      "hint": "op anchors_draft: una persona de la administración exportó un borrador del archivo de anclas para firmarlo; changed_in_db: cuántas claves de la base de datos difieren de las anclas aplicadas"
+    },
+    "first_admin": {
+      "title": "Primera persona de la administración de la memoria asignada",
+      "hint": "op first_admin: un comando único con el código de instalación (junto con la alerta alta admin_role_changed)"
+    },
+    "identity_links_change": {
+      "title": "Vínculo de cuenta modificado",
+      "hint": "op identity_links_change: una fila por vínculo (junto con la alerta alta identity_links_changed)"
+    },
+    "key_issue": {
+      "title": "Clave de acceso emitida",
+      "hint": "op key_issue: una persona de la administración emitió una clave; by_fingerprint: la clave se registró por su huella y el secreto nunca apareció en el servidor"
+    },
+    "breakglass_open": {
+      "title": "Periodo de acceso de emergencia abierto",
+      "hint": "op breakglass_open"
+    },
+    "breakglass_close": {
+      "title": "Periodo de acceso de emergencia cerrado",
+      "hint": "op breakglass_close"
+    },
+    "alert": {
+      "title": "Alerta emitida",
+      "hint": "op alert: una fila de admin_alerts"
+    },
+    "obo_consent_grant": {
+      "title": "Consentimiento de lectura en nombre de otra persona concedido",
+      "hint": "op obo_consent_grant"
+    },
+    "obo_consent_revoke": {
+      "title": "Consentimiento de lectura en nombre de otra persona revocado",
+      "hint": "op obo_consent_revoke"
+    },
+    "audit_ship_reconcile": {
+      "title": "Conciliación del envío del registro",
+      "hint": "op audit_ship_reconcile"
+    },
+    "audit_ship_start": {
+      "title": "Envío del registro iniciado",
+      "hint": "op audit_ship_start: el envío empieza desde el final actual del registro; el evento sale primero y abre la cadena. reason: first_enable: primera activación, reanchor: una fila iniciada antes (la parte que falta: «Enviar historial»)"
+    },
+    "audit_ship_history": {
+      "title": "Envío del historial del registro solicitado",
+      "hint": "op audit_ship_history: eventos antiguos por lotes, como máximo per_hour por hora"
+    },
+    "audit_ship_history_cancel": {
+      "title": "Envío del historial del registro detenido",
+      "hint": "op audit_ship_history_cancel"
+    },
+    "audit_ship_history_done": {
+      "title": "Historial del registro enviado",
+      "hint": "op audit_ship_history_done"
+    },
+    "admin_token_on_main": {
+      "title": "Token de administración en el punto de escucha principal",
+      "hint": "reason: se presentó mem_as_ o mem_adm_ fuera del punto de escucha de administración"
+    },
+    "admin_sso_failed": {
+      "title": "Falló el inicio de sesión de administración a través del proveedor de identidad",
+      "hint": "reason: fallo del protocolo de inicio de sesión (state, navegador, código, token): 401 «empieza de nuevo»; proveedor de identidad no disponible: 503, no cuenta como fallo"
+    },
+    "admin_network": {
+      "title": "Inicio de sesión de administración fuera de la red de la administración",
+      "hint": "reason: dirección fuera de admin.networks"
+    },
+    "admin_guid_unknown": {
+      "title": "GUID de cuenta no encontrado en el directorio",
+      "hint": "reason"
+    },
+    "admin_guid_mismatch": {
+      "title": "El GUID de la cuenta y el nombre de usuario no coinciden",
+      "hint": "reason"
+    },
+    "admin_account_disabled": {
+      "title": "Cuenta de administración desactivada en el directorio",
+      "hint": "reason"
+    },
+    "admin_directory_unavailable": {
+      "title": "Directorio no disponible durante el inicio de sesión de administración",
+      "hint": "reason: closed cuando se desconoce"
+    },
+    "admin_group": {
+      "title": "Falta el grupo de administración",
+      "hint": "reason: admin.ad_admin_group"
+    },
+    "admin_identity_unconfirmed": {
+      "title": "Vínculo con el perfil sin confirmar",
+      "hint": "reason"
+    },
+    "admin_role_missing": {
+      "title": "Falta el rol de administración",
+      "hint": "reason"
+    },
+    "admin_not_in_anchors": {
+      "title": "La persona de la administración no figura en las anclas",
+      "hint": "reason"
+    },
+    "admin_webauthn_missing": {
+      "title": "Falta una llave WebAuthn",
+      "hint": "reason"
+    },
+    "webauthn_failed": {
+      "title": "Falló la comprobación de la llave WebAuthn",
+      "hint": "reason"
+    },
+    "session_expired": {
+      "title": "La sesión de administración no es válida",
+      "hint": "reason: caducada, revocada, inactiva, cambio de dirección o de rol"
+    },
+    "system_key_disabled": {
+      "title": "Clave de sistema desactivada",
+      "hint": "reason: admin.system_key_admin = false"
+    },
+    "local_login_closed": {
+      "title": "Inicio de sesión de admin@local cerrado",
+      "hint": "reason: admin.local_login"
+    },
+    "breakglass_halves_invalid": {
+      "title": "Las mitades de la clave de emergencia no coincidían",
+      "hint": "reason"
+    },
+    "breakglass_not_bastion": {
+      "title": "Acceso de emergencia desde fuera del servidor bastión",
+      "hint": "reason: dirección fuera de admin.bastion_cidrs"
+    },
+    "security_mode_enabled": {
+      "title": "Modo advanced activado",
+      "hint": "Una persona de la administración con un toque reciente de la llave activó advanced: indicadores estrictos y sesiones de 60/15, claves de sistema y sesiones de otras personas revocadas. Siguen los pasos de «Finalización» en «Preparación» (anclas firmadas por personas, raíces de confianza, claves de máquina, host)"
+    },
+    "security_mode_incomplete": {
+      "title": "Advanced activado, «Finalización» sin completar",
+      "hint": "A diario, hasta que se completen los elementos de «Finalización» en «Preparación» (anclas firmadas por personas con el modo advanced como mínimo, raíces de confianza de las personas, destrucción de las claves de máquina, un host sin docker ni sudo). A los 14 días, una alerta de aviso inmediato"
+    },
+    "security_admins_short": {
+      "title": "Menos de dos personas de la administración con llaves",
+      "hint": "En advanced hay menos de dos personas de la administración de la memoria con el número necesario de llaves WebAuthn: volver a basic y firmar dejará de ser posible. Añade una persona de la administración o llaves"
+    },
+    "external_gate_refused": {
+      "title": "Rechazado el debilitamiento del perímetro externo abierto",
+      "hint": "Un paquete de ajustes habría debilitado una condición de la comprobación previa del perímetro externo abierto (inicio de sesión, exportación o escritura desde fuera) y se rechazó para todas las personas. Para debilitar la condición, primero se cierra el perímetro"
+    },
+    "security_mode_downgrade_requested": {
+      "title": "Solicitud de vuelta a basic enviada",
+      "hint": "Una persona de la administración pidió volver al modo basic. La vuelta solo se ejecuta cuando otra persona firma y tras un plazo de espera. Si la solicitud no la hiciste tú o no estaba prevista, cancélala en el panel o con el comando security-mode cancel-downgrade"
+    },
+    "security_mode_downgrade_pending": {
+      "title": "Solicitud de vuelta a basic pendiente",
+      "hint": "A diario, mientras la solicitud de vuelta a basic espera una firma o su plazo. Cualquier persona de la administración puede cancelarla"
+    },
+    "security_mode_downgrade_cancelled": {
+      "title": "Solicitud de vuelta a basic cancelada",
+      "hint": "La solicitud de vuelta se canceló en el panel o en la línea de comandos; el modo siguió en advanced"
+    },
+    "security_mode_disabled": {
+      "title": "Vuelta a basic ejecutada",
+      "hint": "El modo volvió a basic por una solicitud de dos personas tras un plazo de espera: se retiró la capa de indicadores estrictos, los indicadores recuperaron los valores anteriores a la activación y se cancelaron las solicitudes de segunda firma abiertas"
+    },
+    "security_mode_floor_mismatch": {
+      "title": "Ajuste del modo más débil que el mínimo de las anclas",
+      "hint": "La base de datos indica basic, pero las anclas internas firmadas exigen advanced: rige advanced. Comprueba quién cambió el modo en la base de datos y cómo"
+    },
+    "admin_listener_absent": {
+      "title": "Puerta de enlace sin punto de escucha de administración tras la preparación",
+      "hint": "MEMORY_ADMIN_LISTEN no está definida aunque el perímetro externo ya estaba preparado (indicios: la marca «perímetro externo preparado», filas de anclas internas, historial de modos): no hay sesiones personales y no se aplican el grupo «siempre», el correo de alertas ni los roles «solo personas». Restablece la configuración con el punto de escucha de administración (a diario)"
+    },
+    "edge_prepared_unverified": {
+      "title": "Marca «perímetro externo preparado» sin verificar",
+      "hint": "Al iniciarse, la puerta de enlace no consiguió varias veces seguidas leer el registro y poner la marca: hasta que la comprobación se supere, el correo de alertas solo puede desactivarlo una persona en una sesión personal. Comprueba el enlace de la puerta de enlace con la base de datos del registro (a diario)"
+    },
+    "security_mode_watch_failed": {
+      "title": "La vigilancia del modo de seguridad no pudo leer la base de datos",
+      "hint": "Una pasada de vigilancia no pudo leer una parte de los datos (failed indica cuál): se toma el lado estricto y la comprobación se repite en una hora. Comprueba el enlace de los workers con la base de datos (a diario)"
+    },
+    "external_weakened": {
+      "title": "Perímetro externo debilitado",
+      "hint": "En basic se debilitó una clave o se ejecutó una acción de la lista del perímetro externo (apertura, núcleo del inicio de sesión, retirada del interruptor de emergencia, restablecimiento del factor). En basic no hay segunda firma: comprueba que estaba previsto"
+    },
+    "external_login_ldap_plain": {
+      "title": "Inicio de sesión desde fuera abierto con un directorio sin cifrar",
+      "hint": "En basic, el inicio de sesión desde fuera (edge.login_enabled o edge.c2_enabled) está activado mientras las contraseñas de inicio de sesión llegan sin cifrar al controlador de dominio (ldap.tls_mode = none), o el canal pasó a ser así con el inicio de sesión abierto. La contraseña puede leerse en el tramo servidor de la memoria → controlador, y la respuesta del controlador puede falsificarse para iniciar sesión con otro nombre mientras el segundo factor está desactivado. Comprueba que es intencionado; solo el cifrado hacia el directorio (LDAPS o StartTLS) cierra el riesgo"
+    },
+    "alert_channel_changed": {
+      "title": "Canal del correo de alertas cambiado",
+      "hint": "Cambiaron los ajustes de correo o los destinatarios de las alertas. Un aviso llega tanto a los destinatarios anteriores como a los nuevos (sustituye a la segunda firma en basic). Si no cambiaste tú el canal, revisa el registro y restablece los valores anteriores"
+    },
+    "system_key_issued": {
+      "title": "Clave de sistema emitida",
+      "hint": "Un comando en el servidor emitió o reemplazó una clave de sistema (las anteriores se revocan). La clave la escribió el contenedor del host en un archivo de estado; el registro solo contiene la huella"
+    },
+    "anchors_signers_root_changed": {
+      "title": "Raíz de confianza de las anclas cambiada",
+      "hint": "En la señal de vida del perímetro externo, el puente, la comprobación de inicio de sesión o el exportador cambió la huella de la raíz de confianza anchor-signers.pub. Compruébalo con el procedimiento: solo root puede cambiar la raíz, y solo según lo previsto"
+    },
+    "security_mode": {
+      "title": "Cambio del modo de seguridad",
+      "hint": "op security_mode: de qué modo a cuál, quién, el motivo, los indicadores antes y después, cuántas claves, sesiones y solicitudes se revocaron"
+    },
+    "host_mode_facts": {
+      "title": "Datos del host sobre el modo",
+      "hint": "Evento de operaciones de la comprobación del modo del host: quién está en los grupos docker y sudo, quién tiene sudo sin contraseña, si existe un runner, cuántas reglas personalizadas hay en la cadena DOCKER-USER, de quién es el archivo de la raíz de confianza; el puente en el modo basic: si está descrito y en ejecución aquí, si su regla de salida coincide con la red real y la dirección del perímetro externo, paquetes descartados, si existen sus claves y la etiqueta del interruptor de emergencia; las direcciones del host; la caducidad del certificado TLS del perímetro externo por proceso y cuándo se obtuvo, según el estado del perímetro (unknown: sin respuesta); caducidad del certificado final y de la raíz (pki_*). Es una pista para «Preparación», no una prueba."
+    },
+    "security_attest": {
+      "title": "Confirmación de una persona",
+      "hint": "op security_attest: una persona de la administración confirmó una clave principal debilitada, la vinculación de una clave a un dispositivo o un elemento de TI («Preparación»)"
+    },
+    "security_mode_downgrade_approve": {
+      "title": "Solicitud de vuelta firmada",
+      "hint": "op security_mode_downgrade_approve: otra persona firmó la solicitud de vuelta a basic o (via retire) la firmó un documento de retirada aplicado con el número anchors_serial"
+    },
+    "security_mode_downgrade_request": {
+      "title": "Solicitud de vuelta a basic",
+      "hint": "op security_mode_downgrade_request: quién envió la solicitud y cuándo se puede ejecutar"
+    },
+    "security_mode_downgrade_cancel": {
+      "title": "Cancelación de la solicitud de vuelta a basic",
+      "hint": "op security_mode_downgrade_cancel: quién canceló (panel o línea de comandos) y cuántas solicitudes"
+    },
+    "recovery_settings": {
+      "title": "Restauración del servidor: ajustes protegidos",
+      "hint": "op recovery_settings: la línea de comandos del servidor escribió ajustes protegidos sin una sesión personal (qué claves); la dirección SSH está en ip del evento y los valores en los eventos setting_change contiguos"
+    },
+    "system_key_issue": {
+      "title": "Clave de sistema emitida por línea de comandos",
+      "hint": "op system_key_issue: la huella de la clave nueva, si es un reemplazo o la primera emisión y cuántas claves anteriores se revocaron; la clave en sí no se escribe en el registro"
+    },
+    "edge_opened_by_installer": {
+      "title": "Acceso desde fuera abierto por el instalador",
+      "hint": "El comando del servidor memory-admin edge on abrió la exportación de registros abiertos, el inicio de sesión desde fuera o la escritura desde fuera sin una sesión personal (solo en el modo basic, a través de la comprobación de preparación y las confirmaciones). Compruebe que la apertura estaba prevista; el evento edge_open junto a esta indica qué se abrió y qué quedó cerrado, la dirección SSH está en su ip"
+    },
+    "edge_open": {
+      "title": "Instalador: apertura del acceso desde fuera",
+      "hint": "op edge_open: la línea de comandos del servidor ejecutó memory-admin edge on — si fue una prueba sin cambios, qué interruptores se abrieron, cuáles quedaron cerrados y con qué códigos de motivo, cuántos enlaces de empresa predeterminados se crearon o por qué se rechazó la llamada; la dirección SSH está en el ip del evento, los valores en los eventos setting_change junto a él"
+    },
+    "instance_export": {
+      "title": "Exportación de la memoria de toda la instalación iniciada",
+      "hint": "Una tarea del servidor (run-job.ts export_instance) está escribiendo registros de ambas clases, incluidos los cerrados, en un archivo en el directorio de exportación del servidor. Asegúrate de que quien la inició sabía lo que hacía: quien tenga el archivo lee todos los registros. Los eventos de registro instance_export_started e instance_export_done de la misma ejecución contienen el directorio, el nombre del archivo, los recuentos y el SHA-256"
+    },
+    "instance_export_started": {
+      "title": "Exportación de toda la instalación iniciada",
+      "hint": "op instance_export_started: se escribe estrictamente antes de leer el primer registro; sin él, la exportación no se inicia"
+    },
+    "instance_export_done": {
+      "title": "Exportación de toda la instalación terminada",
+      "hint": "op instance_export_done: completa o no (reason), el nombre del archivo, los recuentos, los bytes y el SHA-256 del archivo; sin ids de registros"
+    },
+    "edge_anchors_seen_failed": {
+      "title": "El perímetro externo no informó de sus anclas",
+      "hint": "El proceso edge-mcp no pudo escribir en edge_meta el número de las anclas y la huella de la raíz de confianza (reason: db_error: la base de datos del perímetro externo no respondió; refused: se escribió un número mayor que el del propio proceso; invalid: el número o la huella tienen un formato incorrecto). El informe se repite cada 30 s; mientras falla, la fila «edge» de las señales de vida queda obsoleta y las comprobaciones previas del perímetro externo permanecen cerradas (anchors_unknown). Si es refused sin reinicio del perímetro externo, comprueba quién escribió en edge_meta"
+    },
+    "local_admin_no_factor": {
+      "title": "Administración local con inicio de sesión sin segundo factor",
+      "hint": "Una persona de la administración local (admin_users) inició sesión solo con la contraseña: la cuenta no tiene configurada una aplicación de autenticación; se configura en el panel, en la página «Inicio de sesión en dos pasos» (/admin/factor-local) (como máximo una vez al día por cuenta y solo en una versión en la que se puede configurar un factor). Cuando todas las cuentas de administración local tengan uno, se puede activar admin.local_totp_required"
+    },
+    "admin_login_otp": {
+      "title": "Segundo factor rechazado al iniciar sesión",
+      "hint": "auth_failure, reason admin_login_otp: la contraseña era correcta y no hay ninguna sesión abierta. why: bad_code: incorrecto o ya usado; locked: cinco códigos incorrectos, 15 minutos; enrollment_required: se exige un factor y no hay ninguno configurado; unavailable: no se puede comprobar el factor; busy: el bloqueo de inicio de sesión está ocupado; interrupted: detenido después de aceptar el código (spent, repeat_with_fresh_code); clock_skew: los relojes de la base de datos y de la puerta de enlace difieren (skew_sec); audit_unavailable: el registro no estaba disponible o rechazó la entrada (spent, recovery_codes_left, held_sec; no estricto, mediante la bandeja de salida del registro). spent null: no se consumió nada"
+    },
+    "mcp_call": {
+      "title": "Llamada a una herramienta desde fuera",
+      "hint": "Una llamada a una herramienta C1 en el perímetro externo: nombre de la herramienta, resultado, duración, número de hallazgos. Sin la consulta de búsqueda, las rutas ni los textos"
+    },
+    "mcp_refused": {
+      "title": "Llamada desde fuera rechazada",
+      "hint": "Una llamada a una herramienta en el perímetro externo se rechazó con un texto (el código es de error-codes.json): edge_stale, edge_off, tool_unavailable, not_found, rate_limited, invalid_argument"
+    },
+    "auth_401": {
+      "title": "Llamada desde fuera sin una conexión válida",
+      "hint": "Respuesta 401 antes de la base de datos o tras edge_call_gate. Clase: missing, prefix_mem (una clave de memoria mem_* desde fuera), malformed, unknown, expired, revoked. Un aumento de prefix_mem significa que alguien está probando una clave interna desde fuera"
+    },
+    "original_served": {
+      "title": "Original entregado desde fuera",
+      "hint": "Se completó la descarga del original mediante un enlace firmado del perímetro externo"
+    },
+    "original_refused": {
+      "title": "Original no entregado desde fuera",
+      "hint": "El enlace no superó la comprobación, caducó, el registro se retiró o la copia está obsoleta (404 o 503)"
+    },
+    "host_404": {
+      "title": "Petición a un nombre ajeno",
+      "hint": "El Host de la petición no es uno de los de las anclas: la propia compilación responde 404"
+    },
+    "route_404": {
+      "title": "Petición a una ruta desconocida",
+      "hint": "Ya no se registra: una petición a una ruta desconocida recibe el 404 uniforme y se cuenta en link_refused (motivo route o no_link). El código se conserva para que los eventos guardados mantengan su título"
+    },
+    "link_refused": {
+      "title": "Solicitudes sin un enlace de inicio de sesión válido",
+      "hint": "El servidor perimetral respondió con el 404 uniforme porque la ruta no llevaba un enlace válido (contracts/edge/links.md, sección 6). Se cuenta en memoria y se informa una vez por minuto por motivo: no_link, unknown, state (congelado o revocado), source (fuera de las redes de un enlace de equipo), client (otro tipo de programa o dirección de retorno), resource, route, token_link (un token bajo otro enlace). Un aumento sostenido de unknown significa que alguien intenta adivinar enlaces"
+    },
+    "stale_on": {
+      "title": "El perímetro externo ha dejado de responder: sin enlace con el perímetro interno",
+      "hint": "La marca de sincronización es más antigua que θ (edge.deadman_theta_sec) o el carril de revocaciones está bloqueado: el perímetro externo responde edge_stale. Comprueba el exportador y el puente"
+    },
+    "stale_off": {
+      "title": "Se restableció el enlace del perímetro externo con el perímetro interno",
+      "hint": "Se recibió una marca de sincronización reciente: el perímetro externo vuelve a servir datos"
+    },
+    "edge_off_on": {
+      "title": "El perímetro externo está desactivado",
+      "hint": "edge_meta.enabled = false (la exportación está desactivada, saltó un canary o se hizo una restauración desde una copia) o la versión del esquema no coincidía: el perímetro externo responde edge_off"
+    },
+    "edge_off_off": {
+      "title": "El perímetro externo vuelve a estar activado",
+      "hint": "edge_meta.enabled = true y la versión del esquema coincide"
+    },
+    "anchors_loaded": {
+      "title": "Anclas del perímetro externo cargadas",
+      "hint": "El proceso del perímetro externo aceptó el documento de anclas: 2 de 3 firmas son válidas y el número de serie no es menor que el anterior"
+    },
+    "edge_anchors_rejected": {
+      "title": "Anclas del perímetro externo rechazadas",
+      "hint": "El documento de anclas no superó la comprobación (firmas, formato, retroceso del número de serie): el proceso del perímetro externo no se inicia. Es posible que el archivo se haya manipulado: compáralo con la copia firmada"
+    },
+    "skill_sig_bad": {
+      "title": "La firma del skill en el perímetro externo no coincide",
+      "hint": "Los archivos del skill en el perímetro externo no coinciden con el manifiesto firmado: el skill se sirve como 503. Es posible que los archivos del perímetro externo se hayan manipulado"
+    },
+    "meta_out_of_bounds": {
+      "title": "Un ajuste del perímetro externo está fuera de los límites de las anclas",
+      "hint": "Un valor de edge_meta.settings está fuera de edge_bounds de las anclas: el perímetro externo tomó el límite. Comprueba el ajuste en el interior y las firmas de las anclas. El exportador limita el valor antes de enviarlo y escribe una línea en su propio registro (reason: below, above, not_integer, not_allowed). edge-auth escribe bound = format si el valor no se puede leer (una pausa de inicio de sesión de ese tipo es indefinida y el inicio de sesión queda cerrado); una vez, mientras el valor siga así"
+    },
+    "concurrency_refused": {
+      "title": "Demasiadas llamadas simultáneas",
+      "hint": "La conexión superó edge.max_concurrent_per_connection: rechazo rate_limited"
+    },
+    "schema_mismatch": {
+      "title": "La versión del esquema del perímetro externo es incorrecta",
+      "hint": "schema_version de la base de datos del perímetro externo no es igual a la esperada (expected_schema_version): el perímetro externo responde edge_off hasta que se despliegue el esquema necesario. El conciliador lo ve igual a través de GET /v1/health del puente y escribe la alerta edge_alarm (como máximo una vez cada 15 min). El puente compara schema_version con su propia compilación al iniciarse, en GET /v1/health y cada 30 s: si difiere, las llamadas de publicación reciben 409 schema_mismatch (la revocación, la marca de sincronización, la eliminación de originales, los registros y la conciliación siguen funcionando)"
+    },
+    "config_invalid": {
+      "title": "El proceso del perímetro externo no pudo leer su configuración",
+      "hint": "El archivo de configuración falta (/etc/memory-edge/edge.json o el indicado con --config), no se puede leer o no tiene el formato memory-edge-config/1: el proceso no se inicia (código de salida 78). Si falta el archivo predeterminado, el fallo ocurre tras la comprobación de las anclas; un archivo indicado y defectuoso falla de inmediato. problem indica qué ocurre (missing, json, format, <field>), sin valores del archivo. Los servicios internos (exporter, intake, reconciler) usan un archivo memory-edge-sync-config/1 y argumentos de subcomando. El puente usa /etc/memory-bridge/bridge.json, con formato memory-bridge-config/1."
+    },
+    "relay_call": {
+      "title": "Llamada al puente",
+      "hint": "Una llamada a la API del puente: el nombre de la llamada, el CN del cliente, el resultado y la duración"
+    },
+    "relay_cn_denied": {
+      "title": "El puente rechazó un certificado",
+      "hint": "El certificado de cliente no procede de las anclas o su CN no tiene permiso para hacer la llamada (bridge.client_certs[].calls)"
+    },
+    "relay_purged": {
+      "title": "El puente eliminó del perímetro externo lo retirado",
+      "hint": "Limpieza de edge_purge_queue: se eliminaron físicamente los fragmentos, el contenido y los originales de los registros retirados"
+    },
+    "relay_stale_rejected": {
+      "title": "El puente descartó algo obsoleto",
+      "hint": "El perímetro externo descartó un lote con una generación no superior a la marca de borrado ni a la actual (skipped_stale)"
+    },
+    "relay_listening": {
+      "title": "El puente acepta llamadas",
+      "hint": "memory-relay comprobó las anclas, los ajustes, las claves y edge-pg y escucha en el puerto de la API del puente (mTLS)"
+    },
+    "relay_tls_rejected": {
+      "title": "El puente no aceptó una conexión TLS",
+      "hint": "Falló el protocolo de enlace TLS: no hay certificado de cliente, no procede de la CA del puente o ha caducado. La llamada nunca llegó al puente"
+    },
+    "relay_canaries_missing": {
+      "title": "El puente no tiene la lista de canary",
+      "hint": "El conciliador pide una búsqueda canary, pero /etc/memory-bridge/canaries.json falta o no tiene el formato correcto (problem missing, json, format, markers), o le faltan algunas de las huellas enviadas (stale: ninguna de ellas, partial: algunas; count: cuántas no se encontraron): la búsqueda no se realiza (503) y la conciliación no registra una búsqueda limpia. Vuelve a desplegar la lista."
+    },
+    "relay_edge_pg_error": {
+      "title": "El puente no pudo ejecutar una llamada en edge-pg",
+      "hint": "edge-pg no respondió o una función del perímetro externo falló por un motivo desconocido: la llamada recibió 503 y el servicio interno la repetirá con el mismo lote. error_code es un SQLSTATE o un código de red, sin el texto de la consulta"
+    },
+    "relay_purge_failed": {
+      "title": "Falló la limpieza de los registros retirados en el perímetro externo",
+      "hint": "El ciclo del puente (cada 30 s) recibió un error de edge-pg: llamada edge_purge: la eliminación física de los registros retirados se aplaza a la ronda siguiente; llamada log_gc: la eliminación de las entradas del registro del perímetro externo con más de 7 días; esto no abre el servicio de datos"
+    },
+    "relay_log_gc": {
+      "title": "El puente eliminó el registro antiguo del perímetro externo",
+      "hint": "log_gc eliminó eventos del registro del perímetro externo con más de 7 días que el receptor no había recogido (rows indica cuántos). Si se repite, el receptor (memory-intake) no está en ejecución o no llega al puente"
+    },
+    "relay_pg_plain": {
+      "title": "El puente se conecta a edge-pg sin TLS",
+      "hint": "En bridge.json pg.tls = false: solo se permite para la dirección de una instalación de prueba (el servicio edge-pg, localhost, *.localhost, *.test, 127.0.0.0/8); con cualquier otra dirección el puente no se inicia (config_invalid, problem pg_tls). Esta línea no debe aparecer en producción"
+    },
+    "export_enabled": {
+      "title": "Exportación al perímetro externo activada",
+      "hint": "edge.export_enabled = true: las colas están activadas y se está ejecutando una sincronización completa. Es una alerta si no se esperaba la activación"
+    },
+    "export_disabled": {
+      "title": "Exportación al perímetro externo desactivada",
+      "hint": "edge.export_enabled = false o el interruptor de emergencia (reason = killed): las colas de publicación están desactivadas y se envió al perímetro externo la marca enabled = false (se repite cada 5 s hasta que lo acepta); el carril de revocaciones sigue funcionando"
+    },
+    "export_killed": {
+      "title": "La exportación se desactivó automáticamente",
+      "hint": "edge_kill: saltó un canary o la conciliación encontró un elemento sobrante que no se puede retirar. El conciliador también escribe sobre el interruptor de emergencia del exportador (canary_pre_send: un señuelo en un lote a punto de enviarse): una vez por cada desactivación. Para levantarlo, usa «Volver a activar la exportación» en el panel con una segunda firma"
+    },
+    "full_sync_done": {
+      "title": "Sincronización completa del perímetro externo terminada",
+      "hint": "Tras activar la exportación o tras una restauración, se enviaron al perímetro externo todos los registros que pasaron la comprobación previa; la primera marca de sincronización llega después de una conciliación limpia frente a esta sincronización"
+    },
+    "revoke_lag_warn": {
+      "title": "La revocación en el perímetro externo va con retraso",
+      "hint": "La fila más antigua del carril de revocaciones es anterior a edge.revoke_lag_warn_sec (el conciliador la cuenta con su propia consulta a las colas de ambas bases de datos; el exportador escribe lo mismo en su registro). Comprueba el exportador y el puente"
+    },
+    "login_links_undelivered": {
+      "title": "Los enlaces de inicio de sesión no llegan al perímetro externo",
+      "hint": "Las llamadas login_links del exportador fallan desde hace cinco minutos mientras esperan cambios de enlaces (delivery failing), o el puente o el perímetro externo rechazaron enlaces (delivery refused; se reenvían con una pausa creciente). Hasta que lleguen, ni una congelación, ni el fin de una pausa, ni una reemisión rigen en el perímetro externo. Comprueba el puente y el perímetro externo; el registro del exportador nombra los enlaces (login_link_refused)"
+    },
+    "revoke_lag_alarm": {
+      "title": "La revocación en el perímetro externo está bloqueada",
+      "hint": "La fila más antigua del carril de revocaciones es anterior a edge.revoke_lag_alarm_sec: el perímetro externo dejará de responder en breve («interruptor de hombre muerto»). Comprueba el exportador y el puente"
+    },
+    "reconcile_ok": {
+      "title": "La conciliación del perímetro externo no encontró discrepancias",
+      "hint": "Conciliación ligera o nocturna: el perímetro externo contiene exactamente lo que debe"
+    },
+    "reconcile_extra": {
+      "title": "Hay algo sobrante en el perímetro externo",
+      "hint": "La conciliación encontró en el perímetro externo un registro que no debe estar allí: se retiró de inmediato. Busca la causa (comprobación previa, disparadores, cola)"
+    },
+    "reconcile_missing": {
+      "title": "Faltan registros publicados en el perímetro externo",
+      "hint": "La conciliación encontró un registro que pasó la comprobación previa pero no está en el perímetro externo: se puso en cola para publicarlo"
+    },
+    "canary_trip": {
+      "title": "Canary en el perímetro externo",
+      "hint": "Se encontró en el perímetro externo un registro señuelo de una clase cerrada u oculta: la exportación se desactivó automáticamente (edge_kill). Hace falta una revisión antes de volver a activarla"
+    },
+    "bridge_unreachable": {
+      "title": "El puente no es accesible",
+      "hint": "Los servicios internos no pudieron llegar al puente: el perímetro externo dejará de responder en breve («interruptor de hombre muerto»)"
+    },
+    "hold_released": {
+      "title": "El registro vuelve a mostrarse fuera",
+      "hint": "Una persona seleccionó «Volver a mostrar fuera»: se levantaron los motivos de la restricción (también en los descendientes retenidos por los mismos motivos: descendants) y el registro pasa por la comprobación previa"
+    },
+    "edge_canaries_requested": {
+      "title": "Se solicitaron canary nuevos",
+      "hint": "op edge_canaries_requested del registro de administración: una persona de la administración seleccionó «Recrear canary» en la página «Exportación al perímetro externo»; en un minuto el worker retirará las marcas anteriores y pondrá otras nuevas; requested_at es la hora de la solicitud"
+    },
+    "restore_rebase": {
+      "title": "Conciliación tras una restauración desde una copia",
+      "hint": "reconciler restore-rebase: las marcas de borrado del perímetro externo posteriores al punto de la copia pasaron a ser motivos restore_tomb internos"
+    },
+    "edge_forwarded": {
+      "title": "Se aceptó un evento del perímetro externo",
+      "hint": "El receptor recogió un evento del registro del perímetro externo; el código del perímetro está en details.code y las demás claves son las del código del perímetro"
+    },
+    "export_whitelist_violation": {
+      "title": "La exportación se negó a enviar algo sobrante",
+      "hint": "El serializador vio un campo fuera de export-whitelist.json y no envió el registro. Es un error en el código de exportación o en la vista: averigua la causa antes de continuar. El exportador escribe una línea de registro (kind, key, record_id) y la hora en el estado de exportación; el conciliador escribe la alerta en el registro de auditoría (count: infracciones desde que se inició el exportador)"
+    },
+    "canary_pre_send": {
+      "title": "Un señuelo en un lote a punto de enviarse",
+      "hint": "Se encontró una marca canary en un lote antes de enviarlo al perímetro externo: el lote no salió y la exportación se desactivó con el interruptor de emergencia (el conciliador escribe la alerta export_killed). Hace falta una revisión: la comprobación previa dejó pasar un registro de una clase cerrada u oculta"
+    },
+    "full_sync_failed": {
+      "title": "Falló la sincronización completa",
+      "hint": "La sincronización completa posterior a la activación de la exportación se interrumpió (puente, base de datos): el exportador la repetirá en la pasada siguiente del ciclo de activación. Hasta que termine no hay marca de sincronización y el perímetro externo no responde"
+    },
+    "bridge_not_configured": {
+      "title": "No está definida la dirección del puente",
+      "hint": "La exportación está activada, pero la «Dirección del puente» (edge.bridge_url) está vacía: la exportación no se inicia y no se recogen los registros del perímetro externo. Define la dirección en la sección «Acceso externo»"
+    },
+    "run_mode_user_refused": {
+      "title": "No se puede activar la exportación con una unidad de usuario",
+      "hint": "El exportador se ejecuta como unidad de usuario de systemd: desde ese modo no se puede activar la exportación al perímetro externo. Ejecuta el servicio como unidad de sistema o en un contenedor"
+    },
+    "watermark_failed": {
+      "title": "No se envió la marca de sincronización",
+      "hint": "El puente no aceptó la marca de sincronización. La marca «off» se repite cada 5 s hasta que el perímetro externo la acepta (en el registro, como máximo una vez por minuto); sin marcas, el perímetro externo deja de responder por sí solo pasado θ"
+    },
+    "watermark_rejected": {
+      "title": "El perímetro externo no aplicó la marca de sincronización",
+      "hint": "La respuesta applied = false: el perímetro externo ya tiene una marca no anterior a esta (reloj retrasado, reinicio). La marca siguiente sale un segundo después; si se repite, comprueba el reloj del servidor interno"
+    },
+    "awaiting_reconcile": {
+      "title": "La exportación espera la primera conciliación",
+      "hint": "La sincronización completa terminó; la primera marca de sincronización saldrá tras la conciliación limpia del conciliador frente a ella (inventario del perímetro externo → revocación de lo sobrante). Si tarda mucho, comprueba si el conciliador está en ejecución"
+    },
+    "original_put_failed": {
+      "title": "El original no se envió al perímetro externo",
+      "hint": "El archivo del registro no se pudo leer del almacenamiento o el puente no lo aceptó: el registro está en el perímetro externo pero su archivo no; se reintenta con la siguiente publicación del registro"
+    },
+    "originals_source_missing": {
+      "title": "Los originales no se envían al perímetro externo",
+      "hint": "El archivo de ajustes de inicio no tiene almacenamiento de originales o no tiene clave de lectura: los registros salen sin archivos"
+    },
+    "enable_failed": {
+      "title": "Falló la pasada de activación de la exportación",
+      "hint": "El ciclo de activación (ajustes, interruptor de emergencia, la marca enabled = false) no pudo leer la base de datos o llegar al puente; se reintenta en 5 s"
+    },
+    "revoke_failed": {
+      "title": "La revocación no llegó al perímetro externo",
+      "hint": "Falló la pasada del carril de revocaciones: las filas siguen en la cola (la transacción se revirtió) y se reintenta en un segundo. Si se prolonga: revoke_lag_warn y revoke_lag_alarm"
+    },
+    "publish_failed": {
+      "title": "Falló la publicación en el perímetro externo",
+      "hint": "El lote de publicación no salió: las filas de la cola se volverán a tomar"
+    },
+    "refresh_failed": {
+      "title": "No se actualizó la proyección ni los ajustes del perímetro externo",
+      "hint": "Falló la sustitución programada de la proyección de derechos o el envío de ajustes; se reintenta según la programación"
+    },
+    "status_failed": {
+      "title": "El estado de la exportación no se escribió o no se comprobó",
+      "hint": "El exportador no escribió edge_export_status o el conciliador no lo comprobó (interruptor de emergencia, lista permitida, actividad del exportador, carril de revocaciones); se reintenta en 10 s y en un minuto"
+    },
+    "heartbeat_failed": {
+      "title": "No se escribió la señal de vida del servicio",
+      "hint": "El servicio no escribió service_heartbeat: el panel lo mostrará como obsoleto y se rechazará la activación de la exportación"
+    },
+    "gc_failed": {
+      "title": "Falló la limpieza de las colas de exportación",
+      "hint": "Falló edge_outbox_gc: quedaron filas procesadas de hace más de una semana; se reintenta en una hora"
+    },
+    "intake_failed": {
+      "title": "No se recogieron los registros del perímetro externo",
+      "hint": "Falló la pasada del receptor (puente, registro de auditoría, una respuesta sin la lista events); se reintenta en 10 s y los eventos ya registrados y sin confirmar no se duplican"
+    },
+    "edge_event_dropped": {
+      "title": "Se descartaron eventos del perímetro externo",
+      "hint": "Un evento sin id entero positivo, o con un código que no tiene el formato correcto, no se registró (y, sin id, no se confirmó): el perímetro externo envía algo que no cumple el contrato"
+    },
+    "reconcile_failed": {
+      "title": "Falló la conciliación del perímetro externo",
+      "hint": "La ejecución del conciliador se interrumpió (base de datos, puente): esta vez no se retiraron los elementos sobrantes del perímetro externo; se reintenta en 30 s"
+    },
+    "reconcile_revoke_failed": {
+      "title": "La conciliación no retiró los elementos sobrantes del perímetro externo",
+      "hint": "La revocación de los elementos sobrantes encontrados no llegó al perímetro externo. El resultado de la ejecución es revoke: failed; la siguiente ejecución lo repetirá, y si hay elementos sobrantes por segunda vez seguida se activa el interruptor de emergencia"
+    },
+    "exporter_stale": {
+      "title": "El exportador no responde",
+      "hint": "La exportación está activada, pero el exportador lleva más de 2 min sin escribir su estado: la revocación y la marca de sincronización no salen, y el perímetro externo dejará de responder en breve por sí solo. Comprueba el servicio memory-exporter"
+    },
+    "edge_enabled_mismatch": {
+      "title": "El perímetro externo está activado con la exportación desactivada",
+      "hint": "La exportación está desactivada o el interruptor de emergencia está puesto, pero durante más de θ más un minuto el puente responde que el perímetro externo está activado: la marca enabled = false no llegó y el «interruptor de hombre muerto» no actuó. Comprueba el puente y el reloj del perímetro externo"
+    },
+    "alarm_write_failed": {
+      "title": "No se registró la alerta del conciliador",
+      "hint": "El conciliador no pudo escribir la alerta en el registro de auditoría (memory_audit no está disponible): solo existe en el registro del servicio"
+    },
+    "bridge_plain_http": {
+      "title": "Puente sin TLS",
+      "hint": "En el archivo de ajustes de inicio bridge_plain_http = true (instalación de prueba): http sin cifrar solo se permite hacia la dirección de una instalación de prueba (localhost, *.test, el servicio del puente). El indicador no se define en producción"
+    },
+    "pg_pool_error": {
+      "title": "Se perdió la conexión del servicio con la base de datos",
+      "hint": "El grupo de conexiones del servicio interno recibió un error de una conexión inactiva; las consultas siguientes abrirán una nueva (kind: la base de datos)"
+    },
+    "listen_failed": {
+      "title": "Se perdió la suscripción a las colas de exportación",
+      "hint": "LISTEN edge_outbox_* no se mantiene: el exportador trabaja por sondeo (revocación, una vez por segundo) y la suscripción se restablece cada 5 s (kind: la base de datos)"
+    },
+    "anchors_accepted": {
+      "title": "El proceso aceptó las anclas",
+      "hint": "El documento de anclas se leyó y se comprobó al iniciar el proceso"
+    },
+    "anchors_missing": {
+      "title": "Falta el archivo de anclas",
+      "hint": "El proceso no encontró el documento de anclas ni el archivo de firmantes y no se inicia."
+    },
+    "anchors_unreadable": {
+      "title": "No se puede leer el archivo de anclas",
+      "hint": "El documento de anclas existe pero no se pudo leer (permisos, E/S): el proceso no se inicia"
+    },
+    "anchors_json": {
+      "title": "Las anclas no son JSON",
+      "hint": "El documento de anclas no se puede interpretar como un objeto JSON: el proceso no se inicia"
+    },
+    "anchors_kind": {
+      "title": "Tipo de anclas incorrecto",
+      "hint": "El formato del documento no es el esperado (un documento del perímetro externo en lugar de uno interno, o al revés): el proceso no se inicia"
+    },
+    "anchors_format": {
+      "title": "Las anclas no se ajustan al esquema",
+      "hint": "El documento de anclas no supera anchors.schema.json ni las comprobaciones semánticas: el proceso no se inicia"
+    },
+    "anchors_signers_root": {
+      "title": "La raíz de confianza de las anclas no es válida",
+      "hint": "El archivo de firmantes falta, está vacío o no coincide con la lista de firmantes del documento: el proceso no se inicia"
+    },
+    "anchors_signatures": {
+      "title": "Hay muy pocas firmas válidas de las anclas",
+      "hint": "Menos de dos de las tres firmas son válidas: el proceso no se inicia. Es posible que el documento se haya manipulado"
+    },
+    "anchors_signature_rejected": {
+      "title": "Una firma de las anclas no coincidía",
+      "hint": "El documento se aceptó por las otras firmas, pero una firma no es válida o quien firma no figura en la lista: vuelve a firmar el documento"
+    },
+    "anchors_rollback": {
+      "title": "Retroceso de las anclas",
+      "hint": "El número de serie del documento es menor que uno ya visto: el proceso no se inicia. Es posible que el documento se haya sustituido por uno más antiguo"
+    },
+    "anchors_serial_reused": {
+      "title": "El mismo número de serie para un documento distinto",
+      "hint": "El número de serie es igual a uno ya visto, pero el contenido difiere: el proceso no se inicia"
+    },
+    "anchors_state": {
+      "title": "No se puede escribir el número de serie de las anclas",
+      "hint": "El archivo de estado del número de serie no se escribió antes de empezar a trabajar: el proceso no se inicia"
+    },
+    "process_not_implemented": {
+      "title": "Proceso esqueleto",
+      "hint": "El proceso está compilado y ha comprobado las anclas, pero su trabajo aún no está implementado: termina sin dar servicio"
+    },
+    "credentials_missing": {
+      "title": "Faltan las claves del servicio",
+      "hint": "El directorio de claves del servicio (CREDENTIALS_DIRECTORY) está vacío o no está definido: el servicio no se inicia (lanzamiento en la sombra)"
+    },
+    "relay_edge_reply_invalid": {
+      "title": "La respuesta de la base de datos del perímetro externo no cumple el contrato",
+      "hint": "La respuesta de la base de datos del perímetro externo infringe el contrato, señal de un perímetro externo comprometido; el puente no la transmitió y la llamada recibió 502 edge_reply_invalid. reason, sin valores: una clave del esquema bridge-api.yaml, más filas de las pedidas, un campo o mensaje de protocolo por encima del límite, malformed (mensaje que no cumple el protocolo), handler (excepción en el analizador o en el manejador del puente con un mensaje verificado, probablemente un error del código del puente). El puente registra {call, reason}; la alerta (kind es la llamada) procede del servicio que recibió el rechazo, como máximo cada 10 minutos."
+    },
+    "authcheck_ldap_insecure": {
+      "title": "El modo no permite el canal con el directorio",
+      "hint": "El servicio de comprobación de inicio de sesión no usa este canal con el directorio (la causa está en reason): en advanced, que no sea LDAPS (plain_in_advanced o ldaps_required); en basic, sin cifrar sin la casilla «Entiendo el riesgo» (plain_unacknowledged), o que no sea LDAPS mientras «Solo LDAPS» edge.ldap_require_ldaps está activado (ldaps_required). El servicio no se inicia y, si está en marcha, deja de comprobar contraseñas: el inicio de sesión desde fuera queda cerrado. Corrige la sección «Inicio de sesión y LDAP» (en advanced, LDAPS) o, en basic, desactiva «Solo LDAPS»"
+    },
+    "backup_unencrypted": {
+      "title": "La copia de seguridad de la base de datos no está cifrada",
+      "hint": "La copia se hizo sin cifrado: no hay destinatarios age definidos. Quien tenga acceso al almacenamiento de copias puede leerla"
+    },
+    "restore_mode_mismatch": {
+      "title": "El modo de la copia restaurada no coincide",
+      "hint": "Tras restaurar la base de datos desde una copia, el modo que contiene (from) no coincidía con el testigo «tal como estaba» (check: con qué se comparó; to: lo que hay): sink y floor: el modo de seguridad frente al último evento de modo en el receptor externo y frente al mínimo de las anclas internas; mfa_sink y mfa_floor: el modo del segundo factor frente al último evento de su cambio en el receptor y frente al mínimo de las anclas del perímetro externo (mfa_mode_min). No actives el acceso externo hasta que una persona lo investigue: primero comprueba el modo y el inicio de sesión"
+    },
+    "disk_low": {
+      "title": "La memoria está casi llena: la recepción de archivos está cerrada",
+      "hint": "El disco de la base de datos o del almacenamiento de originales tiene menos del 10 % libre (reason low, count: el porcentaje libre), o una ruta de la lista MEMORY_DISK_GUARD_PATHS no se puede leer (reason unreadable) o no empieza por «/» (reason invalid: corrige la lista en el despliegue). No se aceptan archivos nuevos; la lectura y la búsqueda funcionan. Libera espacio o amplía el disco; la recepción se reabre sola en cuanto hay más del 10 % libre"
+    },
+    "open_recheck_held": {
+      "title": "La nueva comprobación de registros abiertos ocultó registros a los agentes",
+      "hint": "Se amplió la lista de clientes con NDA estricto (o la administración repitió la comprobación, o se hizo una pasada sobre registros guardados desde un Mac: reason nfd) y se encontraron coincidencias en registros que los agentes habían visto: los registros pasaron a la clase cerrada con una marca de hallazgo y las personas pueden verlos. count incluye también los registros que estuvieron ocupados en los tres intentos: los agentes aún pueden verlos, así que ejecuta «Comprobar todo de nuevo» más tarde. Consulta el resultado en la página «Comprobación de registros abiertos»: mantenlos ocultos, o afina la entrada de la lista y vuelve a comprobar los registros ocultos"
+    },
+    "upload_daily_exceeded": {
+      "title": "Una persona ha agotado el volumen diario de subida",
+      "hint": "Una persona alcanzó el límite diario de subida (limits.upload_daily): por número de archivos (kind files) o por volumen (kind mib). Hoy no se aceptan archivos nuevos; el recuento empieza de nuevo mañana. Si el límite impide trabajar, súbelo en los ajustes de «Límites»"
+    },
+    "relay_egress_denied": {
+      "title": "El puente intentó conectarse a algo distinto del perímetro externo",
+      "hint": "El puente memory-relay no llegó a la base de datos del perímetro externo: el host descartó paquetes (drops, count) o el puente se ejecutó sin una regla de salida válida para su red y la dirección del perímetro externo (rule_missing; la protección detiene el puente). Comprueba la imagen y el registro del puente; la regla la define la protección de salida del host. Con project_unknown (no se puede interpretar el nombre del proyecto compose de .env) el puente se detiene y la alerta no llega ni aquí ni por correo (el escritor de eventos del host se negó: código 75 o una base de datos ajena); consulta el registro de la protección del puente en el host; corrige COMPOSE_PROJECT_NAME o .env y vuelve a desplegar."
+    },
+    "backup_pruned": {
+      "title": "Se eliminaron copias de seguridad antiguas",
+      "hint": "La limpieza de copias del servidor eliminó copias de la base de datos anteriores al plazo «Días de conservación de las copias de seguridad en el servidor» (storage.backup_retention_days): count: cuántas se eliminaron; service: quién la inició (db-dump: tras una copia nueva, deploy: un despliegue, daily: el temporizador nocturno, manual: una persona). Las tres últimas copias consistentes nunca se eliminan. El resultado está en el informe del panel, sección «Copias de seguridad»"
+    },
+    "backup_prune_failed": {
+      "title": "Falló la limpieza de copias o la copia de seguridad nocturna",
+      "hint": "No se eliminó nada o no se eliminó todo, o no se hizo la copia nocturna (reason): no_fresh_consistent: no hay ninguna copia consistente más reciente que el plazo de conservación mientras existen otras más antiguas; comprueba la tarea de la copia nocturna; invalid_setting: la conservación no está definida o no es válida, defínela en el panel; db_unavailable: la base de datos no respondió; delete_failed: algunas copias no se eliminaron (permisos, otro sistema de archivos); backups_link: el directorio de copias es un enlace; plan_failed: fallo del script; disk_low: copia nocturna omitida por falta de espacio. service es quien la ejecutó. Las copias anteriores están intactas."
+    },
+    "backup_stale": {
+      "title": "No hay una copia de seguridad reciente",
+      "hint": "El servidor no tiene ninguna copia consistente de la base de datos con menos de 7 días (reason none: no hay ninguna copia consistente; old: la más reciente es más antigua; count: su antigüedad en días). La copia nocturna falla o el temporizador memory-backup-prune no se ejecuta: consulta su registro y la salida de la tarea de copia en el servidor. Mientras no haya una copia reciente, no habrá de dónde restaurar nada que se elimine por error"
+    },
+    "egress_attempt": {
+      "title": "El perímetro externo intentó acceder a la red",
+      "hint": "El servicio del perímetro externo intentó conectarse a una dirección fuera de las permitidas: es posible que el perímetro externo esté comprometido. Revisa el perímetro externo; si hay dudas, usa el interruptor del perímetro externo"
+    },
+    "egress_pump_alive": {
+      "title": "El análisis del registro del núcleo del perímetro externo funciona",
+      "hint": "Una señal de vida de edge-logpump cada pocos minutos: el registro del núcleo del perímetro externo está abierto y se lee. Si falta durante más de 15 minutos con el perímetro externo activado, salta la alerta «El servicio no responde» (servicio edge-logpump): entonces nadie ve los intentos del perímetro externo de acceder a la red"
+    },
+    "service_silent": {
+      "title": "El servicio no responde",
+      "hint": "El servicio lleva mucho tiempo sin enviar su señal de vida: está detenido o bloqueado. Los indicadores externos de este servicio no se activarán hasta que responda"
+    },
+    "cert_expiring": {
+      "title": "Un certificado de enlace está a punto de caducar",
+      "hint": "El certificado TLS de un enlace está caducando: en los servicios, según la señal de vida, en menos de 30 días; en los certificados finales y las raíces del perímetro externo, el puente y el proxy, por pasos a 60 y 30 días (step), también con el perímetro desactivado. reason stale: la caducidad lleva mucho tiempo sin confirmarse o nunca se leyó; reason unconfirmed: se ha preparado un certificado nuevo, pero el lado en ejecución aún muestra el antiguo (hasta que se compruebe cada lado, todos los certificados de archivos aparecen así). Tras la caducidad, el enlace dejará de conectarse"
+    },
+    "probe_failed": {
+      "title": "Falló la sonda de la dirección externa",
+      "hint": "Fallaron dos comprobaciones seguidas de la dirección externa: el perímetro externo no es accesible desde fuera o responde de forma incorrecta. Qué comprobación: en check"
+    },
+    "synthetic_login_failed": {
+      "title": "Falló el inicio de sesión de prueba automático",
+      "hint": "Fallaron dos inicios de sesión de prueba seguidos: el inicio de sesión desde fuera también está roto para las personas. En qué paso: en step"
+    },
+    "probe_ok": {
+      "title": "La sonda se superó",
+      "hint": "La comprobación de la dirección externa se superó"
+    },
+    "synthetic_login_ok": {
+      "title": "El inicio de sesión de prueba automático se superó",
+      "hint": "El inicio de sesión de prueba automático se superó por completo"
+    },
+    "quota_would_refuse": {
+      "title": "Cuota: se habría rechazado",
+      "hint": "En el modo de observación una persona superó el límite diario de peticiones desde fuera (el tipo está en kind): con los rechazos activados, se habría rechazado la petición. Un evento por persona, tipo y día"
+    },
+    "quota_refused": {
+      "title": "Cuota: rechazado",
+      "hint": "Una persona agotó el límite diario de peticiones desde fuera (el tipo está en kind): las llamadas reciben un rechazo en forma de texto hasta el final del día"
+    },
+    "connections_many_new": {
+      "title": "Muchas conexiones nuevas",
+      "hint": "Una persona tiene en un día más conexiones nuevas desde fuera que edge.max_new_connections_alert_day: comprueba que las hizo la propia persona"
+    },
+    "connection_new_network": {
+      "title": "Conexión desde una red nueva",
+      "hint": "Por primera vez, una conexión desde fuera procede de otra red /16: la persona cambió de lugar de trabajo o la conexión fue secuestrada"
+    },
+    "connection_new_country": {
+      "title": "Conexión desde un país nuevo",
+      "hint": "Por primera vez, una conexión desde fuera procede de otro país"
+    },
+    "connection_new_asn": {
+      "title": "Conexión desde un operador nuevo",
+      "hint": "Por primera vez, una conexión desde fuera procede de la red de otro operador (ASN)"
+    },
+    "auth_ip_throttled": {
+      "title": "Intento de adivinar tokens desde una dirección",
+      "hint": "Más de 30 autorizaciones fallidas por minuto a la memoria desde fuera desde una misma dirección: la dirección se rechaza hasta el final de la ventana"
+    },
+    "ops_test_page": {
+      "title": "Prueba de alertas: alerta de aviso inmediato",
+      "hint": "Una alerta de aviso inmediato de prueba desde el panel: comprueba que la persona de guardia la recibe"
+    },
+    "ops_test_high": {
+      "title": "Prueba de alertas: alerta alta",
+      "hint": "Una alerta alta de prueba desde el panel: una comprobación de entrega"
+    },
+    "ops_test_medium": {
+      "title": "Prueba de alertas: alerta media",
+      "hint": "Una alerta media de prueba desde el panel: llegará en el resumen periódico"
+    },
+    "meta_drift": {
+      "title": "Los ajustes del perímetro externo difieren de los internos",
+      "hint": "El conciliador vio dos veces seguidas una pausa del inicio de sesión externo (reason login_paused_until) o una lista de clientes desactivados (reason disabled_clients) en el perímetro externo distinta de la interna: el exportador no entregó los ajustes (puente o exportador caídos) o se cambiaron en la base de datos del perímetro externo sin pasar por el puente. Comprueba el exportador; si funciona y la alerta se repite, el perímetro externo puede haber sido alterado: si hay dudas, usa el interruptor de emergencia del perímetro externo. Reason check_failed: tres pasadas seguidas no pudieron leer los ajustes del perímetro externo (no hay función de inventario en el perímetro externo o hay errores del puente): ahora no se puede comprobar el perímetro externo."
+    },
+    "request_wrong_key": {
+      "title": "Solicitud de inicio de sesión para una clave equivocada",
+      "hint": "La solicitud de la comprobación de inicio de sesión está cifrada con una clave que el servicio no tiene: no se completó un cambio de clave o la solicitud es falsa. Sin respuesta"
+    },
+    "request_undecryptable": {
+      "title": "No se pudo descifrar una solicitud de inicio de sesión",
+      "hint": "La solicitud de la comprobación de inicio de sesión no se abrió: manipulación en el puente o en la base de datos del perímetro externo. Sin respuesta"
+    },
+    "request_unsigned": {
+      "title": "Solicitud de inicio de sesión sin la firma del perímetro externo",
+      "hint": "La solicitud se abrió, pero falta la firma con la clave del perímetro externo o es incorrecta: la solicitud no la selló el proceso de inicio de sesión del perímetro externo; un puente hostil o un proceso ajeno. Sin respuesta, no se contactó con el directorio y los presupuestos no se tocaron"
+    },
+    "request_replay": {
+      "title": "Solicitud de inicio de sesión repetida",
+      "hint": "Una solicitud con un número de un solo uso que ya se había visto: una repetición por el puente o por la base de datos del perímetro externo. Sin respuesta"
+    },
+    "request_bad_payload": {
+      "title": "La solicitud de inicio de sesión no cumple el contrato",
+      "hint": "Una solicitud firmada con un campo de más, un campo de otro tipo o un valor fuera del límite: el perímetro externo y el servicio difieren en la versión del contrato o el perímetro externo ha sido tomado. Sin respuesta"
+    },
+    "request_unknown_kind": {
+      "title": "Solicitud de inicio de sesión de un tipo desconocido",
+      "hint": "Un tipo de solicitud que el servicio no gestiona en esta versión (passkey, confirmación en la aplicación): el perímetro externo es más reciente que el servicio o es una falsificación. Sin respuesta"
+    },
+    "clock_skew": {
+      "title": "Desfase del reloj del perímetro externo",
+      "hint": "La hora de la solicitud es anterior en más de 30 segundos o posterior en más de 5 segundos: el reloj del perímetro externo o un retraso del puente. La respuesta es que se intente más tarde"
+    },
+    "login_answer_bad": {
+      "title": "La respuesta de la comprobación de inicio de sesión no se abrió",
+      "hint": "La respuesta del servicio de comprobación no se descifró, no cumple el contrato o el permiso se emitió para otra persona (reason = person_mismatch): manipulación en el puente. La persona recibe «inténtalo de nuevo más tarde»"
+    },
+    "ad_closed": {
+      "title": "Comprobación de inicio de sesión cerrada",
+      "hint": "El servicio no verifica contraseñas: no están definidos el umbral o la ventana de bloqueo de AD, no hay controlador principal, el modo no permite el canal con el directorio (tls_none), no hay claves, edge.ad_pdc no figura en ldap.servers (pdc_untrusted), el rol PDC está en otro lugar o no es visible (pdc_not_emulator, pdc_role_unknown) o no se leyeron los grupos de inicio de sesión. La causa está en details. Entonces el inicio de sesión responde «no se pudo iniciar sesión» sin comprobar la contraseña (sin enlace con la cuenta de la persona empleada); el servicio sigue leyendo el directorio con la cuenta de servicio. «Inténtalo de nuevo más tarde» solo cuando el directorio no responde (ldap_unreachable, ldap_timeout, ldap_dns_failed)."
+    },
+    "counter_unreadable": {
+      "title": "No se puede leer el contador de contraseñas incorrectas",
+      "hint": "badPwdCount no se puede leer del controlador de dominio principal: sin él no se cuenta el presupuesto de intentos y la comprobación queda cerrada"
+    },
+    "ad_policy_mismatch": {
+      "title": "La política de bloqueo de AD no coincide con el ajuste",
+      "hint": "El umbral o la ventana de bloqueo del directorio (o de la política de contraseñas de la cuenta) no coincide con edge.ad_lockout_threshold y edge.ad_lockout_window_min: la comprobación queda cerrada hasta que se corrija el ajuste"
+    },
+    "ad_state_stale": {
+      "title": "Los datos del directorio están obsoletos",
+      "hint": "Para quien activó el acceso desde fuera, los datos del directorio tienen más de 12 horas: el barrido no se completa. Pasado edge.ad_state_max_age_hours, el perímetro externo deja de emitir permisos por sí solo"
+    },
+    "group_list_failed": {
+      "title": "No se pudo listar el grupo de acceso",
+      "hint": "La revisión del directorio no pudo listar los miembros de edge.login_groups (reason: error del directorio, o grupo desconocido, ambiguo o demasiado grande). En esta pasada no se concedió acceso a nadie; el inicio de sesión externo y las filas ya activadas no se ven afectados. Como máximo una vez por hora"
+    },
+    "sweep_unavailable": {
+      "title": "El barrido del directorio no se completa",
+      "hint": "El barrido del directorio lleva más de una hora sin completarse: el directorio no está disponible. No se revoca nada y la desactivación manual funciona"
+    },
+    "decoy_attempt": {
+      "title": "Inicio de sesión en una cuenta señuelo",
+      "hint": "Alguien intentó iniciar sesión desde fuera con una cuenta señuelo (edge.decoy_guids): indicio de un intento de adivinar sobre una lista de cuentas; step: el paso del inicio de sesión (contraseña o código)"
+    },
+    "spray_alert": {
+      "title": "Rociado de contraseñas",
+      "hint": "Los inicios de sesión fallidos desde fuera en muchas cuentas distintas en 10 minutos superan el umbral edge.spray_alert_accounts_10min"
+    },
+    "spray_pause": {
+      "title": "Inicio de sesión externo en pausa por rociado de contraseñas",
+      "hint": "Los fallos en cuentas distintas superan edge.spray_pause_accounts_10min: el inicio de sesión externo queda en pausa 15 minutos y las conexiones ya emitidas siguen funcionando"
+    },
+    "connection_without_grant": {
+      "title": "Conexión desde fuera sin permiso",
+      "hint": "Apareció en el perímetro externo una conexión para la que no hay un permiso válido en el interior: falsificación en la base de datos del perímetro externo. La conexión se revoca"
+    },
+    "connection_after_revoke": {
+      "title": "Conexión con un permiso revocado",
+      "hint": "Llegó una conexión con un permiso que se había revocado antes (la persona desconectó todo o desactivó el acceso): una condición de carrera o una repetición. La conexión se revoca"
+    },
+    "code_reuse": {
+      "title": "Código de autorización reutilizado",
+      "hint": "El código de autorización se presentó por segunda vez: la conexión hecha con él se revoca (RFC 6749 §4.1.2)"
+    },
+    "refresh_reuse": {
+      "title": "Clave de renovación reutilizada",
+      "hint": "La clave de renovación se presentó de nuevo fuera de la ventana edge.refresh_reuse_grace_sec: la conexión se revoca o la solicitud se rechaza (edge.refresh_reuse_action)"
+    },
+    "budget_exhausted": {
+      "title": "Presupuesto de intentos de inicio de sesión agotado",
+      "hint": "La cuenta agotó los intentos de inicio de sesión desde fuera de la ventana o del día: a partir de ahora la respuesta es «inténtalo de nuevo más tarde» sin contactar con el directorio"
+    },
+    "link_binding": {
+      "title": "Enlace de inicio de sesión usado contra su vinculación",
+      "hint": "Una comprobación de inicio de sesión llegó por un enlace de otro tipo del declarado, o por un enlace de equipo desde un programa de otro tipo de cliente. Un servidor externo honesto nunca hace esto: alguien firma solicitudes sin pasar por sus rutas. Rechazada antes del directorio"
+    },
+    "link_frozen": {
+      "title": "Enlace personal de inicio de sesión congelado",
+      "hint": "Llegaron demasiadas contraseñas incorrectas por el enlace de una persona: en un día (scope day) o desde su último inicio de sesión correcto (scope total). El enlace responde ahora como uno inexistente; la persona recibió un aviso y un correo y debe volver a emitir el enlace en el espacio de trabajo"
+    },
+    "team_link_paused": {
+      "title": "Enlace de equipo de inicio de sesión en pausa",
+      "hint": "Los inicios de sesión rechazados por un enlace de equipo superaron edge.team_link_failures_per_hour (scope hour) o edge.team_link_failures_per_day (scope day): puede que alguien que tiene el enlace esté adivinando contraseñas. Los inicios de sesión nuevos por el enlace se rechazan hasta until (edge.team_link_pause_min); las conexiones hechas a través de él siguen funcionando. Un administrador puede levantar la pausa (descongelar) o volver a emitir el enlace en el panel"
+    },
+    "ad_counter": {
+      "title": "Poco margen antes del bloqueo de AD",
+      "hint": "badPwdCount de la cuenta está cerca del umbral de bloqueo: no se ejecuta la comprobación de la contraseña desde fuera para no bloquear a la persona"
+    },
+    "global_binds_cap": {
+      "title": "Límite global de comprobaciones de contraseña",
+      "hint": "Las comprobaciones de contraseña del inicio de sesión externo por minuto superan edge.global_binds_per_min: el resto recibe «inténtalo de nuevo más tarde»"
+    },
+    "person_revoke_all_burst": {
+      "title": "«Desconectar todo» con frecuencia",
+      "hint": "Más de 5 órdenes «Desconectar todo» desde la página de conexiones del perímetro externo en una hora: comprueba si alguien está probando sesiones una tras otra"
+    },
+    "check_timeout": {
+      "title": "La comprobación de inicio de sesión no respondió a tiempo",
+      "hint": "La respuesta del servicio de comprobación no llegó dentro de edge.login_check_timeout_sec; la persona recibió «inténtalo de nuevo más tarde»"
+    },
+    "check_unhealthy_on": {
+      "title": "Comprobación de inicio de sesión con problemas",
+      "hint": "El perímetro externo responde a todas las personas «inténtalo de nuevo más tarde». reason: timeout: la comprobación no respondió a tiempo; answer_bad: respuesta ilegible; retry_all: el servicio de comprobación pide una pausa; stalled: el latido de actividad (cada 3 s) sin respuesta durante más de edge.login_step_floor_ms; paused: inicio de sesión en pausa; queue: cola mayor que edge.check_unhealthy_queue; deadman: copia más antigua que θ; no_key: no hay clave de firma de solicitudes ni clave de memory-authcheck; listener: no hay conexión LISTEN; store: solicitud o latido no registrados (hasta que una escritura funcione); db: base de datos sin respuesta; start: antes del primer recuento. Solo se escribe mientras el inicio de sesión está activado."
+    },
+    "check_unhealthy_off": {
+      "title": "Comprobación de inicio de sesión restablecida",
+      "hint": "Se ha borrado el indicador «con problemas»"
+    },
+    "login_check_slow": {
+      "title": "Paso de inicio de sesión más largo que el mínimo",
+      "hint": "El paso de inicio de sesión tardó más que edge.login_step_floor_ms: el tiempo de respuesta ya no es igual en caso de éxito y de fallo"
+    },
+    "oauth_refused": {
+      "title": "El núcleo de inicio de sesión rechazó una aplicación",
+      "hint": "Un rechazo según las reglas de OAuth: error_code: el código de la respuesta (invalid_grant, invalid_target, link_invalid, temporarily_unavailable y otros); reason: la causa (el código es desconocido o incorrecto, el recurso, el enlace, AD está obsoleto, la versión del esquema del perímetro externo: schema, que también escribe <sign-in>/account, entonces sin client_id). Es un contador; ante un pico, comprueba la aplicación y la dirección"
+    },
+    "oauth_limited": {
+      "title": "Se activó el límite de solicitudes de inicio de sesión",
+      "hint": "Un límite del perímetro externo por dirección o por cadena de nombre de usuario: kind: authorize, token, revoke, login_ip (fallos desde una dirección), login_string (la cadena de nombre de usuario), account. La aplicación recibió temporarily_unavailable y la persona «inténtalo de nuevo más tarde»"
+    },
+    "oauth_store_failed": {
+      "title": "No se guardó el inicio de sesión desde fuera en la base de datos del perímetro externo",
+      "hint": "Falló la escritura o la lectura en la base de datos del perímetro externo: la respuesta es «inténtalo de nuevo más tarde» (503). kind: token, code, refresh, revoke, authorize, login, consent, account, register: pasos; link: el almacén de enlaces de inicio de sesión no respondió (la solicitud recibe un 503 simple); check: una solicitud de comprobación (el inicio de sesión queda «con problemas» hasta que una escritura de prueba funcione); listen: la conexión LISTEN; gc, gc_checks, gc_connections: limpieza. Comprueba edge-pg y los derechos del rol edge_auth"
+    },
+    "check_signer_missing": {
+      "title": "No hay clave para las solicitudes de comprobación de inicio de sesión",
+      "hint": "El inicio de sesión desde fuera está cerrado: cada paso recibe «inténtalo de nuevo más tarde». kind = authcheck_key: no hay una clave memory-authcheck válida en las anclas; kind = signer: no hay una clave edge-auth-sign utilizable en el directorio de claves del servicio (count: cuántos archivos de claves no tienen el formato correcto). Se escribe una vez por pérdida y solo mientras el inicio de sesión está activado"
+    },
+    "connection_created": {
+      "title": "Conexión de una aplicación desde fuera creada",
+      "hint": "El intercambio del código produjo una conexión nueva; el evento pasó al canal de retorno"
+    },
+    "connection_revoked": {
+      "title": "Conexión de una aplicación desde fuera revocada",
+      "hint": "reason: oauth_revoke: la aplicación revocó el token; evicted: la novena conexión desplazó a la más antigua; account_page: la persona en <sign-in>/account; expired_idle: limpieza por tiempo de inactividad o por la duración máxima de la conexión"
+    },
+    "group_admit": {
+      "title": "Acceso externo concedido por el grupo de acceso",
+      "hint": "La revisión del directorio concedió acceso externo a un miembro de edge.login_groups (why: group; first: la persona no tenía fila antes), después de que la cuenta superara la misma comprobación que un inicio de sesión. Lo escribe la propia función de la base de datos, no el servicio"
+    },
+    "login": {
+      "title": "Inicio de sesión externo",
+      "hint": "Comprobación de contraseña o de consentimiento desde fuera: el veredicto y el nivel del factor, sin el nombre de usuario ni la contraseña"
+    },
+    "optin_enabled": {
+      "title": "Acceso externo activado",
+      "hint": "La propia persona activó el acceso desde fuera desde el portal; first: la primera vez (first_confirm: oficina, soporte técnico o ninguno)"
+    },
+    "optin_disabled": {
+      "title": "Acceso externo desactivado",
+      "hint": "El acceso desde fuera está desactivado: por la propia persona, por una persona de la administración, por el soporte técnico o automáticamente (barrido, tiempo de inactividad, baja)"
+    },
+    "connection_accepted": {
+      "title": "Conexión desde fuera aceptada",
+      "hint": "Se aceptó la conexión de una aplicación desde fuera con un permiso válido"
+    },
+    "pause_manual": {
+      "title": "Inicio de sesión externo en pausa manual",
+      "hint": "Una persona de la administración puso en pausa el inicio de sesión externo (until: hasta cuándo) o levantó la pausa manual (lifted: cuánto se levantó); op pause_manual del registro de administración"
+    },
+    "optin_confirm_requested": {
+      "title": "Solicitud de confirmación de la primera activación",
+      "hint": "Una persona activa el acceso desde fuera por primera vez y no desde la red de la oficina: la solicitud pasó al soporte técnico; verifica la identidad fuera de la memoria y confirma en el panel"
+    },
+    "revoke_all": {
+      "title": "Todo desconectado desde fuera",
+      "hint": "La persona seleccionó «Desconectar todas las conexiones externas»: sus conexiones desde fuera se revocan y el acceso sigue activado; revoked: cuántas se revocaron"
+    },
+    "external_disable": {
+      "title": "La administración desactivó el acceso desde fuera",
+      "hint": "op external_disable del registro de administración: se ha desactivado el acceso desde fuera para la persona desde la consola (terminan las sesiones, los permisos y las conexiones desde fuera); ni la persona ni la comprobación del directorio lo vuelven a activar, solo la administración. Sin directorio, una persona sin fila recibe una fila desactivada (no_row: true), para que la admisión por defecto no la deje entrar"
+    },
+    "external_enable": {
+      "title": "La administración ha vuelto a permitir el acceso desde fuera",
+      "hint": "op external_enable del registro de administración: una persona de la administración, en una sesión personal, ha vuelto a activar el acceso desde fuera para una persona a la que la administración o el soporte técnico se lo habían desactivado; sin directorio, también ha admitido a una persona sin fila o cuya fila había desactivado la comprobación (admitted: true)"
+    },
+    "link_issued": {
+      "title": "Enlace de inicio de sesión emitido",
+      "hint": "La persona emitió su propio enlace de inicio de sesión en el espacio de trabajo (link_id — el enlace); el enlace en sí nunca se guarda"
+    },
+    "link_reissued": {
+      "title": "Enlace de inicio de sesión reemitido",
+      "hint": "La persona volvió a emitir su enlace de inicio de sesión: el enlace anterior y las conexiones hechas a través de él quedan revocados (revoked_connections — cuántas); link_id — el enlace nuevo"
+    },
+    "team_link_create": {
+      "title": "Enlace de equipo creado",
+      "hint": "op team_link_create del registro de administración: la administración creó un enlace de inicio de sesión de equipo para un tipo de programa (networks — cuántas redes de origen)"
+    },
+    "default_link_create": {
+      "title": "Enlace de la empresa predeterminado creado",
+      "hint": "op default_link_create del registro de administración: con el inicio de sesión desde fuera activado, el producto creó el enlace de la empresa de un tipo de programa que encuentra el inicio de sesión bajo el enlace (emitido por product:default, visible para todo el personal; networks — siempre 0)"
+    },
+    "team_link_update": {
+      "title": "Enlace de equipo modificado",
+      "hint": "op team_link_update del registro de administración: fields — los campos modificados; un tipo de programa nuevo revoca las conexiones hechas a través del enlace"
+    },
+    "team_link_reissue": {
+      "title": "Enlace de equipo reemitido",
+      "hint": "op team_link_reissue del registro de administración: el enlace anterior (old_link_id) y sus conexiones quedan revocados (revoked_connections — cuántas); link_id — el enlace nuevo"
+    },
+    "team_link_freeze": {
+      "title": "Enlace de equipo congelado",
+      "hint": "op team_link_freeze del registro de administración: el enlace responde como si no existiera; sus conexiones quedan suspendidas, no revocadas"
+    },
+    "team_link_unfreeze": {
+      "title": "Enlace de equipo descongelado",
+      "hint": "op team_link_unfreeze del registro de administración: el enlace vuelve a responder; sus contadores de fallos se ponen a cero"
+    },
+    "team_link_remove": {
+      "title": "Enlace de equipo eliminado",
+      "hint": "op team_link_remove del registro de administración: el enlace y todo lo hecho a través de él quedan revocados para siempre"
+    },
+    "person_link_revoke": {
+      "title": "Enlace personal revocado por la administración",
+      "hint": "op person_link_revoke del registro de administración: el enlace personal de inicio de sesión de la persona (link_id) y todo lo hecho a través de él quedan revocados (revoked_connections — cuántas); la persona emite un enlace nuevo en su espacio de trabajo"
+    },
+    "external_confirm": {
+      "title": "El soporte técnico confirmó la identidad",
+      "hint": "op external_confirm del registro de administración: una persona de la administración, en una sesión personal, confirmó la solicitud de la primera activación tras comprobar la identidad fuera de la memoria; la confirmación es válida durante 24 horas"
+    },
+    "edge_unkill": {
+      "title": "Apagado automático de la exportación levantado",
+      "hint": "op edge_unkill del registro de administración: una persona de la administración levantó el interruptor de emergencia de la exportación al perímetro externo tras una conciliación limpia y una comprobación reciente de los señuelos (en basic, con la alerta alta external_weakened; en advanced, tras una segunda firma); reason: qué se resolvió"
+    },
+    "edge_unkill_refused": {
+      "title": "No se pudo levantar el apagado automático",
+      "hint": "op edge_unkill_refused del registro de administración: no se cumple la condición para levantarlo (reasons: códigos de edge_unkill_ready) o el interruptor de emergencia se volvió a activar después de lo que vio la persona de la administración (kill_changed)"
+    },
+    "canary_hold_released": {
+      "title": "Hallazgo de señuelo liberado",
+      "hint": "op canary_hold_released del registro de administración: una persona de la administración levantó la retención de un registro tras encontrar una marca señuelo en el perímetro externo (record_id: un registro; count y since: todos a la vez); el registro vuelve a pasar la comprobación previa y la comprobación de marcas antes de enviarse"
+    },
+    "canary_scan_failed": {
+      "title": "Falló la búsqueda de marcas en el perímetro externo",
+      "hint": "El conciliador no pudo buscar marcas canary en el perímetro externo: el puente no conoce la huella (su lista de canary está obsoleta: canaries_stale) o no está disponible. Hasta que la búsqueda se complete, no se define la primera marca de sincronización posterior a una sincronización completa y no se levanta el interruptor de emergencia. Actualiza la lista de canary del puente"
+    },
+    "canary_scan_suspicious": {
+      "title": "Los hallazgos de marcas del perímetro externo no coinciden con su copia",
+      "hint": "La búsqueda de marcas en el perímetro externo nombró registros que no están en su propia lista (count es mayor que seen), o demasiados registros a la vez: un perímetro externo tomado puede responder así. Se activa el interruptor de emergencia. Los registros que no son de la lista del perímetro externo se dejan como están y, cuando el número de hallazgos es demasiado grande, los registros solo se revocan, sin retención. Examina el perímetro externo antes de levantar el interruptor de emergencia"
+    },
+    "relay_calls_lane_off": {
+      "title": "Puente sin carril para llamadas desde fuera",
+      "hint": "El puente no tiene credenciales para el rol edge_calls: las cuatro llamadas inbox responden 503 calls_lane_off; el resto del puente funciona. Es lo esperado mientras la escritura desde fuera no esté configurada"
+    },
+    "relay_login_lane_off": {
+      "title": "Puente sin carril de comprobación de inicio de sesión",
+      "hint": "El puente no tiene credenciales para el rol edge_backchannel: la comprobación de inicio de sesión y las llamadas del canal de retorno responden 503 login_lane_off; el resto del puente funciona. Es lo esperado mientras el inicio de sesión desde fuera no esté configurado"
+    },
+    "backchannel_lane_off": {
+      "title": "Canal de retorno del perímetro externo no disponible",
+      "hint": "El puente respondió que no tiene carril de canal de retorno (login_lane_off) o que no existe esa llamada: el receptor esperará y volverá a preguntar; la línea se escribe una vez"
+    },
+    "backchannel_failed": {
+      "title": "No se recogieron los eventos de conexión",
+      "hint": "Falló la pasada de recepción del canal de retorno (puente, base de datos); los eventos sin procesar permanecen en el perímetro externo y se emiten de nuevo tras 60 s; los ya procesados no se duplican"
+    },
+    "backchannel_event_dropped": {
+      "title": "Eventos de conexión descartados",
+      "hint": "Un evento del canal de retorno que no cumple el esquema cerrado de su tipo, se refiere a una conexión desconocida o contiene datos que la base de datos no acepta se confirma y no se procesa; una conexión no aceptada de este modo se revoca en el perímetro externo"
+    },
+    "notice_failed": {
+      "title": "No se definió el aviso de conexión",
+      "hint": "No se guardó el aviso o el correo electrónico de «Acceso externo» (un enlace en el nombre de la aplicación procedente de las anclas, no existe esa persona); el evento en sí se procesó"
+    },
+    "factor_reset": {
+      "title": "Segundo factor restablecido por el soporte técnico",
+      "hint": "El soporte técnico restableció el segundo factor de la persona. kind: cómo se aprobó la solicitud: second_signature: con la segunda firma de otra persona de la administración o de la auditoría de seguridad; basic_auto: una sola persona de la administración, en una sesión personal a través del proveedor de identidad, con las marcas de identidad y de jefatura (solo en basic). Las sesiones de inicio de sesión desde fuera caducan y se envió un correo electrónico a la persona. Comprueba que la persona pidió el restablecimiento por sí misma"
+    },
+    "mfa_mode_weakened": {
+      "title": "Segundo factor debilitado",
+      "hint": "El modo del segundo factor se hizo más débil (obligatorio → opcional → desactivado) tras una segunda firma. Comprueba que es intencionado"
+    },
+    "mfa_mode_strengthened": {
+      "title": "Segundo factor reforzado",
+      "hint": "El modo del segundo factor se hizo más estricto: las sesiones de inicio de sesión sin factor caducan y las conexiones tienen un periodo de gracia"
+    },
+    "factor_locked": {
+      "title": "Inicio de sesión con código bloqueado",
+      "hint": "Demasiados códigos de segundo factor incorrectos: el inicio de sesión con código de la persona queda bloqueado durante edge.code_lock_min minutos"
+    },
+    "recovery_used": {
+      "title": "Código de recuperación usado",
+      "hint": "La persona inició sesión con un código de recuperación: es posible que haya perdido el teléfono con la aplicación. Cuántos códigos quedan, en count"
+    },
+    "mfa_step_mismatch": {
+      "title": "El paso de inicio de sesión no encaja con el modo del segundo factor",
+      "hint": "El perímetro externo envió un paso de inicio de sesión que no encaja con el modo del segundo factor (por ejemplo, una contraseña sin código cuando es «obligatorio»): el perímetro externo no supo del cambio de modo o ha sido sustituido. El inicio de sesión se rechaza sin enlazar con el directorio. El evento aparece solo cuando la discrepancia dura más de 5 minutos: un perímetro externo legítimo conoce el modo nuevo en 1–4 minutos"
+    },
+    "mfa_ticket_person": {
+      "title": "Código de una persona, contraseña de otra",
+      "hint": "En el paso de la contraseña llegó un ticket del paso del código emitido para otra persona: el código del segundo factor de una cuenta y la contraseña de otra en un mismo intercambio de inicio de sesión. Las páginas de inicio de sesión del perímetro externo no hacen esto: alguien firma solicitudes sin pasar por ellas (¿la clave de firma de edge-auth?). El inicio de sesión se rechaza sin enlazar con el directorio, el ticket caduca; person_id: de quién llegó la contraseña"
+    },
+    "mfa_provider_unknown": {
+      "title": "Método de segundo factor desconocido",
+      "hint": "edge.mfa_provider contiene un valor que el servicio no conoce: se usa la aplicación con códigos"
+    },
+    "mfa_grace_expired": {
+      "title": "Terminó el periodo de gracia sin segundo factor",
+      "hint": "Las conexiones desde fuera sin segundo factor se revocaron tras el periodo de gracia edge.mfa_required_grace_days: las personas deben iniciar sesión de nuevo con un código. edge-auth: un rechazo a renovar el token de una conexión sin factor (connection_id, person_id); memory-authcheck: limpieza tras el periodo de gracia en el interior (count: cuántas conexiones se revocaron en la pasada)"
+    },
+    "mfa_grace_start_unknown": {
+      "title": "Se desconoce cuándo pasó a ser obligatorio el segundo factor",
+      "hint": "El modo del segundo factor es «obligatorio», pero el registro de modos no tiene constancia de la transición: tras restaurar una copia o por un estado dañado. El perímetro externo ya rechaza las conexiones sin factor y la limpieza interna las revocará un día después de la primera detección. Comprueba el ajuste edge.mfa_mode y el registro de modos (mfa_mode_changes); las personas sin factor aún deben iniciar sesión de nuevo con un código. El correo electrónico sale de inmediato, también fuera del horario laboral: la revocación no espera a la mañana. El evento se repite una vez al día mientras se desconozca el inicio"
+    },
+    "mfa_floor_unrecorded": {
+      "title": "Modo mínimo del segundo factor de las anclas del perímetro externo sin registrar",
+      "hint": "La comprobación de inicio de sesión verificó anclas del perímetro externo con modo mínimo del segundo factor (to) mientras el modo de la base de datos era más débil (from) durante más de 10 minutos (ms): la puerta de enlace no escribió la fila de anclas del perímetro externo (applyEdgeFloor). En el interior, el inicio de sesión se juzga por el valor estricto, el perímetro externo y el exportador por el registrado; no se revocó ninguna sesión sin factor. Solo se cuenta en solicitudes de inicio de sesión (sin alerta mientras el inicio de sesión está cerrado o inactivo); comprobación principal: conciliación de filas en el despliegue. Vuelve a cargar las anclas de la puerta de enlace (memory-admin-cli anchors reload) o reiníciala y revisa la alerta anchors_rejected (una vez por hora)."
+    },
+    "setup_mode_opened": { "title": "Modo de configuración inicial abierto", "hint": "Una persona de la administración ha abierto el modo de configuración inicial en el panel: hasta que se cierre, la clave de sistema y el comando provision pueden cambiar lo que, por lo demás, solo cambia una persona en una sesión personal. Si nadie lo había planeado, ciérralo en la página «Modo de seguridad» o con el comando setup-mode close" },
+    "setup_mode_closed": { "title": "Modo de configuración inicial cerrado", "hint": "El modo de configuración inicial lo cerró una persona de la administración, la clave de sistema o la línea de comandos, terminó su plazo o el modo de seguridad pasó a advanced. La configuración mediante la API vuelve a seguir las reglas habituales" },
+    "setup_mode_open": { "title": "Apertura del modo de configuración inicial", "hint": "op setup_mode_open: by first_run (la llamada de primer inicio, 72 horas) o por person (una persona de la administración en una sesión personal), hasta cuándo y durante cuántas horas" },
+    "setup_mode_close": { "title": "Cierre del modo de configuración inicial", "hint": "op setup_mode_close: quién lo cerró (system_key, cli, person, local_admin o advanced, cuando el modo de seguridad pasó a advanced); si en el mismo paso se revocó o sustituyó la clave de sistema, cuántas claves se revocaron" },
+    "system_key_revoke": { "title": "Claves de sistema revocadas al cerrar el modo de configuración inicial", "hint": "op system_key_revoke: al cerrar el modo de configuración inicial mediante la API de administración con revoke_system_keys se revocaron todas las claves de sistema; solo se emite una nueva en el servidor" },
+    "setup_mode_expired": { "title": "Modo de configuración inicial cerrado por plazo", "hint": "op setup_mode_expired: terminó el plazo del modo de configuración inicial; se anota la próxima vez que se lee el estado. Un cambio aceptado solo porque el modo de configuración inicial estaba abierto lleva setup_mode: true en su propio evento" },
+    "calls_key_missing": { "title": "No hay clave utilizable para llamadas desde fuera", "hint": "La escritura desde fuera está activada, pero edge-mcp no tiene una clave de llamadas utilizable (call_keys en los anclajes) ni una clave de firma (la credencial edge-mcp-sign-<skid> que coincide con edge_mcp_sign_keys en los anclajes). kind indica cuál. No se muestra ni se ejecuta ninguna herramienta de escritura hasta que la ceremonia de claves del enlace con el servidor externo añada las claves y se apliquen anclajes nuevos" },
+    "call_answer_bad": { "title": "No se pudo leer la respuesta a una llamada desde fuera", "hint": "Una respuesta guardada en una llamada de la cola del servidor externo no se abrió con la clave de esa llamada o incumplió el esquema de respuesta. No se entregó al agente como un éxito: se le dijo que la respuesta se perdió y que consulte memory_status. La línea de llamadas queda marcada como defectuosa durante 2 minutos. Varias seguidas apuntan a una manipulación del puente o de la base de datos del servidor externo" },
+    "calls_lane_unhealthy": { "title": "Línea de llamadas desde fuera marcada como defectuosa", "hint": "Las llamadas desde fuera no se recogieron a tiempo (3 seguidas sin recoger en 10 s) o una respuesta no se abrió. Durante los próximos segundos las herramientas de escritura responden que la memoria no está accesible, salvo una llamada de prueba cada 10 s; la primera llamada recogida quita la marca. Compruebe que el puente y memory-callexec funcionan" },
+    "calls_busy": { "title": "Llamada desde fuera rechazada: la memoria está ocupada", "hint": "Una llamada de escritura se rechazó antes de sellar o guardar nada: demasiadas llamadas esperan respuesta en edge-mcp, la persona ya tiene dos llamadas con un archivo en curso o los archivos sellados de la cola alcanzaron su límite. reason indica cuál" },
+    "call_upload": { "title": "Subida por el enlace de un solo uso de una llamada", "hint": "El archivo de una llamada de escritura llegó por su enlace de subida de un solo uso. bytes es el tamaño recibido, outcome cómo terminó (queued, too_large, broken, refused). El contenido nunca se registra" },
+    "external_resume": { "title": "La administración levantó la pausa de las llamadas desde fuera", "hint": "op external_resume del registro de administración: la pausa que las llamadas desde fuera pusieron en el acceso de la persona (calls.md 13.2) se levantó desde la consola; las conexiones desde fuera vuelven a funcionar y los contadores empiezan desde cero" },
+    "call_replay_mismatch": { "title": "Llamada desde fuera repetida con otro sobre", "hint": "El mismo identificador de llamada llegó de nuevo con otro sobre: el puente o el perímetro externo repite o falsifica llamadas. No se ejecutó nada; la primera respuesta se mantiene (calls.md 8.2 regla 3)" },
+    "call_answer_filtered": { "title": "Respuesta a una llamada desde fuera retenida", "hint": "El filtro de salida encontró en la respuesta de una herramienta una dirección interna, un nombre prohibido o una forma que el esquema del perímetro externo no permite, y envió en su lugar una respuesta retenida (calls.md 10)" },
+    "edge_calls_account_paused": { "title": "Las llamadas desde fuera pusieron una cuenta en pausa", "hint": "Los agentes conectados desde fuera eliminaron o cambiaron más registros de los que permiten los umbrales de edge.c2_pause: el acceso desde fuera de la persona está en pausa hasta que la administración la levante en la página «Acceso externo» (calls.md 13.2)" },
+    "edge_consent_mismatch": { "title": "Una conexión desde fuera indica otro consentimiento", "hint": "El perímetro externo informó de una nueva conexión con una versión de consentimiento distinta de la registrada dentro en su permiso de un solo uso: la base de datos del perímetro externo se modificó. La conexión no se acepta (calls.md 12.3)" },
+    "call_wrong_key": { "title": "Llamada desde fuera sellada para una clave desconocida", "hint": "El ejecutor recibió un sobre de llamada para un identificador de clave que no tiene (calls.md 7 paso 1): un perímetro externo antiguo o falsificado. No se envió respuesta. Se cuenta en la señal de vida de memory-callexec; count: cuántas desde la señal anterior" },
+    "call_open_failed": { "title": "Una llamada desde fuera no se pudo abrir", "hint": "El sobre de una llamada no se descifró con la clave del ejecutor (calls.md 7 paso 2): se modificó por el camino. No se envió respuesta. Se cuenta en la señal de vida de memory-callexec; count: cuántas desde la señal anterior" },
+    "call_unsigned": { "title": "Llamada desde fuera sin una firma válida", "hint": "La cabecera de la llamada no está firmada con una clave del perímetro externo de los anclajes aplicados (calls.md 7 paso 3): falsificada en la base de datos del perímetro externo o en el puente. No se envió respuesta. Se cuenta en la señal de vida de memory-callexec; count: cuántas desde la señal anterior" },
+    "call_bad_payload": { "title": "Llamada desde fuera con una cabecera rota", "hint": "La cabecera abierta de una llamada no cumplió el esquema de una llamada (calls.md 7 paso 4). No se envió respuesta. Se cuenta en la señal de vida de memory-callexec; count: cuántas desde la señal anterior" },
+    "call_body_bad": { "title": "El cuerpo de una llamada desde fuera está dañado", "hint": "Un registro del cuerpo de una llamada faltaba, estaba desordenado, repetido, cortado o seguido de un final ajeno (calls.md 7 paso 6). No se envió respuesta. Se cuenta en la señal de vida de memory-callexec; count: cuántas desde la señal anterior" },
+    "call_edge_clock": { "title": "Llamada desde fuera del futuro", "hint": "La hora de una llamada va por delante del reloj interno (calls.md 7 paso 5): el reloj del perímetro externo está desajustado. La pasarela respondió «reintentar» y gastó el identificador de llamada. Se cuenta en la señal de vida de memory-callexec; count: cuántas desde la señal anterior" },
+    "agent_password_shown": {
+      "title": "Contraseña para agentes mostrada",
+      "hint": "Sin directorio: la persona mostró su contraseña para agentes en el espacio de trabajo tras un inicio de sesión reciente; first — esta visualización creó la primera. El valor en sí no se escribe en ningún sitio"
+    },
+    "agent_password_renewed": {
+      "title": "Nueva contraseña para agentes creada",
+      "hint": "Sin directorio: la persona creó una nueva contraseña para agentes en el espacio de trabajo tras un inicio de sesión reciente. La anterior dejó de funcionar y en la misma transacción terminaron todas las sesiones, autorizaciones y conexiones de la persona desde fuera; revoked_connections — cuántas conexiones desde fuera se terminaron. La persona recibe un aviso"
+    },
+    "default_admit": {
+      "title": "Acceso externo concedido por defecto",
+      "hint": "Sin directorio: la revisión local admitió desde fuera una cuenta activa porque edge.agents_admit_default está activado (why: default; first: la persona no tenía fila antes). Lo escribe la propia función de la base de datos, no el servicio"
+    },
+    "factor_enrolled_no_directory": {
+      "title": "Segundo factor configurado sin directorio",
+      "hint": "Sin directorio no hay red de oficina ni confirmación del soporte para la primera configuración: la persona configuró el segundo factor en el espacio de trabajo tras un inicio de sesión reciente, y esta alerta la nombra (person_id). Si no fue ella, restablezca el factor y desactive su acceso desde fuera. La persona también recibe un correo"
+    },
+    "personal_admin_confirmed": {
+      "title": "Administrador personal confirmado",
+      "hint": "Sin directorio: un inicio de sesión del panel vinculado a una persona se confirmó como administrador personal, en la línea de comandos del servidor (via: cli) o en el panel por otro administrador personal (via: panel). A partir de ahora, este inicio de sesión, con su propio código, hace los cambios que solo puede hacer una persona. Si nadie lo esperaba, retírelo (memory-admin personal-admin end) y compruebe quién tiene acceso al servidor"
+    },
+    "personal_admin_ended": {
+      "title": "Administrador personal retirado",
+      "hint": "Sin directorio: la confirmación de un administrador personal se retiró en la línea de comandos del servidor o en el panel. El inicio de sesión sigue; ya no hace los cambios que solo puede hacer una persona"
+    },
+    "outside_factor_reset": {
+      "title": "Segundo factor para el inicio de sesión desde fuera restablecido en el servidor",
+      "hint": "Sin directorio: el segundo factor de la persona para el inicio de sesión desde fuera se restableció en la línea de comandos del servidor (memory-admin outside-factor reset) y sus sesiones desde fuera terminaron. La persona lo configura de nuevo en el espacio de trabajo tras un inicio de sesión reciente. Si nadie lo esperaba, compruebe quién tiene acceso al servidor"
+    },
+    "password_source_mismatch": {
+      "title": "Inicio de sesión desde fuera: la contraseña se nombra de forma distinta",
+      "hint": "La señal de vida de la comprobación del inicio de sesión, los anclajes de borde verificados por la pasarela y los últimos anclajes de borde aplicados no indican la misma contraseña para el acceso desde fuera (la del directorio o la contraseña para agentes). El inicio de sesión desde fuera no está listo hasta que coincidan: instale los mismos anclajes de borde firmados en ambos servidores y reinicie la comprobación del inicio de sesión"
+    },
+    "directory_switched_off": {
+      "title": "Directorio desactivado: los administradores personales se confirman en el servidor",
+      "hint": "ldap.enabled pasó de activado a desactivado. A partir de ahora, mientras el modo sea básico, un inicio de sesión del panel vinculado a una persona solo es administrador personal cuando se ha confirmado en el servidor (memory-admin personal-admin confirm --login …) o lo ha confirmado otro administrador personal en el panel. Si nadie lo esperaba, vuelva a activar el directorio y compruebe quién cambió el ajuste"
+    },
+    "inside_signin_retired": {
+      "title": "Una actualización eliminó el inicio de sesión de agentes dentro de la red",
+      "hint": "Una actualización eliminó el inicio de sesión de agentes dentro de la red (mediante el proveedor de identidad de la empresa o el inicio de sesión integrado de la memoria). Al arrancar la pasarela se desconectó cada conexión de agente hecha así; count indica cuántas. Las personas vuelven a conectar sus agentes en la página «Conectar un agente», a través de la parte externa. Las claves de scripts y servicios siguen funcionando. No se eliminó nada de la base de datos"
+    }
+  }
+}

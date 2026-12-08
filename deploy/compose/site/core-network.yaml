@@ -1,0 +1,9 @@
+# Prisma Memory — added to compose.yaml by `deploy/compose/setup` only when the site folder has compose.site.yaml
+# (docs/site-folder.md). The network site is internal (no way out, IPv4 only); the gateway is the only core service on
+# it, so a site service reaches the product's public API at http://gateway:8080 and nothing else of the core.
+services:
+  gateway:
+    networks: [ site ]
+
+networks:
+  site: { internal: true, enable_ipv6: false }

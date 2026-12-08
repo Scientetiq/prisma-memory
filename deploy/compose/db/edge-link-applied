@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# edge-link-applied — the highest serial of an anchors document of the external part that the database has applied
+# (anchors_applied, kind edge), 0 when none, for `deploy/compose/setup edge-link init` before a new key ceremony of the
+# agents variant: the gateway applies that variant's anchors from the link folder and refuses a lower serial later, so a
+# ceremony in an emptied key folder (serial 1) is refused before it runs. Run like edge-link-directory in a one-shot
+# container of the `migrate` service (db image, no network, the server's unix socket, user postgres with `trust` on the
+# socket only):
+#   docker compose … run --rm -T --no-deps --entrypoint /bin/bash migrate -s < deploy/compose/db/edge-link-applied
+# Output: one line, a number. Nothing secret is read.
+# Exit codes: 0 done; 1 the query failed; 2 the database does not answer.
+set -euo pipefail
+for _v in $(compgen -e); do case "$_v" in PG*) unset "$_v" ;; esac; done
+unset PSQLRC _v
+export LC_ALL=C
+readonly SOCKET=/var/run/postgresql
+pg_isready -q -h "$SOCKET" -U postgres -d memory_control >/dev/null 2>&1 || { echo "edge-link-applied: the database does not answer on $SOCKET" >&2; exit 2; }
+psql -X -q -A -t -v ON_ERROR_STOP=1 -U postgres -h "$SOCKET" -d memory_control <<'SQL' || { echo "edge-link-applied: the query failed" >&2; exit 1; }
+SET log_statement = 'none';
+SELECT COALESCE(max(serial), 0) FROM anchors_applied WHERE kind = 'edge';
+SQL

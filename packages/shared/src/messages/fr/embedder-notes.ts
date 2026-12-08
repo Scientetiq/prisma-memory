@@ -1,0 +1,37 @@
+// French texts of ../embedder-notes.ts. Notes of the worker for the search-by-meaning model (the embedder), shown after the name of a check and a dash, often joined by code (« {name} », « {error} », « {problems} » are pieces of other entries): every piece is a lower-case fragment that needs no article or agreement with its frame. Setting keys, model names, embedder ids, row states and HTTP statuses stay as written.
+import { overlay } from "../../i18n-overlay.ts";
+import type { EMBEDDER_NOTE } from "../embedder-notes.ts";
+
+export default overlay<typeof EMBEDDER_NOTE>()({
+  connection_current: "connexion du modèle actuel ({prefix}*)",
+  connection_next: "connexion du modèle suivant ({prefix}*)",
+  slot_mismatch: "{name} désigne un autre modèle ou profil que le service {id}",
+  no_model: "mots-clés uniquement : aucun modèle de recherche sémantique configuré",
+  probe_failed: "{name} : la sonde du modèle {model} a échoué : {error}",
+  no_answer: "aucune réponse",
+  probe_repeat: "{error} ; la sonde est répétée après dix minutes ou lorsque la connexion change",
+  already_registered: "{name} : le service {id} figure déjà dans le registre",
+  not_made_active_again: "{name} : le service {id} a l’état {state} et n’est pas réactivé par un rechargement des paramètres{back}",
+  closed_keyword_only: " ; la recherche reste par mots-clés uniquement — un modèle fermé ne revient qu’avec un autre profil, par exemple un nouveau space_tag dans models.embeddings_params",
+  switched_off: "{name} est désactivée (provider none) ; le service {id} reste le modèle de recherche jusqu’à ce que la connexion soit de nouveau choisie ou qu’un autre modèle le remplace",
+  known_space: "{name} : {model} correspond à l’espace du service {other}, à l’état {state} ; le service {id} reste le modèle de recherche (un modèle fermé ne revient qu’avec un autre profil, par exemple un nouveau space_tag dans params)",
+  other_model_with_vectors: "{name} désigne un autre modèle que celui du service {id} ; elle n’est pas utilisée tant que le service {id} a des vecteurs",
+  next_not_usable: "{name} est inutilisable pour le moment ; le service {id} est conservé jusqu’à ce que la connexion soit corrigée ou vidée",
+  probe_connection_profile_invalid: "le profil de la connexion n’est pas valide : {problems}",
+  probe_profile_invalid: "le profil de la sonde n’est pas valide : {problems}",
+  probe_policy_denied: "la politique des données n’autorise pas ce modèle",
+  probe_unreachable: "le modèle de recherche sémantique est injoignable",
+  probe_key_refused: "le modèle de recherche sémantique a refusé la clé (HTTP {status})",
+  probe_not_found: "le modèle de recherche sémantique ou son adresse est introuvable (HTTP 404)",
+  probe_busy: "le modèle de recherche sémantique est occupé (HTTP 429) ; la sonde est répétée plus tard",
+  probe_http: "le modèle de recherche sémantique a répondu HTTP {status}",
+  probe_answer_unusable: "la réponse est inutilisable",
+  probe_answer_unusable_because: "la réponse est inutilisable : {error}",
+  probe_answer_other_length: "la réponse est inutilisable : {error} — le modèle a renvoyé {got} nombres par vecteur ; définissez dims_param (le fournisseur réduit la dimension) ou truncate (le client la réduit) dans params, ou dims à {got}",
+  row_switched_off: "la connexion de vectorisation du service {id} est désactivée (provider none)",
+  row_not_usable: "la connexion de vectorisation du service {id} est inutilisable",
+  row_not_usable_because: "la connexion de vectorisation du service {id} est inutilisable : {fix}",
+  row_set: "à définir : {keys}",
+  row_refused: "valeurs refusées : {keys}",
+  row_other_model: "la connexion de vectorisation désigne un autre modèle que celui du service {id}",
+});

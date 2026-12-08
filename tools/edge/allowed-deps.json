@@ -1,0 +1,62 @@
+{
+  "format": "memory-edge-allowed-deps/1",
+  "$comment": [
+    "Allowed dependencies of the edge and the bridge (isolation layers 1 and 2). Checked by tools/edge/check_isolation.mjs (pnpm edge:check).",
+    "packages: the rules of every package of the external server: kind (leaf: @memory/wire with no I/O; edge-lib: an edge library; edge: an edge process; bridge: the bridge; inner: an inner service), deps: which direct dependencies (dependencies, optionalDependencies, peerDependencies in package.json) are allowed, wire: the allowed subpaths of @memory/wire.",
+    "targets: what tools/edge/build.mjs builds: the entry point, the output file and sources, the repository directories and files a build may consist of; forbidden_sources: what may never be in it. Other build inputs come only from the closure of the allowed dependencies in pnpm-lock.yaml.",
+    "deny: forbidden to the edge and the bridge under any conditions: inner memory packages, the directory, storage, queues, mail, the JWT of the inner sign-in, opening of login-check requests.",
+    "HPKE is our own, in @memory/wire on node:crypto: @hpke/* is not installed and is forbidden.",
+    "A new edge dependency is written here in the same commit as package.json, and only with the maintainers' approval."
+  ],
+  "deny": {
+    "packages": [
+      "@memory/shared", "@memory/db", "@memory/gateway", "@memory/workers", "@memory/admin", "@memory/authcheck", "@memory/edge-sync", "@memory/mocks",
+      "ldapts", "minio", "pg-boss", "nodemailer", "jose", "@hpke/core", "@hpke/dhkem-x25519"
+    ],
+    "subpaths": ["@memory/wire/login-inner", "@memory/wire/calls-inner"]
+  },
+  "packages": {
+    "wire": { "kind": "leaf", "deps": [], "wire": [] },
+    "mcp-core": { "kind": "leaf", "deps": [], "wire": [] },
+    "edge-core": { "kind": "edge-lib", "deps": ["@memory/wire", "pg", "hono", "@hono/node-server"], "wire": ["common"] },
+    "edge-mcp": { "kind": "edge", "deps": ["@memory/wire", "@memory/edge-core", "@memory/mcp-core", "hono", "@hono/node-server", "@modelcontextprotocol/server", "pg"], "wire": ["common", "calls-edge"] },
+    "edge-auth": { "kind": "edge", "deps": ["@memory/wire", "@memory/edge-core", "hono", "@hono/node-server", "pg"], "wire": ["common", "login-edge"] },
+    "edge-logpump": { "kind": "edge", "deps": ["@memory/wire", "@memory/edge-core", "pg"], "wire": ["common"] },
+    "bridge": { "kind": "bridge", "deps": ["@memory/wire", "hono", "@hono/node-server", "pg"], "wire": ["common"] },
+    "authcheck": { "kind": "inner", "deps": null, "wire": ["common", "login-inner"] },
+    "edge-sync": { "kind": "inner", "deps": null, "wire": ["common"] },
+    "callexec": { "kind": "inner", "deps": null, "wire": ["common", "calls-inner"] }
+  },
+  "targets": [
+    {
+      "name": "edge-mcp", "side": "edge", "package": "edge-mcp",
+      "entry": "packages/edge-mcp/src/index.ts", "out": "edge/edge-mcp.mjs",
+      "sources": ["packages/wire/src/common/", "packages/wire/src/calls-edge.ts", "packages/edge-core/src/", "packages/mcp-core/src/", "packages/edge-mcp/src/"],
+      "forbidden_sources": ["packages/wire/src/login-edge.ts", "packages/wire/src/login-inner.ts", "packages/wire/src/calls-inner.ts", "packages/edge-auth/"]
+    },
+    {
+      "name": "edge-auth", "side": "edge", "package": "edge-auth",
+      "entry": "packages/edge-auth/src/index.ts", "out": "edge/edge-auth.mjs",
+      "sources": ["packages/wire/src/common/", "packages/wire/src/login-edge.ts", "packages/edge-core/src/", "packages/edge-auth/src/"],
+      "forbidden_sources": ["packages/wire/src/login-inner.ts", "packages/wire/src/calls-edge.ts", "packages/wire/src/calls-inner.ts", "packages/edge-mcp/", "packages/mcp-core/"]
+    },
+    {
+      "name": "edge-logpump", "side": "edge", "package": "edge-logpump",
+      "entry": "packages/edge-logpump/src/index.ts", "out": "edge/edge-logpump.mjs",
+      "sources": ["packages/wire/src/common/", "packages/edge-core/src/", "packages/edge-logpump/src/"],
+      "forbidden_sources": ["packages/wire/src/common/hpke.ts", "packages/wire/src/login-edge.ts", "packages/wire/src/login-inner.ts", "packages/wire/src/calls-edge.ts", "packages/wire/src/calls-inner.ts"]
+    },
+    {
+      "name": "memory-relay", "side": "bridge", "package": "bridge",
+      "entry": "packages/bridge/src/relay.ts", "out": "bridge/memory-relay.mjs",
+      "sources": ["packages/wire/src/common/", "packages/bridge/src/"],
+      "forbidden_sources": ["packages/wire/src/common/hpke.ts", "packages/wire/src/login-edge.ts", "packages/wire/src/login-inner.ts", "packages/wire/src/calls-edge.ts", "packages/wire/src/calls-inner.ts", "packages/edge-core/"]
+    },
+    {
+      "name": "memory-logship", "side": "bridge", "package": "bridge",
+      "entry": "packages/bridge/src/logship.ts", "out": "bridge/memory-logship.mjs",
+      "sources": ["packages/wire/src/common/", "packages/bridge/src/"],
+      "forbidden_sources": ["packages/wire/src/common/hpke.ts", "packages/wire/src/login-edge.ts", "packages/wire/src/login-inner.ts", "packages/wire/src/calls-edge.ts", "packages/wire/src/calls-inner.ts", "packages/edge-core/"]
+    }
+  ]
+}
