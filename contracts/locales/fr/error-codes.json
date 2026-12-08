@@ -385,6 +385,9 @@
     },
     "login_ambiguous": {
       "text": "Cet identifiant correspond à plusieurs personnes (leurs identifiants ne diffèrent que par les majuscules et les minuscules) : rien n’a été réinitialisé. Rendez d’abord les identifiants distincts"
+    },
+    "search_off": {
+      "text": "La recherche par le sens depuis l’extérieur est désactivée pour cette mémoire : la recherche se fait par mots."
     }
   }
 }

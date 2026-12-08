@@ -1,11 +1,14 @@
 # Documents
 
-Read before `memory_upload` and when a read shows `conversion`.
+Read before `memory_upload` and when a read shows `conversion`. Connected from outside (`memory_me` has
+`connection`): `outside.md`, "Uploads", replaces the steps here that need `memory_me.upload`, `conversion` or
+`memory_process_now`; the rules on refusals stand.
 
 ## What is accepted
 
 - Formats: only by `memory_me.upload.accepted_formats`, not by what you know. Markdown and plain text always; PDF and
   office files when the instance has a converter and the administrator enabled them. Size: `memory_me.upload.max_bytes`.
+  No `upload` field: don't name formats or a size in advance; the tool's schema, its answer or a refusal says.
 - Refused: macros, a password, old `.xls`, a name that does not match the content, a damaged archive. The refusal
   already says in plain words what to do: retell it.
 - Don't go around a refusal: no renaming, no changed type, no rewriting a spreadsheet as a note, no converting the

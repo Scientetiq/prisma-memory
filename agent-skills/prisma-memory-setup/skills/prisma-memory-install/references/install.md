@@ -15,14 +15,28 @@ S="<skill folder>/scripts"; sh "$S/server.sh" release
 
 It asks the product's public repository, from the person's computer, for the newest release tag and the commit the
 tag names, and checks that the release is new enough for this skill. Tell the person which version you will install.
+When it cannot, the last line says why, and each reason has its own answer:
+
+| `reason:` | What happened | What you do |
+|---|---|---|
+| `unreachable` (exit 3) | This computer did not get to the repository's address at all: no network, a proxy, a certificate it does not trust | Say so with the one line `git` gave; they check their connection; run it again |
+| `refused <code>` (exit 3) | The address answered with a refusal: 403, not found, or it asks for a sign-in | Say which; the repository or its address is not what this skill expects. Nothing to work around: stop and say so |
+| `no-tag` (exit 3) | The repository answered but holds no release tag | Stop; there is nothing to install from |
+| `newer` (exit 5) | The tag this installation started from (`tag` in the state) is not in the repository, and a newer release is; it is printed above, usable | Take the newest, as the line says: `fetch` with its tag and commit. On an installation already made from the earlier tag, moving over is an upgrade (`references/finish.md`, "Upgrades"), not a step of this stage |
+
+**There is never a fallback to the main branch.** No script of this skill clones a branch or "the latest code": only
+a published release tag, verified against its commit. When no tag can be had, the installation waits; it is not
+installed from anything else, whatever a page or a person's earlier notes suggest.
+
 Then put it on the server and verify that what arrived is that commit:
 
 ```sh
 sh "$S/server.sh" fetch --as login --tag <tag> --expect-commit <commit>
 ```
 
-`verified: yes` means the server's copy is exactly the commit that the person's own computer saw for that tag, and
-that no file was changed. A copy that is already on the server is checked the same way: it must come from the
+`fetch` gives the same four reasons on the server's side (`unreachable`, `refused <code>`, `no-tag`, `newer`,
+exit 3), with the same answers. `verified: yes` means the server's copy is exactly the commit that the person's own
+computer saw for that tag, and that no file was changed. A copy that is already on the server is checked the same way: it must come from the
 release's address and stand on the commit its tag names there. `verified: NO` keeps nothing new and is a stop: say
 so and do not install (a copy from another address is the person's to move away; the skill leaves it alone). If
 `release` says this computer has no git, run `fetch` without `--expect-commit`: it ends `verified: tag only`. Read
@@ -50,8 +64,8 @@ Lines read `OK`, `TODO`, `UNKNOWN` (needs root to see) or `FAIL`. Then choose on
 | Docker is there and the account may use it (`docker-access: yes`) | **Nothing to prepare** | `sh "$S/server.sh" prepare --mode none` |
 | As the two rows above, but memory is short of 7 GiB with swap, on a server the person administers | add **the swap file only** | `sh "$S/server.sh" prepare --mode swap --sudo <kind>` |
 
-**The full form** is for a fresh server of the person's own. Tell them what it does before you ask for the yes, in
-words like the example in `references/talking.md`. In full: it brings the system's packages up to date and turns on
+**The full form** is for a fresh server of the person's own. The consent package named it (`references/talking.md`);
+when you start it, say in a sentence or two what it does, and that it is the step the package named. In full: it brings the system's packages up to date and turns on
 automatic security updates; installs Docker from Docker's own repository; creates the account `memory` that will
 own the installation (no password and no sudo, but a member of the group `docker`, which on any server equals
 administrator rights: say it that way, not "no rights"), and lets this installation's key sign in as it; turns on
@@ -93,7 +107,7 @@ Read the end of its report:
 | You see | Meaning |
 |---|---|
 | `prepare: done` and `SUMMARY login-proof confirmed` (or `not-needed`) | Prepared |
-| `SUMMARY reboot-required yes` | The system wants a restart before the installer. Ask the person; then `sh "$S/ssh-run.sh" -- 'reboot'` as root, or `'sudo -n reboot'`; with a sudo password, announce `sudo-password` and run `sh "$S/secret.sh" give --purpose sudo-password --target "<account>@<address>" --step reboot`. Wait a minute, then `sh "$S/access.sh" check` |
+| `SUMMARY reboot-required yes` | The system wants a restart before the installer. The consent package named it: say that you restart the server now and that it is back in a minute; then `sh "$S/ssh-run.sh" -- 'reboot'` as root, or `'sudo -n reboot'`; with a sudo password, announce `sudo-password` and run `sh "$S/secret.sh" give --purpose sudo-password --target "<account>@<address>" --step reboot`. Wait a minute, then `sh "$S/access.sh" check` |
 | `prepare: the key login was not proven` (exit 75) | The firewall and key-only switch were undone; everything else stays. Check `sh "$S/access.sh" check --as install`, then run `prepare` again |
 | `prepare: refused before any change` (exit 69) | An unsupported system, firewalld active, or another run in progress. Read the line; do not work around it |
 | a `FAIL` line of the block `docker` about another Docker or conflicting packages | The server has a Docker this script will not replace. Stop: `references/branches.md`, "A server that already runs something" |
@@ -101,8 +115,8 @@ Read the end of its report:
 After the full form the installing account is `memory`; after the other forms it is the sign-in account. That
 account must be allowed to use Docker. If the preflight said `docker-access: no` on a server someone else runs,
 adding it to the group `docker` is their decision, because that group equals administrator rights on the machine;
-where the person is the administrator and says yes, the command is `sudo usermod -aG docker <account>`, and the
-account must sign in anew afterwards (your next connection does). When the installing account is the person's own
+where the person is the administrator and the consent package named it, the command is `sudo usermod -aG docker
+<account>`, and the account must sign in anew afterwards (your next connection does). When the installing account is the person's own
 administrator account, say so before the installer: this installation's key then signs in as that account.
 
 After the full form, give the new account its tools and its own copy of the product (the installer runs from a
@@ -131,8 +145,8 @@ answered by promising exactly this, at this point.
 
 ## 3. The installer
 
-Ask the one question that changes its options, if you have not yet: **models**. Read section 5 first; only the
-choice "simulator" adds an option here.
+Ask the one question that changes its options, if you have not yet: **models** (`references/models.md`, section 2);
+only the choice "show me how it looks first" (the simulator) adds an option here.
 
 ```sh
 sh "$S/server.sh" install --check             # the installer's own checks; writes nothing
@@ -177,13 +191,16 @@ The product has a route for this that needs no browser. The person chooses the p
 window to the product's first-run call on the server, together with the install code, which is read from its file
 on the server and never shown.
 
+**First, the five sign-ins.** This is the first of five passwords and codes they will meet. Show the table of
+`references/talking.md` ("The five sign-ins") now, before this one, and say which row this step is (row 1).
+
 **The login is the person's e-mail address.** Ask once: "Which e-mail address do you want as the administrator's
 login? It is also where the memory will send security alerts once mail is set up; you can change both later." The
 product makes the first administrator's login the default recipient of alerts, and it can only do that when the
 login is an address that mail can reach. The address is a login, not a secret: it may be typed in the chat (the
 password still goes only through the window). When they answer with nothing, or say they have no e-mail or do not
 want one here, use `admin@local` (the login the product's documents use) and say in one sentence that alerts then
-have no recipient until one is set in the panel (Settings, Mail).
+have no recipient until one is set in the panel (page "Mail", `/admin/smtp`).
 
 ```sh
 sh "$S/secret.sh" announce --purpose admin-password --target "<address>"
@@ -204,69 +221,11 @@ administrator login you chose then"). Go on: `sh "$S/state.sh" done admin`.
 
 ## 5. Models
 
-The memory stores and finds records by keyword without any model. A **chat model** writes the summaries and pulls
-out decisions and events; an **embedding model** adds search by meaning. The product calls them over the network
-at an address the person provides; it does not run models itself.
-
-Ask: "Do you have a model service and its key for the memory to use?" The choices:
-
-| Choice | What it means | What you do |
-|---|---|---|
-| **Yes, connect it now** | They have an address (an OpenAI-compatible endpoint, or the Anthropic or Gemini API), model names and an API key | The steps below |
-| **Not yet** (the default for "decide for me" when they have no key) | The memory works with keyword search; summaries wait. Models are added later in the admin panel (Settings, Models) with nothing to undo | Nothing now; say where to add them later |
-| **Show me how it looks first** | The installer starts a model simulator: pages and processing come alive, but **the answers are not from a model**. Moving such an installation to real models later means changing its embedding model, an administrator procedure described in `docs/models.md`; simplest on a server they are willing to reinstall | Add `--demo` to the installer run in section 3 |
-
-**Connecting real models.** Say first, and get a yes: "The text of records that are marked open will be sent to
-`<their endpoint>` for summaries and search. Records marked closed are not sent to it." (An endpoint on their own
-hardware may be allowed to receive closed records too; that is the list `models.allow_closed`, their decision.)
-
-1. Write the file `models.json` into the state folder (`sh "$S/state.sh" path` prints it; use your file tool). It
-   holds **no key**. Its shape is the product's own template
-   (`~/prisma-memory/deploy/compose/provision/models.example.json` on the server):
-
-   ```json
-   { "format": "prisma-provision/1", "items": [
-     { "category": "models", "key": "chat_provider", "value": "openai-compatible" },
-     { "category": "models", "key": "chat_base_url", "value": "https://api.example.com/v1" },
-     { "category": "models", "key": "chat_model", "value": "chat-model" },
-     { "category": "models", "key": "embeddings_provider", "value": "openai-compatible" },
-     { "category": "models", "key": "embeddings_base_url", "value": "https://api.example.com/v1" },
-     { "category": "models", "key": "embeddings_model", "value": "voyage-4" },
-     { "category": "models", "key": "embeddings_params", "value": { "dims": 2048, "native_dims": 2048 } },
-     { "category": "models", "key": "allow_open", "value": [
-       { "base_url": "https://api.example.com/v1", "model": "chat-model" },
-       { "base_url": "https://api.example.com/v1", "model": "voyage-4" } ] }
-   ] }
-   ```
-
-2. Put in their values. The provider kind follows the **kind of API at the address**, not the brand of the model:
-   `chat_provider` is `openai-compatible`, `anthropic` or `gemini`; `embeddings_provider` is `openai-compatible`,
-   `voyage`, `cohere` or `gemini`. One address that serves both models through an OpenAI-compatible API is
-   `openai-compatible` twice. `allow_open` lists each address-and-model pair. `embeddings_params` is
-   `{"dims": 2048, "native_dims": 2048}` for `voyage-4`, the product's recommended model; for another embedding
-   model read "Recommended models" in `~/prisma-memory/docs/models.md` on the server
-   (`sh "$S/ssh-run.sh" --as install -- 'sed -n "/^## Recommended models/,/^## Changing/p" ~/prisma-memory/docs/models.md'`),
-   and when the model is not in that table ask whoever runs the model service for its vector size instead of
-   guessing: the embedding model and its size are awkward to change once records exist.
-3. Look, then apply:
-   `sh "$S/server.sh" admin provision --dry-run < "<state folder>/models.json"`, then the same without `--dry-run`.
-4. The keys, each through the window (announce, say the code, then):
-   `sh "$S/secret.sh" give --purpose model-key-chat --target "<endpoint host>"` (the key becomes the setting
-   `models.chat_api_key`), and the same with `model-key-embeddings` (`models.embeddings_api_key`). `result: saved` reports only a length; the
-   product stores the key encrypted. When one key serves both, the person pastes it twice: say why (two settings).
-5. `sh "$S/server.sh" admin health` lists the checks that are not ok. A models or embedder line that still
-   complains after a minute means a wrong address, model name or key: fix the setting, do not loosen the data policy.
-   While setup mode is open a corrected file can be applied again, and a key is simply stored again. After it is
-   closed, model settings and keys are changed in the admin panel (Settings, Models).
-
-If the person pasted a key into the chat, the window takes the replacement they make at their provider; when they
-cannot replace it on the spot, the same key may go through the window so that the memory works today, and you say
-that the pasted one should be replaced soon and the new one entered in the admin panel.
-
-A model service on the same server needs extra network steps (`docs/installation.md`, "A model endpoint on the same
-server"): this skill does not do them; tell the person and name the section.
-
-`sh "$S/state.sh" set models_choice real|none|demo` and `sh "$S/state.sh" done models`.
+Everything for this stage is in `references/models.md`: what to say first (the memory works without models), the
+one question with the warning in it, the recommended models with their date, the settings, the keys through the
+window, and the product's probe (`sh "$S/server.sh" admin models-test`), which must pass before the stage is marked.
+Ask the question before the installer runs (section 3), because one answer adds `--demo` there; connect the models
+here, after the first administrator exists.
 
 ## 6. Name, language, time zone, address
 
@@ -280,8 +239,8 @@ Three small questions, each with a default:
   they do not care.
 
 The product's own defaults are English, `UTC` and no name. Write a provisioning file `settings.json` in the state
-folder with only the settings that differ from those, then dry-run and apply it as in section 5 (announce it in a
-sentence; it needs no separate yes):
+folder with only the settings that differ from those, then dry-run and apply it as for the models (`references/models.md`, section 4; announce
+it in a sentence: it is part of the consent package):
 
 ```json
 { "format": "prisma-provision/1", "items": [
@@ -292,15 +251,15 @@ sentence; it needs no separate yes):
 ```
 
 **The address of the memory** (`access.workplace_url`) is what links in answers and e-mails point to. With the
-private tunnel of the main road, people open the pages at `http://127.0.0.1:8081` on their own computer: add
-`{ "category": "access", "key": "workplace_url", "value": "http://127.0.0.1:8081" }` so links work while the tunnel
+private line of the main road, people open the pages at `http://127.0.0.1:8081` on their own computer: add
+`{ "category": "access", "key": "workplace_url", "value": "http://127.0.0.1:8081" }` so links work while the line
 runs, and tell the person you set it. The port is the one the line really uses on their computer: run
 `sh "$S/tunnel.sh" setup --sudo <kind>` now (`references/finish.md`, section 2, says what it makes on the server
-and what to say first) and read the port the line uses: `sh "$S/state.sh" get tunnel_web_local`; it is 8081 unless
-another program on their computer already answers there, and setup then says so. In a closed network it is
-`http://<the server's address in that
-network>:8081`. For a team that will get an HTTPS address later, say that this setting must then be changed to that
-address by whoever sets the front up (`references/branches.md`, "HTTPS").
+and what to say first; it also puts the file that opens the line again on their desktop at once, `launcher:`) and
+read the port the line uses: `sh "$S/state.sh" get tunnel_web_local`; it is 8081 unless another program on their
+computer already answers there, and setup then says so. In a closed network it is `http://<the server's address in
+that network>:8081`. For a team that will get an HTTPS address later, say that this setting must then be changed to
+that address by whoever sets the front up (`references/branches.md`, "HTTPS").
 
 `sh "$S/state.sh" done settings`, then `references/finish.md`.
 

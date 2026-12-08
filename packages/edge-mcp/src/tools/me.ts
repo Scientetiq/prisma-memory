@@ -1,5 +1,5 @@
 // memory_me at the edge: the person (display name; no login or instance outside), the connection instead of a key term,
-// spaces from the projection (role reader), outside access on (the gate would not pass it otherwise), copy age. No
+// spaces from the projection, outside access on (the gate would not pass it otherwise), copy age. No
 // closed-class counts, no workplace addresses, no gateway limits (the derive rule of
 // mcp-tools-edge.json). Text: @memory/mcp-core meText.
 // The text has the first-minute lines of the gateway — the spaces (the own personal one first, as `me`), what to call
@@ -9,7 +9,11 @@
 // before writing was on — one line on connecting again; anything else — read-only, with no word about writing.
 // The address for links to records an administrator set (edge.record_link_base, record-links.ts): `record_links.base` and
 // one line after the writing lines; no address — no field and no line, as before the setting.
-import { meText, notFound, type MeFirstMinute } from "@memory/mcp-core";
+// The copy holds no role of the person in a space, so no space states one. Each space says instead whether this connection
+// can save a new note or file there (`can_write`, and the mark of its line in the text): the projection's can_write_open (the
+// person may write there and a record there would be open, calls.md 15) and a tool of this connection that saves into a
+// space (memory_remember, memory_upload). Inside, the memory checks every write against the person's own rights.
+import { meText, notFound, type McpTexts, type MeFirstMinute } from "@memory/mcp-core";
 import { metaInt, type EdgeQueryable } from "@memory/edge-core";
 import type { Caller, EdgeMcpContext } from "../context.ts";
 import { c2Offer, type C2Offer } from "../calls/gate.ts";
@@ -33,11 +37,22 @@ export const WRITES_MARK = "reads open records, can write";
 const SAVE_ACTIONS: ReadonlySet<string> = new Set(["note", "text_file", "document", "meeting", "project_create"]);
 /** The action of memory_remember: with it the text says where a note goes. */
 const NOTE_ACTION = "note";
+/** The actions of the tools that save a new record into a space the agent names (memory_remember, memory_upload). */
+const SPACE_SAVE_ACTIONS: ReadonlySet<string> = new Set(["note", "text_file", "document"]);
+
+/** The mark of a space line where this connection can save a new note or file (`can_write: true`). */
+export const CAN_WRITE_MARK = "can write";
+/** The mark of a space line where nothing new is saved from this connection (`can_write: false`). */
+export const READ_ONLY_HERE_MARK = "read only from outside";
+/** The heading of the space lines outside: the middle column is the mark, not a role. */
+export const SPACES_HEADING = "Spaces — slug · from outside · what goes here:";
+/** The words of the memory_me text outside: the edge words with the heading of the space lines above. */
+const ME_TEXTS: McpTexts = { ...EDGE_TEXTS, me: { ...EDGE_TEXTS.me, spacesHeading: SPACES_HEADING } };
 
 /** The offered write tools, by title and name in the order of the offer (the order of the contract). */
 export const writeToolsLine = (tools: C2Offer["tools"]): string =>
   `Write tools of this connection: ${tools.map((t) => `${t.title} (${t.name})`).join(", ")}. `
-  + "The role \"reader\" of a space is the only role this copy shows, not a limit on writing: the memory checks each write against the person's own rights.";
+  + "Each space says whether a new note or file from this connection can be saved there (can_write); the memory checks each write against the person's own rights.";
 /** Where a note goes, as far as the edge knows it: it is decided inside, at the call. */
 export const NOTES_LINE = "The memory decides where a note goes; memory_status tells what became of a save.";
 /** Without memory_remember: how to see what became of a write. */
@@ -122,9 +137,16 @@ export function connectionExpiryWarning(expiresAt: Date, warnDays: number, nowMs
 /** The copy age in words: seconds or minutes. */
 const ageText = (ms: number): string => (ms < 120_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
 
-/** The first-minute part of the edge text: the spaces as the answer lists them (personal first, as `me`), the read calls. */
-export function firstMinute(spaces: ReadonlyArray<{ slug: string; kind: string; name: string; description: string | null; role: string }>): MeFirstMinute {
-  const line = (s: (typeof spaces)[number]) => ({ slug: s.kind === "personal" ? "me" : s.slug, role: s.role, about: s.description || s.name || null });
+/** Can this connection save a new record into a space the agent names: a tool of its offer has a space-save action. */
+export const savesIntoSpaces = (offer: C2Offer): boolean => offer.tools.some((t) => t.actions.some((a) => SPACE_SAVE_ACTIONS.has(a)));
+
+/**
+ * The first-minute part of the edge text: the spaces as the answer lists them (personal first, as `me`), each with the mark
+ * of its `can_write` in the place of the role inside, and the read calls.
+ */
+export function firstMinute(spaces: ReadonlyArray<{ slug: string; kind: string; name: string; description: string | null; can_write: boolean }>): MeFirstMinute {
+  const line = (s: (typeof spaces)[number]) => ({ slug: s.kind === "personal" ? "me" : s.slug, role: s.can_write ? CAN_WRITE_MARK : READ_ONLY_HERE_MARK,
+                                                  about: s.description || s.name || null });
   return { until: null, spaces: [...spaces.filter((s) => s.kind === "personal"), ...spaces.filter((s) => s.kind !== "personal")].map(line),
            notes_to: null, notes: [], next: { search: true, list: true } };
 }
@@ -142,6 +164,7 @@ export async function me(ctx: EdgeMcpContext, c: Caller): Promise<{ result: Reco
   // the offer tools/list lists for this connection; with writing off it costs no database trip
   const offer = await c2Offer(ctx, c);
   const w = writingView(offer, offer.why === "consent_required" && (await offerIfConsented(ctx, c)).tools.length > 0);
+  const saves = savesIntoSpaces(offer);
   const warning = connectionExpiryWarning(c.expiresAt, metaInt(ctx.meta.current(), "connection_expiry_warn_days", 3), ctx.now());
   const copyAge = Math.max(0, Math.round(c.ageMs ?? 0));
   const linkBase = linkBaseFor(ctx, c);
@@ -150,7 +173,7 @@ export async function me(ctx: EdgeMcpContext, c: Caller): Promise<{ result: Reco
     key: { kind: "connection", tier: "T2", client_label: null, client_kind: CLIENT_KINDS.includes(c.clientKind) ? c.clientKind : "cloud_other" },
     public_base_url: c.base,
     spaces: spaces.filter((s) => SPACE_KINDS.includes(s.kind)).map((s) => ({
-      slug: s.slug, kind: s.kind, name: s.name, description: shortDescription(s.description), role: "reader",
+      slug: s.slug, kind: s.kind, name: s.name, description: shortDescription(s.description), can_write: saves && s.can_write_open === true,
       counts: { records: counts.get(s.id) ?? 0, unprocessed: 0 },
     })),
     archived_spaces: 0,
@@ -161,7 +184,7 @@ export async function me(ctx: EdgeMcpContext, c: Caller): Promise<{ result: Reco
   };
   const text = [
     meText({ display_name: person.display_name, login: "External access", key_marks: ["connection/T2", w.mark], spaces: result.spaces.length, archived_spaces: 0, warning,
-             first_minute: firstMinute(result.spaces) }, [], EDGE_TEXTS),
+             first_minute: firstMinute(result.spaces) }, [], ME_TEXTS),
     ...w.lines,
     ...(linkBase !== null ? [recordLinksLine(linkBase)] : []),
     `Connection: until ${result.connection.expires_at.slice(0, 10)}`,

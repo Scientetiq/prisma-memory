@@ -20,6 +20,16 @@ because the facts live in files, not in the conversation:
    `edge_login_user`, `edge_install_user`, `edge_prepare_mode`, and a `stage_<name>=done ...` line per finished
    stage). A stage that did not apply is
    marked done with a note saying so (`sh "$S/state.sh" done prepare "nothing to prepare"`).
+   Not asked again either, once recorded:
+   - `program`: the program you run in. When this conversation runs in another program than the one recorded (the
+     person moved from Claude Code to Codex, say), say so, record the new one, and the agent's part
+     (`references/connect.md`) is for the new program; what was done on the servers stays;
+   - `consent_package`: their yes to the package stands for the steps it named. Ask again only for a step the
+     package did not name, and for what waits for the person's own word (`references/talking.md`);
+   - `models_choice` and `models_probe`; a probe that `failed` is run again, not asked about;
+   - each `people_*` key that says `done`: that setting is not done again, and the person is not asked whether it
+     is. One that is missing is the next of theirs;
+   - each `chain_*` key that says `ok`, and `usage_skill`.
 2. Greet them with where things stand in one or two lines and what comes next: "Welcome back. The server is
    prepared and the product was being built when we stopped; I am checking how far it got."
 3. `sh "$S/access.sh" check` (and `--as install` once that account exists; for the second server the same with
@@ -28,13 +38,26 @@ because the facts live in files, not in the conversation:
    done, in the order `start server access preflight prepare fetch install admin models settings proof external
    open people handover`.
 
+**Back after the new session.** The agent's last three links can only be proven in a new session of the person's
+program (`references/connect.md`, section 7), so a person often returns here with "continue with Prisma Memory"
+right after the break. Then, before anything else: find the first `chain_*` key, in the order `chain_health
+chain_inside chain_https chain_signin chain_tools chain_identity chain_roundtrip`, that is not `ok`, and continue
+there; the earlier ones are not proven again. When `chain_signin` is `ok` and the memory's tools are in your list,
+this is the new session: check links 5 to 7 now. When they are not in your list, say so in one sentence (the program
+did not load the server, or this is not a new session), and follow `references/connect.md`, section 7. When
+`usage_skill` is empty, its question comes before the handover. A link recorded `failed <word>` is run again first;
+the word says what to look at.
+
 **A state of an earlier version of this skill.** It may hold `stage_connect=done ...`: that stage registered a
 personal key for the person's agent through the private line. It is gone, because agents now connect only through
 the external part. `state.sh show` then prints a `note:` line and names `external` as the next stage even when
 `handover` is marked done. Say it to the person in one or two sentences: "Since we last spoke, the memory changed
 how agents connect: they now come in through its external part. I will set that part up now; what we installed
 stays as it is." The agent key file of that earlier connection (`agent-key` in the state folder) and its
-registration in Claude Code are listed at the handover with how to remove them.
+registration in Claude Code are listed at the handover with how to remove them. A state without `program`,
+`consent_package`, `people_*` or `chain_*` keys comes from an earlier version too: record the program you run in
+(`SKILL.md`, "Which program you are running in"; you know it, it is not a question), take the stages already marked
+as done, and for what is left say the consent package for the remaining steps only.
 
 A step that was running when the connection dropped is probably still running, or has finished, on the server:
 `sh "$S/server.sh" wait NAME` shows what happened since, with the name of that step: `prepare` or `install`, and in
@@ -66,7 +89,7 @@ A secret is asked again when its step runs again; that is by design, since none 
 | The personal administrator | `personal-admin list` shows who is confirmed; a confirmed login is not confirmed again |
 | Their sign-in | A person who has not set a password yet gets a new link; one who has is reported as existing |
 | The private line | `tunnel.sh setup --sudo <kind>` finds its account there and writes the key line again; with only new local ports, `setup` needs no `--sudo`; each run tries the key's limits again; `start` does nothing when it runs |
-| Their agent | Adding the memory to Claude Code again replaces the entry under the same name |
+| Their agent | `connect-agent.sh add-link` again keeps the program's registration until the new one is accepted, then replaces the entry under the same name; `login` again signs in again; `usage-skill.sh install` again keeps the old copy when it fails |
 | Closing setup mode | Closing twice is harmless; each close with rotation replaces the system key file |
 
 ## When something fails
@@ -85,6 +108,7 @@ A secret is asked again when its step runs again; that is by design, since none 
 | `admin: ... system-key.json is missing` | The first administrator is not created yet, or the key file was deleted | Create the administrator; or, on an installation that has one, a new system key is issued on the server with the product's command line (`docs/quickstart.md`, step 3) |
 | `result: refused 403 human_session_required` | The setting is protected and setup mode is closed | It is changed by an administrator in the panel, or from the server with the recovery commands (`docs/installation.md`, "Protected settings") |
 | `proof: FAILED at connect` | The agents' address did not accept the key | `server.sh admin health`; make a new test key; a gateway that is not running shows in `server.sh admin summary` |
+| `tunnel: cannot check` (and exit 4 from `stop`, `start` or `setup`) | This program does not let the script see the line's process; nothing was stopped, started or changed | Ask the person whether the page opens; when it does not, they double-click "Prisma Memory" on their desktop (`references/finish.md`, section 2) |
 | `tunnel: did not start` | `port in use: N`: another program on this computer answers on that port. Otherwise the line's key is not accepted | `tunnel.sh setup` (picks free ports itself; no root step when the account is there), then `start`; `access.sh check --as install` |
 | `access.sh` says there is no installation key | The person had this skill's access removed (`access_revoked` in the state, `edge_access_revoked` for the second server; `access.sh forget` then says "taken away on" that date) | Their line and agent still work. To work on the server again you need to be let in anew: `keygen`, then the key goes onto the server by the provider's console or by the person (`references/access.md`, step 4) |
 

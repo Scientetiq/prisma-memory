@@ -30,6 +30,11 @@ export interface ExecutorDeps {
   now?: () => number;
   /** pause between answer attempts */
   answerRetryEveryMs?: number;
+  /**
+   * Writing from outside is on, read fresh: false — a call with a body goes to the gateway as the head alone, its body
+   * unread, and the gateway refuses it c2_off. Absent, or an error — the body is read and the gateway decides, as before.
+   */
+  c2Enabled?: () => Promise<boolean>;
 }
 
 const ALERT_CODES = new Set<string>(["call_wrong_key", "call_open_failed", "call_unsigned", "call_bad_payload", "call_body_bad"]);
@@ -105,6 +110,11 @@ async function ack(d: ExecutorDeps, id: string): Promise<void> {
   catch (e) { d.log.warn("call_ack_failed", { reason: e instanceof BridgeError ? e.code : "ack_error" }); }
 }
 
+async function c2On(d: ExecutorDeps): Promise<boolean> {
+  try { return d.c2Enabled ? await d.c2Enabled() : true; }
+  catch { return true; }
+}
+
 /** One pulled row from the edge to its answer. Returns what happened, for the counters and the tests. */
 export async function handleCall(d: ExecutorDeps, row: CallRow): Promise<"answered" | "no_answer"> {
   const now = (d.now ?? Date.now)();
@@ -115,10 +125,11 @@ export async function handleCall(d: ExecutorDeps, row: CallRow): Promise<"answer
   let sealed = false;
   let payload: Buffer | null = null;
   try {
-    // 5. the age: the body is not read, but the gateway is asked with the head alone — it claims the id and records the
-    // refusal (calls.md 8.2), so a later delivery of the same envelope gets the same answer and never runs
+    // 5. the age, or writing from outside off for a call with a body: the body is not read, but the gateway is asked with
+    // the head alone — it claims the id and records the refusal (expired, unreachable or c2_off; calls.md 8.2), so a later
+    // delivery of the same envelope gets the same answer and never runs
     let head: GatewayHead;
-    if (opened.age) {
+    if (opened.age || (opened.request.kind === "call" && opened.request.body && !(await c2On(d)))) {
       if (opened.age === "clock") d.alerts.raise("call_edge_clock");
       const { body: _body, body_ts: _bodyTs, ...bare } = gatewayHead(opened) as GatewayHead & { body?: unknown; body_ts?: unknown };
       head = bare as GatewayHead;

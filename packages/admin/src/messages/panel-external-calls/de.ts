@@ -55,4 +55,11 @@ export const PANEL_EXTERNAL_CALLS: Messages<typeof en.PANEL_EXTERNAL_CALLS> = {
     notSavedProfile: "Nicht gespeichert: Diese Einstellungen sind schwächer als der Standard, und seit ihrer letzten Änderung hat niemand sie bestätigt:",
     profileConfirmStored: (page: string): string => `Bestätigen Sie sie auf der Seite „${page}“ und speichern Sie dann hier erneut.`,
     profileStrictThisSave: (page: string): string => `Im strengen Modus wird ein solcher Wert nur gespeichert, solange der Zugang von außen geschlossen ist: Schließen Sie ihn, speichern Sie, bestätigen Sie auf der Seite „${page}“ und öffnen Sie ihn wieder.`,
+    searchTitle: "Suche nach Bedeutung von außen",
+    searchHint: "Von außen verbundene Agenten finden Einträge nach ihrer Bedeutung, nicht nur nach ihren Wörtern, wenn sie im Modus hybrid oder semantic suchen.",
+    searchMaster: "Suche nach Bedeutung für von außen verbundene Agenten",
+    searchNote: "Die Anfrage eines solchen Agenten geht versiegelt an den internen Server, wird wie jede Suche in sein Protokoll geschrieben und als Text der offenen Klasse an das Embedding-Modell gesendet und, wenn ein Reranker eingerichtet ist, an diesen zusammen mit den Passagen der offenen Einträge, die er ordnet. Der externe Server erhält nur Kennungen von Einträgen und Bewertungen zurück und nimmt Titel und Ausschnitte aus seiner eigenen Kopie. Aus – die Suche von außen läuft nach Wörtern. Schreiben von außen ist dafür nicht nötig.",
+    searchWhat: "den Schalter der Suche nach Bedeutung von außen",
+    searchOn: "Die Suche nach Bedeutung von außen ist eingeschaltet",
+    searchOff: "Die Suche nach Bedeutung von außen ist ausgeschaltet: Suchen von außen laufen nach Wörtern",
 };

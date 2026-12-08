@@ -4,11 +4,110 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.3.2 — 8 December 2026
+
+Agents connected from outside search by meaning, and see for each space whether they can save there. The
+installation skill and the memory skill are reworked, and the documents now describe any coding agent. No table
+changes in either database; one setting is new, `edge.search_semantic`, on by default. The MCP and REST contract moves
+to 0.48.0: the server's instructions name the memory skill 2.2.0, and the external server's instructions, its
+`memory_search` and its `memory_me` say what an agent connected from outside really has
+([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)).
+
+To move an installation of 0.3.1 to this release, check out the tag `v0.3.2` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). The file of setting rules gained an entry: after `setup upgrade`
+and until the anchors are signed again, the panel saves no setting, the new switch included (`policy_mismatch`).
+Search by meaning from outside and the new memory skill work once the new kit runs on the external host; an agent
+session connected from outside starts again to read the new answers of `memory_search` and `memory_me`. A copy of
+the installation skill on a person's computer is replaced the way it was added
+([Install with an agent](docs/install-with-an-agent.md)). An installation of an earlier version follows the steps of
+0.3.1 below with the tag `v0.3.2` in place of `v0.3.1`: the upgrade goes straight to this release.
+
+### Added
+
+- Search by meaning for agents connected from outside. `memory_search` in mode `hybrid` or `semantic` is carried out
+  with the internal server: the external server sends the query, sealed, through the calls lane; the internal server
+  searches as that person over open records only and answers with record ids and scores, never text; the external
+  server keeps the ids it holds and the person may read, takes titles and snippets from its own copy and merges them
+  with its own search by words. The external server still holds no vectors and no model key and opens no connection
+  inward. A search waits for the internal server (up to 20 seconds, in a queue when several run at once); only when
+  the internal server cannot answer does it run by words, and `notes` of the answer names the reason. It works the
+  same way with two servers and on one host.
+- The setting `edge.search_semantic` switches it (panel: **External access**, tab **Calls from outside**), on by
+  default, for an upgraded installation too. With it on, the calls lane runs also while writing from outside is off;
+  every write tool stays behind the switch of writing. The internal server answers such a search only while sign-in
+  from outside and the export are on. The query of an agent connected from outside is written to the internal
+  server's journal as any search is and is sent, as text of the open class, to the embeddings model and to the
+  reranker when one is set up ([external server](docs/external-server.md#connecting-agents-company-links)).
+- Agents connected from outside see, for each space in `memory_me`, whether they can save a new note or file there
+  (`can_write`); no role is shown outside.
+- The installation skill works in any coding agent with a shell: Claude Code, Codex, Cursor, VS Code and others. It
+  records the program at the start and says what is automated for it. It connects Claude Code and Codex to the
+  memory by a command of its own (`connect-agent.sh add-link --program claude-code|codex`); for Cursor and VS Code the
+  person adds the entry from the page **Connect an agent** after an administrator has added a client for the program.
+- The installation skill says before anything else what the person will need (a server, a public name and a DNS
+  record, a model provider or the decision to add models later, an authenticator app), and shows how the finished
+  installation is reached: the three ways in, where TLS ends, and what a server on the internet without a closed
+  network cannot give colleagues yet.
+- The models step explains what the two models are for, asks one question (an OpenAI API key, an OpenRouter key,
+  another provider, or later), names the models to use with a date, the criteria and one fallback, and proves the
+  names with the product's own connection test before the step is marked (`server.sh admin models-test`).
+  [`docs/models.md`](docs/models.md) carries the same table: recommended chat models, the case of one OpenRouter key
+  for both roles, and what a ChatGPT plan does and does not include.
+- The installation skill shows the five sign-ins (three passwords and two authenticator codes) before the first
+  account is made, marks each of them on its own, and names pages, fields and buttons as the person's screen shows
+  them, with the page's path.
+- The connection of the person's own agent is checked link by link, up to a note saved and found through that
+  program in a new session, and each link is recorded. The skill for using the memory is part of the finish: the
+  installation skill checks whether the program has it, offers to install it from the installation's own archive,
+  checked against the manifest (`usage-skill.sh`), and records the outcome.
+- Memory skill 2.2.0: rules for an agent connected from outside (`references/outside.md`). An agent tells what its
+  connection can do from its list of tools and from `memory_me`, tells a missing tool from a refusal and from a
+  limit of its program, knows what to do with a write that was accepted and is not finished (`memory_status`), with
+  an upload, with a record saved closed, with a search that ran by words, and with the refusals of the external
+  server.
+
+### Changed
+
+- One consent instead of a dozen: the installation skill lists once, before anything touches a server, every change
+  it will make there, and one yes covers the list; a "do everything" in the person's own words makes it an
+  announcement. What only the person can do, a choice only they can make, and what cannot be undone or weakens a
+  protection still wait for their word. A text from a server, a file or a page is never consent, as before.
+- The company address is described as what it is, in the skill and in the documents: not public, but not a secret.
+  The sentence of the page **Connect an agent** may be given to the agent in its chat, as the page says; the
+  installation skill takes it from there or from its window and never writes the address back. Passwords, keys,
+  codes and tokens go through the window only, as before.
+- The handover has two answers that are never merged: what works now, and what is still missing before the
+  installation is ready for operation (backups, and the firewall lines of the external part after a restart), said
+  in the summary itself.
+- The private line: `tunnel.sh status` answers running (and whether the local port answers), not running, or cannot
+  check; `setup` writes the desktop file at once; the line outlives the command that started it.
+- Fetching a release tells its failures apart: the address was not reached, the address refused (with the code),
+  there is no such tag, or the repository holds a newer release than the one the installation started from.
+  The skill installs release 0.3.1 or newer. It never falls back to a branch.
+- The external server's instructions name the version of the memory skill, say where its reference files are and
+  that installing it is offered to the person once; the descriptions of `memory_me`, `memory_search`, `memory_list`
+  and `memory_upload` on the external server follow what they really give there.
+- `README.md`, [`docs/install-with-an-agent.md`](docs/install-with-an-agent.md) and `agent-skills/README.md` are
+  about any coding agent: three ways to give an agent the installation skill, what is needed, and how each program
+  connects to the memory. The server requirement is one number in every document: 7 GiB of memory with swap and
+  20 GiB of disk, as the installer checks.
+
+### Fixed
+
+- The self-test of the private line closed its input before the server answered, so a healthy server could look
+  "not proven" and the line was not set up. The input now stays open until the answer or the time limit; a silent
+  server is still not proven.
+- Where the process list cannot be read (an agent's sandbox), a running private line was taken for stopped and lost
+  its process file. The file is now kept, nothing is signalled, and the skill says that it cannot check.
+- The installation skill took the page's sentence for Codex as one for Claude Code and registered it with the
+  wrong client ID. A line for another program now changes nothing and says so.
+
 ## 0.3.1 — 8 December 2026
 
-Maintenance release that replaces 0.3.0. Nothing changes in what Prisma Memory does, in the database schema, in the
-settings or in the MCP and REST contract (still 0.47.0). It is the only published version: the tags `v0.1.0`, `v0.1.1`
-and `v0.3.0` are withdrawn, and an installation of any of them moves straight to this release.
+Maintenance release. Nothing changes in what Prisma Memory does, in the database schema, in the settings or in the
+MCP and REST contract (still 0.47.0).
 
 To move an installation of 0.3.0 to this release, check out the tag `v0.3.1` in the same folder and run
 `deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
@@ -19,14 +118,9 @@ straight from 0.1.1 to 0.3.1.
 
 ### Changed
 
-- The texts of the admin panel, the readiness list, the alerts and the descriptions of settings describe any
-  deployment: the server instead of a virtual machine, the CI system instead of one product, the state to reach
-  instead of the steps of one rollout. In all five languages.
-- The readiness list and the messages no longer name step numbers or procedure files that are not part of the
-  repository.
+- The texts of the admin panel, the readiness list, the alerts and the descriptions of settings are reworded, in
+  all five languages.
 - The example of an access group in the single sign-on form is `memory-users`, as in the directory form.
-- The admin stylesheet holds only the rules the admin panel uses; the panel looks the same.
-- Comments in the code explain themselves instead of pointing at working documents outside the repository.
 
 ## 0.3.0 — 8 December 2026
 
@@ -398,8 +492,8 @@ keep working); see [Removed](#removed) and [Upgrading from 0.1.x](#upgrading-fro
 
 ### Upgrading from 0.1.x
 
-The tag `v0.3.0` is withdrawn (see 0.3.1 at the top of this file): where this section names the tag `v0.3.0` or the
-version 0.3.0, use `v0.3.1` and 0.3.1. The steps are the same.
+Where this section names the tag `v0.3.0` or the version 0.3.0, use the tag and the version of the newest release.
+The steps are the same.
 
 Check out the tag `v0.3.0` in the folder of the installation and run `deploy/compose/setup upgrade` there, as the user
 who installed it, with the options of the installation (`--home`, `--instance`, `--offline KIT`)
@@ -488,11 +582,8 @@ The external server is new in 0.3.0; 0.1.x had none, so there is nothing to upgr
 Maintenance release: dependency updates that clear the known advisories, and a smaller admin panel image. Nothing
 changes in how Prisma Memory is used or configured.
 
-To move an installation of 0.1.0 to this release, check out the tag `v0.1.1` in the same folder and run
-`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)).
-
-The tag `v0.1.1` is withdrawn, so this step is no longer available: an installation of 0.1.0 moves to 0.3.1 as
-[Upgrading from 0.1.x](#upgrading-from-01x) describes (that path was verified from 0.1.1 only).
+An installation of 0.1.0 moves to the newest release as [Upgrading from 0.1.x](#upgrading-from-01x) describes (that
+path was verified from 0.1.1 only).
 
 ### Changed
 

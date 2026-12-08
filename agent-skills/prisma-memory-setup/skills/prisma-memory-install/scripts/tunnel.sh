@@ -12,11 +12,17 @@
 #       on a server someone else runs: the account was made by its administrators (tunnel.sh it-request says how)
 #   tunnel.sh it-request   what the server's administrators must do for a line on a server they run
 #   tunnel.sh start        opens the line (runs setup first when it was never made)
-#   tunnel.sh status
+#   tunnel.sh status       running (and whether the local port answers), not running, or cannot check
 #   tunnel.sh stop
-#   tunnel.sh launcher     puts a file on the person's desktop that opens the line with a double click
+#   tunnel.sh launcher     puts a file on the person's desktop that opens the line with a double click (setup makes it
+#                          too, at once)
 #   tunnel.sh remove [--sudo root|nopasswd|password]
 #       stops the line, deletes its key here and, with --sudo, deletes its account on the server
+# Whether the line runs is known from its pid file, believed only for the line's own ssh. Where this computer does not
+# let the script see that process (an agent's sandbox may forbid ps), the answer is "cannot check": the pid file is
+# kept and nothing is signalled, by status, stop, start, setup and remove alike (exit 4 where a step stops for it).
+# The starter puts ssh in a session of its own (setsid, or perl's POSIX::setsid on macOS), so the line outlives the
+# command that started it.
 # The local ports default to the installation's own (8080 agents, 8081 pages; the panel's own port when it has one).
 # A local port that another program on this computer already answers on is never taken: setup moves to the port
 # 10000 higher when the port was not named, and the line refuses to open over a port that is in use. (Some systems
@@ -32,16 +38,26 @@ tkey="$PM_STATE_DIR/tunnel_ed25519"
 starter="$PM_STATE_DIR/tunnel-start.sh"
 LINE_ACCOUNT=memory-line
 # alive: the pid file is believed only when its process is this line's own ssh (its command line names this line's
-# key); a stale file, whose number may now belong to any other program, is dropped and nothing is signalled. TPID is
-# the proven process.
+# key). Three answers: 0 the line's own ssh runs (TPID is the proven process); 1 it does not: no such process, or the
+# number now belongs to another program (the stale file is dropped, nothing is signalled); 2 cannot check: a process
+# with that number may be there, but this computer does not let the script read its command line (the file is kept,
+# nothing is signalled).
 alive() {
   TPID=""
   [ -f "$pidf" ] || return 1
   p="$(cat "$pidf" 2>/dev/null)"
   case "$p" in ''|*[!0-9]*) rm -f "$pidf"; return 1 ;; esac
-  case "$(ps -ww -o args= -p "$p" 2>/dev/null)" in *"ssh -N -p "*" -i $tkey "*) TPID="$p"; return 0 ;; esac
-  rm -f "$pidf"; return 1
+  if ! k="$(LC_ALL=C kill -0 "$p" 2>&1)"; then
+    case "$k" in *[Nn]o\ such\ process*) rm -f "$pidf"; return 1 ;; esac
+  fi
+  a="$(ps -ww -o args= -p "$p" 2>/dev/null)"
+  case "$a" in *"ssh -N -p "*" -i $tkey "*) TPID="$p"; return 0 ;; esac
+  if [ -n "$a" ]; then rm -f "$pidf"; return 1; fi
+  return 2
 }
+CANNOT_CHECK="this computer does not let this script see the line's process from here (as in an agent's sandbox, where ps may be forbidden)"
+# does the line's local port for the pages answer
+answers() { lp="$(pm_get tunnel_web_local)"; [ -n "$lp" ] && port_busy "$lp"; }
 # does anything on this computer answer on 127.0.0.1:N (curl: only "could not connect" means free)
 port_busy() {
   if command -v curl >/dev/null 2>&1; then
@@ -67,17 +83,31 @@ line_ssh() {
     -o StrictHostKeyChecking=yes -o ControlPath=none -o ConnectTimeout=20 -o "LogLevel=${LS_LOG:-ERROR}" -l "$LINE_USER" "$@"
 }
 
-# probe SECONDS COMMAND...: runs it for at most SECONDS with standard input from $PROBE_IN (default nothing);
-# PROBE_RC is its exit status, 124 when it was still running and was stopped; PROBE_OUT its output
+# probe SECONDS COMMAND...: runs it for at most SECONDS with standard input from nothing, or, with PROBE_IN set, with
+# the text of that file followed by an input that stays open until the command ends or the time is up (a server may
+# end a forwarded connection as soon as the input ends, before it answered); PROBE_RC is its exit status, 124 when it
+# was still running and was stopped; PROBE_OUT its output
 probe() {
   pr_n="$1"; shift
-  pr_out="$PM_STATE_DIR/run/probe.out"
-  "$@" > "$pr_out" 2>&1 < "${PROBE_IN:-/dev/null}" &
+  pr_out="$PM_STATE_DIR/run/probe.out"; pr_done="$PM_STATE_DIR/run/probe.done"; pr_fifo="$PM_STATE_DIR/run/probe.fifo"
+  rm -f "$pr_done" "$pr_fifo"; pr_f=""
+  if [ -n "${PROBE_IN:-}" ] && mkfifo -m 600 "$pr_fifo" 2>/dev/null; then
+    # the feeder writes the request, then holds the pipe open; only the feeder is waited for at the end (a plain
+    # `wait` would also wait for a line this process started earlier)
+    { cat "$PROBE_IN"; pr_w=0; while [ ! -f "$pr_done" ] && [ "$pr_w" -lt $((pr_n * 5 + 5)) ]; do sleep 0.2 2>/dev/null || sleep 1; pr_w=$((pr_w + 1)); done; } > "$pr_fifo" 2>/dev/null &
+    pr_f=$!
+    "$@" > "$pr_out" 2>&1 < "$pr_fifo" &
+  else
+    "$@" > "$pr_out" 2>&1 < "${PROBE_IN:-/dev/null}" &
+  fi
   pr_p=$!
   pr_i=0
   while kill -0 "$pr_p" 2>/dev/null && [ "$pr_i" -lt $((pr_n * 5)) ]; do sleep 0.2 2>/dev/null || sleep 1; pr_i=$((pr_i + 1)); done
   if kill -0 "$pr_p" 2>/dev/null; then kill "$pr_p" 2>/dev/null; wait "$pr_p" 2>/dev/null; PROBE_RC=124
   else wait "$pr_p"; PROBE_RC=$?; fi
+  : > "$pr_done"
+  [ -z "$pr_f" ] || wait "$pr_f" 2>/dev/null
+  rm -f "$pr_done" "$pr_fifo"
   PROBE_OUT="$(cat "$pr_out" 2>/dev/null)"; rm -f "$pr_out"
 }
 
@@ -89,15 +119,19 @@ selftest() {
   st_say() { printf 'self-test: %s: %s\n' "$1" "$2"; }
   st_open() { st_say "$1" "GOT THROUGH ($2)"; SELFTEST=open; }
   st_unproven() { st_say "$1" "not proven ($2)"; [ "$SELFTEST" = open ] || SELFTEST=unproven; }
-  pi="$PM_STATE_DIR/run/probe.in"
-  printf 'GET / HTTP/1.0\r\n\r\n' > "$pi"
+  pi="$PM_STATE_DIR/run/probe.in"; pn="$PM_STATE_DIR/run/probe.none"
+  printf 'GET / HTTP/1.0\r\n\r\n' > "$pi"; : > "$pn"
 
-  # the permitted forward: the key signs in and reaches the pages' port (the proof that the server answers at all)
+  # the permitted forward: the key signs in and reaches the pages' port (the proof that the server answers at all).
+  # The input stays open until the answer came; only an HTTP status line from the pages counts, whatever the exit
+  # status (the connection may be ended by the time limit once the answer is in)
   CONNECTED=0
   PROBE_IN="$pi"; probe 20 line_ssh -W "$dest:$w" -- "$PM_SSH_HOST"; PROBE_IN=""
-  case "$PROBE_RC:$PROBE_OUT" in
-    0:?*) case "$PROBE_OUT" in *"administratively prohibited"*|*"Permission denied"*) st_unproven "the permitted forward" "$(printf '%s' "$PROBE_OUT" | head -n 1)" ;; *) st_say "the permitted forward to $dest:$w" "works"; CONNECTED=1 ;; esac ;;
-    *) st_unproven "the permitted forward to $dest:$w" "exit $PROBE_RC: $(printf '%s' "$PROBE_OUT" | head -n 1)" ;;
+  case "$PROBE_OUT" in
+    *"administratively prohibited"*|*"Permission denied"*) st_unproven "the permitted forward to $dest:$w" "$(printf '%s' "$PROBE_OUT" | grep -E 'prohibited|denied' | head -n 1)" ;;
+    HTTP/*|*"
+HTTP/"*) st_say "the permitted forward to $dest:$w" "works"; CONNECTED=1 ;;
+    *) st_unproven "the permitted forward to $dest:$w" "exit $PROBE_RC, no answer from the pages: $(printf '%s' "$PROBE_OUT" | head -n 1)" ;;
   esac
 
   # a command, with an X11 forward asked for: the forced command answers with exit status 1 and nothing of ours
@@ -115,8 +149,9 @@ selftest() {
   probe 20 line_ssh -s -- "$PM_SSH_HOST" sftp
   if [ "$PROBE_RC" = 1 ]; then st_say "sftp" "refused (exit status 1 from the server: no sftp)"; else st_unproven "sftp" "exit $PROBE_RC"; fi
 
-  # a TCP port that is not listed: the server's own ssh port on its loopback
-  LS_LOG=INFO; probe 20 line_ssh -W "127.0.0.1:22" -- "$PM_SSH_HOST"; LS_LOG=""
+  # a TCP port that is not listed: the server's own ssh port on its loopback (its input also stays open, so that an
+  # answer through the key is seen and not cut off by an early end of input)
+  LS_LOG=INFO; PROBE_IN="$pn"; probe 20 line_ssh -W "127.0.0.1:22" -- "$PM_SSH_HOST"; PROBE_IN=""; LS_LOG=""
   case "$PROBE_OUT" in
     *SSH-*) st_open "another TCP port (127.0.0.1:22)" "the server's ssh answered through the key" ;;
     *"administratively prohibited"*) st_say "another TCP port (127.0.0.1:22)" "refused" ;;
@@ -154,7 +189,7 @@ selftest() {
     elif [ "$PROBE_RC" = 124 ]; then st_unproven "a remote forward (port $lp on the server)" "no answer from a server that was not proven to answer"
     else case "$PROBE_OUT" in *"remote port forwarding failed"*) st_say "a remote forward (port $lp on the server)" "refused" ;; *) st_unproven "a remote forward (port $lp on the server)" "exit $PROBE_RC, no refusal seen" ;; esac; fi
   done
-  rm -f "$pi"
+  rm -f "$pi" "$pn"
 }
 
 it_request() {
@@ -166,6 +201,25 @@ it_request() {
   echo "   $(pm_line_key_line)"
   echo "3. they tell the person the account's name. Then: tunnel.sh setup --line-user NAME"
   echo "The line forwards to the installation's ports on the server only. The administrators decide; the skill makes no account on their server."
+}
+
+# the desktop file that opens the line with a double click (it runs the starter, which needs nothing of this skill)
+make_launcher() {
+  desk="$HOME/Desktop"; [ -d "$desk" ] || desk="$PM_STATE_DIR"
+  case "$(pm_platform)" in
+    macos)
+      f="$desk/Prisma Memory.command"
+      printf '#!/bin/sh\nsh "%s"\necho\necho "%s"\n' "$starter" "$(text tunnel.close)" > "$f"; chmod 700 "$f" ;;
+    windows)
+      f="$desk/Prisma Memory.cmd"
+      shexe="$(cygpath -w "$(command -v sh)" 2>/dev/null || echo sh.exe)"
+      printf '@echo off\r\n"%s" "%s"\r\necho.\r\npause\r\n' "$shexe" "$(cygpath -m "$starter" 2>/dev/null || printf '%s' "$starter")" > "$f" ;;
+    *)
+      f="$desk/prisma-memory.sh"
+      printf '#!/bin/sh\nsh "%s"\n' "$starter" > "$f"; chmod 700 "$f" ;;
+  esac
+  pm_journal "desktop file for the line written: $f"
+  echo "launcher: $f"
 }
 
 do_setup() {
@@ -183,8 +237,11 @@ do_setup() {
       *) pm_die "unknown option: $1" ;;
     esac
   done
-  # a line that is open keeps its old ports: close it first, so that what is written below is what runs
-  if alive; then kill "$TPID" 2>/dev/null || :; rm -f "$pidf"; echo "tunnel: the open line was closed (start it again)"; sleep 1; fi
+  # a line that is open keeps its old ports: close it first, so that what is written below is what runs; one that
+  # cannot be checked is not touched, and nothing is changed
+  alive; st=$?
+  if [ "$st" = 2 ]; then echo "tunnel: cannot check whether the line runs: $CANNOT_CHECK; nothing was stopped or changed. Run tunnel.sh setup where the agent may run ps (outside its sandbox)"; exit 4; fi
+  if [ "$st" = 0 ]; then kill "$TPID" 2>/dev/null || :; rm -f "$pidf"; echo "tunnel: the open line was closed (start it again)"; sleep 1; fi
   [ -n "$gl" ] || gl="$(free_port "$g")"
   [ -n "$wl" ] || wl="$(free_port "$w")"
   if [ -n "$a" ] && [ -z "$al" ]; then al="$(free_port "$a")"; fi
@@ -241,9 +298,15 @@ do_setup() {
     printf 'pidf="$D/run/tunnel.pid"\n'
     printf 'umask 077\n'
     printf 'mkdir -p "$D/run"\n'
-    printf '# the pid file counts only when its process is this line (its command line names this key)\n'
-    printf 'mine() { p="$(cat "$pidf" 2>/dev/null)"; case "$p" in ""|*[!0-9]*) return 1 ;; esac; case "$(ps -ww -o args= -p "$p" 2>/dev/null)" in *"ssh -N -p "*" -i $D/tunnel_ed25519 "*) return 0 ;; esac; return 1; }\n'
-    printf 'if mine; then echo "%s"; exit 0; fi\n' "$(text tunnel.already) http://127.0.0.1:$wl"
+    printf '# the pid file counts only when its process is this line (its command line names this key): 0 it runs, 1 it\n'
+    printf '# does not (the file is dropped), 2 this computer does not let us see the process (the file is kept)\n'
+    printf 'mine() { p="$(cat "$pidf" 2>/dev/null)"; case "$p" in ""|*[!0-9]*) rm -f "$pidf"; return 1 ;; esac\n'
+    printf '  if ! k="$(LC_ALL=C kill -0 "$p" 2>&1)"; then case "$k" in *[Nn]o\\ such\\ process*) rm -f "$pidf"; return 1 ;; esac; fi\n'
+    printf '  a="$(ps -ww -o args= -p "$p" 2>/dev/null)"; case "$a" in *"ssh -N -p "*" -i $D/tunnel_ed25519 "*) return 0 ;; esac\n'
+    printf '  if [ -n "$a" ]; then rm -f "$pidf"; return 1; fi; return 2; }\n'
+    printf 'mine; m=$?\n'
+    printf 'if [ "$m" = 0 ]; then echo "%s"; exit 0; fi\n' "$(text tunnel.already) http://127.0.0.1:$wl"
+    printf 'if [ "$m" = 2 ]; then echo "%s"; exit 4; fi\n' "$(text tunnel.unknown) http://127.0.0.1:$wl"
     printf 'rm -f "$pidf"\n'
     printf 'for p in %s; do\n' "$gl $wl${a:+ $al}"
     printf '  if command -v curl >/dev/null 2>&1; then curl -s -o /dev/null -m 3 "http://127.0.0.1:$p/" 2>/dev/null; [ $? -eq 7 ] && continue\n'
@@ -251,18 +314,29 @@ do_setup() {
     printf '  else continue; fi\n'
     printf '  echo "%s (127.0.0.1:$p)"; echo "port in use: $p" > "$D/run/tunnel.log"; exit 1\n' "$(text tunnel.busy)"
     printf 'done\n'
-    printf 'nohup ssh -N -p %s -i "$D/tunnel_ed25519" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \\\n' "$PM_SSH_PORT"
+    printf '# ssh runs in a session of its own, so that the end of the command or the window that started it does not end\n'
+    printf '# the line; the session leader writes its own number (which ssh keeps) to the pid file\n'
+    printf 'detached() {\n'
+    printf '  if command -v setsid >/dev/null 2>&1; then sh -c '"'"'echo $$ > "$0"; exec setsid "$@"'"'"' "$pidf" "$@" & return; fi\n'
+    printf '  if command -v perl >/dev/null 2>&1; then perl -MPOSIX -e '"'"'my $f = shift; defined(my $c = fork) or die; exit 0 if $c; POSIX::setsid(); open(my $o, ">", $f) or die; print $o "$$\\n"; close $o; exec @ARGV or die'"'"' "$pidf" "$@"; return; fi\n'
+    printf '  "$@" & echo $! > "$pidf"\n'
+    printf '}\n'
+    printf 'rm -f "$pidf"\n'
+    printf 'detached nohup ssh -N -p %s -i "$D/tunnel_ed25519" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \\\n' "$PM_SSH_PORT"
     printf '  -o "UserKnownHostsFile=$D/known_hosts" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes \\\n'
     printf '  -o ControlPath=none -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=20 \\\n'
-    printf '  %s -l %s -- %s > "$D/run/tunnel.log" 2>&1 < /dev/null &\n' "$fw" "$LINE_USER" "$PM_SSH_HOST"
-    printf 'echo $! > "$pidf"\n'
+    printf '  %s -l %s -- %s > "$D/run/tunnel.log" 2>&1 < /dev/null\n' "$fw" "$LINE_USER" "$PM_SSH_HOST"
     printf 'sleep 3\n'
-    printf 'if mine; then echo "%s"; exit 0; fi\n' "$(text tunnel.open) http://127.0.0.1:$wl"
-    printf 'echo "%s"; tail -n 2 "$D/run/tunnel.log"; rm -f "$pidf"; exit 1\n' "$(text tunnel.failed)"
+    printf 'mine; m=$?\n'
+    printf 'if [ "$m" = 0 ]; then echo "%s"; exit 0; fi\n' "$(text tunnel.open) http://127.0.0.1:$wl"
+    printf '# started just now but not visible from here: it counts when its pages answer on this computer\n'
+    printf 'if [ "$m" = 2 ] && curl -s -o /dev/null -m 3 "http://127.0.0.1:%s/" 2>/dev/null; then echo "%s"; exit 0; fi\n' "$wl" "$(text tunnel.open) http://127.0.0.1:$wl"
+    printf 'echo "%s"; tail -n 2 "$D/run/tunnel.log"; [ "$m" = 2 ] || rm -f "$pidf"; exit 1\n' "$(text tunnel.failed)"
   } > "$starter"
   chmod 700 "$starter"
   pm_set tunnel_gateway_local "$gl"; pm_set tunnel_web_local "$wl"; pm_set tunnel_panel_local "$panel"
   pm_journal "the line's key allowed for $LINE_USER (port forwarding to the installation's ports only); starter written"
+  make_launcher
   echo "tunnel: set up (its key signs in as $LINE_USER, an account with no shell, no group but its own and no sudo, and may forward to $dest:$g and $dest:$w${a:+ and $dest:$a} on the server; each other use above was tried and refused)"
   [ "$gl" = "$g" ] && [ "$wl" = "$w" ] || echo "tunnel: this computer already uses the usual port, so the line answers on other local ports: agents $gl, pages $wl"
 }
@@ -273,40 +347,39 @@ case "$sub" in
   it-request) pm_state_init; it_request ;;
   start)
     [ -x "$starter" ] || do_setup "$@"
-    if alive; then echo "tunnel: already running"
+    alive; st=$?
+    if [ "$st" = 0 ]; then echo "tunnel: already running"
+    elif [ "$st" = 2 ]; then echo "tunnel: cannot check whether the line runs: $CANNOT_CHECK; nothing was started (the pid file is kept). Run this step where the agent may run ps, or the person opens the line with the desktop file"; exit 4
     else sh "$starter" >/dev/null 2>&1 || { echo "tunnel: did not start: $(tail -n 2 "$PM_STATE_DIR/run/tunnel.log" 2>/dev/null | tr '\n' ' ')(a local port may be taken: tunnel.sh setup --gateway-local N --web-local N, then start)"; exit 1; }; echo "tunnel: running"; fi
     echo "agents: http://127.0.0.1:$(pm_get tunnel_gateway_local)/mcp"
     echo "pages: http://127.0.0.1:$(pm_get tunnel_web_local)"
     echo "panel: http://127.0.0.1:$(pm_get tunnel_panel_local)/admin" ;;
   status)
-    if alive; then echo "tunnel: running (agents http://127.0.0.1:$(pm_get tunnel_gateway_local)/mcp, pages http://127.0.0.1:$(pm_get tunnel_web_local))"
-    else echo "tunnel: not running (it ends when this computer sleeps or restarts; start it with tunnel.sh start, or the person opens it with the desktop file from tunnel.sh launcher)"; fi ;;
+    alive; st=$?
+    if answers; then ans=yes; else ans=no; fi
+    case "$st" in
+      0) echo "tunnel: running (agents http://127.0.0.1:$(pm_get tunnel_gateway_local)/mcp, pages http://127.0.0.1:$(pm_get tunnel_web_local); the local port answers: $ans)" ;;
+      2) echo "tunnel: cannot check ($CANNOT_CHECK; the pid file is kept and nothing was signalled; the local port answers: $ans)" ;;
+      *) echo "tunnel: not running (it ends when this computer sleeps or restarts; start it with tunnel.sh start, or the person opens it with the desktop file from tunnel.sh launcher)" ;;
+    esac ;;
   stop)
-    if alive; then kill "$TPID" && echo "tunnel: stopped"; else echo "tunnel: was not running (nothing was signalled)"; fi
-    rm -f "$pidf" ;;
+    alive; st=$?
+    case "$st" in
+      0) kill "$TPID" && echo "tunnel: stopped"; rm -f "$pidf" ;;
+      2) echo "tunnel: cannot check whether the line runs: $CANNOT_CHECK; nothing was stopped, the pid file is kept. Run tunnel.sh stop where the agent may run ps (outside its sandbox)"; exit 4 ;;
+      *) echo "tunnel: was not running (nothing was signalled)"; rm -f "$pidf" ;;
+    esac ;;
   launcher)
     [ -x "$starter" ] || pm_die "run tunnel.sh setup first"
-    desk="$HOME/Desktop"; [ -d "$desk" ] || desk="$PM_STATE_DIR"
-    case "$(pm_platform)" in
-      macos)
-        f="$desk/Prisma Memory.command"
-        printf '#!/bin/sh\nsh "%s"\necho\necho "%s"\n' "$starter" "$(text tunnel.close)" > "$f"; chmod 700 "$f" ;;
-      windows)
-        f="$desk/Prisma Memory.cmd"
-        shexe="$(cygpath -w "$(command -v sh)" 2>/dev/null || echo sh.exe)"
-        printf '@echo off\r\n"%s" "%s"\r\necho.\r\npause\r\n' "$shexe" "$(cygpath -m "$starter" 2>/dev/null || printf '%s' "$starter")" > "$f" ;;
-      *)
-        f="$desk/prisma-memory.sh"
-        printf '#!/bin/sh\nsh "%s"\n' "$starter" > "$f"; chmod 700 "$f" ;;
-    esac
-    pm_journal "desktop file for the tunnel written: $f"
-    echo "launcher: $f"
+    make_launcher
     echo "tell the person: a double click on it opens the line to the memory; needed after this computer slept or restarted" ;;
   remove)
     kind=""
     while [ $# -gt 0 ]; do case "$1" in --sudo) kind="${2:-}"; shift 2 ;; *) pm_die "unknown option: $1" ;; esac; done
-    if alive; then kill "$TPID"; fi
-    rm -f "$pidf"
+    alive; st=$?
+    if [ "$st" = 0 ]; then kill "$TPID"; rm -f "$pidf"
+    elif [ "$st" = 2 ]; then echo "tunnel: cannot check whether the line runs: $CANNOT_CHECK; no process was signalled and the pid file is kept: a line that still runs ends when this computer sleeps or restarts (or run tunnel.sh stop where the agent may run ps)"
+    else rm -f "$pidf"; fi
     rm -f "$tkey" "$tkey.pub" "$starter"
     lu="$(pm_get line_user)"; made="$(pm_get line_made)"
     echo "tunnel: the line's key is deleted on this computer, so nobody can use the line any more"
@@ -318,5 +391,5 @@ case "$sub" in
     fi
     pm_journal "tunnel removed"
     echo "tunnel: removed (the desktop file, if one was made, can be deleted)" ;;
-  *) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -1324,19 +1324,19 @@
     },
     "calls_key_missing": {
       "title": "Kein verwendbarer Schlüssel für Aufrufe von außen",
-      "hint": "Schreiben von außen ist eingeschaltet, aber edge-mcp hat keinen verwendbaren Aufrufschlüssel (call_keys in den Ankern) oder Signaturschlüssel (die Zugangsdaten edge-mcp-sign-<skid>, passend zu edge_mcp_sign_keys in den Ankern). kind nennt, welcher fehlt. Kein Schreibwerkzeug wird angezeigt oder ausgeführt, bis die Schlüsselzeremonie der Verbindung zum externen Server die Schlüssel ergänzt und neue Anker angewendet sind"
+      "hint": "Schreiben von außen oder die Suche nach Bedeutung von außen ist eingeschaltet, aber edge-mcp hat keinen verwendbaren Aufrufschlüssel (call_keys in den Ankern) oder Signaturschlüssel (die Zugangsdaten edge-mcp-sign-<skid>, passend zu edge_mcp_sign_keys in den Ankern). kind nennt, welcher fehlt. Kein Schreibwerkzeug wird angezeigt oder ausgeführt, und Suchen von außen laufen nach Wörtern, bis die Schlüsselzeremonie der Verbindung zum externen Server die Schlüssel ergänzt und neue Anker angewendet sind"
     },
     "call_answer_bad": {
       "title": "Antwort auf einen Aufruf von außen nicht lesbar",
-      "hint": "Eine Antwort auf einen Aufruf in der Warteschlange des externen Servers ließ sich mit dem Schlüssel dieses Aufrufs nicht öffnen oder verletzte das Antwortschema. Sie wurde dem Agenten nicht als Erfolg gegeben: Der Agent erfuhr, dass die Antwort verloren ging, und soll memory_status prüfen. Die Aufruflinie ist für 2 Minuten als gestört markiert. Mehrere in Folge deuten auf einen Eingriff in die Brücke oder die Datenbank des externen Servers"
+      "hint": "Eine Antwort auf einen Aufruf in der Warteschlange des externen Servers ließ sich mit dem Schlüssel dieses Aufrufs nicht öffnen oder verletzte das Antwortschema. Sie wurde dem Agenten nicht als Erfolg gegeben: Der Agent erfuhr, dass die Antwort verloren ging, und soll memory_status prüfen; bei einer Suche nach Bedeutung von außen lief die Suche nach Wörtern, und die Sicherung der Suche zählte einen Fehler. Eine Antwort auf einen Schreibaufruf, die sich nicht öffnen ließ, markiert die Aufruflinie für 2 Minuten als gestört. Mehrere in Folge deuten auf einen Eingriff in die Brücke oder die Datenbank des externen Servers"
     },
     "calls_lane_unhealthy": {
       "title": "Linie der Aufrufe von außen als gestört markiert",
-      "hint": "Aufrufe von außen wurden nicht rechtzeitig abgeholt (3 in Folge nicht innerhalb von 10 s) oder eine Antwort ließ sich nicht öffnen. In den nächsten Sekunden antworten Schreibwerkzeuge, dass der Speicher nicht erreichbar ist, außer einem Probeaufruf alle 10 s; der erste abgeholte Aufruf hebt die Markierung auf. Prüfen Sie, ob die Brücke und memory-callexec laufen"
+      "hint": "Aufrufe von außen wurden nicht rechtzeitig abgeholt (3 in Folge nicht innerhalb von 10 s) oder eine Antwort ließ sich nicht öffnen. In den nächsten Sekunden antworten Schreibwerkzeuge, dass der Speicher nicht erreichbar ist, außer einem Probeaufruf alle 10 s; der erste abgeholte Aufruf hebt die Markierung auf. Mit reason search ist es die Sicherung der Suche nach Bedeutung von außen: 3 Suchaufrufe in Folge nicht abgeholt, nicht rechtzeitig beantwortet oder nicht lesbar; 30 s lang laufen diese Suchen nach Wörtern, außer einer Probe alle 10 s, und Schreibwerkzeuge bleiben unberührt. Prüfen Sie, ob die Brücke und memory-callexec laufen"
     },
     "calls_busy": {
       "title": "Aufruf von außen abgelehnt: Speicher ausgelastet",
-      "hint": "Ein Schreibaufruf wurde abgelehnt, bevor etwas versiegelt oder gespeichert wurde: zu viele Aufrufe warten in edge-mcp auf eine Antwort, die Person hat bereits zwei Aufrufe mit einer Datei laufen, oder die versiegelten Dateien in der Warteschlange haben ihre Grenze erreicht. reason nennt den Grund"
+      "hint": "Ein Schreibaufruf wurde abgelehnt, bevor etwas versiegelt oder gespeichert wurde: zu viele Aufrufe warten in edge-mcp auf eine Antwort, die Person hat bereits zwei Aufrufe mit einer Datei laufen, oder die versiegelten Dateien in der Warteschlange haben ihre Grenze erreicht. Eine Suche nach Bedeutung von außen, die keinen Platz findet (reason search: die laufenden Suchen sind an ihrer Grenze; waiting: zu viele Aufrufe warten), läuft stattdessen nach Wörtern. reason nennt den Grund"
     },
     "call_upload": {
       "title": "Hochladen über den Einmal-Link eines Aufrufs",

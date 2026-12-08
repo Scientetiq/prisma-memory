@@ -1,10 +1,17 @@
 // memory_search at the edge: full text over edge_chunks (the same ftsSql, ftsTitleSql and RANK_NORM expressions as the
 // gateway, @memory/mcp-core, built from the configurations in edge_meta.fts_configs) and title matches of edge_records → RRF (k = 60) over chunks → the best chunk represents
-// the record, the title adds its own RRF to the record → boosts break ties (rank.ts). No vectors at the edge: semantic and hybrid
-// run as keyword with a mark in notes and in the answer header. The visibility filter: projection spaces, placements in
-// them and the record's people list; current versions only. search_id is its own UUIDv7 (search-ids.ts). Filter dates by UTC.
+// the record, the title adds its own RRF to the record → boosts break ties (rank.ts). The edge holds no vectors: for mode
+// hybrid and semantic the calls lane carries the query inside (calls/lane.ts rank, contracts/edge/calls.md 21) while the
+// edge's own search by words runs; the inner answer is ids, chunk ids and scores only. Those ids are selected again here
+// through the edge's own filter and its "readable by this caller" check — an id the copy does not hold, that a filter
+// excludes or that the caller may not read is dropped without a trace (no count, no note); titles and snippets come from
+// the copy. hybrid: the surviving inner ids first in the inner order with the inner scores, then the edge's other hits by
+// words below the last inner score; semantic: the inner ids only; the caller's limit last. When the inner server cannot
+// answer the search runs as keyword and one note says why. The visibility filter: projection spaces, placements in them and
+// the record's people list; current versions only. search_id is its own UUIDv7 (search-ids.ts). Filter dates by UTC.
 import { entityKeyParts, ftsConfigList, ftsSql, ftsTitleSql, invalid, originOf, RANK_NORM, searchText, snippetOf } from "@memory/mcp-core";
 import { metaInt } from "@memory/edge-core";
+import { fallback, SEARCH_INNER_LIMIT, type InnerSearchFilters, type RankOutcome, type SearchFallback } from "../calls/search-rank.ts";
 import type { Caller, EdgeMcpContext } from "../context.ts";
 import { EDGE_TEXTS } from "../text.ts";
 import { inSpacesSql, readableSpaces, resolveSpace, slugsOf, visibleSql, type EdgeSpace } from "../data/spaces.ts";
@@ -21,8 +28,13 @@ export interface SearchArgs {
 type Candidate = { chunk_id: string; record_id: string; text: string; ordinal: number; section_path: string | null; page_from: number | null; page_to: number | null; time_from_sec: number | null; time_to_sec: number | null };
 interface Scored { rec: RecordRow; cand: Candidate | null; rrf: number; score: number; inCurrent?: boolean }
 
-/** The mode mark: no vectors at the edge. */
-export const KEYWORD_NOTE = "There is no vector search outside: the search ran as mode keyword (full text and title)";
+/** The note of a search by meaning that ran by words, one per reason (calls/search-rank.ts SearchFallback). */
+export const FALLBACK_NOTES: Readonly<Record<SearchFallback, string>> = {
+  late: "Search by meaning did not answer in time: the search ran as mode keyword (full text and title)",
+  no_model: "No embeddings model is set up for search by meaning: the search ran as mode keyword (full text and title)",
+  unavailable: "Search by meaning is unavailable right now: the search ran as mode keyword (full text and title)",
+  off: "Search by meaning from outside is not switched on: the search ran as mode keyword (full text and title)",
+};
 export const PERSON_NOTE = "filters.person does not work outside (logins are not given to agents there) and gives no hits: remove filters.person and put the person's name in the query";
 
 interface Prefilter {
@@ -117,27 +129,73 @@ async function entityRecords(ctx: EdgeMcpContext, key: string): Promise<string[]
   return (await ctx.db.query<{ record_id: string }>("SELECT record_id FROM edge_record_entities WHERE entity_id = $1", [id])).rows.map((r) => r.record_id);
 }
 
+/**
+ * The filters sent inward: only those that mean the same inside (packages/gateway/src/search.ts) — space (the slug the edge
+ * resolved; me and org resolve the same way inside), types, event_kinds, domains, entity (only a key the edge resolved: a
+ * uuid or project:<slug>). Not sent: from and to (the edge reads dates in UTC, the inner server in its own time zone),
+ * person (gives nothing outside; no inner call is made), archived (the copy holds no archived space). The edge applies
+ * every filter of the caller again to the ids it gets back.
+ */
+export function innerFilters(f: NonNullable<SearchArgs["filters"]>, space: EdgeSpace | null): InnerSearchFilters {
+  return {
+    ...(space ? { space: space.slug } : {}),
+    ...(f.types?.length ? { types: [...f.types] } : {}),
+    ...(f.event_kinds?.length ? { event_kinds: [...f.event_kinds] } : {}),
+    ...(f.domains?.length ? { domains: [...f.domains] } : {}),
+    ...(f.entity ? { entity: f.entity.trim() } : {}),
+  };
+}
+
+/** The inner part of a search: the lane's rank, or "not switched on" without a lane that can carry it. */
+function rankInner(ctx: EdgeMcpContext, c: Caller, query: string, mode: "hybrid" | "semantic", filters: InnerSearchFilters): Promise<RankOutcome> {
+  const lane = ctx.calls;
+  if (!lane?.rank) return Promise.resolve(fallback("off"));
+  return lane.rank(c, { query, mode, limit: SEARCH_INNER_LIMIT, filters }).catch(() => fallback("late"));
+}
+
+/** The chunks of the inner answer that belong to their own record (a chunk of another record is ignored). */
+async function ownChunks(ctx: EdgeMcpContext, hits: ReadonlyArray<{ id: string; chunk_id: string | null }>): Promise<Map<string, Candidate>> {
+  const ids = hits.filter((h) => h.chunk_id).map((h) => h.chunk_id!);
+  const out = new Map<string, Candidate>();
+  if (!ids.length) return out;
+  const chunks = new Map((await ctx.db.query<Candidate>(`SELECT ${CHUNK_COLS} FROM edge_chunks c WHERE c.id = ANY($1::uuid[])`, [[...new Set(ids)]])).rows
+    .map((ch) => [ch.chunk_id, ch]));
+  for (const h of hits) {
+    const ch = h.chunk_id ? chunks.get(h.chunk_id) : undefined;
+    if (ch && ch.record_id === h.id) out.set(h.id, ch);
+  }
+  return out;
+}
+
+/** The first chunk of each record (a snippet for an inner hit without its own chunk and without a hit by words). */
+async function firstChunks(ctx: EdgeMcpContext, recordIds: readonly string[]): Promise<Map<string, Candidate>> {
+  if (!recordIds.length) return new Map();
+  const rows = (await ctx.db.query<Candidate>(`SELECT ${CHUNK_COLS} FROM edge_chunks c WHERE c.record_id = ANY($1::uuid[]) AND c.ordinal = 0`, [recordIds])).rows;
+  return new Map(rows.map((ch) => [ch.record_id, ch]));
+}
+
 export async function search(ctx: EdgeMcpContext, c: Caller, a: SearchArgs): Promise<{ result: Record<string, unknown>; text: string; hits: number; recordIds: string[] }> {
   const asked = a.mode ?? "hybrid", limit = Math.min(50, Math.max(1, a.limit ?? 10)), snippetTokens = Math.min(400, Math.max(40, a.snippet_tokens ?? 120));
-  const mode: "keyword" | "recent" = asked === "recent" ? "recent" : "keyword";
+  const byWords: "keyword" | "recent" = asked === "recent" ? "recent" : "keyword";
+  const meaning = asked === "hybrid" || asked === "semantic" ? asked : null;
   const query = a.query?.trim();
-  if (mode !== "recent" && !query) throw invalid("This mode needs a query; without a query use mode = recent");
+  if (byWords !== "recent" && !query) throw invalid("This mode needs a query; without a query use mode = recent");
   const f = a.filters ?? {};
   const { from, to } = dateFilter(f);
   const notes: string[] = [];
-  if (asked === "semantic" || asked === "hybrid") notes.push(KEYWORD_NOTE);
 
   const spaces = await readableSpaces(ctx.db, c.personId);
   const current: EdgeSpace | null | undefined = a.current_space === undefined ? undefined : resolveSpace(spaces, a.current_space);
-  const boost = current && mode !== "recent" ? CURRENT_SPACE_BOOST : 1;
+  const boost = current && byWords !== "recent" ? CURRENT_SPACE_BOOST : 1;
   if (current === null) notes.push(`current_space: space ${a.current_space} is not among the spaces you can read — ordered without it`);
-  if (current && mode === "recent") notes.push("current_space does not affect mode recent: for what is new in a project use filters.space");
+  if (current && byWords === "recent") notes.push("current_space does not affect mode recent: for what is new in a project use filters.space");
   const currentEntity = current?.kind === "project"
     ? (await ctx.db.query<{ entity_id: string }>("SELECT entity_id FROM edge_entities WHERE kind = 'project' AND slug = $1", [current.slug])).rows[0]?.entity_id
     : undefined;
 
   let scope: string[] | null = null;
-  if (f.space) { const s = resolveSpace(spaces, f.space); scope = s ? [s.id] : []; }
+  let scoped: EdgeSpace | null = null;
+  if (f.space) { scoped = resolveSpace(spaces, f.space); scope = scoped ? [scoped.id] : []; }
   let only: string[] | undefined;
   if (f.entity || f.person) {
     const ids = new Set<string>(f.entity ? await entityRecords(ctx, f.entity) : []);
@@ -147,9 +205,14 @@ export async function search(ctx: EdgeMcpContext, c: Caller, a: SearchArgs): Pro
 
   const empty = (scope !== null && !scope.length) || (only !== undefined && !only.length);
   const pre: Prefilter = { personId: c.personId, spaceIds: [...spaces.keys()], scope, types: f.types, eventKinds: f.event_kinds, domains: f.domains, from, to, only, exclude: a.exclude_ids ?? [] };
+  // the inner part starts at once and runs while the edge searches by words, whenever the edge's own filter can match
+  // something — a person with no readable space may still read records by their people list. When nothing can match (an
+  // unreadable filters.space, an entity with no records, filters.person) no call is made — the answer is empty whichever
+  // way it is searched, in the mode asked
+  const inner = meaning && !empty ? rankInner(ctx, c, query!, meaning, innerFilters(f, scoped)) : null;
   const best = new Map<string, { cand: Candidate | null; rrf: number }>();
   if (!empty) {
-    if (mode === "recent") (await recentCandidates(ctx, pre)).forEach((id, i) => best.set(id, { cand: null, rrf: 1 / (RRF_K + i + 1) }));
+    if (byWords === "recent") (await recentCandidates(ctx, pre)).forEach((id, i) => best.set(id, { cand: null, rrf: 1 / (RRF_K + i + 1) }));
     else {
       const configs = await appliedFtsConfigs(ctx);
       const [keyword, title] = await Promise.all([keywordCandidates(ctx, query!, pre, configs), titleCandidates(ctx, query!, pre, configs)]);
@@ -167,7 +230,22 @@ export async function search(ctx: EdgeMcpContext, c: Caller, a: SearchArgs): Pro
     }
   }
 
-  const rows = await visibleRecords(ctx.db, c.personId, pre.spaceIds, [...best.keys()], { current: true });
+  const ranked = inner ? await inner : null;
+  let innerHits: Array<{ id: string; chunk_id: string | null; score: number }> = [];
+  if (ranked?.kind === "ranked" && ranked.hits.length) {
+    // the inner ids again through the edge's own filter (every filter of the caller) and, below, its readable check
+    const ids = ranked.hits.map((h) => h.id);
+    const only2 = pre.only ? ids.filter((id) => pre.only!.includes(id)) : ids;
+    const args: unknown[] = [], bind = binder(args);
+    const kept = only2.length
+      ? new Set((await ctx.db.query<{ id: string }>(`SELECT r.id FROM edge_records r WHERE ${prefilterSql({ ...pre, only: only2 }, bind)}`, args)).rows.map((r) => r.id))
+      : new Set<string>();
+    innerHits = ranked.hits.filter((h) => kept.has(h.id));
+  }
+  const mode: "keyword" | "recent" | "hybrid" | "semantic" = meaning && (ranked === null || ranked.kind === "ranked") ? meaning : byWords;
+  if (ranked?.kind === "fallback") notes.unshift(FALLBACK_NOTES[ranked.reason]);
+  const innerIds = new Set(innerHits.map((h) => h.id));
+  const rows = await visibleRecords(ctx.db, c.personId, pre.spaceIds, [...new Set([...innerIds, ...best.keys()])], { current: true });
   let tagged = new Set<string>();
   if (currentEntity && rows.length)
     tagged = new Set((await ctx.db.query<{ record_id: string }>("SELECT DISTINCT record_id FROM edge_record_entities WHERE entity_id = $1 AND record_id = ANY($2::uuid[])",
@@ -176,12 +254,33 @@ export async function search(ctx: EdgeMcpContext, c: Caller, a: SearchArgs): Pro
   if (current && rows.length)
     placedInCurrent = new Set((await ctx.db.query<{ record_id: string }>("SELECT record_id FROM edge_placements WHERE space_id = $1 AND record_id = ANY($2::uuid[])",
       [current.id, rows.map((r) => r.id)])).rows.map((r) => r.record_id));
-  const scored: Scored[] = rows.map((rec) => {
+  const inCurrent = (rec: RecordRow): boolean => !!current && (rec.space_id === current.id || placedInCurrent.has(rec.id) || tagged.has(rec.id));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  // the edge's own hits by words (not those the inner answer placed), in their own order
+  const words = finalScores(rows.filter((rec) => best.has(rec.id) && !innerIds.has(rec.id)).map((rec): Scored => {
     const b = best.get(rec.id)!;
-    return { rec, cand: b.cand, rrf: b.rrf, score: b.rrf, inCurrent: !!current && (rec.space_id === current.id || placedInCurrent.has(rec.id) || tagged.has(rec.id)) };
-  });
-  const total = scored.length;
-  const page = finalScores(scored, { mode, words: titleWords(query), me: c.personId, nowMs: ctx.now(), boost }).slice(0, limit);
+    return { rec, cand: b.cand, rrf: b.rrf, score: b.rrf, inCurrent: inCurrent(rec) };
+  }), { mode: byWords, words: titleWords(query), me: c.personId, nowMs: ctx.now(), boost });
+  let ordered: Scored[] = words;
+  if (mode === "hybrid" || mode === "semantic") {
+    // the inner ids that survived the readable check, in the inner order with the inner scores; the snippet from the inner
+    // chunk when it belongs to that record, else the record's best chunk by words, else its first chunk or summary line
+    const live = innerHits.filter((h) => byId.has(h.id));
+    const own = await ownChunks(ctx, live);
+    const first = await firstChunks(ctx, live.filter((h) => !own.has(h.id) && !best.get(h.id)?.cand).map((h) => h.id));
+    const top: Scored[] = live.map((h) => {
+      const rec = byId.get(h.id)!;
+      return { rec, cand: own.get(h.id) ?? best.get(h.id)?.cand ?? first.get(h.id) ?? null, rrf: h.score, score: h.score, inCurrent: inCurrent(rec) };
+    });
+    if (mode === "semantic") ordered = top;
+    else {
+      // the edge's other hits follow, each scored below the last inner score, in their own order
+      const last = top.length ? top[top.length - 1]!.score : Infinity;
+      ordered = [...top, ...words.map((s, i) => ({ ...s, score: top.length ? Math.min(s.score, last) - (i + 1) * 1e-6 : s.score }))];
+    }
+  }
+  const total = ordered.length;
+  const page = ordered.slice(0, limit);
 
   const slugs = await slugsOf(ctx.db, page.map((s) => s.rec.space_id), spaces);
   const originals = await originalsOf(ctx.db, page.filter((s) => s.rec.type === "document").map((s) => s.rec));

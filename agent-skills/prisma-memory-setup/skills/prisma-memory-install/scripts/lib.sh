@@ -70,7 +70,7 @@ pm_value_refusal() {
   case "$2" in
     *mem_p_*|*mem_s_*|*mem_sys_*|*mem_x_*|*sk-[A-Za-z0-9]*|*"BEGIN "*"PRIVATE KEY"*|*"Bearer "*) echo "the value looks like a key"; return 0 ;;
   esac
-  # a company address (https://<host>/t/<43 characters>/mcp) is a secret of the installation
+  # a company address (https://<host>/t/<43 characters>/mcp) is not public: the state and the journal never hold it
   if printf '%s' "$2" | LC_ALL=C grep -qE '/[kt]/[A-Za-z0-9_-]{43}(/|$)'; then echo "the value looks like a company address"; return 0; fi
   return 1
 }

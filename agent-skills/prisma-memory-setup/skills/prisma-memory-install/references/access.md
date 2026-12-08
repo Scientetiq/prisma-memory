@@ -3,8 +3,8 @@
 The aim: a working SSH connection that uses a key made for this installation alone, and a read-only look at the
 server that tells you and the person whether it is fit. Two small things are added to the server in this stage and
 nothing else changes: one line in the account's list of allowed keys, and a folder `~/.prisma-memory-install` with
-the skill's helper programs. Tell the person both before the first one, and take their yes for "you may touch my
-server" once here.
+the skill's helper programs. Both are the first line of the consent package (`references/talking.md`), which the
+person has seen by now; say them again in a sentence before the first one.
 
 ## 1. The key of this installation
 
@@ -143,8 +143,9 @@ sh "$S/server.sh" --server edge preflight
 The second server has a key pair of its own (`edge_id_ed25519`), a host-key pin of its own (`edge_known_hosts`) and
 state keys of its own (`edge_host`, `edge_login_user`, ...): nothing of the memory's server is used for it, and
 `target` refuses the memory's server as the second server. The first time anything is done on the second server is
-a yes-step of its own (`references/talking.md`): say what will be added there (the key line and the helper folder,
-the same two things as on the first server) and take their yes.
+in the consent package too (with two servers its first line names both); say what will be added there (the key
+line and the helper folder, the same two things as on the first server) before you do it. When the package was shown
+for one server only, the second one waits for the person's word.
 
 What the second server needs is smaller than the memory's server: Linux with Docker Engine 24 or newer and the
 Compose plugin, and the tools `ssh-keygen`, `openssl`, `flock`, `sha256sum`, `tar`, `ss` and `ip`

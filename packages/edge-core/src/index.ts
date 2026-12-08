@@ -16,7 +16,7 @@ export { addressKey, AUTH_FAILURES_PER_WINDOW, EdgeLimiter, GOOD_TOKEN_MAX, GOOD
 export { CHARS_PER_TOKEN, EdgeQuota, MIB, QUOTA_BYTE_KINDS, QUOTA_DAILY_DEFAULTS, QUOTA_GC_EVERY_MS, QUOTA_KEEP_DAYS, QUOTA_KINDS, QUOTA_REFUSED_KEYS, QUOTA_SQL, QUOTA_TZ_DEFAULT, quotaDay, quotaSettings, secondsToNextDay, type QuotaKind, type QuotaMode, type QuotaOver, type QuotaSettings, type QuotaSpend, type QuotaVerdict } from "./quota.ts";
 export { AUDIT_DETAIL_MAX_BYTES, auditRow, EdgeAuditSink, EdgeEvents, logEvent, maskedFields, METRIC_PER_MINUTE, safeFields, type AuditSinkOptions, type EdgeAuditRow, type LogFields, type LogLevel, type LogSink } from "./log.ts";
 export { graceOver, metaGraceUntil, metaMfaMode, strongerMode, type EdgeMfaMode } from "./mfa.ts";
-export { C2_ACTIONS, CALLS_BOUNDS, CALLS_DEFAULTS, callsSettings, clampCallsSettings, type C2Action, type CallsSettings } from "./calls-settings.ts";
+export { C2_ACTIONS, CALLS_BOUNDS, CALLS_DEFAULTS, callsLaneOn, callsSettings, clampCallsSettings, type C2Action, type CallsSettings } from "./calls-settings.ts";
 export { boundText, clampTheta, EdgeMeta, metaInt, metaSnapshot, readEdgeMeta, schemaMismatch, schemaOk, StaleTracker, type EdgeMetaRow, type EdgeMetaSnapshot, type EdgeOffReason, type SchemaMismatch } from "./meta.ts";
 export { EDGE_DB_ROLES, EDGE_STATEMENT_TIMEOUT_MS, EdgeCredentialsError, edgeDbPassword, edgePool, edgePoolConfig, type EdgeDbRole, type EdgeQueryable } from "./pools.ts";
 export { BUILD_404_BODY, bodyLimit, build404, EDGE_COOKIES_OURS, EDGE_PROXY_EXPLICIT_404, EDGE_ROUTES, matchRoute, pathMatches, type EdgeBodyKind, type EdgeProcessName, type EdgeRouteForm, type EdgeRouteSpec } from "./routes.ts";

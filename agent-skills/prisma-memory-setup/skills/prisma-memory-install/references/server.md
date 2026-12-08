@@ -5,8 +5,10 @@ The aim of this stage: the decision "one server or two", the servers that fit, a
 computer connects to (normally the public IPv4 address the provider shows), one per server. Never ask for a server's
 other addresses: the second server's private address (for the copy's database) and the address the public name
 points at are read from that server's own check, the `addresses:` line of its preflight and of `external-check`
-(`references/access.md`, section 5, "The first look"; `references/external.md`, section 4). Find out the situation with
-three questions, in this order.
+(`references/access.md`, section 5, "The first look"; `references/external.md`, section 4). First show how
+everything is reached (the next section); then find out the situation with
+three questions, in this order. When the facts are in, and before stage `access` touches anything, show the
+consent package (`references/talking.md`, "The consent package").
 
 1. "Who will use the memory: just you, a small team, or a company?" Record it: `sh "$S/state.sh" set audience
    me|team|company`.
@@ -21,6 +23,59 @@ opening message already answers a question ("our IT gave me a server", "for our 
 not ask it. `server_kind` describes whose machine it is: `own` when the person or their organisation administers it,
 `managed` when someone else does and you install as a guest. When a person with no server has rented one, set
 `server_kind own`.
+
+## How everything is reached: say this first
+
+Before the three questions above, show the person how the finished installation is reached, because the
+questions after it (one server or two, a name, a closed network) only make sense against it. Without the picture
+people cannot tell whether a third company is in the middle or how safe the connection is. Draw it as text with
+arrows, in their language, with only the lines that apply:
+
+```text
+1. Managing the server (only from this computer)
+   this computer ──SSH, with the installation's key──▶ the server (and the second server)
+
+2. People in a browser: the workplace and the panel (never on the internet)
+   this computer ──the private line (SSH)──▶ the memory's server
+   inside an office network or a VPN:  a browser ──plain HTTP──▶ the memory's server
+
+3. Agents, from anywhere
+   an agent ──HTTPS to memory.example.com, port 443──▶ the external part
+                                                        (TLS ends here, with the certificate for that name)
+   the memory's server ──sends a copy of the open records──▶ the external part
+```
+
+Say with it, in plain words:
+
+- **What is public:** only port 443 of the external part, at the public name. Agents sign in there with a person's
+  password for agents and a code from their phone (or the company directory's password). The pages and the memory's
+  own ports are never published by the installer, and SSH takes only keys after the full preparation.
+- **Where the encryption ends:** HTTPS ends on the external part itself, on the server where it runs, with the
+  certificate for the name; nothing in between opens it. The memory's server is never reached by an agent: it sends
+  to the external part, never the other way round.
+- **What only this computer reaches:** the pages, through the private line that this skill sets up for this
+  computer alone. **A limit of this release:** on a server on the internet without an office network or a VPN,
+  colleagues have no way to the pages, and every person opens the workplace once before their agent can connect.
+  A team needs a VPN or a closed network where the memory's server has an address (or an HTTPS front that an
+  administrator puts before the pages; this skill does not make one). "How people will reach it" below asks this.
+- **A VPN is theirs.** Whatever VPN their organisation uses, this skill does not set one up; when the memory's
+  server is inside it, it is the closed network of `references/branches.md`.
+
+**Cloudflare is three different things; never mix them.** When the person mentions it, or their domain is managed
+there, say which one applies:
+
+- **A DNS record set to "DNS only"** (the grey cloud): the name points straight at the server, traffic goes directly
+  to the external part, and TLS ends there. This is the supported way, the same as any other DNS provider.
+- **Cloudflare's proxying** (the orange cloud): TLS ends at Cloudflare, which opens the traffic and passes it on, and
+  the server sees Cloudflare's addresses instead of the agents'. This is **not tested** with this release. The name
+  check will most likely say the name points elsewhere; say that it is untested, advise "DNS only" for this name,
+  and if they keep the proxy, treat it as a name that points at a forwarder (`references/external.md`, section 1)
+  and say again that it is unverified.
+- **Cloudflare Tunnel** (or any tunnel service of another company): a connector of another company's service that
+  runs on the server and reaches out to it. The installer does not set it up, and neither does this skill
+  (`references/branches.md`, "A team on a server on the internet").
+
+Say only what this file and the product's documents say about these; what is not tested, call untested.
 
 ## One server or two
 
@@ -87,7 +142,7 @@ Say this before they order a server, in their words:
   (or their company directory's password, where there is one).
 - **The pages** (the workplace where people use the memory, and the administrator panel) are not put on the internet
   by the installer: the memory's two ports stay on the server's own loopback address (`docs/installation.md`,
-  "Publishing over HTTPS"). The person reaches them through a private tunnel from their own computer, which this
+  "Publishing over HTTPS"). The person reaches them through the private line from their own computer, which this
   skill sets up for **this computer only**; a team inside a closed network (an office network or a VPN) can open them
   at the server's address in that network (`references/branches.md`, "A team inside a closed network").
 - **Colleagues need the pages too, before their agents work.** Every person opens the workplace once: the page
@@ -106,8 +161,8 @@ Say this before they order a server, in their words:
     the memory inside it, or an HTTPS front that an administrator puts before the pages. I do neither of these." Name
     the documents (`references/branches.md`, "A team on a server on the internet"). For many people this decides for a
     VPN or an IT team before anything is ordered.
-- **Without a name or a certificate** they get the memory, its pages through the tunnel and keys for scripts, but no
-  connected agent: say this now, plainly, not at the end. Where the name and the certificate come from: the name
+- **Without a name or a certificate** they get the memory, its pages through the private line and keys for scripts,
+  but no connected agent, whatever the agent's program: say this now, plainly, not at the end. Where the name and the certificate come from: the name
   from whoever runs their domain; the certificate from whoever issues certificates for them, or from a free
   certificate authority they use themselves. When they have a name but no certificate yet, you make the key on the
   server and a request to take to the issuer as soon as that server is prepared, while it builds

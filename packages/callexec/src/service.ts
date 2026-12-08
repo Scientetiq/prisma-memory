@@ -17,14 +17,21 @@ import { PROCESS, type Logger } from "./log.ts";
 
 export const HEARTBEAT_EVERY_MS = 30_000;
 
-/** The settings the executor reads; an unknown or broken value is the safe one (the lane off, no bridge). */
-export interface CallexecSettings { c2_enabled: boolean; bridge_url: string }
+/**
+ * The settings the executor reads; an unknown or broken value is the safe one (the switch off, no bridge). The lane runs
+ * while writing from outside (c2_enabled) or search by meaning from outside (search_semantic) is on: the executor carries
+ * every call the same way, and the gateway decides which tool each switch lets through.
+ */
+export interface CallexecSettings { c2_enabled: boolean; search_semantic: boolean; bridge_url: string }
+
+/** Whether the lane runs: one of its two switches is on. */
+export const laneWanted = (s: CallexecSettings): boolean => s.c2_enabled || s.search_semantic;
 
 export async function readSettings(db: Pick<pg.Pool, "query">, instanceId: string): Promise<CallexecSettings> {
   const rows = (await db.query<{ key: string; value: unknown }>("SELECT key, value FROM v_callexec_settings WHERE instance_id = $1", [instanceId])).rows;
   const v = new Map(rows.map((r) => [r.key, r.value]));
   const url = v.get("bridge_url");
-  return { c2_enabled: v.get("c2_enabled") === true, bridge_url: typeof url === "string" ? url.trim() : "" };
+  return { c2_enabled: v.get("c2_enabled") === true, search_semantic: v.get("search_semantic") === true, bridge_url: typeof url === "string" ? url.trim() : "" };
 }
 
 /** The instance: MEMORY_INSTANCE_ID, else the only one the settings view shows. */
@@ -59,7 +66,7 @@ export class Service {
   private anchors: EdgeAnchors;
   private serial: number;
   private root: string;
-  private settings: CallexecSettings = { c2_enabled: false, bridge_url: "" };
+  private settings: CallexecSettings = { c2_enabled: false, search_semantic: false, bridge_url: "" };
   private readonly puller: CallsPuller;
   private readonly gateway: GatewayClient;
   private timer: NodeJS.Timeout | null = null;
@@ -78,10 +85,10 @@ export class Service {
 
   private now(): number { return (this.o.now ?? Date.now)(); }
 
-  /** The executor's parts for this turn; null — the lane is dark (off, no bridge, no certificate, no usable keys). */
+  /** The executor's parts for this turn; null — the lane is dark (both switches off, no bridge, no certificate, no usable keys). */
   deps(): ExecutorDeps | null {
     const c = this.o.creds, now = this.now();
-    if (!this.settings.c2_enabled || !this.settings.bridge_url || !c.bridgeCert || !c.bridgeKey) return null;
+    if (!laneWanted(this.settings) || !this.settings.bridge_url || !c.bridgeCert || !c.bridgeKey) return null;
     if (!usableCallKids(this.anchors, c.callKeys, now).length || !liveSignKeys(this.anchors, now).length) return null;
     let bridge: RelayCallsClient;
     try {
@@ -92,6 +99,7 @@ export class Service {
       bridge, gateway: this.gateway, alerts: this.alerts, log: this.o.log,
       callKey: (kid) => (kids.has(kid) ? c.callKeys.get(kid) : undefined),
       signKeys: () => liveSignKeys(this.anchors, this.now()),
+      c2Enabled: async () => (await readSettings(this.o.db, this.o.instanceId)).c2_enabled,
     };
   }
 

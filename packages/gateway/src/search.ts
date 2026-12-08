@@ -411,6 +411,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
       try { ref = embedderSql(rows[0]).ref; }
       catch {
         log.warn("search_embedder_invalid");
+        trace.vector_use = "unavailable";
         notes.push(mode === "semantic" ? VECTOR_FAILED_NOTE_SEMANTIC : VECTOR_FAILED_NOTE_HYBRID);
       }
     }
@@ -428,9 +429,12 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
         // another one, the query vector would be of another model than the stored ones under the same id: no request
         const moved = st.state === "ready" && !(rows[0] as EmbedderRow).profile ? await legacyModelOf(app, ref.id) : null;
         if (st.state === "off") {
+          // a connection switched off or not set up is the same as no model; one that does not match the row is not
+          trace.vector_use = st.reason === "mismatch" ? "unavailable" : "no_model";
           notes.push(unavailable);
           log.warn("search_embed_failed", { kind: st.reason });
         } else if (moved && moved !== st.embedder.profile.space.model) {
+          trace.vector_use = "unavailable";
           notes.push(unavailable);
           log.warn("search_embed_failed", { kind: "legacy_model_moved" });
         } else {
@@ -445,6 +449,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
           const out = cached ? { ok: true as const, embedderId: ref.id, vectors: [Array.from(cached)] }
             : await st.embedder.embedQuery(query, { dataClass: modelClass, timeoutMs: 5_000 });
           if (!out.ok) {
+            trace.vector_use = out.stop === "policy" ? "policy" : "unavailable";
             notes.push(out.stop === "policy"
               ? "The embedder was not called: the model alias is outside level T0 (gate T1) — full-text results only"
               // the money budget is spent (models.budget.search = "allow" lets search pay on)
@@ -455,11 +460,13 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
             if (Array.isArray(v) && v.length === ref.dims && out.embedderId === ref.id) {
               const view = await sourceViewOf(app, ref.id, source);
               vector = v; embedder = ref; vectorSrc = { source: view.source, legacy: view.legacy };
+              trace.vector_use = "used";
               if (view.rebuilding !== false) notes.push(rebuildingNote(mode, view.rebuilding));
               if (!cached) cache.set(ref.id, source, query, v, cfg);
             }
             else {
               log.warn("search_vector_length_mismatch", { dims: ref.dims });
+              trace.vector_use = "failed";
               notes.push(mode === "semantic" ? VECTOR_FAILED_NOTE_SEMANTIC : VECTOR_FAILED_NOTE_HYBRID);
             }
           }
@@ -468,12 +475,14 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
       catch (e) {
         // the model gateway is down, no local substitute: hybrid honestly degrades to full text, and a purely semantic
         // search returns empty with an explanation — more useful to the agent than a protocol error
+        trace.vector_use = "failed";
         notes.push(unavailable);
         log.warn("search_embed_failed", { kind: (e as PlatformError)?.kind ?? "other" });
       }
       trace.timings_ms.embed = since(tEmbed);
     } else if (!rows[0]) {
       // no active embedder is the default of a fresh install, not a failure: say why the vector part is missing
+      trace.vector_use = "no_model";
       notes.push(mode === "semantic"
         ? "No embedding model is configured: semantic search is unavailable — use mode = keyword or hybrid"
         : "No embedding model is configured: results are keyword-only");
@@ -791,7 +800,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
       ...(mark ? { derivation: derivationOut(mark.mark) } : {}),
     };
   }));
-  if (vectorFailed) notes.push(mode === "semantic" ? VECTOR_FAILED_NOTE_SEMANTIC : VECTOR_FAILED_NOTE_HYBRID);
+  if (vectorFailed) { trace.vector_use = "failed"; notes.push(mode === "semantic" ? VECTOR_FAILED_NOTE_SEMANTIC : VECTOR_FAILED_NOTE_HYBRID); }
   if (vector === null && mode === "hybrid" && !notes.length) notes.push("The vector part was not used");
   notes.push(...contextNotes);
   // zero hits, and the caller reads archived ones with records: by default not searched — say so (only to them — their count)

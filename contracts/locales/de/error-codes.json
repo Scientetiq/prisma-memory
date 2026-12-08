@@ -385,6 +385,9 @@
     },
     "login_ambiguous": {
       "text": "Diese Anmeldung passt zu mehr als einer Person (ihre Anmeldungen unterscheiden sich nur in Groß- und Kleinschreibung), daher wurde nichts zurückgesetzt. Machen Sie die Anmeldungen zuerst eindeutig"
+    },
+    "search_off": {
+      "text": "Die Suche nach Bedeutung von außen ist in diesem Speicher ausgeschaltet: Die Suche läuft nach Wörtern."
     }
   }
 }

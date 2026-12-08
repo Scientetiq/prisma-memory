@@ -1,15 +1,21 @@
 // The person's spaces at the edge: edge_projection rows (can_read, the until term not passed by the edge clock)
-// ⋈ edge_spaces. The edge has one role, reader; writes from outside go through the call lane and are decided inside. Beyond the projection a record is visible to a person
-// if the person is in its people list (edge_record_people), like a meeting's access list inside.
+// ⋈ edge_spaces. The copy holds no role of the person in a space (owner, member, reader); it holds can_write_open — whether a
+// write from outside may land there open (the gateway's write places, calls.md 15). A write itself goes through the call lane
+// and is decided inside, at the call. Beyond the projection a record is visible to a person if the person is in its people
+// list (edge_record_people), like a meeting's access list inside.
 import type { EdgeQueryable } from "@memory/edge-core";
 import type { Bind } from "../util.ts";
 
-export type EdgeSpace = { id: string; slug: string; name: string; kind: string; description: string | null; readme: string | null };
+export type EdgeSpace = {
+  id: string; slug: string; name: string; kind: string; description: string | null; readme: string | null;
+  /** edge_projection.can_write_open: the person may write here and a record here would be open (memory_me, `can_write`) */
+  can_write_open?: boolean;
+};
 
 /** The person's readable spaces: space_id → space, by slug. */
 export async function readableSpaces(db: EdgeQueryable, personId: string): Promise<Map<string, EdgeSpace>> {
   const { rows } = await db.query<EdgeSpace>(
-    `SELECT s.space_id AS id, s.slug, s.title AS name, s.kind, s.description, s.readme
+    `SELECT s.space_id AS id, s.slug, s.title AS name, s.kind, s.description, s.readme, p.can_write_open
        FROM edge_projection p JOIN edge_spaces s ON s.space_id = p.space_id
       WHERE p.person_id = $1 AND p.can_read AND (p.until IS NULL OR p.until > clock_timestamp())
       ORDER BY s.slug`, [personId]);

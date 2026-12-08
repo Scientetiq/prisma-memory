@@ -2105,7 +2105,7 @@
         {"at":"contracts/schema/14-c2-intake.sql:39","reader":"sql:value","relation":"settings"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/authcheck/src/settings.ts:255","reader":"authcheck:rows","fallback":"","fallback_from":"EDGE_DEFAULTS (packages/authcheck/src/settings.ts:79)","strict":"","via":"edge() over EDGE_DEFAULTS","rule":[{"type":"string","else":"$fallback"},{"trim":true},{"absent":"$fallback"}],"note":"edgeValue(): no row → EDGE_DEFAULTS; NULL, another JSON type than EDGE_DEFAULTS or out of EDGE_RANGES → strictValue (strict: the strict side, not the seed); bridge_url — string trimmed, else EDGE_DEFAULTS; ad_pdc trimmed"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -2148,13 +2148,13 @@
         {"at":"contracts/schema/14-c2-intake.sql:155","reader":"sql:coalesce","via":"trigger settings_c2_close → settings_c2_close(): the value after the change","note":"the value in force of the changed row: a switch not true, or a list not a non-empty array, closes the perimeter and turns writing from outside off"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/authcheck/src/settings.ts:268","reader":"authcheck:rows","note":"writingFromOutside() (consent 2, calls.md 12.3): no row or not an array or empty → writing from outside is off"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-core/src/calls-settings.ts:34","reader":"edge:meta","fallback":[],"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a list → only the names of C2_ACTIONS (mcp-tools-edge.json#/actions/names), unique; an unknown name is dropped and reported (meta_out_of_bounds); not a list → []","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
-        {"at":"packages/edge-core/src/calls-settings.ts:59","reader":"edge:meta","fallback":[],"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"a list → only the names of C2_ACTIONS, otherwise []"},
+        {"at":"packages/edge-core/src/calls-settings.ts:38","reader":"edge:meta","fallback":[],"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a list → only the names of C2_ACTIONS (mcp-tools-edge.json#/actions/names), unique; an unknown name is dropped and reported (meta_out_of_bounds); not a list → []","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
+        {"at":"packages/edge-core/src/calls-settings.ts:64","reader":"edge:meta","fallback":[],"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"a list → only the names of C2_ACTIONS, otherwise []"},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
@@ -2162,7 +2162,7 @@
         {"at":"packages/gateway/src/admin-plane/readiness.ts:523","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"computed key","note":"on — differs from off_value, \"off\", false and []"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:623","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:60","reader":"Settings.effective","fallback_from":"seed"},
-        {"at":"packages/gateway/src/edge-calls/route.ts:114","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
+        {"at":"packages/gateway/src/edge-calls/route.ts:115","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/gateway/src/external-access.ts:101","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/shared/src/security-mode.ts:293","reader":"getter","note":"gate conditions (externalGate): Settings.effective by default (external-gate.ts), the future values of a batch in the settings guard (NULL → seed)"}
       ]
@@ -2187,13 +2187,13 @@
         {"at":"deploy/compose-edge/test/scenario-one-server.sh:1580","reader":"sql:value","relation":"settings"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/authcheck/src/settings.ts:269","reader":"authcheck:rows","note":"writingFromOutside(): only the stored value true counts; no row, NULL or anything else → off"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-core/src/calls-settings.ts:34","reader":"edge:meta","fallback":false,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","rule":[{"eq":true}],"not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
-        {"at":"packages/edge-core/src/calls-settings.ts:59","reader":"edge:meta","fallback":false,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","rule":[{"eq":true}]},
+        {"at":"packages/edge-core/src/calls-settings.ts:38","reader":"edge:meta","fallback":false,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","rule":[{"eq":true}],"not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
+        {"at":"packages/edge-core/src/calls-settings.ts:64","reader":"edge:meta","fallback":false,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","rule":[{"eq":true}]},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
@@ -2202,7 +2202,7 @@
         {"at":"packages/gateway/src/admin-plane/readiness.ts:523","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"computed key","note":"on — differs from off_value, \"off\", false and []"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:623","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:60#2","reader":"Settings.effective","fallback_from":"seed"},
-        {"at":"packages/gateway/src/edge-calls/route.ts:89","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/edge-calls/route.ts:90","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/external-access.ts:102","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/ops-alerts.ts:328#4","reader":"Settings.get","wrapper":"on (packages/workers/src/jobs/ops-alerts.ts:326)","fallback":false,"fallback_from":"wrapper","note":"=== true"}
       ]
@@ -2222,7 +2222,7 @@
         {"at":"contracts/schema/10-edge-export-control.sql:1114","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
         {"at":"contracts/schema/14-c2-intake.sql:39","reader":"sql:value","relation":"settings"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -2250,13 +2250,13 @@
         {"at":"contracts/schema/10-edge-export-control.sql:1114","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
         {"at":"contracts/schema/14-c2-intake.sql:39","reader":"sql:value","relation":"settings"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-core/src/calls-settings.ts:34","reader":"edge:meta","fallback":20,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a number → clamped to 1–50 (or the anchor bound of the name), otherwise 20","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
-        {"at":"packages/edge-core/src/calls-settings.ts:59","reader":"edge:meta","fallback":20,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"an integer → it, otherwise 20"},
+        {"at":"packages/edge-core/src/calls-settings.ts:38","reader":"edge:meta","fallback":20,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a number → clamped to 1–50 (or the anchor bound of the name), otherwise 20","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
+        {"at":"packages/edge-core/src/calls-settings.ts:64","reader":"edge:meta","fallback":20,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"an integer → it, otherwise 20"},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
@@ -2279,13 +2279,13 @@
         {"at":"contracts/schema/10-edge-export-control.sql:1114","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
         {"at":"contracts/schema/14-c2-intake.sql:39","reader":"sql:value","relation":"settings"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-core/src/calls-settings.ts:34","reader":"edge:meta","fallback":900,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a number → clamped to 60–900 (or the anchor bound of the name), otherwise 900","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
-        {"at":"packages/edge-core/src/calls-settings.ts:59","reader":"edge:meta","fallback":900,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"an integer → it, otherwise 900"},
+        {"at":"packages/edge-core/src/calls-settings.ts:38","reader":"edge:meta","fallback":900,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a number → clamped to 60–900 (or the anchor bound of the name), otherwise 900","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
+        {"at":"packages/edge-core/src/calls-settings.ts:64","reader":"edge:meta","fallback":900,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"an integer → it, otherwise 900"},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
@@ -2308,13 +2308,13 @@
         {"at":"contracts/schema/10-edge-export-control.sql:1114","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
         {"at":"contracts/schema/14-c2-intake.sql:39","reader":"sql:value","relation":"settings"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-core/src/calls-settings.ts:34","reader":"edge:meta","fallback":20,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a number → clamped to 5–50 (or the anchor bound of the name), otherwise 20","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
-        {"at":"packages/edge-core/src/calls-settings.ts:59","reader":"edge:meta","fallback":20,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"an integer → it, otherwise 20"},
+        {"at":"packages/edge-core/src/calls-settings.ts:38","reader":"edge:meta","fallback":20,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","note":"a number → clamped to 5–50 (or the anchor bound of the name), otherwise 20","not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
+        {"at":"packages/edge-core/src/calls-settings.ts:64","reader":"edge:meta","fallback":20,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","note":"an integer → it, otherwise 20"},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
@@ -2452,7 +2452,7 @@
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-mcp/src/tools/me.ts:145","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":3,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
+        {"at":"packages/edge-mcp/src/tools/me.ts:168","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":3,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
@@ -2679,6 +2679,7 @@
         {"at":"packages/gateway/src/admin-plane/readiness.ts:623","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
         {"at":"packages/gateway/src/admin-plane/settings-guard.ts:340#2","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/admin-plane/settings-guard.ts:438#2","reader":"Settings.effective","note":"current = (p) => s.effective(p)"},
+        {"at":"packages/gateway/src/edge-calls/search-rank.ts:61#2","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/edge-export-admin.ts:36","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/edge-export-admin.ts:63","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/edge-hold.ts:125","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
@@ -2921,6 +2922,7 @@
         {"at":"packages/gateway/src/default-links.ts:131","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/default-links.ts:247","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/edge-admin.ts:58","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/edge-calls/search-rank.ts:61","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/external-access.ts:95","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/external-access.ts:159","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/ops-alerts-admin.ts:65","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
@@ -2974,7 +2976,7 @@
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
         {"at":"packages/edge-auth/src/settings.ts:122","reader":"edge:meta","fallback":{},"fallback_from":"asSettings()","via":"asSettings(): edge_meta.settings by name (edge_meta_keys)","note":"object → each field int(…, 1, 10000 (nat_multiplier 1, 100), DEFAULT_IP_LIMITS field), otherwise all DEFAULT_IP_LIMITS"},
-        {"at":"packages/edge-mcp/src/mcp.ts:245#2","reader":"edge:meta","fallback":{},"fallback_from":"setNat()","via":"handleMcp() → EdgeLimiter.setNat(): login_ip_limits.nat_multiplier","note":"only nat_multiplier: an integer 1–100, otherwise NAT_MULTIPLIER (10) of packages/edge-core/src/limiter.ts"},
+        {"at":"packages/edge-mcp/src/mcp.ts:274#2","reader":"edge:meta","fallback":{},"fallback_from":"setNat()","via":"handleMcp() → EdgeLimiter.setNat(): login_ip_limits.nat_multiplier","note":"only nat_multiplier: an integer 1–100, otherwise NAT_MULTIPLIER (10) of packages/edge-core/src/limiter.ts"},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
@@ -3099,7 +3101,7 @@
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-mcp/src/mcp.ts:137","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":4,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
+        {"at":"packages/edge-mcp/src/mcp.ts:165","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":4,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
         {"at":"packages/edge-mcp/src/originals.ts:146","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":4,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
         {"at":"packages/edge-mcp/src/quota.ts:34","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":4,"fallback_from":"PERSON_CONCURRENCY (packages/edge-core/src/limiter.ts:35)","rule":[{"integer":"$fallback"}]},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
@@ -3208,7 +3210,7 @@
         {"at":"packages/gateway/src/default-links.ts:195","reader":"getter","note":"rootLinksModeProblems(ctx): values before the batch — the cross checks' current() or the settings guard's effective() (NULL → seed)"},
         {"at":"packages/gateway/src/factor-admin.ts:161","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/gateway/src/factor-admin.ts:162","reader":"Settings.get","fallback":"off","fallback_from":"literal"},
-        {"at":"packages/shared/src/edge-settings.ts:586","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
+        {"at":"packages/shared/src/edge-settings.ts:588","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
       ]
     },
     "edge.mfa_pending_ttl_min": {
@@ -3297,7 +3299,7 @@
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
         {"at":"packages/edge-auth/src/settings.ts:122","reader":"edge:meta","fallback":[],"fallback_from":"asSettings()","via":"asSettings(): edge_meta.settings by name (edge_meta_keys)","note":"array → the first 50 entries that parse as CIDR, otherwise none"},
-        {"at":"packages/edge-mcp/src/mcp.ts:245","reader":"edge:meta","fallback":[],"fallback_from":"natCidrs()","via":"handleMcp() → EdgeLimiter.setNat(): edge_meta.settings.nat_cidrs","rule":[{"type":"array","else":[]}],"note":"natCidrs() (packages/edge-core/src/limiter.ts): a list → the entries that parse as CIDR, otherwise none"},
+        {"at":"packages/edge-mcp/src/mcp.ts:274","reader":"edge:meta","fallback":[],"fallback_from":"natCidrs()","via":"handleMcp() → EdgeLimiter.setNat(): edge_meta.settings.nat_cidrs","rule":[{"type":"array","else":[]}],"note":"natCidrs() (packages/edge-core/src/limiter.ts): a list → the entries that parse as CIDR, otherwise none"},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
@@ -3369,7 +3371,7 @@
         {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
         {"at":"packages/edge-mcp/src/originals.ts:164","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":20,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
         {"at":"packages/edge-mcp/src/tools/read.ts:60","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":20,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
-        {"at":"packages/edge-mcp/src/tools/search.ts:188","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":20,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
+        {"at":"packages/edge-mcp/src/tools/search.ts:287","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":20,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
         {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/exporter.ts:728","reader":"edge-sync:InnerSettings","method":"int","fallback":20,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":20,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
@@ -3528,7 +3530,7 @@
         {"at":"packages/gateway/src/admin-plane/readiness.ts:523","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"computed key","note":"on — differs from off_value, \"off\", false and []"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:623","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
-        {"at":"packages/shared/src/edge-settings.ts:559","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
+        {"at":"packages/shared/src/edge-settings.ts:561","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
       ]
     },
     "edge.probe_enabled": {
@@ -3644,7 +3646,7 @@
         {"at":"contracts/schema/10-edge-export-control.sql:1114","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
         {"at":"contracts/schema/14-c2-intake.sql:39","reader":"sql:value","relation":"settings"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
-        {"at":"packages/callexec/src/service.ts:24","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads the switch as on only when it is true"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
         {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
         {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
@@ -3876,6 +3878,37 @@
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":30,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
         {"at":"packages/edge-sync/src/reconciler.ts:583","reader":"edge-sync:InnerSettings","method":"int","fallback":30,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)"}
+      ]
+    },
+    "edge.search_semantic": {
+      "category": "edge",
+      "key": "search_semantic",
+      "type": "boolean",
+      "seed": true,
+      "seed_at": "contracts/schema/04-seed.sql:766",
+      "secret": false,
+      "required": false,
+      "policy": {"class":"policy","weaken":"bool_false_to_true","audit":"value","where":"both","always":true,"x-stage":"5"},
+      "edge_range": {"type":"bool"},
+      "edge_meta": {"name":"search_semantic"},
+      "reads": [
+        {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
+        {"at":"contracts/schema/10-edge-export-control.sql:205","reader":"sql:coalesce","via":"view v_edge_export_settings over edge_meta_keys","note":"non-secret rows; no row — not in the view (the second branch of the view is its own place)"},
+        {"at":"contracts/schema/10-edge-export-control.sql:1114","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
+        {"at":"contracts/schema/14-c2-intake.sql:39","reader":"sql:value","relation":"settings"},
+        {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
+        {"at":"packages/callexec/src/service.ts:31","reader":"sql:value","via":"view v_callexec_settings (14-c2-intake.sql)","note":"the raw value, no default_value; readSettings() reads each switch as on only when it is true"},
+        {"at":"packages/db/src/schema/control.ts:2688","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
+        {"at":"packages/db/src/schema/control.ts:2699","reader":"sql:value","via":"Drizzle mirror of v_callexec_settings (14-c2-intake.sql)"},
+        {"at":"packages/db/src/schema/control.ts:2718","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
+        {"at":"packages/db/src/schema/control.ts:2741","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
+        {"at":"packages/edge-core/src/calls-settings.ts:38","reader":"edge:meta","fallback":false,"fallback_from":"CALLS_DEFAULTS, === true, []","via":"clampCallsSettings(): edge_meta.settings by name, clamped and written back for every reader (metaSnapshot)","rule":[{"eq":true}],"not_modelled":"an anchor bound (edge_bounds) of a number key is runtime data and wins over the own range"},
+        {"at":"packages/edge-core/src/calls-settings.ts:64","reader":"edge:meta","fallback":false,"fallback_from":"callsSettings()","via":"callsSettings(): the clamped snapshot of edge_meta.settings (clampCallsSettings already ran)","rule":[{"eq":true}]},
+        {"at":"packages/edge-sync/src/export-store.ts:156","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
+        {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
+        {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
+        {"at":"packages/gateway/src/admin-plane/readiness.ts:623","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
+        {"at":"packages/gateway/src/edge-calls/search-rank.ts:60","reader":"Settings.get","fallback":false,"fallback_from":"literal"}
       ]
     },
     "edge.spray_alert_accounts_10min": {
@@ -4889,8 +4922,8 @@
       "required": false,
       "policy": {"class":"policy","weaken":"any","audit":"value"},
       "reads": [
-        {"at":"contracts/schema/04-seed.sql:786","reader":"sql:value","relation":"settings"},
-        {"at":"contracts/schema/04-seed.sql:788","reader":"sql:value","relation":"settings"},
+        {"at":"contracts/schema/04-seed.sql:787","reader":"sql:value","relation":"settings"},
+        {"at":"contracts/schema/04-seed.sql:789","reader":"sql:value","relation":"settings"},
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"packages/authcheck/src/settings.ts:171","reader":"sql:value","via":"digest of the readiness rows","note":"a digest of value and enc_kid, not the value itself"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
@@ -7278,7 +7311,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:437","reader":"Settings.get","fallback":{"size":2000,"ttl_sec":600},"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:441","reader":"Settings.get","fallback":{"size":2000,"ttl_sec":600},"fallback_from":"literal"}
       ]
     },
     "retrieval.reembed": {
@@ -7321,7 +7354,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:727","reader":"Settings.get","fallback":16,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:736","reader":"Settings.get","fallback":16,"fallback_from":"literal"}
       ]
     },
     "retrieval.retry_429_sec": {
@@ -7361,7 +7394,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:720","reader":"Settings.get","fallback":{"confirmed":1.1,"own_space":1.05,"title_match":1.15,"recency_weight":0.1,"recency_half_life_days":180},"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:729","reader":"Settings.get","fallback":{"confirmed":1.1,"own_space":1.05,"title_match":1.15,"recency_weight":0.1,"recency_half_life_days":180},"fallback_from":"literal"}
       ]
     },
     "search.current_space_boost": {
@@ -7387,7 +7420,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:713","reader":"Settings.get","fallback":0.5,"fallback_from":"DERIVATION_FACTOR_DEFAULT (packages/shared/src/derivation.ts:46)","key_from":"DERIVATION_FACTOR_SETTING (packages/shared/src/derivation.ts:45)"}
+        {"at":"packages/gateway/src/search.ts:722","reader":"Settings.get","fallback":0.5,"fallback_from":"DERIVATION_FACTOR_DEFAULT (packages/shared/src/derivation.ts:46)","key_from":"DERIVATION_FACTOR_SETTING (packages/shared/src/derivation.ts:45)"}
       ]
     },
     "search.derivation_order_enabled": {
@@ -7400,7 +7433,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:708","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"DERIVATION_ORDER_SETTING (packages/shared/src/derivation.ts:44)"}
+        {"at":"packages/gateway/src/search.ts:717","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"DERIVATION_ORDER_SETTING (packages/shared/src/derivation.ts:44)"}
       ]
     },
     "search.domains": {
@@ -7441,7 +7474,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:728","reader":"Settings.get","fallback":3,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:737","reader":"Settings.get","fallback":3,"fallback_from":"literal"}
       ]
     },
     "search.org_unreviewed_factor": {
@@ -7455,7 +7488,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/org-review.ts:416","reader":"Settings.get","fallback":0.8,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/search.ts:490","reader":"Settings.get","fallback":0.8,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:499","reader":"Settings.get","fallback":0.8,"fallback_from":"literal"}
       ]
     },
     "search.snippet_window": {
@@ -7468,8 +7501,8 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:528","reader":"Settings.get","fallback":"density","fallback_from":"literal"},
-        {"at":"packages/gateway/src/search.ts:772","reader":"Settings.get","fallback":"density","fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:537","reader":"Settings.get","fallback":"density","fallback_from":"literal"},
+        {"at":"packages/gateway/src/search.ts:781","reader":"Settings.get","fallback":"density","fallback_from":"literal"}
       ]
     },
     "security.downgrade_delay_hours": {
@@ -7500,8 +7533,8 @@
       "reads": [
         {"at":"contracts/schema/12-admin-plane.sql:470","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:88","reader":"Settings.rawValue","note":"modeOf(value as stored): \"advanced\" → advanced, anything else (no row, NULL) → basic"},
-        {"at":"packages/shared/src/edge-settings.ts:541","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
-        {"at":"packages/shared/src/edge-settings.ts:574","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
+        {"at":"packages/shared/src/edge-settings.ts:543","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
+        {"at":"packages/shared/src/edge-settings.ts:576","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
         {"at":"packages/shared/src/security-mode.ts:98","reader":"Settings.get","fallback":"basic","fallback_from":"literal","key_from":"SECURITY_MODE_SETTING (packages/shared/src/security-mode.ts:13)"},
         {"at":"packages/shared/src/settings.ts:230","reader":"Settings.securityModeSetting","note":"securityModeSetting(): the row as value ?? default_value, no floor on a row; no row → security_mode() of the database as Settings.load read it (history and the floor of the anchors); Settings.securityMode() takes the floor on top (view.mode of the snapshot)"}
       ]

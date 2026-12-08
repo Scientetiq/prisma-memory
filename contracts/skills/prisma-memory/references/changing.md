@@ -21,6 +21,10 @@ in this conversation about specific records; never "improve" access on your own.
 - Outdated or wrong: correct, don't delete. Delete only on the person's word.
 - More than one record: a plan (below), never a loop of single calls.
 - `in_progress` with `retry_after`: repeat the same call later.
+- From outside: only the tools in your list, only on the person's own records (another's record is always a proposal
+  for `memory_correct`); `memory_plan` takes only `delete` and `close`; no `memory_promote`, `memory_space_*` or
+  `memory_process_now` — the person does those in the workspace. An answer with `state: accepted` in `call`:
+  `outside.md`.
 
 ## Bulk plan
 

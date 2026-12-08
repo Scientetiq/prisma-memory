@@ -303,6 +303,11 @@
       "maxLength": 512,
       "x-stage": "5",
       "description": "The address of the workplace agents outside use for links to records (edge.record_link_base): empty, or one plain https address without a trailing slash, user name, query or fragment. edge-mcp checks it again and gives it in memory_me (record_links.base) and in the instructions of initialize; a value it cannot use is ignored. Empty or absent — no link, agents cite the path"
+    },
+    "search_semantic": {
+      "type": "boolean",
+      "x-stage": "5",
+      "description": "Search by meaning for agents connected from outside (edge.search_semantic): only true switches it on. Then memory_search in mode hybrid or semantic sends the query, sealed, through the calls lane as a call with the tool memory_search, and the inner side answers record ids, chunk ids and scores only. false or absent (an inner server that does not export the key) — the search runs by words"
     }
   },
   "propertyNames": {
@@ -347,6 +352,7 @@
       "record_link_base",
       "refresh_reuse_action",
       "refresh_reuse_grace_sec",
+      "search_semantic",
       "spray_slowdown_max_ms",
       "spray_slowdown_step_ms"
     ],

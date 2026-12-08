@@ -169,7 +169,8 @@
         { "code": "personal_admin_self", "where": "admin-plane", "http": 409, "text": "You cannot confirm your own login as a personal administrator: another personal administrator does that, or the server's command line (memory-admin personal-admin confirm)" },
         { "code": "personal_admin_not_ready", "where": "admin-plane", "http": 409, "text": "This login cannot be confirmed yet: it must be switched on, linked to an active person and have its own code set up (details.missing says what is missing)" },
         { "code": "directory_present", "where": "admin-plane", "http": 409, "text": "Not available here: this works only without a company directory, in the basic security mode and, for the sign-in from outside, with the password for agents" },
-        { "code": "login_ambiguous", "where": "admin-plane", "http": 409, "text": "This login matches more than one person (their logins differ only in upper and lower case), so nothing was reset. Make the logins distinct first" }
+        { "code": "login_ambiguous", "where": "admin-plane", "http": 409, "text": "This login matches more than one person (their logins differ only in upper and lower case), so nothing was reset. Make the logins distinct first" },
+        { "code": "search_off", "where": "gateway", "text": "Search by meaning from outside is switched off for this memory: the search runs by words." }
     ] }
   ]
 }

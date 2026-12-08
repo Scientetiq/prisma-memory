@@ -1,22 +1,24 @@
-// The calls lane follows the switch edge.c2_enabled at run time (contracts/edge/calls.md 9, 12.1). edge-mcp re-reads
-// edge_meta every 5 s, so writing is switched on and off without a restart; the lane's own resources follow it:
+// The calls lane follows the switches edge.c2_enabled and edge.search_semantic at run time (contracts/edge/calls.md 9, 12.1):
+// it runs while either is on (writing from outside, or memory_search in modes hybrid and semantic carried inside). The switch
+// of the lane is only the transport: the offer of write tools and the write gate read edge.c2_enabled alone (calls/gate.ts).
+// edge-mcp re-reads edge_meta every 5 s, so the lane is switched on and off without a restart; its own resources follow it:
 //   - on: the LISTEN call_answer connection is taken from the pool and the deadline timer of the lane starts (the rows the
 //     last run left queued or waiting for a body are withdrawn first, as at process start);
 //   - off: once nothing of the lane is in flight (no waiter, no upload link, no PUT being written), the timer stops and the
 //     LISTEN connection goes back to the pool; a call that was already running finishes first. Then one statement expires
 //     and wipes every row the deadlines of 9.4 would still have to reach (wipe): with the timer stopped, nothing of a call
-//     stays on the edge while writing is off. With writing off from the start the process holds no LISTEN connection and
-//     runs no sweep query at all.
+//     stays on the edge while the lane is off. With both switches off from the start the process holds no LISTEN connection
+//     and runs no sweep query at all.
 // The switch counts as running only once up() succeeded: a start that failed is tried again at the next look.
 // The switch is looked at once a second (an in-memory read of the last edge_meta snapshot) and once at start, after the first
-// edge_meta read, so a process that starts with writing on is ready before it listens.
+// edge_meta read, so a process that starts with the lane on is ready before it listens.
 import { realTimer, type Timer } from "./waiters.ts";
 
 /** How often the switch is looked at, ms. */
 export const LANE_SWITCH_EVERY_MS = 1_000;
 
 export interface LaneSwitchDeps {
-  /** writing from outside is on now (edge.c2_enabled of the last edge_meta snapshot) */
+  /** the lane is wanted now (edge.c2_enabled or edge.search_semantic of the last edge_meta snapshot) */
   enabled(): boolean;
   /** nothing of the lane is in flight: it may stop without cutting a call */
   idle(): boolean;

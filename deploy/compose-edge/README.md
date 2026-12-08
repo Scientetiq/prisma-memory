@@ -261,16 +261,17 @@ setup upstream --upstream-proxy 198.51.100.4 [--proxy-protocol] | --none     # c
 
   The front never accepts plain HTTP. Requests to it must carry the external name as the TLS server name and as
   `Host`.
-- **Paths.** Every route lives under a secret sign-in link: `/k/<code>/…` or `/t/<code>/…`, or the link inserted after a
-  well-known name (`/.well-known/<name>/k/<code>…`). If your proxy filters paths too, use the route table of
-  `contracts/edge/routes.yaml` in those forms:
+- **Paths.** Every route lives under a sign-in link that is not public: `/k/<code>/…` or `/t/<code>/…`, or the link
+  inserted after a well-known name (`/.well-known/<name>/k/<code>…`). If your proxy filters paths too, use the route
+  table of `contracts/edge/routes.yaml` in those forms:
   - `edge-auth`: `P/oauth/*`, `P/account*` and the authorization-server metadata;
   - `edge-mcp`: `P/mcp`, the protected-resource metadata, `P/api/v1/skill/prisma-memory*` and `P/api/v1/originals/*`.
 
   The bare root paths of the authorization server (`/oauth/authorize`, `/oauth/token`, …) are routed only when a client
   of the anchors discovers at the host root (setup then writes `EDGE_ROOT_DISCOVERY=on`). Everything else is answered by
   the front with the same 404 the edge processes give to a path they do not know.
-- **Logs of your proxy.** The link is a secret and stands in the path, in `Referer`, in `Location` and in the
+- **Logs of your proxy.** The link is not public (whoever holds it can try passwords against it, and an organisation
+  connector's link is kept as secret as a password) and stands in the path, in `Referer`, in `Location` and in the
   `WWW-Authenticate` header of every 401. Your proxy must not log the path or the query, nor those headers (log the method,
   the status and the client address). The front's own access log keeps only the method, the client address, the route
   name, the status, the size and the duration.
@@ -333,7 +334,7 @@ Calls from outside still queued here are dropped with the schema; the internal s
 If the schema step or the start fails, the installed version lays its schema again and starts again.
 
 The installed version carries the rollback files of its own schema step only, so `--rollback` goes back exactly one
-version. 0.3.1 is the only published version with an external server: it has no earlier published kit to go back to.
+version, and no further back than 0.3.1.
 An installation that goes back to 0.1.x stops this host instead (`docker compose -p prisma-edge stop`).
 
 ## Changing the trust root

@@ -2197,3 +2197,9 @@ ON CONFLICT (category, key) DO NOTHING;
 INSERT INTO edge_meta_keys (category, key, name) VALUES
     ('edge', 'record_link_base', 'record_link_base')
 ON CONFLICT (category, key) DO NOTHING;
+
+-- search by meaning for agents connected from outside (edge.search_semantic): the edge sends the query as a sealed call
+-- only while the exported value is true
+INSERT INTO edge_meta_keys (category, key, name) VALUES
+    ('edge', 'search_semantic', 'search_semantic')
+ON CONFLICT (category, key) DO NOTHING;

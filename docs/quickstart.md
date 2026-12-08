@@ -127,11 +127,12 @@ readable by you only. Delete `~/admin-header` now, and delete `~/first-key.json`
 
 ## 6. Check with an agent and the test key
 
-This connects Claude Code with the test person's key, as a check of the installation from your own computer. It is
-not how people's agents connect: they come in through the external part (step 7), with their own sign-in.
+This connects an agent with the test person's key, as a check of the installation from your own computer; Claude
+Code is the example, and any agent that can send a header to an MCP server over HTTP works the same way. It is not
+how people's agents connect: they come in through the external part (step 7), with their own sign-in.
 
-For Claude Code, replace `<agent-url>` with the `Keys (scripts and services):` URL from the setup summary. If you
-use a tunnel, forward to the reported gateway port and use the tunnel's local address and port in the URL.
+Replace `<agent-url>` with the `Keys (scripts and services):` URL from the setup summary. If you use a tunnel,
+forward to the reported gateway port and use the tunnel's local address and port in the URL.
 
 ```bash
 read -rs MEMORY_KEY
@@ -141,6 +142,11 @@ unset MEMORY_KEY
 
 `read -rs` shows no prompt: paste the personal key and press Enter. The key stays out of your shell history, and
 Claude Code keeps it in its user configuration.
+
+Codex, for example, reads the key from an environment variable that you name: add the server with
+`codex mcp add prisma-memory --url "<agent-url>" --bearer-token-env-var MEMORY_KEY`, and start Codex from a shell
+where `MEMORY_KEY` holds the key (`read -rs MEMORY_KEY && export MEMORY_KEY`); remove it afterwards with
+`codex mcp remove prisma-memory`.
 
 Ask the agent to remember a short note, then to find it by meaning, in other words. The search finds the note.
 
@@ -154,9 +160,12 @@ ends by its date.
 
 People's agents connect only through the external part: a public DNS name with a certificate, port 443 reachable
 from the internet, on this server (`deploy/compose/setup edge-link one-server`) or on a second one. Each person then
-sets up a second factor in the workplace and adds the memory to their agent from the page **Connect an agent**, with
-the company address it shows. [External server](./external-server.md) describes both ways and what stays closed
-until when.
+sets up a second factor in the workplace, opens the page **Connect an agent**, and sends their agent the sentence it
+shows, with the company address and the client ID in it; the agent adds the memory and the sign-in opens in the
+browser. Claude Code and Codex connect out of the box, and so do the Claude app and ChatGPT, in their own connector
+settings; Cursor and VS Code once an administrator adds their client
+([Agent clients](./external-server.md#agent-clients)). [External server](./external-server.md) describes both ways
+and what stays closed until when.
 
 ## Stop and remove
 

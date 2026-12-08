@@ -24,6 +24,7 @@ import { callsTokenMatches } from "./token.ts";
 import { appliedSince, counterDeltas, plannedDeltas, quotaAndPause, recordCounters, releaseCounters, unusedReservation, type Deltas } from "./limits.ts";
 import { pausedNow } from "./paused.ts";
 import { filterOutcome } from "./filter.ts";
+import { SEARCH_RANK_TOOL, searchRank } from "./search-rank.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** How long a repeated id waits for the call that runs under it before the answer "still running" (202). */
@@ -158,8 +159,13 @@ async function repeated(app: App, c: Context, id: string, sha: Buffer, row0: Cal
 }
 
 async function callRequest(app: App, c: Context, id: string, head: CallHead, payload: Buffer, now: number, waitMs: number): Promise<Response> {
+  // a search by meaning from outside: read only and repeatable, decided and answered before anything is recorded
+  // (search-rank.ts); its caller is built here as for a write call, with no action of writing carried
+  if (head.tool === SEARCH_RANK_TOOL)
+    return c.json(await withLocale("en", () => searchRank(app, id, head, payload, ageVerdict(head, now),
+      (q) => edgeCallCaller(q, app.instanceId, head.connection_id, { id, actions: new Set() }))));
   const sha = Buffer.from(head.request_sha256, "hex");
-  // 8.2 rule 1: recorded before anything else; only the request that inserted the row goes on
+  // 8.2 rule 1: recorded before anything else (every tool but the search above); only the request that inserted the row goes on
   const existing = await claimCall(app.db.control, app.instanceId, id, head.connection_id, sha);
   // the id is taken but its row cannot be read (another instance's id): nothing runs
   if (existing === "unreadable") return c.json({ code: "conflict", message: tr(WORKPLACE_REQUEST.edge_call_replay_mismatch) }, 409);

@@ -175,4 +175,6 @@ export default overlay<typeof M>()({
     "Sin directorio: el inicio de sesión desde fuera se suspende tras este número de días sin entrar en el espacio de trabajo (1–365) y vuelve tras la siguiente entrada. 0: desactivado. Lo cambia un administrador con una sesión personal",
   record_link_base:
     "La dirección del espacio de trabajo que usan los agentes conectados desde fuera para enlazar registros: la página de un registro es esta dirección seguida de la ruta del registro. Una dirección https simple sin barra al final, nombre de usuario, consulta ni fragmento (https://memory.example.com). El valor se envía al servidor externo y se da a cada agente conectado desde fuera. Vacío: los agentes de fuera solo citan la ruta",
+  search_semantic:
+    "Búsqueda por significado para agentes conectados desde fuera. La consulta de un agente así va sellada al servidor interno, se escribe en su registro como cualquier búsqueda y se envía como texto de la clase abierta al modelo de embeddings y, si hay uno configurado, al modelo de reordenación junto con los fragmentos de los registros abiertos que ordena; el servidor externo solo recibe de vuelta identificadores de registros y puntuaciones. Desactivado: la búsqueda desde fuera va por palabras. No hace falta la escritura desde fuera",
 });

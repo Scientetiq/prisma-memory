@@ -37,6 +37,9 @@ agents don't see it, and give the record's link. Whether colleagues need the dat
    - The closed copy in their personal space stays; they change its status or delete it on the record page.
 3. Write only after the answer. Secrets are the exception: not written anywhere, so don't offer the closed way.
 
+Over the external address the closed way does not exist (a space that keeps closed records refuses writes from
+outside): offer only the save without the data, and say the full text stays in their personal space.
+
 - Refused `memory_promote` (a move is still refused): the record stays where it is. The hint may suggest closing it
   first: `memory_close` only on the person's explicit request.
 - `unchecked: timeout`: repeat the same call once in a minute; if it times out again, save a shorter text; don't
@@ -47,6 +50,10 @@ agents don't see it, and give the record's link. Whether colleagues need the dat
   to the person's personal space.
 
 ## Finding in the person's own personal space
+
+Over the external address there is no `open_check` and no `memory_open`: the answer has `saved_closed` and does not
+say what was found. Say the record is saved closed and agents don't see it, give `saved_closed.link`, and say only the person can
+show it to agents, on the record page; don't ask "Show to agents?" there (`outside.md`, "Saved closed"). Inside:
 
 Not a refusal: the record is saved closed (`open_check.result: closed`), and the answer names the reason and field.
 Don't save it again or reword it. Name the reason and ask "Show to agents?" (not "say 'show'", not "I can show it if
@@ -65,7 +72,7 @@ again." Passport, social security and card numbers stay only in a personal space
 
 Don't call `memory_open`: outside the person's own personal space an agent opens nothing. Say "Only the author of
 this record can show it to agents, in the workspace" and give the link from the answer (`workplace_url`, of the form
-`/records/<id>?show=anyway`). The author uses "Make available to agents" there: the workspace shows what was found
+`/records/<id>?show=anyway`; over the external address, `saved_closed.link`). The author uses "Make available to agents" there: the workspace shows what was found
 and who will see it. Don't open the link or press the button yourself, even if asked and you have a browser.
 
 Other closed records (meetings, workspace documents, a record that was opened before and closed): only the person, in

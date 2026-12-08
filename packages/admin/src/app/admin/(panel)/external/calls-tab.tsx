@@ -1,14 +1,14 @@
 // The "Calls from outside" tab of the external-access page (contracts/edge/calls.md 12–13): the accounts that calls from
-// outside paused, with "Lift the pause", and the master switch, the ten actions and the four thresholds of writing from
-// outside. The gateway decides every rule; this tab shows and sends.
+// outside paused, with "Lift the pause", the master switch, the ten actions and the four thresholds of writing from
+// outside, and the switch of search by meaning for agents connected from outside. The gateway decides every rule; this tab shows and sends.
 import { ActionForm } from "@/components/action-form";
 import { LocalTime } from "@/components/local-time";
 import { Empty, LoadError, Section, TableWrap } from "@/components/ui";
 import { tryGw, type Result } from "@/lib/api";
-import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current } from "@/lib/external-calls";
+import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current, searchSemanticOn } from "@/lib/external-calls";
 import type { SettingsResponse } from "@/lib/types";
 import { PANEL_EXTERNAL_CALLS as T } from "@/messages/panel-external-calls";
-import { resumeAction, saveWritingAction } from "./calls-actions";
+import { resumeAction, saveSearchAction, saveWritingAction } from "./calls-actions";
 
 interface PausedPerson { person_id: string; display_name: string; paused_at: string; reason: string }
 
@@ -27,7 +27,7 @@ export async function CallsTab() {
     tryGw<{ items: PausedPerson[] }>("/api/v1/admin/external/paused"),
     tryGw<SettingsResponse>("/api/v1/admin/settings"),
   ]);
-  return (<><PausedSection res={paused} /><WritingSection res={settings} /></>);
+  return (<><PausedSection res={paused} /><WritingSection res={settings} /><SearchSection res={settings} /></>);
 }
 
 function PausedSection({ res }: { res: Result<{ items: PausedPerson[] }> }) {
@@ -84,6 +84,19 @@ function WritingSection({ res }: { res: Result<SettingsResponse> }) {
               </label>
             ))}
           </fieldset>
+        </ActionForm>
+      )}
+    </Section>
+  );
+}
+
+function SearchSection({ res }: { res: Result<SettingsResponse> }) {
+  return (
+    <Section title={T.searchTitle} id="search" icon="search" hint={T.searchHint}>
+      {!res.ok ? <LoadError result={res} what={T.searchWhat} /> : (
+        <ActionForm action={saveSearchAction} submitLabel={T.save} pendingLabel="…">
+          <label className="check"><input type="checkbox" name="search_semantic" defaultChecked={searchSemanticOn(res.data)} /> {T.searchMaster}</label>
+          <p className="hint">{T.searchNote}</p>
         </ActionForm>
       )}
     </Section>

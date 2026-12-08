@@ -1,7 +1,8 @@
 # "Company knowledge" (`org`)
 
 Read before any write, move or return that involves `org`. All employees and their agents see this space. To the
-person say only "Company knowledge"; `org` appears only in calls.
+person say only "Company knowledge"; `org` appears only in calls. Links below are inside ones; from outside a record's
+link is `<record_links.base><path>` (`outside.md`).
 
 ## Writing
 
@@ -10,6 +11,9 @@ person say only "Company knowledge"; `org` appears only in calls.
   offer to save to personal and move it there afterwards.
 - Role `owner` (the space owner and curators): only on a direct "for the whole company", and after "yes" to "All
   staff and their agents will see it. Save for the whole company?" — even if the request sounded like "write it down".
+- From outside the role is not shown and there is no `memory_promote`; `can_write` of `org` says whether a save there
+  can go. `true`: on a direct "for the whole company" ask the same question, then write. `false`: say it cannot be
+  saved there from outside. Moving a record here and returning it — the person, on the record page.
 
 ## Moving the person's own record there
 

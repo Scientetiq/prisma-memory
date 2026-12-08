@@ -26,10 +26,22 @@ export interface ClassTrace {
   timings_ms: { keyword: number; title: number; vector: number };
 }
 
+/**
+ * Whether the vector part of a search ran — a structured signal for callers that must know it (the search by meaning
+ * for agents connected from outside), never read back from the notes. used — a query vector was computed and every
+ * vector query ran; no_model — no active embedder, or its connection is switched off or not set up; policy — the data
+ * policy did not let the query go to the model for its class; unavailable — the vector part cannot run now for a reason
+ * a repeat does not change (the money budget, a registry row or a model that does not match the stored vectors); failed
+ * — the model or a vector query failed or timed out; not_asked — the mode has no vector part.
+ */
+export type VectorUse = "used" | "no_model" | "policy" | "unavailable" | "failed" | "not_asked";
+
 export interface SearchTrace {
   mode: string;
   tuning: RetrievalTuning;
   embedder: { id: string; dims: number } | null;
+  /** Whether the vector part ran (VectorUse). */
+  vector_use: VectorUse;
   classes: ClassTrace[];
   /** The reranker pool: record ids of the passages sent, and how many candidates stayed outside. */
   pool: { top: string[]; rest: number } | null;
@@ -62,6 +74,6 @@ export function traceList(list: ReadonlyArray<{ chunk_id: string; record_id: str
 }
 
 export function emptyTrace(mode: string, tuning: RetrievalTuning): SearchTrace {
-  return { mode, tuning: { ...tuning }, embedder: null, classes: [], pool: null, rerank: null, rerank_failed: null, chosen: [],
+  return { mode, tuning: { ...tuning }, embedder: null, vector_use: "not_asked", classes: [], pool: null, rerank: null, rerank_failed: null, chosen: [],
            timings_ms: { embed: 0, keyword: 0, vector: 0, rerank: 0, total: 0 } };
 }

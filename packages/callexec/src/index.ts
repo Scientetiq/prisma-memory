@@ -2,7 +2,7 @@
 // edge through the relay, opens and checks them with its private call key, hands each to the gateway over the unix socket
 // of the `calls` listener and seals the answer back. Its database role memory_callexec may only write its heartbeat and
 // read v_callexec_settings; it opens no connection but the relay, its database and the socket.
-// Start (dark launch: no calls are pulled until edge.c2_enabled is on and edge.bridge_url is set):
+// Start (no calls are pulled until edge.bridge_url is set and edge.c2_enabled or edge.search_semantic is on):
 //   no secrets directory, no role password, no call key, no gateway token, no socket address (MEMORY_CALLS_LISTEN), no
 //   accepted anchors, the instance cannot be determined — exit 78 (EX_CONFIG: the unit is not restarted in a loop);
 //   the database unavailable — exit 75 (EX_TEMPFAIL).

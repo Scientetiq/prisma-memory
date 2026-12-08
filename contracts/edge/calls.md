@@ -1,6 +1,6 @@
 # Calls from outside (edge-mcp ↔ memory-callexec ↔ gateway)
 
-The contract of a write call that an agent outside makes on the external server: how `edge-mcp` seals it, how it waits in the edge database, how the bridge carries it inside as opaque blobs, how the inner executor `memory-callexec` opens it and has the gateway run it as the person of the connection, and how the answer returns. The model is the sign-in check (`login-check.md`): request — wait — answer. Everything here is stage `4` (the `x-stage` of the keys, routes and codes it adds).
+The contract of a write call that an agent outside makes on the external server: how `edge-mcp` seals it, how it waits in the edge database, how the bridge carries it inside as opaque blobs, how the inner executor `memory-callexec` opens it and has the gateway run it as the person of the connection, and how the answer returns. The same lane carries `memory_search` in modes `hybrid` and `semantic` to the inner server and brings back ids and scores (section 21). The model is the sign-in check (`login-check.md`): request — wait — answer. Everything here is stage `4` (the `x-stage` of the keys, routes and codes it adds).
 
 Sources that repeat parts of this contract and are compared with it: `calls.request.schema.json`, `calls.answer.schema.json` (the plaintexts), `bridge-api.yaml` (the four `inbox` routes), `mcp-tools-edge.json` (tool classes, actions, input and output rules), `settings-policy.json` and `edge-meta.schema.json` (settings), `anchors.schema.json` (`call_keys`, `edge_mcp_sign_keys`). A change is made here first.
 
@@ -20,7 +20,7 @@ Rules that hold on every step:
 2. What the agent sends (tool arguments, file bytes, a meeting transcript) is sealed in the memory of `edge-mcp` before it reaches the edge database, a file or a log. The edge cannot read it back: it keeps no private key for it.
 3. The bridge sees only blobs and the columns `id`, `kind`, sizes and times.
 4. Inside, the caller is the connection named in the sealed call, and everything about it — the person, the client, the consent version, whether it is revoked — is read from the inner tables. Nothing the edge says about a person is used.
-5. A call runs at most once.
+5. A write call runs at most once. A search (section 21) changes nothing and is not recorded: a replayed search envelope runs the search again.
 
 ## 2. Registries
 
@@ -187,7 +187,7 @@ A sealed answer is at most **262 144 bytes**; `/v1/inbox/answer` refuses a large
 
 ### 6.3 What binds an answer to its call
 
-Only the holder of the private call key can derive `key` for a given `enc`, and only for that envelope; `id`, `kind` and the request nonce are in the AAD. An answer that does not open with the key of the call it is stored on, or that breaks the schema, is **never** a success: the edge raises `call_answer_bad` (high), answers the agent "the answer was lost" (2.3) with the call id, and marks the lane unhealthy for 2 minutes (section 9.5). The answer key lives only in the memory of `edge-mcp`, until the answer or the end of the wait, and is overwritten on any outcome; a restart of `edge-mcp` loses it — the result is then fetched by `memory_status`, which is a new sealed call of kind `status` answered from the inner record.
+Only the holder of the private call key can derive `key` for a given `enc`, and only for that envelope; `id`, `kind` and the request nonce are in the AAD. An answer that does not open with the key of the call it is stored on, or that breaks the schema, is **never** a success: the edge raises `call_answer_bad` (high), answers the agent "the answer was lost" (2.3) with the call id, and marks the lane unhealthy for 2 minutes (section 9.5). For a search (section 21) such an answer is a failure of its breaker and the search runs by words; the write lane is not marked. The answer key lives only in the memory of `edge-mcp`, until the answer or the end of the wait, and is overwritten on any outcome; a restart of `edge-mcp` loses it — the result is then fetched by `memory_status`, which is a new sealed call of kind `status` answered from the inner record.
 
 ## 7. Deadlines and check order at `memory-callexec`
 
@@ -196,7 +196,7 @@ Only the holder of the private call key can derive `key` for a given `enc`, and 
 3. The signature: `pt` not shorter than `2 + 64 + 2` bytes, `skid` in the anchors' `edge_mcp_sign_keys` with `not_after` in the future, `sig` valid. Otherwise → no answer, high alert `call_unsigned`; nothing is recorded and nothing is passed to the gateway. The JSON is not parsed before this step.
 4. Parse the JSON strictly; the `kind` of the plaintext equals the column; `body` is present exactly when the pull item has a body. Otherwise → no answer, alert `call_bad_payload`.
 5. Age. `ts` not older than **120 s** and not younger than **−10 s**. Older → `refused expired`. Younger → `retry unreachable` and the alert `call_edge_clock`. For a call with `body.by: link` the envelope may be up to `900 s + 120 s` old, and the 120 s rule applies to `tjson.ts` of the trailer.
-6. The body, if any: `/v1/inbox/chunks` in order from record 0, each opened as it arrives; then the trailer — signature (as step 3), `chunks`, `bytes`, `sha256`, age. Any failure → no answer, high alert `call_body_bad`. The body is held in memory only.
+6. The body, if any: `/v1/inbox/chunks` in order from record 0, each opened as it arrives; then the trailer — signature (as step 3), `chunks`, `bytes`, `sha256`, age. Any failure → no answer, high alert `call_body_bad`. The body is held in memory only. While `edge.c2_enabled` is off (read afresh for the call) the body is not read: the gateway is asked with the head alone, as for a call of a wrong age, and its refusal `c2_off` is the answer.
 7. `/v1/inbox/ack` — the call is received in full; the edge wipes it.
 8. The gateway (section 8): it records the id, decides and runs.
 9. Seal the answer, `/v1/inbox/answer`. A 404 (the edge row is gone) is not an error. A network failure is retried for 30 s; the result stays in the inner record for `memory_status`.
@@ -218,7 +218,7 @@ A service of its own, **`memory-callexec`** (package `callexec`), not a part of 
 | inside the gateway | every right of the gateway | the gateway would need a bridge certificate and a route to the relay network; the key that opens calls would live in the process that every agent inside talks to |
 | **own service** | the private call key; a bridge certificate allowed only `inbox` and `health`; the gateway token of section 8.3; the database role `memory_callexec` with two rights (below) | — |
 
-`memory-callexec` reads and writes no record, person or connection. Its database role may only `EXECUTE service_heartbeat(…)` and `SELECT` the view `v_callexec_settings` (the `edge.c2_*` and `edge.calls_*` keys and `edge.quota_daily`). It joins the relay API network and its own database network; it reaches the gateway only through a unix socket mounted into its container. If it is taken over, the attacker can do what the gateway route of section 8.3 allows and nothing else — the same bound as a taken-over edge (section 8.6).
+`memory-callexec` reads and writes no record, person or connection. Its database role may only `EXECUTE service_heartbeat(…)` and `SELECT` the view `v_callexec_settings` (the `edge.c2_*` and `edge.calls_*` keys, `edge.search_semantic` and `edge.quota_daily`). It joins the relay API network and its own database network; it reaches the gateway only through a unix socket mounted into its container. If it is taken over, the attacker can do what the gateway route of section 8.3 allows and nothing else — the same bound as a taken-over edge (section 8.6).
 
 The flag service of `edge.c2_enabled` (`run_mode_flags` in `09-external-access.sql`, `RUN_MODE_FLAGS` in `edge-settings.ts`) becomes `memory-callexec`: the switch cannot be turned on while the executor is absent or runs outside a container.
 
@@ -239,7 +239,7 @@ The gateway owns the table `edge_calls` (`14-c2-intake.sql`, control database):
 
 Rules:
 
-1. **Recorded before it runs.** The first statement of the route is `INSERT … (id, request_sha256, state = 'running', runner) ON CONFLICT (id) DO NOTHING`. Only the request that inserted the row goes on.
+1. **Recorded before it runs.** The first statement of the route is `INSERT … (id, request_sha256, state = 'running', runner) ON CONFLICT (id) DO NOTHING`. Only the request that inserted the row goes on. A call of kind 1 with the tool `memory_search` is the one exception: it takes its own branch before this statement and is never recorded here (section 21).
 2. **A refusal is recorded too** (`not_run` with its code): an id is spent by its first sight, whatever the outcome. A refused call replayed later gets the same refusal, even if the setting that refused it has changed.
 3. **A repeated id** with the same `request_sha256`: `done` or `not_run` → the stored answer, sealed anew for this delivery (the same envelope gives the same answer key); `running` or `unknown` → the executor gives no answer for this delivery, and nothing is run: the agent learns the state through `memory_status`. A repeated id with **another** `request_sha256` → nothing is run, no answer, high alert `call_replay_mismatch`.
 4. **How long.** `result` is cleared 24 hours after `finished_at`; the row is deleted after 7 days. A replay older than that is stopped by step 5 of section 7 (120 s), which does not depend on the table.
@@ -288,7 +288,7 @@ The caller it builds: `keyId` = the connection id, `keyKind: "connection"`, `tie
 
 **Consent.** `c.consent_version` is what was recorded inside when the connection was made (section 12.3) — not a field of the call.
 
-Order of the decisions; the first refusal answers and is recorded:
+Order of the decisions for a write call and a status request; the first refusal answers and is recorded (a call with the tool `memory_search` has its own order and is not recorded, section 21):
 
 1. listener and token — otherwise 404, nothing recorded;
 2. the age of `ts` (and `body_ts`) — `expired`;
@@ -325,7 +325,7 @@ Kept, each with a test that tries to cross it:
 
 ### 8.6 The bound
 
-The edge names the connection. A taken-over edge, or a taken-over executor, can therefore act as any person who has a live connection with consent 2 — in the allowed actions, with open-class data, within that person's limits, and every such call is recorded with the connection id. It cannot act for a person without such a connection, cannot read or write closed data, cannot reach an inner tool that is not on the list, and cannot exceed the limits, because all of these are decided inside.
+The edge names the connection. A taken-over edge, or a taken-over executor, can therefore act as any person who has a live connection with consent 2 — in the allowed actions, with open-class data, within that person's limits, and every such call is recorded with the connection id. It cannot act for a person without such a connection, cannot read or write closed data, cannot reach an inner tool that is not on the list, and cannot exceed the limits, because all of these are decided inside. With a search call (section 21) it can also search as any person with a live connection, consent of any version, open records only: it learns ids and scores, never a text, within that person's per-key limit and the inner cap of searches at once.
 
 ## 9. The edge side
 
@@ -335,11 +335,11 @@ The edge names the connection. A taken-over edge, or a taken-over executor, can 
 
 `memory_me` of a connection says what the same offer gives (the function `tools/list` uses, so the two cannot disagree):
 
-- a C2 tool offered — the mark `reads open records, can save` (`reads open records, can write` when only tools that change or remove the caller's own records are offered), one line naming the offered tools by title in the order of the contract and saying that the role `reader` of a space is not a limit on writing, the line "The memory decides where a note goes; memory_status tells what became of a save." (without `memory_remember`: "memory_status tells what became of a write."), and the field `writing: {offered: true, tools, reconnect: false}`. The edge does not know where a note lands: that is decided inside, at the call;
+- a C2 tool offered — the mark `reads open records, can save` (`reads open records, can write` when only tools that change or remove the caller's own records are offered), one line naming the offered tools by title in the order of the contract and saying that each space says whether a new note or file from this connection can be saved there (`can_write`) and that the memory checks each write against the person's own rights, the line "The memory decides where a note goes; memory_status tells what became of a save." (without `memory_remember`: "memory_status tells what became of a write."), and the field `writing: {offered: true, tools, reconnect: false}`. The edge does not know where a note lands: that is decided inside, at the call;
 - nothing offered because the connection's consent is version 1, while the same connection with consent 2 would be offered a tool — the mark `read-only`, one line saying that writing is on, that this connection was approved before that and that the person connects the agent again, and `writing: {offered: false, tools: [], reconnect: true}`;
 - anything else (writing off, no usable key, no allowed action, the consent unreadable) — the answer of a connection that only reads, without `writing` and without a word about writing.
 
-Every space keeps the role `reader` of the projection: what a connection may write where is decided inside at every call (8.4).
+No space shows a role: the copy does not hold the person's role in a space (owner, member, reader). Each space of `memory_me` carries `can_write` instead, and its line in the text the mark `can write` or `read only from outside` under the heading "Spaces — slug · from outside · what goes here:". `can_write` is true when the projection's `can_write_open` is true for the person and the space (section 15) and this connection is offered a tool that saves a new record into a space the agent names (`memory_remember`, `memory_upload`); otherwise false — nothing new is saved there from this connection. A new record for a space where the projection's value is false is refused inside with `class_denied`: the person may not write there, or the space keeps closed records (section 9.2 rule 2; the text names the person's open write places). Even where it is true, what is written and where is decided inside at every call (8.4).
 
 Links to records do not depend on writing: when an administrator set `edge.record_link_base` and the edge accepts the value (`packages/edge-mcp/src/record-links.ts`), `memory_me` carries `record_links: {base}` with one line after the lines above, and the instructions of `initialize` one line, for reading and writing alike; no write answer changes and no write answer carries that address (sections 10 and 11 stay as they are).
 
@@ -416,12 +416,12 @@ What is wiped, and when:
 - the **row without payload** (`id`, `connection_id`, `person_id`, `state`, times) — kept 24 hours for `memory_status`, then deleted;
 - a `queued` row older than 120 s whose waiter is gone → `withdrawn`; a `taken` row older than 10 minutes without an acknowledgement → `expired`. The 10 minutes count from `created_at` (for a body that came by a link: from the moment the last byte was sealed, which sets `created_at` again), never from `taken_at`: a reader that keeps reading chunks renews its 30 s lease but may hold a `taken` row no longer than this. `expired` says only that the edge stopped offering the call: whether it ran is asked inside (section 9.7).
 
-`edge-mcp` cleans up with its own timer, once a second for the deadlines above; nothing depends on the bridge for wiping. The timer and the `LISTEN call_answer` connection of `edge-mcp` exist only while `edge.c2_enabled` is on: the process follows the switch at run time (no restart), takes both when it goes on and gives both back when it goes off, once the calls in flight have finished. Then, so that nothing of a call waits on the edge for a timer that no longer runs, one statement ends every row the deadlines above would still have to reach: a row waiting for its body, `queued` or `taken` becomes `expired` and is wiped, an answer nobody read is `closed` and deleted; the inner record of each call stays for `memory_status`. When it goes on again, the start withdraws what is left `queued` or waiting for a body, except the calls the process already waits for.
+`edge-mcp` cleans up with its own timer, once a second for the deadlines above; nothing depends on the bridge for wiping. The timer and the `LISTEN call_answer` connection of `edge-mcp` exist only while the lane is on — while `edge.c2_enabled` or `edge.search_semantic` is on: the process follows the two switches at run time (no restart), takes both when the lane goes on and gives both back when it goes off, once the calls and searches in flight have finished. The lane being on offers no write tool: the offer and the write gate read `edge.c2_enabled` alone (9.1). Then, so that nothing of a call waits on the edge for a timer that no longer runs, one statement ends every row the deadlines above would still have to reach: a row waiting for its body, `queued` or `taken` becomes `expired` and is wiped, an answer nobody read is `closed` and deleted; the inner record of each call stays for `memory_status`. When it goes on again, the start withdraws what is left `queued` or waiting for a body, except the calls the process already waits for.
 
 ### 9.5 Back-pressure and health
 
 - At most **64** calls waiting for an answer in one `edge-mcp` process, at most **2** body calls per person, at most **256 MiB** of sealed bodies in `calls.chunks`. Over any of them: `busy`, before anything is sealed.
-- After 3 calls in a row that nobody took within 10 s, or after an answer that did not open, the lane is **unhealthy** for 30 s (2 minutes after a bad answer): write tools answer `unreachable` at once, except one probing call every 10 s. One taken call clears the flag.
+- After 3 calls in a row that nobody took within 10 s, or after an answer that did not open, the lane is **unhealthy** for 30 s (2 minutes after a bad answer): write tools answer `unreachable` at once, except one probing call every 10 s. One taken call clears the flag. Searches (section 21) neither count here nor read the flag: they have a breaker of their own.
 - The existing limits stay: concurrency per connection and per person, the daily quotas.
 
 ### 9.6 Upload links
@@ -510,12 +510,14 @@ Without a workplace address the last sentence names the section: "The person fin
 | `edge.calls_wait_sec` | integer 5–50 | `20` | operational | edge |
 | `edge.calls_body_max_mib` | integer 1–50 | `20` | operational | edge |
 | `edge.calls_upload_link_sec` | integer 60–900 | `900` | operational | edge |
+| `edge.search_semantic` | boolean | `true` (an upgrade inserts it too) | as `settings-policy.json` gives it | both |
 | `access.agent_project_create` | `workplace` \| `allow` | `workplace` | policy, `enum_order:[allow,workplace]` | inside |
 
 - The allowed actions are a **list**, not an object of booleans: the policy grammar then says the right thing by itself — adding an action weakens and needs the confirmation, removing one applies at once — and the dark-launch default is the empty list. The panel shows ten switches.
 - `edge.c2_enabled` and `edge.c2_actions` are changed only by an administrator in a personal session, like the other switches that open the outside perimeter, and the change is confirmed on "Readiness" — or, once, by the product together with sign-in (below), in that person's own save.
 - `access.agent_project_create` decides `memory_project_create` for agents **inside**: `workplace` — only a person in the workplace, the call is refused with the section for the person; `allow` — the tool creates the project. For a call from outside the action `project_create` of `edge.c2_actions` decides alone.
-- Nothing an existing installation has is changed by an upgrade: both new switches arrive off, and an upgrade or a restart opens nothing.
+- Nothing an existing installation has is changed by an upgrade: both new switches arrive off, and an upgrade or a restart opens nothing for writing. `edge.search_semantic` is the exception that opens no write: it arrives on, so an upgraded installation searches by meaning from outside (section 21), and the lane runs for it with writing off.
+- `edge.search_semantic` is exported to the edge in `edge_meta` under the key `search_semantic`. The edge reads it as on only for the literal `true`: an inner server that does not export it leaves search by meaning from outside off.
 
 **Writing opens with sign-in.** When an administrator in a personal session saves a batch (`PUT /api/v1/admin/settings`) that turns `edge.login_enabled` from not-on to on and names none of `edge.c2_enabled`, `edge.c2_actions`, `edge.c2_pause`, `edge.quota_mode`, while the stored `edge.c2_actions` is empty, `edge.c2_enabled` is not on and the installation has no mark `writing_default` (`maintenance_state`), the product appends three items to that batch, in this order: `edge.c2_actions` = `["note","text_file","document","correct_own","suggest_correction"]` (the default actions: new records and corrections of the caller's own records, proposals for others' records; no delete, close, bulk, meeting or project action), `edge.quota_mode` = `enforce` when it is `observe`, `edge.c2_enabled` = `true`. The product opens writing by itself only at such an opening, on an installation where nobody has decided about writing yet. The installer's command on the server (`memory-admin edge on`, `POST /cli/edge`) gives writing this chance again on a later run while sign-in is already on and nobody has decided about writing yet (no mark, the actions empty, the switch not on): it appends the same items under the same conditions and writes the mark by `product`.
 
@@ -624,7 +626,7 @@ A call that would take a counter over its threshold in `edge.c2_pause` (per hour
 
 - A record written through the lane reaches the edge copy by the export as any open record does, within seconds. Every write answer for an edge caller ends with: "A search here may see it a few seconds later."
 - **An empty new project reaches the copy.** `v_edge_spaces` and `edge_ref_live('space', …)` also admit a space of kind `project` with the open default class, not archived and not a demo space, that has a member whose "External access" is on — without any published record.
-- `edge_projection.can_write_open` is filled: true where the person may write and the record would be open — by the same rule as the gateway's write places. The edge does not show it: `memory_me` gives every space the role `reader` and says what the connection may write from the offer of the write tools (9.1); the right is decided inside at every call.
+- `edge_projection.can_write_open` is filled: true where the person may write and the record would be open — by the same rule as the gateway's write places. `memory_me` shows it as `can_write` of each space, together with the offer of the write tools of the connection (9.1); the right is decided inside at every call.
 - Proposals of corrections are not exported: they are decided inside. An accepted one changes the record, and that is exported.
 
 ## 16. Meetings: why the invariants hold
@@ -648,10 +650,10 @@ Added to `audit-codes.json`, section `4`, with the commit that emits them.
 
 | Code | Source | Level | When |
 |---|---|---|---|
-| `calls_key_missing` | edge-mcp | high | no usable call key or signing key while writing is on |
-| `call_answer_bad` | edge-mcp | high | an answer did not open or broke the schema |
-| `calls_lane_unhealthy` | edge-mcp | medium | the lane was marked unhealthy |
-| `calls_busy` | edge-mcp | metric | a call refused by back-pressure |
+| `calls_key_missing` | edge-mcp | high | no usable call key or signing key while writing or search by meaning from outside is on |
+| `call_answer_bad` | edge-mcp | high | an answer did not open or broke the schema (for a search also its own shape, reason `search_shape`) |
+| `calls_lane_unhealthy` | edge-mcp | medium | the lane was marked unhealthy; reason `search` — the search breaker opened (section 21), write calls are not affected |
+| `calls_busy` | edge-mcp | metric | a call refused by back-pressure; reason `search` — a search found no place in flight within its budget |
 | `call_wrong_key`, `call_open_failed`, `call_bad_payload` | memory-callexec | high | steps 1, 2, 4 of section 7 |
 | `call_unsigned` | memory-callexec | high | step 3 |
 | `call_body_bad` | memory-callexec | high | step 6 |
@@ -700,7 +702,81 @@ Four routes, all `x-call: inbox`, role `edge_calls`, client `memory-callexec` (`
 | executor: calls at once / with a body | 4 / 2 |
 | edge row without payload kept / inner result kept / inner row kept | 24 h / 24 h / 7 days |
 | `running` row of a dead runner → `unknown` | at gateway start; else after 10 min |
+| search (section 21): in flight per `edge-mcp` / per connection | 3 / 2 |
+| search: taken, at most / the whole search, at most / budget left to be sent after a wait, at least | 8 s / 20 s / 2 s |
+| search: candidates asked inside | 50 |
+| search breaker: failures / open / one probe every | 3 / 30 s / 10 s |
+| search caches: an answer / no model | 30 s, 500 entries / 60 s |
+| search: inner searches at once per gateway process | 3 |
 
 ## 20. Vectors
 
 The maintainers' vectors of `@memory/wire` cover: an envelope of each kind; a body of one chunk, of two chunks and of exactly 262 144 bytes; an answer of each verdict; and the calls the executor rejects — no signature (sealed with the public key from the anchors, past the edge), a foreign signing key, an unknown and an expired `skid`, the signature of another call, a swapped kind column, a body with a record missing, reordered or repeated, a trailer of another call, a truncated body, an answer of another call. All keys are `TEST ONLY`: the call key is `DeriveKeyPair(sha256("TEST ONLY callexec kid 3"))`, the signing key has the seed `sha256("TEST ONLY edge-mcp sign skid 2")`.
+
+## 21. Search by meaning from outside
+
+The edge holds no vectors and no model key and opens no connection inward. `memory_search` in mode `hybrid` or `semantic` is carried to the inner server as an ordinary call; the inner server runs its own search as the person of the connection and answers ids and scores; the edge keeps what its own copy holds and the caller may read and answers with its own titles and snippets. Modes `keyword`, `title` and `recent` stay on the edge.
+
+### 21.1 What is sealed
+
+A call of kind 1 (`kind: "call"`), the tool `memory_search`, no body — no new kind and no change of the edge schema. `arguments` holds exactly:
+
+| Key | Value |
+|---|---|
+| `query` | the caller's query, as given |
+| `mode` | `hybrid` or `semantic` |
+| `limit` | 50: the candidates the edge merges; the caller's own `limit` is applied by the edge at the end |
+| `filters` | only the filters that mean the same inside and outside: `space` (the slug the edge resolved; `me` and `org` resolve the same way inside), `types`, `event_kinds`, `domains`, `entity` (a key the edge resolved: a uuid or `project:<slug>`) |
+
+Not sent: `from` and `to` (the edge reads dates in UTC, the inner server in the installation's time zone), `person` (gives nothing outside; no call is made), `archived` (the copy holds no archived space), `exclude_ids`, `current_space`, `snippet_tokens`. The edge applies **every** filter of the caller again, itself, to the ids it gets back. The query is sealed in the memory of `edge-mcp` like any call (rule 2 of section 1): in the edge database it exists only inside the sealed envelope.
+
+### 21.2 What the inner side checks and answers
+
+The gateway's route takes the branch by the tool name **before** the call is recorded (8.2 rule 1): a search is not written to `edge_calls`, is idempotent and changes nothing. It never reaches the dispatcher of write tools or any write path, and the tool is not a C2 tool. Checks, in this order:
+
+1. the envelope's age, as for any call (section 7) — `expired`; a gateway that is fail closed answers `verdict: "retry"`, code `unreachable`, with `retry_after_ms` 30 000, and runs nothing;
+2. `edge.search_semantic` on, with the perimeter open — sign-in from outside (`edge.login_enabled`) and the export (`edge.export_enabled`) both on — and the edge not stopped — else `search_off`. The inner server answers a search only while sign-in from outside and the export are on: connections issued before the perimeter closed stay valid, but no search is answered for them;
+3. the caller built from the connection id as for a write call (8.4 steps 4 and 5: `connection_invalid`, `access_off`, `account_paused`), **without** the consent and action gates of writing;
+4. the per-key limiter of the tool `memory_search` — `rate_limited`;
+5. at most 3 searches of this kind running at once in one gateway process — over it `busy`.
+
+It runs the ordinary search of the gateway as that person; the caller's scope is the open class only, so the closed database is never queried. The ordinary audit event of a search is written, as for any search. The model of the query vector is called under the open class. A model call that fails (time-out or error) is run once more; only a second failure is answered as unavailable.
+
+The answer is the ordinary sealed answer, `verdict: "done"`, `result: {ok: true, text: "", structured: S}`:
+
+- with a vector: `S = {v: 1, semantic: true, reranked: <bool>, hits: [{id, chunk_id, score}, …]}` — at most 50, in the inner order; `chunk_id` may be null;
+- without one: `S = {v: 1, semantic: false, reason: "no_model" | "policy" | "unavailable", hits: []}`.
+
+`S` is built field by field from a fixed list. **It never carries** a title, a text, a path, a note, a count of anything, or an id of a closed record. A refusal is the ordinary refused answer with its code.
+
+Arguments outside 21.1, or a body, are answered `verdict: "done"`, `result: {ok: false, error: {code: "invalid_argument", message}}`, the message naming what of the sent arguments is wrong, and nothing runs; an error of the search itself is answered the same way with its code and a fixed message chosen by that code, never the text of the error. The edge reads any `ok: false` as unavailable.
+
+### 21.3 Waiting and the breaker on the edge
+
+- The edge's own search by words starts at once; the search inward runs beside it.
+- At most **3** searches in flight per `edge-mcp` process and **2** per connection. One over the cap **waits** for a place inside its budget; it does not fall back at once.
+- The call must be taken within **8 s**, else it is withdrawn; the whole search, waiting for a place included, has **20 s**. A search holds one of the 64 waiters of 9.5 while it waits for its answer. A search that waited for a place and has less than **2 s** of its budget left is answered late without being sent; one sent with a take time cut short by its budget (less than 8 s) and not taken in it is answered late too.
+- **The breaker** is an object of its own: it never reads or marks the health of write calls (9.5), and write calls never touch it. 3 failures in a row — not taken in the full 8 s, no answer in time, an answer that does not open or breaks the shape of 21.2 — open it: for 30 s searches run by words at once, with one probe let through every 10 s; a success closes it. A refusal `busy` or `rate_limited` and an answer `semantic: false` are answers of a working lane, not failures; a search not sent for lack of budget, or not taken in a take time its budget cut short, is load, not a failure, and does not count.
+- **Caches**, in memory, ids only: an answer per person and normalized arguments for 30 s (at most 500 entries); `semantic: false` with `no_model` or `policy` for 60 s per process, so an installation without a model does not send every search inward.
+- **The row.** When the search ends, `edge-mcp` deletes its own row of `calls.queue` (`withdrawn`, `closed` or `expired`). A row the inner side still holds when the search gives up is deleted by a later pass of the timer once it has ended (an answer that comes late is closed unread first); one still live after 15 minutes is left to the 24-hour deletion of 9.4.
+- The edge's own limits of search (per person per minute, the daily quota) stay as they are and are counted once per search.
+
+### 21.4 What the edge does with the ids
+
+1. The returned ids are selected again through the edge's own filter (every filter of the caller, current versions only, `exclude_ids`) and its own "readable by this caller" check. An id that is unknown on the edge, filtered out or not readable **vanishes without a trace**: no count of dropped ids, no note about them, no inner total. An id of an open record the copy does not hold yet reaches the `edge-mcp` process and nothing further.
+2. The snippet comes from the edge's own chunk with that `chunk_id` only when that chunk belongs to that record; otherwise from the record's best chunk by words, else its first chunk, else its summary line. Titles come from the copy.
+3. Order. `hybrid`: the surviving inner ids first, in the inner order with the inner scores; then the edge's other hits by words in their own order, with scores below the last inner score. `semantic`: the inner ids only. The caller's `limit` is applied last; `total_estimate` is counted from the edge's final set only.
+4. The answer's `mode` is the mode asked when the inner part was used, with no note about the mode. Otherwise `mode: "keyword"` and exactly one note:
+
+| Note | When |
+|---|---|
+| `Search by meaning did not answer in time: the search ran as mode keyword (full text and title)` | not taken in time, no answer in time, the breaker is open, a bad answer, `busy` (inside, or no place on the edge within the budget) |
+| `No embeddings model is set up for search by meaning: the search ran as mode keyword (full text and title)` | `no_model`, `policy` |
+| `Search by meaning is unavailable right now: the search ran as mode keyword (full text and title)` | `unavailable`, `rate_limited`, any other refusal |
+| `Search by meaning from outside is not switched on: the search ran as mode keyword (full text and title)` | `edge.search_semantic` off or not exported, `search_off`, or the lane has no usable keys |
+
+The call is made whenever the edge's own filter can match something — a person with no readable space may still read records by their people list. When nothing can match (a `filters.space` the caller does not read, an entity with no records, `filters.person`), no call is made and the answer is empty in the mode asked.
+
+### 21.5 Replays and the bound
+
+A search is not recorded, so a replayed envelope inside the age window of section 7 (120 s) runs the search again. It changes nothing; it costs one inner search and its audit event — two of each when the model failed once and the search ran again (21.2) — and it is bounded by the per-key limiter of the connection and the inner cap of 3 searches at once. The bound of 8.6 holds: ids and scores of open records only, as a person with a live connection.

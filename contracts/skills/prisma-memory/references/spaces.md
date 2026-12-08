@@ -7,10 +7,12 @@ key, "create a project".
 
 - Open record: the space's members and their AI agents. You find it next session; in personal, so do the person's
   other agents.
-- Closed record: only people in the workspace (and keys that read closed records). You can save one, but you will not
-  find it next session.
+- Closed record: only people with access to it — the space's members, the author, people listed on it — in the
+  workspace (and keys that read closed records). You can save one, but you will not find it next session.
 - The class of a new record comes from the space (`memory_me.spaces[].default_class`), in personal from the key
-  (`key.personal_class`), never from the kind of the space. Meetings are always closed.
+  (`key.personal_class`), never from the kind of the space. Meetings are always closed. From outside neither field is
+  shown: a space that keeps closed records refuses the write (`class_denied`), and a record that fails the open check
+  comes back as `saved_closed` (`outside.md`).
 
 | `kind` | Say to the person | Who sees | Who writes |
 |---|---|---|---|
@@ -19,17 +21,18 @@ key, "create a project".
 | `team` | "Team" | the members | `owner`, `member` |
 | `org` | "Company knowledge" | all employees | `owner` only (`company-knowledge.md`) |
 
-Role `reader` gets `class_denied` on a write. Outside, every space shows `reader`: there `memory_me.writing` and the tool
-list say whether this connection writes, and the memory decides each write. Not a member, or no such space: `not_found` (the two are not told apart).
+Role `reader` gets `class_denied` on a write. Outside no role is shown: `can_write` of each space and the tool list say
+where this connection can save, and the memory decides each write. Not a member, or no such space: `not_found` (the two are not told apart).
 
 ## Choosing
 
-- The person named a project themselves: find it in `spaces` (kind `project`, role `owner` or `member`), ask them to
-  confirm, write there.
+- The person named a project themselves: find it in `spaces` (kind `project`, role `owner` or `member`; outside
+  `can_write: true`), ask them to confirm, write there.
 - Team space: on a direct "for the team", or from the hint of an `open_check` refusal (`open-check.md`). It is usually
   closed: warn "I won't read it with this key".
-- Role `reader`, not a member, no such space: say that the project's owner gives access (outside, `reader` is the only
-  role shown: try the write when the write tools are listed and report the answer). Don't write elsewhere.
+- Role `reader`, not a member, no such space: say that the project's owner gives access (outside, `can_write: false`:
+  don't try the write and name no role; without a write tool in your list, say this connection only reads). Don't
+  write elsewhere.
 - Several project lines, project or team, disputable content: ask.
 - Work shared with colleagues but no project line: save to personal and suggest creating a project.
 - A record written to a project gets the entity `project:<slug>` by itself. For a personal record about a project
@@ -48,14 +51,15 @@ list say whether this connection writes, and the memory decides each write. Not 
 
 ## Personal: what to say after saving
 
-By `memory_me.key.personal_class_reason`:
+By `memory_me.key.personal_class_reason` (not shown outside: there say "Saved in your personal space", and with
+`saved_closed` follow `outside.md`):
 
 | Reason | Class | Say |
 |---|---|---|
 | `notebook` | open | "Saved: you and your agents see it." |
 | `notebook_off` | closed | "Agents' records in your personal space are closed now, so I won't read this one. You can make new ones open in 'Keys and agents'." |
 | `script` | closed | "The record is closed and cannot be read with this key." Only the person can show it to agents, in the workspace. |
-| `reads_closed` | closed | "The record is closed: only people in the workspace see it, and this key reads it." |
+| `reads_closed` | closed | "The record is closed: only people with access to it see it in the workspace, and this key reads it." |
 
 The switch affects only new records. The person chooses the key's mode; you don't change it. A connection through a
 company account (`key.kind: connection`) behaves like a personal key.

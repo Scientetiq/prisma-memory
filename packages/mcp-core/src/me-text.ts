@@ -12,7 +12,10 @@ export const ME_ABOUT_MAX = 80;
 /** At most this many latest personal notes. */
 export const ME_NOTES_MAX = 3;
 
-/** A space in the text of memory_me: its slug (`me` — the caller's own personal space), role and what goes here. */
+/**
+ * A space in the text of memory_me: its slug (`me` — the caller's own personal space), role and what goes here. Outside
+ * (edge-mcp) `role` carries the mark of the space's `can_write` instead, and the heading names that column.
+ */
 export interface MeSpaceLine { slug: string; role: string; about: string | null }
 /** A latest personal note: the day (YYYY-MM-DD), the path memory_read takes, the title. */
 export interface MeNoteLine { date: string; path: string; title: string }

@@ -55,4 +55,11 @@ export const PANEL_EXTERNAL_CALLS: Messages<typeof en.PANEL_EXTERNAL_CALLS> = {
     notSavedProfile: "No guardado: estos ajustes son más débiles que los predeterminados y nadie los ha confirmado desde su último cambio:",
     profileConfirmStored: (page: string): string => `Confírmalos en la página «${page}» y vuelve a guardar aquí.`,
     profileStrictThisSave: (page: string): string => `En el modo estricto, un valor así solo se guarda mientras el acceso desde fuera está cerrado: ciérralo, guarda, confirma en la página «${page}» y vuelve a abrirlo.`,
+    searchTitle: "Búsqueda por significado desde fuera",
+    searchHint: "Los agentes conectados desde fuera encuentran registros por su significado, no solo por sus palabras, cuando buscan en modo hybrid o semantic.",
+    searchMaster: "Búsqueda por significado para agentes conectados desde fuera",
+    searchNote: "La consulta de un agente así va sellada al servidor interno, se escribe en su registro como cualquier búsqueda y se envía como texto de la clase abierta al modelo de embeddings y, si hay uno configurado, al modelo de reordenación junto con los fragmentos de los registros abiertos que ordena. El servidor externo solo recibe de vuelta identificadores de registros y puntuaciones, y toma los títulos y fragmentos de su propia copia. Desactivado: la búsqueda desde fuera va por palabras. No hace falta la escritura desde fuera.",
+    searchWhat: "el interruptor de la búsqueda por significado desde fuera",
+    searchOn: "La búsqueda por significado desde fuera está activada",
+    searchOff: "La búsqueda por significado desde fuera está desactivada: las búsquedas desde fuera van por palabras",
 };

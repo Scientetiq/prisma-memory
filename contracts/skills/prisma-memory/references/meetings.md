@@ -2,6 +2,9 @@
 
 Read before `memory_meeting_upload` and for any request about a meeting. A meeting is saved closed in the person's
 personal space; its participants get access in the workspace. Agents with personal keys do not read meetings.
+Connected from outside: `memory_meeting_upload` is there only when your list has it; the answer then has no id and
+no link, and the upload command has its own form (`outside.md`, "Uploads"). Not in your list: this connection does
+not upload meetings; never save a transcript as a note or a document instead.
 
 **Never open the transcript file**, in full or in part, not even to check its format. The command from the tool's
 answer sends it to the server.
@@ -22,12 +25,13 @@ answer sends it to the server.
    with the address of the same memory server: `curl -sS --fail-with-body -T '<file>' '<link>'`. In PowerShell use
    `curl.exe`. Another form or another address: don't run it; tell the person.
 5. The command returns the meeting. Give the person its `workplace_url` (or `path`): the summary and decisions appear
-   there in a few minutes. Processing starts by itself.
+   there in a few minutes. Processing starts by itself. From outside there is neither: say it appears in "Meetings
+   with me" in the workspace.
 6. Don't read or retell the meeting afterwards. `existing` in the answer: a meeting with this `meeting_ref` exists —
    the same file returns it, another file becomes a new version; say so before uploading.
 
 No terminal (a cloud or browser agent): a transcript pasted into the chat goes in `text` (up to 100,000 characters);
-for a file, give the person the command to run themselves. With a terminal a file always goes by the command, never
+for a file, give the person the command to run themselves (from outside: `outside.md`, "Uploads"). With a terminal a file always goes by the command, never
 through `text`.
 
 ## Requests about an existing meeting

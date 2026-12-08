@@ -22,6 +22,13 @@
 //     not about the connection) the answer is status_unavailable: the state is unknown now, ask again, do not repeat the call —
 //     never a text that says nothing was written. A result is shown only when it validates against the edge output schema
 //     of a C2 tool; at most 30 status calls per person a minute (rate_limited).
+//   - memory_search in mode hybrid or semantic (calls.md 21, rank): sealed as an ordinary call with the tool memory_search and no
+//     body, waited for by its own constants and judged by its own breaker (search-rank.ts) — never by LaneHealth, so a burst
+//     of searches neither makes write calls unreachable nor counts as their health, and the reverse; the answer is ids,
+//     chunk ids and scores, checked strictly; any failure is a search by words with a note, never an error of the tool. The
+//     row of a search is deleted when it ends (the role edge_mcp deletes rows of calls.queue, as the sweep does); a row the
+//     inner side still holds when the search gives up is deleted by a later pass once it has ended (an answer that comes late
+//     is closed unread first); one still live after 15 minutes is left to the 24-hour sweep.
 // The process timer (once a second) runs the deadlines of the store (store.ts sweep) and forgets the keys of expired links.
 import { createHash, randomBytes } from "node:crypto";
 import { callsSettings, MIB, type EdgeEvents, type EdgeLimiter, type EdgeMetaSnapshot, type EdgeQueryable, type EdgeQuota } from "@memory/edge-core";
@@ -39,6 +46,11 @@ import { validateInput } from "../validate.ts";
 import type { CallKeyPick, CallKeys } from "./keys.ts";
 import { CallStore } from "./store.ts";
 import { serveUpload, type UploadGate } from "./upload.ts";
+import {
+  fallback, readSearchAnswer, SEARCH_IN_FLIGHT, SEARCH_IN_FLIGHT_PER_CONNECTION, SEARCH_SEND_FLOOR_MS, SEARCH_TAKE_MS, SEARCH_TOTAL_MS,
+  SearchBreaker, SearchCache,
+  SearchSlots, type InnerSearchArgs, type RankOutcome,
+} from "./search-rank.ts";
 import { realTimer, type CallWaiter, type CallWaiters, type Timer } from "./waiters.ts";
 
 /** Not taken within this many ms — withdrawn (9.4). */
@@ -120,12 +132,25 @@ export interface LaneDeps {
   now(): number;
   timer?: Timer;
   random?: (n: number) => Uint8Array;
-  /** test seams: the withdrawal deadline, the wait (instead of edge.calls_wait_sec), the sealed body bytes queued */
-  limits?: Partial<{ withdrawMs: number; waitMs: number; maxQueuedBodyBytes: number }>;
+  /**
+   * test seams: the withdrawal deadline, the wait (instead of edge.calls_wait_sec), the sealed body bytes queued; for searches
+   * the take deadline, the whole budget, the floor of the budget left to send and the places in flight (search-rank.ts)
+   */
+  limits?: Partial<{ withdrawMs: number; waitMs: number; maxQueuedBodyBytes: number; searchTakeMs: number; searchTotalMs: number;
+                     searchFloorMs: number; searchInFlight: number; searchInFlightPerConnection: number }>;
 }
 
+/** What a wait reports about the lane: LaneHealth for write and status calls; nothing for a search (its breaker judges it). */
+export interface HealthMarks {
+  taken(): void;
+  good(): void;
+  notTaken(now: number): void;
+  bad(now: number): void;
+}
+const NO_HEALTH: HealthMarks = { taken: () => undefined, good: () => undefined, notTaken: () => undefined, bad: () => undefined };
+
 /** Health of the lane (9.5): calls nobody takes (cleared by a taken call), answers that do not open (cleared by a good answer). */
-export class LaneHealth {
+export class LaneHealth implements HealthMarks {
   private untaken = 0;
   private untilTaken = 0;
   private untilBad = 0;
@@ -209,6 +234,12 @@ export class EdgeCallsLane implements CallsLane {
   readonly keys: CallKeys;
   readonly health: LaneHealth;
   readonly store: CallStore;
+  /** search by meaning from outside: its breaker, places and caches — none of them shared with write calls */
+  readonly searchBreaker: SearchBreaker;
+  readonly searchSlots: SearchSlots;
+  readonly searchCache = new SearchCache();
+  /** rows of searches that had not ended when the search gave up: deleted by a later pass (id → when given up) */
+  private readonly searchLeft = new Map<string, number>();
   private readonly links = new Map<string, Link>();
   /** the links by the hex of their ticket hash: a PUT finds its link in memory before any database trip */
   private readonly byTicket = new Map<string, string>();
@@ -230,6 +261,9 @@ export class EdgeCallsLane implements CallsLane {
     this.keys = d.keys;
     this.health = new LaneHealth(d.events);
     this.store = new CallStore(d.db);
+    this.searchBreaker = new SearchBreaker(d.events);
+    this.searchSlots = new SearchSlots(d.limits?.searchInFlight ?? SEARCH_IN_FLIGHT, d.limits?.searchInFlightPerConnection ?? SEARCH_IN_FLIGHT_PER_CONNECTION,
+                                       d.timer ?? realTimer);
   }
 
   private settings() { return callsSettings(this.d.meta.current().settings); }
@@ -273,9 +307,10 @@ export class EdgeCallsLane implements CallsLane {
     this.byTicket.clear();
   }
 
-  /** Nothing in flight: no waiter, no upload link, no body being written — the lane may stop without cutting a call. */
+  /** Nothing in flight: no waiter, no upload link, no body being written, no search — the lane may stop without cutting a call. */
   idle(): boolean {
-    return this.d.waiters.ids().length === 0 && this.links.size === 0 && this.uploading.size === 0 && this.reservations.size === 0;
+    return this.d.waiters.ids().length === 0 && this.links.size === 0 && this.uploading.size === 0 && this.reservations.size === 0
+      && this.searchSlots.busy === 0;
   }
 
   /** The deadline timer runs now. */
@@ -289,6 +324,16 @@ export class EdgeCallsLane implements CallsLane {
       await this.store.sweep([...this.d.waiters.ids(), ...this.uploading, ...this.links.keys()]);
     } catch {
       // the next pass
+    }
+    for (const [id, at] of this.searchLeft) {
+      // a row the inner side still holds after 15 minutes is left to the 24-hour sweep of the store
+      if (now - at > 15 * 60_000) { this.searchLeft.delete(id); continue; }
+      try {
+        await this.store.takeAnswer(id);
+        if (await this.store.dropEnded(id) || (await this.store.state(id)) === null) this.searchLeft.delete(id);
+      } catch {
+        break;
+      }
     }
   }
 
@@ -357,17 +402,20 @@ export class EdgeCallsLane implements CallsLane {
    * Wait for the answer of a row (9.4). The waiter is the one reserved before the row was written. The answer key is wiped
    * on every outcome. A database failure while waiting is "lost": the row may have been taken.
    */
-  async carry(id: string, pending: PendingCall, waiter: CallWaiter, connectionId: string, sentAt = this.d.now()): Promise<Carried> {
+  async carry(id: string, pending: PendingCall, waiter: CallWaiter, connectionId: string, sentAt = this.d.now(),
+              o: { takeMs?: number; waitMs?: number; health?: HealthMarks } = {}): Promise<Carried> {
     try {
-      return await this.carryOnce(id, pending, waiter, connectionId, sentAt);
+      return await this.carryOnce(id, pending, waiter, connectionId, sentAt, o);
     } catch {
       return { kind: "lost" };
     }
   }
 
-  private async carryOnce(id: string, pending: PendingCall, waiter: CallWaiter, connectionId: string, sentAt: number): Promise<Carried> {
-    const takeBy = sentAt + (this.d.limits?.withdrawMs ?? WITHDRAW_MS);
-    const waitUntil = sentAt + (this.d.limits?.waitMs ?? this.settings().waitSec * 1000);
+  private async carryOnce(id: string, pending: PendingCall, waiter: CallWaiter, connectionId: string, sentAt: number,
+                          o: { takeMs?: number; waitMs?: number; health?: HealthMarks }): Promise<Carried> {
+    const health = o.health ?? this.health;
+    const takeBy = sentAt + (o.takeMs ?? this.d.limits?.withdrawMs ?? WITHDRAW_MS);
+    const waitUntil = sentAt + (o.waitMs ?? this.d.limits?.waitMs ?? this.settings().waitSec * 1000);
     let taken = false;
     try {
       for (let first = true; ; first = false) {
@@ -375,26 +423,26 @@ export class EdgeCallsLane implements CallsLane {
         if (st === "answered") {
           const blob = await this.store.takeAnswer(id);
           if (blob) {
-            this.health.taken();
+            health.taken();
             try {
               const answer = openCallAnswer(pending, blob);
-              this.health.good();
+              health.good();
               return { kind: "answer", answer };
             } catch (e) {
               // an answer that does not open: a fault of the lane (keys, transport), not of one tool
-              this.answerBad(connectionId, e instanceof CallWireError ? `open_${e.code}` : "open", true);
+              this.answerBad(connectionId, e instanceof CallWireError ? `open_${e.code}` : "open", health);
               return { kind: "lost" };
             }
           }
         }
         if (st === "taken" || st === "running" || st === "answered" || st === "closed") {
-          if (!taken) this.health.taken();
+          if (!taken) health.taken();
           taken = true;
         }
         const now = this.d.now();
         if (st === "queued" && now >= takeBy) {
           if (await this.store.withdraw(id)) {
-            this.health.notTaken(now);
+            health.notTaken(now);
             return { kind: "withdrawn" };
           }
           taken = true;
@@ -414,10 +462,10 @@ export class EdgeCallsLane implements CallsLane {
     }
   }
 
-  /** call_answer_bad {reason: a code}; lane — the answer did not open (the lane is unhealthy for 2 minutes). */
-  private answerBad(connectionId: string, reason: string, lane = false): void {
+  /** call_answer_bad {reason: a code}; health — the answer did not open: marked there (LaneHealth: unhealthy for 2 minutes). */
+  private answerBad(connectionId: string, reason: string, health?: HealthMarks): void {
     this.d.events.emit("error", "call_answer_bad", { connection_id: connectionId, reason: reason.replace(/[^a-z0-9_]/gi, "_").slice(0, 64) });
-    if (lane) this.health.bad(this.d.now());
+    health?.bad(this.d.now());
   }
 
   /**
@@ -693,6 +741,141 @@ export class EdgeCallsLane implements CallsLane {
   endUpload(callId: string, personId: string): void {
     this.uploaders.delete(personId);
     this.uploading.delete(callId);
+  }
+
+  /**
+   * memory_search in mode hybrid or semantic, carried inside (calls.md 21): the ids, chunk ids and scores of the inner search as this
+   * person (open records only), or why the search runs by words. Never an exception and never a write; LaneHealth is neither
+   * read nor marked — the search breaker judges this path alone. The arguments are exactly query, mode, limit and filters.
+   */
+  async rank(c: Caller, args: InnerSearchArgs): Promise<RankOutcome> {
+    const started = this.d.now();
+    if (!this.settings().searchSemantic) return fallback("off");
+    const key = SearchCache.key(c.personId, args);
+    const cached = this.searchCache.get(key, started);
+    if (cached) return cached;
+    if (this.searchCache.noModelNow(started)) return fallback("no_model");
+    const keys = this.keys.pick(started, true);
+    if (!keys.ok) return fallback("off");
+    if (!this.searchBreaker.admit(started)) return fallback("late");
+    const total = this.d.limits?.searchTotalMs ?? SEARCH_TOTAL_MS;
+    // over the cap: wait for a place inside the budget rather than fall back at once
+    const release = await this.searchSlots.acquire(c.connectionId, total);
+    if (!release) {
+      this.d.events.emit("info", "calls_busy", { reason: "search" });
+      return fallback("late");
+    }
+    try {
+      return await this.rankNow(c, args, key, keys, started + total);
+    } catch {
+      return fallback("late");
+    } finally {
+      release();
+    }
+  }
+
+  private async rankNow(c: Caller, args: InnerSearchArgs, key: string, keys: CallKeyPick, deadline: number): Promise<RankOutcome> {
+    // the wait for a place used up the budget: not sent, and the breaker is not told (load, not a fault of the lane)
+    if (deadline - this.d.now() < (this.d.limits?.searchFloorMs ?? SEARCH_SEND_FLOOR_MS)) return fallback("late");
+    if (this.d.waiters.full) {
+      this.d.events.emit("info", "calls_busy", { reason: "waiting" });
+      return fallback("late");
+    }
+    const id = uuidv7(this.d.now(), (n) => this.random(n));
+    let sealed;
+    try {
+      sealed = sealCall({
+        key: keys.callKey, signer: keys.signer, id, kind: "call",
+        fields: { connection_id: c.connectionId, tool: "memory_search",
+                  arguments: { query: args.query, mode: args.mode, limit: args.limit, filters: { ...args.filters } },
+                  host: c.host, ...(c.ipPrefix ? { ip_prefix: c.ipPrefix } : {}) },
+      });
+    } catch {
+      return fallback("unavailable");
+    }
+    const waiter = this.d.waiters.reserve(id);
+    if (!waiter) {
+      forgetCall(sealed.pending);
+      this.d.events.emit("info", "calls_busy", { reason: "waiting" });
+      return fallback("late");
+    }
+    try {
+      await this.store.insert({ id, kind: 1, connectionId: c.connectionId, personId: c.personId, state: "queued", blob: sealed.blob });
+    } catch {
+      forgetCall(sealed.pending);
+      waiter.done();
+      await this.dropSearchRow(id);
+      return fallback("unavailable");
+    }
+    const sentAt = this.d.now();
+    const left = Math.max(0, deadline - sentAt);
+    const fullTake = this.d.limits?.searchTakeMs ?? SEARCH_TAKE_MS;
+    const takeMs = Math.min(fullTake, left);
+    const out = await this.carry(id, sealed.pending, waiter, c.connectionId, sentAt, { takeMs, waitMs: left, health: NO_HEALTH });
+    await this.dropSearchRow(id);
+    return this.judgeSearch(c, key, out, takeMs < fullTake);
+  }
+
+  /**
+   * The outcome of a search call: ranked ids, or the reason of the search by words; the breaker and the caches follow it.
+   * shortTake — the take time was cut short by the budget: not being taken in it is load, not a failure of the lane.
+   */
+  private judgeSearch(c: Caller, key: string, out: Carried, shortTake: boolean): RankOutcome {
+    const now = this.d.now();
+    if (out.kind === "withdrawn" && shortTake) return fallback("late");
+    // not taken in the full take time, taken and not answered in time, an answer that did not open: the path does not work now
+    if (out.kind !== "answer") {
+      this.searchBreaker.fail(now);
+      return fallback("late");
+    }
+    const a = out.answer;
+    if (a.verdict === "done" && a.result?.ok === true) {
+      const r = readSearchAnswer(a.result.structured);
+      if (!r) return this.searchBad(c, now, "search_shape");
+      this.searchBreaker.ok();
+      if (r.semantic) {
+        this.searchCache.put(key, now, r.reranked, r.hits);
+        return { kind: "ranked", reranked: r.reranked, hits: r.hits };
+      }
+      if (r.reason === "unavailable") return fallback("unavailable");
+      this.searchCache.noModel(now);
+      return fallback("no_model");
+    }
+    // a refusal is an answer of a working lane: not a failure of the path
+    if ((a.verdict === "refused" || a.verdict === "retry") && typeof a.code === "string") {
+      this.searchBreaker.ok();
+      if (a.code === "busy") return fallback("late");
+      if (a.code === "search_off") return fallback("off");
+      return fallback("unavailable");
+    }
+    if (a.verdict === "done" && a.result?.ok === false) {
+      this.searchBreaker.ok();
+      return fallback("unavailable");
+    }
+    return this.searchBad(c, now, `search_verdict_${String(a.verdict)}`);
+  }
+
+  private searchBad(c: Caller, now: number, reason: string): RankOutcome {
+    this.answerBad(c.connectionId, reason);
+    this.searchBreaker.fail(now);
+    return fallback("late");
+  }
+
+  /**
+   * The row of a search is deleted when the search ends: a queued row is withdrawn first, an answer nobody will read is closed
+   * (wiped) — then the ended row goes. A row the inner side still holds (taken, running) is deleted by a later pass of the
+   * timer once it has ended.
+   */
+  private async dropSearchRow(id: string): Promise<void> {
+    try {
+      await this.store.withdraw(id);
+      await this.store.takeAnswer(id);
+      if (await this.store.dropEnded(id)) return;
+      if ((await this.store.state(id)) === null) return;
+    } catch {
+      // a later pass
+    }
+    if (this.searchLeft.size < 10_000) this.searchLeft.set(id, this.d.now());
   }
 
   /** memory_status (9.7). */

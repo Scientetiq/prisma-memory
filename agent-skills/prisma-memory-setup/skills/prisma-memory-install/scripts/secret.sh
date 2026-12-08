@@ -3,9 +3,9 @@
 # to the one place fixed for its purpose in these scripts. The caller never names where it goes. It is never
 # printed, never exported, never written to the state file or a log, and a password or a key is never an argument
 # of any command. One value is an argument, on the person's own computer only: the company address, which
-# `connect-agent.sh add-link` passes to `claude mcp add` as the one command that adds the connection to Claude Code (as
-# the product's page "Connect an agent" shows it); it is on that command's line while it runs, and the window says
-# so. The caller learns only "provided" (with a length) or "cancelled".
+# `connect-agent.sh add-link` passes to `claude mcp add` or `codex mcp add` as the one command that adds the connection
+# to the program (as the page "Connect an agent" shows it); it is on that command's line while it runs, and the window
+# says so. The caller learns only "provided" (with a length) or "cancelled".
 #
 #   secret.sh announce --purpose P --target T      print a fresh check code; the next window shows the same code
 #   secret.sh give --purpose P --target T [--login LOGIN] [--step STEP]
@@ -24,9 +24,9 @@
 #   admin-password        `server.sh admin first-run LOGIN` (`give --login LOGIN`; typed twice, 12 characters or more)
 #   model-key-chat        `server.sh admin secret-setting models chat_api_key`
 #   model-key-embeddings  `server.sh admin secret-setting models embeddings_api_key`
-#   company-address       `connect-agent.sh add-link`: the one command that adds the memory to Claude Code on this
-#                         computer (the address of the page "Connect an agent", or the page's first command for
-#                         Claude Code)
+#   company-address       `connect-agent.sh add-link --program claude-code|codex`: the one command that adds the
+#                         memory to Claude Code or Codex on this computer (--target "Claude Code" or "Codex"; the
+#                         page's sentence, its first command for that program, or the address alone)
 #   test                  thrown away
 # What a consumer prints comes back to the caller; a line of it that holds the value is withheld.
 # A window opens only after `announce` for the same purpose and target, at most 15 minutes earlier, and it uses the
@@ -142,7 +142,7 @@ window_body() {
   where="$(text "line.where.$PURPOSE")"; [ -n "$where" ] || where="$(text line.where)"
   # the terminal window has no Cancel button: its texts say how it cancels there (an empty line)
   sfx=""; [ "${BACKEND:-}" != terminal ] || sfx=.terminal
-  printf '%s\n\n%s\n%s\n%s' "$ask" "$(fill "$(text "line.code$sfx")" code "$CODE")" "$(text line.who)" "$(fill "$where" to "$to")"
+  printf '%s\n\n%s\n%s\n%s' "$ask" "$(fill "$(text "line.code$sfx")" code "$CODE")" "$(text line.who)" "$(fill "$where" to "$to" target "$TARGET")"
   [ -z "${SERVER_WORDS:-}" ] || printf '\n\n%s\n%s\n%s' "$(text "line.server$sfx")" "------------------------------" "$SERVER_WORDS"
 }
 
@@ -252,19 +252,25 @@ $(fill "$(text line.code)" code "$CODE")")" || return 10
 # `access.sh install-key` for the server in the state file; otherwise the reason. The program is identified by the
 # file the kernel ran (not by a name a link or a copy can carry), and its arguments must be that command's, so the
 # answer can only reach the pinned server through that command. Where the program cannot be identified this way,
-# the answer is refused.
+# the answer is refused; where the tools that identify it cannot be run here at all (a restricted environment, such as
+# an agent's sandbox), the refusal says so in its own words, since nothing is wrong with the caller then.
+cannot_check() { echo "cannot check which program asked ($1 could not be run here, as in an agent's sandbox); nothing was sent. Run access.sh install-key again where the agent may run lsof and ps (outside its sandbox)"; }
 caller_refusal() {
   case "$(pm_platform)" in
     linux|wsl)
       exe="$(readlink "/proc/$PPID/exe" 2>/dev/null)"
       args="$(tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null)"; args="${args% }"
+      [ -n "$exe" ] && [ -n "$args" ] || { cannot_check "reading /proc/$PPID"; return; }
       if tr '\0' '\n' < "/proc/$PPID/environ" 2>/dev/null | grep -qE '^(LD_PRELOAD|LD_AUDIT|LD_LIBRARY_PATH)='; then
         echo "the caller runs with a library preload"; return
       fi ;;
     macos)
+      # the system's own lsof and ps, by their paths: a program of the same name earlier on the PATH is never asked
       exe="$(/usr/sbin/lsof -a -p "$PPID" -d txt -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1)"
-      args="$(ps -ww -o args= -p "$PPID" 2>/dev/null)"
-      if ps -E -ww -o command= -p "$PPID" 2>/dev/null | grep -q 'DYLD_'; then echo "the caller runs with a library preload"; return; fi ;;
+      [ -n "$exe" ] || { cannot_check lsof; return; }
+      args="$(/bin/ps -ww -o args= -p "$PPID" 2>/dev/null)"
+      [ -n "$args" ] || { cannot_check ps; return; }
+      if /bin/ps -E -ww -o command= -p "$PPID" 2>/dev/null | grep -q 'DYLD_'; then echo "the caller runs with a library preload"; return; fi ;;
     *) echo "this computer gives no way to identify the calling program; put the key in through the provider's panel instead"; return ;;
   esac
   [ "$exe" = "$PM_SYSTEM_SSH" ] || { echo "the caller is not $PM_SYSTEM_SSH (it is: ${exe:-unknown})"; return; }
@@ -304,6 +310,9 @@ cmd_askpass() {
   printf '%s\n' "$v"
 }
 
+# the program the company address goes to, from the target the person sees
+address_program() { case "$TARGET" in "Claude Code") echo claude-code ;; Codex) echo codex ;; esac; }
+
 # The consumer of each purpose: the value arrives as the first line of standard input.
 consume() {
   case "$PURPOSE" in
@@ -312,7 +321,7 @@ consume() {
     model-key-chat) sh "$PM_SKILL_DIR/scripts/server.sh" admin secret-setting models chat_api_key ;;
     model-key-embeddings) sh "$PM_SKILL_DIR/scripts/server.sh" admin secret-setting models embeddings_api_key ;;
     sudo-password) sh "$PM_SKILL_DIR/scripts/server.sh" --server "$PM_TARGET" sudo-step "$STEP" ;;
-    company-address) sh "$PM_SKILL_DIR/scripts/connect-agent.sh" add-link ;;
+    company-address) sh "$PM_SKILL_DIR/scripts/connect-agent.sh" add-link --program "$(address_program)" ;;
     *) return 2 ;;
   esac
 }
@@ -327,7 +336,10 @@ cmd_give() {
       case "$STEP" in prepare|reboot|line-account-create|line-account-remove|admit|rules-egress|rules-edge-db|rules-link-egress) ;; *) pm_die "--step is prepare, reboot, line-account-create, line-account-remove, admit, rules-egress, rules-edge-db or rules-link-egress" ;; esac ;;
     ssh-password) pm_die "the server password goes only to ssh: access.sh install-key asks for it" ;;
   esac
-  [ "$PURPOSE" != company-address ] || [ "$PM_TARGET" = memory ] || pm_die "the company address goes to Claude Code on this computer, not to a server: give it without --server"
+  if [ "$PURPOSE" = company-address ]; then
+    [ "$PM_TARGET" = memory ] || pm_die "the company address goes to the agent program on this computer, not to a server: give it without --server"
+    [ -n "$(address_program)" ] || pm_die "--target is \"Claude Code\" or \"Codex\" for the company address (the program on this computer it goes to)"
+  fi
   pm_state_init
   take_announcement
   BACKEND="$(backend)"
@@ -356,7 +368,7 @@ case "$sub" in
   backend) backend; exit 0 ;;
   announce|give) ;;
   pipe) pm_die "secret.sh pipe is gone: the value goes only to the consumer fixed for its purpose (secret.sh give)" ;;
-  store) pm_die "secret.sh store is gone: this skill keeps no key of the person's agent (the company address goes to Claude Code: secret.sh give --purpose company-address)" ;;
+  store) pm_die "secret.sh has no store: this skill keeps no key of the person's agent (the company address goes to the agent program: secret.sh give --purpose company-address)" ;;
   *) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
 while [ $# -gt 0 ]; do

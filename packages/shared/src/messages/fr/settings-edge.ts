@@ -106,4 +106,6 @@ export default overlay<typeof M>()({
     "Sans annuaire : la connexion depuis l’extérieur se met en veille après ce nombre de jours sans connexion à l’espace de travail (1–365) et revient après la suivante. 0 — désactivé. Modifié par un administrateur avec une session personnelle",
   record_link_base:
     "L’adresse de l’espace de travail que les agents connectés depuis l’extérieur utilisent pour les liens vers les entrées : la page d’une entrée est cette adresse suivie du chemin de l’entrée. Une adresse https simple sans barre oblique finale, nom d’utilisateur, requête ni fragment (https://memory.example.com). La valeur est envoyée au serveur externe et donnée à chaque agent connecté depuis l’extérieur. Vide — les agents de l’extérieur citent seulement le chemin",
+  search_semantic:
+    "Recherche par le sens pour les agents connectés depuis l’extérieur. La requête d’un tel agent part, scellée, vers le serveur interne, est écrite dans son journal comme toute recherche et est envoyée comme texte de la classe ouverte au modèle d’embeddings et, s’il est configuré, au modèle de reclassement avec les passages des entrées ouvertes qu’il ordonne ; le serveur externe ne reçoit en retour que des identifiants d’entrées et des scores. Désactivé — la recherche depuis l’extérieur se fait par mots. L’écriture depuis l’extérieur n’est pas nécessaire",
 });

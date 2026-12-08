@@ -12,6 +12,8 @@ import { request } from "node:http";
 const ADMIN_SOCKET = process.env.PM_ADMIN_SOCKET || "/run/memory-admin/api.sock";
 const CODE_FILE = process.env.PM_CODE_FILE || "/run/credentials/first-run-code";
 const MCP_URL = process.env.PM_MCP_URL || "http://127.0.0.1:8080/mcp";
+// the memory skill of this installation (the routes stand before the key check: rules and made-up examples only)
+const SKILL_URL = process.env.PM_SKILL_URL || "http://127.0.0.1:8080/api/v1/skill/prisma-memory";
 
 const say = (line) => process.stderr.write(`${line}\n`);
 const oneLine = (s) => String(s ?? "").replace(/\s+/g, " ").slice(0, 300);
@@ -191,6 +193,56 @@ const actions = {
     }
     say(`health: ${quiet} more checks are ok`);
     return res.status === 200 ? 0 : 1;
+  },
+
+  // The product's own probe of the saved model connections, role by role, before the step is marked done: one line
+  // per role with the model's name (and, for search by meaning, the vector size) or the product's code of the check
+  // that failed. Nothing of the provider's reply and never a key: only the name, a size and a one-word code.
+  async "models-test"(_args, [head]) {
+    const key = systemKeyOf(head);
+    const view = await admin("GET", "/api/v1/admin/models", undefined, key);
+    if (view.status !== 200 || !Array.isArray(view.body?.roles)) { say(`models: ${refusal(view)}`); return 3; }
+    // a code is one of the product's words (lowercase words joined by _, as model_not_found); anything else, which a
+    // hostile endpoint might have put there, is not repeated
+    const word = (v) => (/^[a-z]+(_[a-z]+)*$/.test(String(v ?? "")) && String(v).length <= 40 ? String(v) : "unknown");
+    const name = (v) => String(v ?? "").replace(/[^A-Za-z0-9._:/@+-]/g, "").slice(0, 120) || "unknown";
+    let configured = 0, failed = 0;
+    for (const role of ["chat", "embeddings"]) {
+      const saved = view.body.roles.find((r) => r?.role === role);
+      const missing = Array.isArray(saved?.missing) ? saved.missing : [];
+      // off and disabled, or nothing chosen at all (no provider): the role is not configured
+      if (!saved || saved.reason === "disabled" || (saved.state === "off" && missing.some((k) => /provider$/.test(String(k))))) { say(`${role}: not configured`); continue; }
+      configured++;
+      if (saved.state === "off") { failed++; say(`${role}: failed incomplete`); continue; }
+      const res = await admin("POST", "/api/v1/admin/models/test", { role }, key);
+      if (res.status === 429) { failed++; say(`${role}: failed rate-limited`); continue; }
+      if (res.status !== 200 || !Array.isArray(res.body?.checks)) { failed++; say(`${role}: failed ${res.body?.code ? word(res.body.code) : `http-${res.status}`}`); continue; }
+      const last = res.body.checks.at(-1);
+      if (res.body.ok === true && last?.ok === true) {
+        const dims = role === "embeddings" && Number.isSafeInteger(last.dims) ? ` dims=${last.dims}` : "";
+        say(`${role}: ok model=${name(saved.connection?.model)}${dims}`);
+      } else {
+        failed++;
+        // the first check that failed names the cause (a missing model name comes before the call that it spoils)
+        const bad = res.body.checks.find((c) => c?.ok === false) ?? last;
+        say(`${role}: failed ${word(bad?.code)}`);
+      }
+    }
+    if (!configured) return 4;
+    return failed ? 1 : 0;
+  },
+
+  // The memory skill of this installation, as its own routes serve it: the manifest (JSON) or the archive (bytes),
+  // on standard output only.
+  async "skill-file"([which]) {
+    const path = which === "manifest" ? "/manifest.json" : which === "archive" ? ".zip" : null;
+    if (!path) throw new Error("skill-file needs manifest or archive");
+    const res = await fetch(`${SKILL_URL}${path}`);
+    if (res.status !== 200) { say(`skill-file: HTTP ${res.status}`); return 1; }
+    const bytes = Buffer.from(await res.arrayBuffer());
+    await new Promise((resolve, reject) => process.stdout.write(bytes, (e) => (e ? reject(e) : resolve())));
+    say(`skill-file: ${which} ${bytes.length} bytes`);
+    return 0;
   },
 
   async readiness(_args, [head]) {

@@ -1324,19 +1324,19 @@
     },
     "calls_key_missing": {
       "title": "Aucune clé utilisable pour les appels depuis l’extérieur",
-      "hint": "L’écriture depuis l’extérieur est activée, mais edge-mcp n’a pas de clé d’appel utilisable (call_keys dans les ancres) ni de clé de signature (l’identifiant edge-mcp-sign-<skid> correspondant à edge_mcp_sign_keys dans les ancres). kind indique laquelle. Aucun outil d’écriture n’est listé ni servi tant que la cérémonie des clés du lien avec le serveur externe n’a pas ajouté les clés et que de nouvelles ancres ne sont pas appliquées"
+      "hint": "L’écriture depuis l’extérieur ou la recherche par le sens depuis l’extérieur est activée, mais edge-mcp n’a pas de clé d’appel utilisable (call_keys dans les ancres) ni de clé de signature (l’identifiant edge-mcp-sign-<skid> correspondant à edge_mcp_sign_keys dans les ancres). kind indique laquelle. Aucun outil d’écriture n’est listé ni servi, et les recherches depuis l’extérieur se font par mots, tant que la cérémonie des clés du lien avec le serveur externe n’a pas ajouté les clés et que de nouvelles ancres ne sont pas appliquées"
     },
     "call_answer_bad": {
       "title": "Réponse à un appel depuis l’extérieur illisible",
-      "hint": "Une réponse enregistrée sur un appel de la file du serveur externe ne s’est pas ouverte avec la clé de cet appel ou a enfreint le schéma de réponse. Elle n’a pas été donnée à l’agent comme un succès : l’agent a appris que la réponse était perdue et doit vérifier memory_status. La ligne des appels est marquée défaillante pendant 2 minutes. Plusieurs de suite indiquent une intervention sur le pont ou la base du serveur externe"
+      "hint": "Une réponse enregistrée sur un appel de la file du serveur externe ne s’est pas ouverte avec la clé de cet appel ou a enfreint le schéma de réponse. Elle n’a pas été donnée à l’agent comme un succès : l’agent a appris que la réponse était perdue et doit vérifier memory_status ; pour une recherche par le sens depuis l’extérieur, la recherche s’est faite par mots et le disjoncteur des recherches a compté un échec. Une réponse à un appel d’écriture qui ne s’est pas ouverte marque la ligne des appels défaillante pendant 2 minutes. Plusieurs de suite indiquent une intervention sur le pont ou la base du serveur externe"
     },
     "calls_lane_unhealthy": {
       "title": "Ligne des appels depuis l’extérieur marquée défaillante",
-      "hint": "Des appels depuis l’extérieur n’ont pas été pris à temps (3 de suite non pris en 10 s) ou une réponse ne s’est pas ouverte. Pendant les secondes suivantes, les outils d’écriture répondent que la mémoire n’est pas joignable, sauf un appel d’essai toutes les 10 s ; le premier appel pris efface la marque. Vérifiez que le pont et memory-callexec fonctionnent"
+      "hint": "Des appels depuis l’extérieur n’ont pas été pris à temps (3 de suite non pris en 10 s) ou une réponse ne s’est pas ouverte. Pendant les secondes suivantes, les outils d’écriture répondent que la mémoire n’est pas joignable, sauf un appel d’essai toutes les 10 s ; le premier appel pris efface la marque. Avec reason search, c’est le disjoncteur des recherches par le sens depuis l’extérieur : 3 appels de recherche de suite non pris, sans réponse à temps ou illisibles ; pendant 30 s ces recherches se font par mots, sauf un essai toutes les 10 s, et les outils d’écriture ne sont pas touchés. Vérifiez que le pont et memory-callexec fonctionnent"
     },
     "calls_busy": {
       "title": "Appel depuis l’extérieur refusé : la mémoire est occupée",
-      "hint": "Un appel d’écriture a été refusé avant que quoi que ce soit ne soit scellé ou enregistré : trop d’appels attendent une réponse dans edge-mcp, la personne a déjà deux appels avec un fichier en cours, ou les fichiers scellés de la file ont atteint leur limite. reason indique lequel"
+      "hint": "Un appel d’écriture a été refusé avant que quoi que ce soit ne soit scellé ou enregistré : trop d’appels attendent une réponse dans edge-mcp, la personne a déjà deux appels avec un fichier en cours, ou les fichiers scellés de la file ont atteint leur limite. Une recherche par le sens depuis l’extérieur qui ne trouve pas de place (reason search : les recherches en cours sont à leur plafond ; waiting : trop d’appels attendent) se fait par mots à la place. reason indique lequel"
     },
     "call_upload": {
       "title": "Envoi par le lien à usage unique d’un appel",

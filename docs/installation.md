@@ -6,9 +6,9 @@ agents connect through the external part, on the same server or on a second one:
 See also: [quick start](./quickstart.md), [models](./models.md), [configuration](./configuration.md) and
 [troubleshooting](./troubleshooting.md).
 
-Not an administrator? [Installing with an agent](./install-with-an-agent.md) describes a skill for Claude Code that
-leads you through the same installation step by step, the external part included, and does the work on the servers
-for you.
+Not an administrator? [Installing with an agent](./install-with-an-agent.md) describes a skill for any coding agent
+with a shell (Claude Code, Codex, Cursor and others) that leads you through the same installation step by step, the
+external part included, and does the work on the servers for you.
 
 ## In brief
 
@@ -155,7 +155,8 @@ sign-in from outside is open, the product makes one company address for each kin
 of Claude and ChatGPT come only while a second factor is required for everyone (the default), because those two look
 for sign-in at the root of the public name. An installation made by an earlier version keeps its two agents (Claude
 Code and Codex) after an upgrade; [Claude and ChatGPT](external-server.md#claude-and-chatgpt) gives the two commands
-that add the other two.
+that add the other two. Cursor and VS Code have no client in a new installation: the workplace offers them once an
+administrator adds and signs one ([Agent clients](external-server.md#agent-clients)).
 
 ## The admin panel on its own port
 

@@ -11,16 +11,19 @@ The memory must be running (stage `install` done): the external part's key cerem
 which sign-in variant it is. This stage uses helpers of its own: copy the helpers again first, for both accounts of
 each server it touches (`sh "$S/remote.sh" [--server edge] push` and `... push --as install`); it overwrites them.
 
-## The yes-step: say what it is, once
+## The external part in the consent package
 
-Installing the external part is the decision to open the access. Say it in these words or yours, and wait for the
-answer (`references/talking.md`, "Steps that wait for a yes"):
+Installing the external part is the decision to open the access, so it is a line of its own in the consent package
+(`references/talking.md`, "The consent package"), said in these words or theirs:
 
 > This puts the memory's external part on the internet and opens it: agents of your people can sign in there, read
 > the open records, and also save what they write, as those people. By default every active account may sign in
 > from outside, with its second factor. Records marked closed never go there.
 
-- **Yes**: go on. One yes covers installing and opening; do not ask again before stage `open`.
+When you reach this stage, say in a sentence that this is the step the package named, then go on. Their answer to
+that line, from the package or later:
+
+- **Yes** (with the package): go on. It covers installing and opening; do not ask again before stage `open`.
 - **"Install it, but keep it closed"**: `sh "$S/state.sh" set open_closed yes`. The installer then installs
   everything and opens nothing (`--closed`); it can be opened later by `deploy/compose/setup edge-link open` or by an
   administrator in the panel. Nothing else passes `--closed`.
@@ -114,9 +117,10 @@ public name yet").
 
 ## 2. The firewall: port 443, and the root rules
 
-These change the server's firewall, and together they are one yes-step: announce every run of this section that
-the installation needs, on each server, and take one yes for the set (`references/talking.md`, "Steps that wait for
-a yes"). Each needs root (`--sudo root|nopasswd|password`, as for the preparation; `password` goes through the secret
+These change the server's firewall, and together they are one line of the consent package (`references/talking.md`):
+when you reach them, announce every run of this section that the installation needs, on each server, in one
+message, and go on. A run that the package did not name (another server, a network opened to anywhere) waits for
+the person's word. Each needs root (`--sudo root|nopasswd|password`, as for the preparation; `password` goes through the secret
 window: `secret.sh [--server edge] announce --purpose sudo-password --target <account>@<address>` first).
 
 - **Port 443 through the preparation's Docker guard.** On a server prepared in the full form, the guard drops every

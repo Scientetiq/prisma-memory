@@ -598,7 +598,8 @@ need_link() {
   site_files
 }
 # LANE=1 when the signed anchors carry the keys of calls from outside and the ceremony made the executor's folder:
-# memory-callexec is then one of the link services (it stays idle while edge.c2_enabled is off)
+# memory-callexec is then one of the link services (it stays idle only while both edge.c2_enabled and
+# edge.search_semantic are off)
 lane_state() {
   LANE=0
   if grep -q '"call_keys"' "$K/etc/anchors/trust-anchors.json" && [ -d "$K/svc/callexec" ]; then
@@ -716,7 +717,7 @@ do_up() {
   MEMORY_COMPOSE_DIR="$D" "$REPO/deploy/bin/memory-admin" provision apply - <"$STAGE" 9>&- || fail "the setting edge.bridge_url was not stored (memory-admin provision apply)"
   rm -f "$STAGE"; STAGE=""
   say "up: done. The link services run; export to the external server starts once the external access is opened: deploy/compose/setup edge-link open, once the external server runs (on two servers: after the kit's setup there), or an administrator in the panel"
-  if [ "$LANE" = 1 ]; then say "calls from outside: memory-callexec runs and stays idle until edge.c2_enabled is switched on in the panel"
+  if [ "$LANE" = 1 ]; then say "calls from outside: memory-callexec runs and carries calls while writing from outside (edge.c2_enabled) or search by meaning from outside (edge.search_semantic, on by default) is on"
   else say "calls from outside: their keys are not in the anchors yet; deploy/compose/setup edge-link sign-anchors makes them, then a new kit"; fi
   site_say
   if [ "$MODE" = address ]; then
@@ -1041,7 +1042,7 @@ sign_anchors_body() {
           printf '%s\n' "psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d memory_control -tAc \"SELECT edge_enqueue_publish(ARRAY['00000000-0000-0000-0000-000000000000']::uuid[], 'upgrade', 'projection')\" >/dev/null" \
             | dc run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s || fail "the publish of the people's places was not queued (the line above names the cause)" ;;
       esac
-      say "calls from outside: their keys are in the anchors; memory-callexec stays idle until edge.c2_enabled is switched on in the panel"
+      say "calls from outside: their keys are in the anchors; memory-callexec carries calls while writing from outside (edge.c2_enabled) or search by meaning from outside (edge.search_semantic, on by default) is on"
     fi
   else
     case " $running " in *" memory-callexec "*) dc stop memory-callexec >/dev/null || fail "memory-callexec did not stop" ;; esac

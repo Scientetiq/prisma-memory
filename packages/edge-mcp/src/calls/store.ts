@@ -193,6 +193,17 @@ export class CallStore {
     return r.rows.length === 1;
   }
 
+  /**
+   * The row of a search call that ended (withdrawn, closed, expired) is deleted at once: a search is not a write, nothing asks
+   * about it later (memory_status never sees its id). A live row (queued, taken, running, answered) stays. false — the row is
+   * still live, or absent.
+   */
+  async dropEnded(id: string): Promise<boolean> {
+    const r = await this.db.query(
+      "DELETE FROM calls.queue WHERE id = $1::uuid AND state = ANY (ARRAY['closed', 'withdrawn', 'expired']) RETURNING id", [id]);
+    return r.rows.length === 1;
+  }
+
   /** The answer of a row, read once: answered → closed and the answer deleted in the same statement. null — none (yet). */
   async takeAnswer(id: string): Promise<Buffer | null> {
     const r = await this.db.query<{ answer: Buffer }>(

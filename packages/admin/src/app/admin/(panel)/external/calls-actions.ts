@@ -1,6 +1,6 @@
 "use server";
-// Actions of the "Calls from outside" tab (contracts/edge/calls.md 12–13): lifting a pause, and the master switch, the
-// actions and the thresholds of writing from outside. The gateway decides every rule (readiness, a personal session, a
+// Actions of the "Calls from outside" tab (contracts/edge/calls.md 12–13): lifting a pause, the master switch, the
+// actions and the thresholds of writing from outside, and the switch of search by meaning from outside. The gateway decides every rule (readiness, a personal session, a
 // second signature); these actions only send what changed and say what happened.
 import { refresh } from "next/cache";
 import { failState, okState, type ActionState } from "@/lib/action-state";
@@ -9,7 +9,7 @@ import { denyAuditor } from "@/lib/admin-guard";
 import { gw } from "@/lib/api";
 import { GatewayError } from "@/lib/gateway";
 import type { SettingsResponse, SettingsUpdateResponse } from "@/lib/types";
-import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current, sameActions } from "@/lib/external-calls";
+import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current, sameActions, searchSemanticOn } from "@/lib/external-calls";
 import { gatewaySentences, readinessLink, saveAdvice, saveAnswerLines } from "@/lib/settings-save";
 import { settingLabel } from "@/lib/setting-labels";
 import { PANEL_EXTERNAL_CALLS as T } from "@/messages/panel-external-calls";
@@ -103,6 +103,30 @@ export async function saveWritingAction(_prev: ActionState, formData: FormData):
     const lines = [...(wasOn && !after.enabled ? [T.writingOffNow] : []), ...more];
     const link = advice.link ? { link: advice.link } : {};
     return lines.length ? okState(T.saved, { lines, ...link }) : okState(T.saved);
+  } catch (e) {
+    if (e instanceof GatewayError) return refusalState(e, sent) ?? failState(T.notSavedBecause(e.message));
+    throw e;
+  }
+}
+
+/** The switch of search by meaning for agents connected from outside (edge.search_semantic): sent only when it changed. */
+export async function saveSearchAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const denied = await denyAuditor(); if (denied) return denied;
+  const on = formData.get("search_semantic") === "on";
+  const sent = new Set<string>();
+  try {
+    const before = searchSemanticOn(await gw<SettingsResponse>("/api/v1/admin/settings"));
+    if (before === on) return okState(T.noChanges);
+    const changes = [{ category: "edge" as const, key: "search_semantic", value: on }];
+    sent.add("edge.search_semantic");
+    const saved = await gw<SettingsUpdateResponse>("/api/v1/admin/settings", { method: "PUT", body: { items: changes } });
+    const pending = approvalPendingOf(saved);
+    if (pending) { refresh(); return approvalPendingState(pending); }
+    const more = saveAnswerLines(saved);
+    const advice = saveAdvice(saved);
+    refresh();
+    const link = advice.link ? { link: advice.link } : {};
+    return okState(T.saved, { lines: [on ? T.searchOn : T.searchOff, ...more], ...link });
   } catch (e) {
     if (e instanceof GatewayError) return refusalState(e, sent) ?? failState(T.notSavedBecause(e.message));
     throw e;

@@ -32,13 +32,13 @@ BEGIN
     COMMENT ON ROLE memory_callexec IS 'Executor of calls from outside: its heartbeat and the view of its settings, nothing else';
 END $$;
 
--- The settings the executor reads: the switches of the lane, its operational values, the daily quotas and the address
--- of the relay it pulls calls from.
+-- The settings the executor reads: the switches of the lane (writing from outside, search by meaning from outside), its
+-- operational values, the daily quotas and the address of the relay it pulls calls from.
 CREATE OR REPLACE VIEW v_callexec_settings WITH (security_barrier = true) AS
 SELECT s.instance_id, s.key, s.value, s.updated_at
   FROM settings s
  WHERE s.category = 'edge' AND NOT s.secret
-   AND s.key IN ('c2_enabled', 'c2_actions', 'c2_pause', 'calls_wait_sec', 'calls_body_max_mib', 'calls_upload_link_sec', 'quota_daily', 'bridge_url');
+   AND s.key IN ('c2_enabled', 'c2_actions', 'c2_pause', 'calls_wait_sec', 'calls_body_max_mib', 'calls_upload_link_sec', 'quota_daily', 'bridge_url', 'search_semantic');
 REVOKE ALL ON v_callexec_settings FROM PUBLIC;
 GRANT SELECT ON v_callexec_settings TO memory_callexec;
 GRANT EXECUTE ON FUNCTION service_heartbeat(text, text, text, jsonb, text) TO memory_callexec;

@@ -13,6 +13,11 @@ by meaning. A reranker is optional and off by default.
 **Which data goes where:**
 
 - The chat model receives the text of records. The embedding model receives passages and search queries.
+  A reranker, when one is set up, receives search queries with the passages of the records it orders.
+- The search queries of agents connected from outside reach the embedding model, and the reranker, when one is set
+  up, through the internal server, as text of the open class with passages of open records only: only a model listed
+  in `models.allow_open` or `models.allow_closed` gets them (setting **edge.search_semantic**,
+  [the external server](external-server.md)).
 - A model call goes out only to an endpoint and a model listed in `models.allow_open` (open records only) or in
   `models.allow_closed` (open and closed records). Any other call is refused and the record waits.
 - List a cloud endpoint in `models.allow_open`. List a server of your own in `models.allow_closed`.
@@ -53,8 +58,55 @@ carries the note `No embedding model is configured: results are keyword-only`.
 
 ## Recommended models
 
-**What it provides.** A starting choice of the embedding model. The evidence is a lab bench on one synthetic
-corpus in English and Russian, 338 questions in hybrid search, and not an installed product.
+**What it provides.** A starting choice of the chat model and the embedding model for the usual cases: one OpenAI
+key, one OpenRouter key, or two keys. Checked on 8 December 2026; model names and prices change, so check the
+provider's page before you rely on them.
+
+| Case | Chat model | Search by meaning | Fallback chat model |
+| --- | --- | --- | --- |
+| One OpenAI API key | `gpt-6-luna` | `text-embedding-3-large` | none named: see the notes |
+| One OpenRouter key | `openai/gpt-6-luna` | `openai/text-embedding-3-large` | `anthropic/claude-haiku-5.5` |
+| Two keys (the best search quality) | as above, with the OpenAI or the OpenRouter key | `voyage-4` (a Voyage key) | as above |
+
+Notes on this table:
+
+- **The criteria.** A chat model must answer by a strict JSON schema (structured outputs) and call tools; the one
+  named is the cheapest such model of the provider. An embedding model is one whose vector size the product knows.
+- **Prices** on 8 December 2026, per million tokens: `gpt-6-luna` 0.10 USD in and 0.50 USD out, directly and
+  through OpenRouter; `anthropic/claude-haiku-5.5` on OpenRouter 0.10 USD in and 0.50 USD out;
+  `text-embedding-3-large` 0.13 USD; `voyage-4` about 0.06 USD.
+- **The fallback.** When the connection test answers `model_not_found` for the chat model through OpenRouter, use
+  the fallback. The product cannot list the models a key may use; with an OpenAI key, pick the cheapest model with
+  structured outputs and tool calls that the provider's page shows for that key's project.
+- **One key for both roles.** The OpenAI and the OpenRouter cases use the same key for chat and embeddings; enter it
+  in both key settings. Through OpenRouter, `openai/text-embedding-3-large` is the same model and stores 1024
+  numbers, as below.
+- **ChatGPT plans.** A ChatGPT subscription is not an API key. By OpenAI's help pages as of 8 December 2026, the Pro
+  and Business plans include monthly API credits, claimed in ChatGPT under Settings, Billing, API credits, for an API
+  organisation where you then make an API key; Plus has none. What a plan includes can change: the provider's own
+  help pages are the source.
+- **Before you rely on them**, run the connection test: the button "Test connection" on the panel's page "AI
+  providers", or `POST /api/v1/admin/models/test` with `{"role":"chat"}` or `{"role":"embeddings"}`. It checks the
+  model name, a strict-schema call, and the vector size.
+
+The settings for the three cases:
+
+| Setting | OpenAI key | OpenRouter key | Voyage key (search only) |
+| --- | --- | --- | --- |
+| `chat_provider` | `openai-compatible` | `openai-compatible` | |
+| `chat_base_url` | `https://api.openai.com/v1` | `https://openrouter.ai/api/v1` | |
+| `chat_model` | `gpt-6-luna` | `openai/gpt-6-luna` | |
+| `embeddings_provider` | `openai-compatible` | `openai-compatible` | `voyage` |
+| `embeddings_base_url` | `https://api.openai.com/v1` | `https://openrouter.ai/api/v1` | `https://api.voyageai.com` |
+| `embeddings_model` | `text-embedding-3-large` | `openai/text-embedding-3-large` | `voyage-4` |
+| `embeddings_params` | none | none | `{"dims": 2048, "native_dims": 2048}` |
+
+List each base URL and model pair in `models.allow_open` (or `models.allow_closed`).
+
+### The embedding models: the evidence
+
+The evidence for the embedding models is a lab bench on one synthetic corpus in English and Russian, 338 questions in
+hybrid search, and not an installed product.
 
 | Your situation | Model | Stored dimension | Cost class | Evidence near the top (MRR@10): all / English / Russian |
 | --- | --- | --- | --- | --- |
@@ -71,8 +123,9 @@ Notes on this table:
 - The open model runs on any server with an OpenAI-compatible embeddings API, and no text leaves your network.
 - The second and the third model store 1024 numbers per vector, which is half the index size of the first.
 - No reranker is recommended yet. Search merges the keyword and the meaning results without one.
-- No chat model is recommended yet. Choose one that returns JSON by a strict schema.
-- Prices are those of the vendors' price lists in November 2026.
+- The chat models are in the table above.
+- Prices in this table are those of the vendors' price lists in November 2026; the table above has the prices of
+  8 December 2026.
 
 **How to check.** After you connect the model, load a few records and search for a phrase by meaning, in words
 the records do not contain. The search answer must carry no keyword-only note.

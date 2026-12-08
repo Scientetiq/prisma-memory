@@ -1040,6 +1040,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "edge.record_link_base": {
     "label": "Адрес рабочего места для ссылок на записи у агентов снаружи"
   },
+  "edge.search_semantic": {
+    "label": "Поиск по смыслу для агентов, подключённых снаружи"
+  },
   "edge.global_binds_per_min": {
     "label": "Проверок пароля в каталоге с внешнего входа в минуту"
   },

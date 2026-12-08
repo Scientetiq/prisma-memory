@@ -188,6 +188,8 @@ const RANGES_BY_STAGE: Readonly<Record<Stage, Readonly<Record<string, EdgeRange>
   "5": {
     "edge.agents_admit_default": { type: "bool" },
     "edge.agents_idle_days": { type: "int", min: 0, max: 365 },
+    // search by meaning for agents connected from outside: the query comes in as a sealed call, the answer goes out as ids
+    "edge.search_semantic": { type: "bool" },
     "edge.record_link_base": { type: "text", max: RECORD_LINK_BASE_MAX, line: true,
       check: (v) => (v === "" || isRecordLinkBase(v as string) ? [] : [tr(SP_EDGE.recordLinkBaseOrEmpty)]) },
   },

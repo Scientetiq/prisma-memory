@@ -7,10 +7,28 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.48.0
+
+The memory skill 2.2.0: its rules now hold for an agent connected over the external address as well — what a tool
+missing from the list means, a write answered `call.state: accepted` and `memory_status`, a record saved closed
+(`saved_closed`), uploads with a one-time link, search, links to records (`record_links.base`) and the
+refusals of the external part. The skill section of the instructions names 2.2.0. Outside, the instructions now name
+the version of the skill the external part serves, say that its reference files are in the archive, ask an agent
+whose program keeps skills in files to offer it once, and give the archive in the line `Skill archive: <address>`, as
+inside. Outside, the description of `memory_me` names the fields of its answer there, the description of
+`memory_upload` says that the formats and the size limit are not listed in advance, the description of
+`memory_search` says that `hybrid` and `semantic` there are carried out with the memory's inner server and that, when it
+cannot answer, the search runs as `keyword` and `notes` says why, and the description of `memory_list` says that there
+is no `/people/<login>`. Outside, the answer's `mode` of `memory_search` may be `hybrid` and `semantic`, as inside.
+Outside, `memory_me` gives each space `can_write` — whether this connection can save a new note or file there — and
+marks each space line of its text `can write` or `read only from outside`; it shows no role of the person in a space.
+Inside, no MCP tool, field, value, code or route changes: agent sessions need no restart; an agent session connected
+over the external address starts again to read the new answer schemas of `memory_search` and `memory_me`.
+
 ## 0.47.0
 
 Wording only: nine Russian field descriptions in the output schemas of five tools
-(`contracts/locales/ru/mcp-tools.json`) drop a stray release label, and the REST description of
+(`contracts/locales/ru/mcp-tools.json`) are reworded, and the REST description of
 `BackupsReport.last.consistent` says "older backups" for backups without `manifest.txt`. No MCP tool, field, value,
 code or route changes: agent sessions need no restart.
 

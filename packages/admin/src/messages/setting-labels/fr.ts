@@ -1211,6 +1211,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "edge.record_link_base": {
     "label": "Adresse de l’espace de travail pour les liens vers les entrées donnés aux agents de l’extérieur"
   },
+  "edge.search_semantic": {
+    "label": "Recherche par le sens pour les agents connectés depuis l’extérieur"
+  },
   "edge.agents_idle_days": {
     "label": "Sans annuaire : l’accès depuis l’extérieur est mis en veille après ce nombre de jours sans connexion à l’espace de travail (0 — désactivé)"
   },

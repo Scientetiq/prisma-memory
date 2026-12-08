@@ -1,6 +1,7 @@
 # Stage `open`: what is open, what is still closed and why
 
-The person said yes to installing the external part, and that yes covered opening it (`references/external.md`).
+The person agreed to installing the external part (its line of the consent package), and that covered opening it
+(`references/external.md`).
 The installer opens it itself, through the gateway's own command and the same readiness gate as the panel: what the
 gate refuses stays closed, and the installer names the reason. This stage reads that state, deals with every reason
 a command on the server can deal with, says plainly what only a person can do, and opens again.
@@ -26,7 +27,7 @@ three minutes by itself while the services have not reported yet after a start. 
 - the first line: `external: export=on|off sign_in=on|off writing=on|off directory=yes|no links=<number>` — the export
   of the open records, sign-in from outside, writing from outside, whether a company directory is connected, and how
   many company addresses exist (the number only: an address is never printed). The product makes those addresses
-  itself while sign-in is on (`references/finish.md`, section 4, "Where the company address comes from"); a check
+  itself while sign-in is on (`references/connect.md`, section 1, "Where the company address comes from"); a check
   makes none, so before the first opening `links=0` is expected;
 - `would open: ...` — what a run would open now;
 - `not open: export|sign_in|writing`, followed by its reasons, one per line: `  - <text> [<code>]`;
@@ -121,9 +122,13 @@ It asks `https://<name>/` with `curl` from this computer (never from a server) a
 | `reach: FAILED ... a certificate this computer does not trust` | The port is open, but the certificate is not one this computer accepts (an issuer of their own, a chain missing): agents here refuse it too. The person asks the issuer for the full chain, or installs their organisation's root on this computer as their IT says |
 | `reach: not checked: this computer has no curl` (exit 3) | Say it cannot be checked from here; the agent's sign-in at the end is then the first proof, and a failed sign-in points here first |
 
+This is the third link of the path check (`references/connect.md`, "The whole path, link by link"): record it,
+`sh "$S/state.sh" set chain_https "ok $(date -u +%Y-%m-%dT%H:%M:%SZ)"` after `reach: ok`, or `chain_https "failed
+<one word>"` (`closed`, `dns`, `certificate`, `not-checked`).
+
 ## When it is done
 
 `sh "$S/server.sh" edge-link open --check` once more, then
 `sh "$S/state.sh" set open_state "<its first line, external: …>"` and `sh "$S/state.sh" done open`. Tell the person in
 one or two sentences what is open, and, for each thing still closed, why and who can change it. Then stage `people`
-(`references/finish.md`, sections 2 to 5).
+(`references/finish.md`, sections 2 to 5, and `references/connect.md`).

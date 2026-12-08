@@ -1214,6 +1214,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "edge.record_link_base": {
     "label": "Adresse des Arbeitsplatzes für Links zu Einträgen bei Agenten außen"
   },
+  "edge.search_semantic": {
+    "label": "Suche nach Bedeutung für von außen verbundene Agenten"
+  },
   "edge.global_binds_per_min": {
     "label": "Passwortprüfungen im Verzeichnis pro Minute"
   },

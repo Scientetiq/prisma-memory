@@ -1,6 +1,7 @@
-// Settings of the calls lane on the edge (contracts/edge/calls.md 12.1, edge-meta.schema.json): the master switch, the
-// allowed actions and three operational numbers. They are clamped like the other edge keys: an out-of-bound number becomes the
-// bound, a missing key its default; the switch is on only for the literal true; the action list keeps only the names of the
+// Settings of the calls lane on the edge (contracts/edge/calls.md 12.1, edge-meta.schema.json): the master switch of writing,
+// the switch of search by meaning from outside (search_semantic), the allowed actions and three operational numbers. They are clamped like the other edge keys: an out-of-bound number becomes the
+// bound, a missing key its default; each switch is on only for the literal true (an
+// inner server that does not export search_semantic leaves search by meaning off); the action list keeps only the names of the
 // registry (mcp-tools-edge.json#/actions/names) — an unknown name is dropped, never widened into another, and is reported
 // as meta_out_of_bounds (key c2_actions); a value that is not a list is the empty list. An anchor bound (edge_bounds) of
 // a number key wins over the own range, as for the other keys.
@@ -20,7 +21,10 @@ export const CALLS_BOUNDS: Readonly<Record<keyof typeof CALLS_DEFAULTS, readonly
 const ACTIONS_BOUND: EdgeBound = C2_ACTIONS;
 
 export interface CallsSettings {
+  /** writing from outside: the offer of write tools, the write gate, the upload links */
   c2Enabled: boolean;
+  /** search by meaning from outside: memory_search in modes hybrid and semantic is carried to the inner server */
+  searchSemantic: boolean;
   c2Actions: readonly C2Action[];
   waitSec: number;
   bodyMaxMib: number;
@@ -43,6 +47,7 @@ export function clampCallsSettings(settings: Record<string, unknown>, anchorBoun
   settings.calls_body_max_mib = num(settings.calls_body_max_mib, "calls_body_max_mib");
   settings.calls_upload_link_sec = num(settings.calls_upload_link_sec, "calls_upload_link_sec");
   settings.c2_enabled = settings.c2_enabled === true;
+  settings.search_semantic = settings.search_semantic === true;
   const raw = settings.c2_actions;
   if (raw === undefined || raw === null) {
     settings.c2_actions = [];
@@ -61,9 +66,15 @@ export function callsSettings(settings: Readonly<Record<string, unknown>>): Call
   const actions = Array.isArray(settings.c2_actions)
     ? (settings.c2_actions as unknown[]).filter((a): a is C2Action => (C2_ACTIONS as readonly unknown[]).includes(a)) : [];
   return {
-    c2Enabled: settings.c2_enabled === true, c2Actions: actions,
+    c2Enabled: settings.c2_enabled === true, searchSemantic: settings.search_semantic === true, c2Actions: actions,
     waitSec: int(settings.calls_wait_sec, CALLS_DEFAULTS.calls_wait_sec),
     bodyMaxMib: int(settings.calls_body_max_mib, CALLS_DEFAULTS.calls_body_max_mib),
     uploadLinkSec: int(settings.calls_upload_link_sec, CALLS_DEFAULTS.calls_upload_link_sec),
   };
 }
+
+/**
+ * The calls lane runs (LISTEN, the deadline timer) while writing is on OR search by meaning is on. Only the lane: the offer of
+ * write tools and the write gate read c2Enabled alone.
+ */
+export const callsLaneOn = (s: Pick<CallsSettings, "c2Enabled" | "searchSemantic">): boolean => s.c2Enabled || s.searchSemantic;

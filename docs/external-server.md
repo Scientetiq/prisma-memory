@@ -45,8 +45,9 @@ Requirements:
 - **exporter** sends open records (only the columns of `contracts/edge/export-whitelist.json`); **intake** takes the
   external server's logs and back channel; **reconciler** compares inventories and asks the relay to look for the
   canary records; **authcheck** opens the sealed sign-in checks and answers them; **memory-callexec** takes the sealed
-  calls of agents that write from outside, checks them and hands them to the gateway over a unix socket (see
-  [Writing from outside](#writing-from-outside); it stays idle while writing is off).
+  calls of agents connected from outside (writes, and searches by meaning), checks them and hands them to the gateway
+  over a unix socket (see [Writing from outside](#writing-from-outside); it runs while writing from outside or search
+  by meaning from outside is on, and stays idle only with both off).
 
 The link has two modes, chosen at `init`:
 
@@ -58,6 +59,7 @@ The link has two modes, chosen at `init`:
   and the external database; link-egress holds no key and resolves no name.
 - **One host** (one server; `--link-network`). Both compose projects share one internal Docker network, whose only
   members are `memory-relay` and the external database. `setup edge-link one-server` sets this up in one command.
+  Calls from outside, search by meaning among them, take the same lane as on two hosts.
 
 `setup install` records the choice as `MEMORY_SERVERS=one|two` in `deploy/compose/.env` (`setup --servers one|two`,
 or its one question in a terminal; Enter alone leaves it open). `init` refuses a link mode against the recorded
@@ -318,6 +320,15 @@ the clients are recorded in `secrets/edge-link/link.json`, the replaced anchors 
 install it on the external server. `sign-anchors` without `--clients` only renews the signature and the terms (the
 X25519 and signing key terms in the anchors run one year).
 
+**Cursor and VS Code.** The workplace page **Connect an agent** can show both (the sentence for the agent and, under
+**Set it up by hand**, the entry for the program's settings file), but a new installation signs no client for them:
+until an administrator adds one, the page names them as not set up yet and says to ask the administrator. To add one,
+write a clients file with the four default entries (the file of "Claude and ChatGPT" below) and the new entry, and
+sign it as above; once the new anchors run on the external server, the product makes the company address of that
+kind by itself, as for the four defaults. The entry names the kind (`cursor` or `vscode`) and, in `redirects`, the
+address the program's sign-in comes back to, which the program's own documentation gives. This document gives no
+ready entry for either program: their redirect addresses were not tried with the programs for this release.
+
 `sign-anchors --mfa-min required|optional` raises the second-factor floor the anchors carry (`mfa_mode_min`; the
 same value is recorded in `link.json`). The floor only rises: the same floor signs as without the option, a lower one
 is refused (exit 3, `edge-keys: refused: the second-factor floor is never lowered by a re-sign: it is required`) and
@@ -421,9 +432,11 @@ The order that works:
      the assistant will show it.
    - **Every employee, in the workspace** — for agents each person sets up alone (Claude Code, Codex, Cursor, an IDE,
      a personal assistant). The code is also kept inside, sealed with the settings keyring, and the workplace page
-     **Connect an agent** shows every employee whose outside access is on the ready command or address for that kind
-     of agent, the same for everybody, to copy at any time. There is at most one such link per kind of agent. Nothing
-     needs to be sent to anyone.
+     **Connect an agent** shows each employee whose outside access is on what that kind of agent needs, the same for
+     everybody, to copy at any time: for Claude Code, Codex, Cursor and VS Code a sentence with the address and the
+     client ID that the person sends to their agent in its chat (with the commands or the settings entry under
+     **Set it up by hand**), for a hosted assistant the address and the client ID in its steps. There is at most one
+     such link per kind of agent. The administrator needs to send nothing to anyone.
 
 A company link can be blocked (**Block**), unblocked (**Unblock**), replaced (**Issue a new link**) and removed in the
 panel; too many failed sign-ins through it pause new sign-ins through it by themselves until the time the panel shows
@@ -434,8 +447,10 @@ cannot get a link's address now (its sealed code no longer opens, for example af
 agents' settings: treat it as "not public", not as "secret". A holder without an account can only try passwords
 within the account, address and spray budgets, and can make the link pause new sign-ins for everybody for
 `edge.team_link_pause_min` minutes; working connections go on. With the second factor required a leak gives no
-access. The cure is **Issue a new link** in the panel: everything connected through the old address is disconnected,
-and every employee copies the new command from the workplace and connects again.
+access. That the page tells employees to send the sentence with the address to their agent in its chat is expected;
+keep the address out of public places, and out of your proxy's logs. The cure is **Issue a new link** in the panel:
+everything connected through the old address is disconnected, and every employee copies the new sentence (or address)
+from the page **Connect an agent** and connects again.
 
 **Personal links** (`https://NAME/k/<code>/mcp`, one per person, issued by the person in the workplace) are an option
 of the installation, off by default: setting `edge.personal_links`. Turning it on adds a way in, so while sign-in from
@@ -459,22 +474,50 @@ nowhere counts as missing) in the same way but accepts a symbolic link, so it ca
 the gateway cannot read or verify the document, the button answers "Sign-in from outside is not set up on this
 server" and the gateway logs `edge_document_unavailable` with the reason.
 
+**Search by meaning from outside.** The external server keeps the text of the open records and a full-text index;
+it holds no vectors and no model key, and it opens no connection inward. When an agent connected from outside asks
+`memory_search` in mode `hybrid` or `semantic`, the external server starts its own search by words and, at the same
+time, sends the query, sealed, as a call of the calls lane ([Writing from outside](#writing-from-outside)). The
+internal server runs its ordinary search as that person, over what the person reads from outside (open records only),
+and answers with record ids and scores, never text. The external server keeps only the ids it holds and the person
+may read, takes titles and snippets from its own copy and merges them with its own hits. Modes `keyword`, `title` and
+`recent` stay on the external server alone.
+
+Where the query text goes: it is sealed to the internal server's key and carried by the relay; the internal server
+writes it to its journal as it does for any search; it is sent to the embeddings model, and to the reranker, when one
+is set up, with the passages of the open records the reranker orders. Both models get it as text of the open class, so
+only a model listed in `models.allow_open` or `models.allow_closed` receives it ([models](models.md)). The external
+server receives ids and scores only.
+
+The setting **edge.search_semantic** (on by default; an upgrade adds it switched on) turns this off: the panel, page
+**External access**, tab **Calls from outside**, "Search by meaning for agents connected from outside". Off, search
+from outside runs by words. It does not need writing from outside. When the internal server cannot answer (it did not
+take the call in time, no embeddings model is set up, the model failed twice, the setting is off), the search runs as
+mode `keyword` (the full text and the title) and its answer names the reason in `notes`.
+
+The internal server answers a search from outside only while sign-in from outside (**edge.login_enabled**) and the
+export (**edge.export_enabled**) are on: closing the perimeter closes search by meaning from outside as it closes
+writing. While search by meaning from outside is on, **memory-callexec** on the internal server runs and opens the
+calls of the external server even where writing from outside is off; a write call is then refused.
+
 ## Writing from outside
 
 Agents connected from outside can also write: notes, files, corrections, deletions of their own records. Writing
 **opens with sign-in from outside**, once per installation and only where nobody has decided about writing yet: the
 save that turns sign-in on (in the panel, or `setup edge-link open`) also turns writing on with the default actions,
 when its conditions below hold; otherwise sign-in opens alone and the answer says why writing did not. An upgrade
-switches nothing on, and after a person's own decision about writing the product never opens it by itself. Everything an agent writes from outside is done by the internal server, as the person, under
+does not switch writing from outside on, and after a person's own decision about writing the product never opens it by itself. Everything an agent writes from outside is done by the internal server, as the person, under
 the same rules as inside; the external server only carries sealed calls and their answers
 (`contracts/edge/calls.md`).
 
-What runs for it, with writing off as on:
+What runs for it (the same lane carries searches by meaning from outside):
 
 - **memory-callexec** on the internal server, one of the link services. It pulls the sealed calls through the relay,
   checks the signature of `edge-mcp` and the key, and hands each call to the gateway over the unix socket in
   `MEMORY_HOME/run/calls` (the gateway listens there and accepts only the executor's token). It has its own database
-  login (`memory_callexec`) and network. While writing is off it stays idle.
+  login (`memory_callexec`) and network. It runs while writing from outside (**edge.c2_enabled**) or search by meaning
+  from outside (**edge.search_semantic**) is on, and stays idle only with both off. With writing off, a write call is
+  refused while a search call is answered.
 - On the external server, `edge-mcp` takes the calls and keeps them in a queue of the external database until the
   executor fetches them. **Exactly one `edge-mcp` process runs**: upload links and the bodies of calls waiting for the
   executor live in its memory, so a second process would lose them; `setup` refuses a start with more than one.
@@ -567,7 +610,7 @@ a call from running twice is the restored one, and a call younger than two minut
 
 ## Upgrading
 
-The external server is new in 0.3.0. A later upgrade moves both servers to the new version, in one window.
+The external server is new in 0.3. A later upgrade moves both servers to the new version, in one window.
 **Upgrade both servers in one window.** From the moment the internal server's link services restart on the new
 version until the external server runs the kit of that version, the external server refuses every call (`edge_off`):
 agents connected from outside can neither read nor write, and nobody signs in from outside. `setup upgrade` says so
@@ -637,8 +680,8 @@ from inside if the link is set up again later.
 **The external server's own rollback.** `deploy/compose-edge/setup upgrade --rollback --kit DIR`, run with the setup
 of the installed (newer) kit, takes the external database's schema back one version with the rollback files of the
 installed version (`edge-schema down`), then installs the earlier kit as an upgrade does; if that fails, the installed
-version lays its own schema again and runs on. It is meant for a later version going back to the one before it. In
-0.3.1 it has no earlier published version to go back to.
+version lays its own schema again and runs on. It is meant for a later version going back to the one before it; the earliest
+version to go back to is 0.3.1.
 
 Whatever the direction:
 
@@ -888,7 +931,8 @@ The two-host mode was tested in this release: the install, an upgrade of both ho
 and the uniform "not found" at the root through an upstream proxy. Writing from outside was exercised end to end on
 a one-host installation, not on a two-host one. The connectors of hosted
 assistants (Claude Team and Enterprise, ChatGPT Business and Enterprise) follow the vendors' documentation and were not
-tried against the live services. A truly offline external host and a real DMZ were not tried.
+tried against the live services. The steps of the page **Connect an agent** for Cursor and VS Code were not tried
+with those programs. A truly offline external host and a real DMZ were not tried.
 
 ## Known limits of this release
 

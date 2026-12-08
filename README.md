@@ -23,14 +23,18 @@ each agent sees only what its person may see, and the models are the ones you ch
 
 ## Install with an agent
 
-The easiest way to install Prisma Memory is to let Claude Code do it with you. An installation skill helps you
-choose a server (or two), connects to it, runs the installer, creates the first administrator, connects models,
-installs the external part that agents connect to, and connects your own agent. You answer a few questions and say
-yes before anything changes on a server. Passwords and keys are typed into a small window on your own computer,
-never into the chat.
+The easiest way to install Prisma Memory is to let a coding agent do it with you: Claude Code, Codex, Cursor or any
+other agent that runs commands in a shell on your computer. An installation skill helps you choose a server (or
+two), connects to it, runs the installer, creates the first administrator, connects models, installs the external
+part that agents connect to, and connects your own agent. You answer a few questions and agree once to the list of
+changes it will make on your server. Passwords, keys and codes are typed into a small window on your own computer,
+never into the chat. The skill was tried with Claude Code; the commands for Codex were checked against the program's
+own help; the steps for Cursor and VS Code were not tried for this release.
 
-1. Install Claude Code on your computer: macOS, Linux, or Windows with Git for Windows.
-2. Add the skill from a terminal (Claude Code 2.1.292 or newer):
+Your computer runs macOS, Linux, or Windows with Git for Windows (the skill runs in its shell, Git Bash). Give your
+agent the skill in one of three ways:
+
+1. **Claude Code**: add the skill as a plugin, from a terminal (Claude Code 2.1.292 or newer):
 
    ```bash
    claude plugin install prisma-memory-setup --marketplace Scientetiq/prisma-memory
@@ -43,10 +47,37 @@ never into the chat.
    /plugin install prisma-memory-setup@prisma-memory
    ```
 
-3. Start Claude Code and say: `Install Prisma Memory for me`.
+   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.3.2`. The command from a terminal
+   is the form `claude plugin install --help` showed on 8 December 2026; that help names neither a tag after `#`
+   nor the commands inside Claude Code, so check those in Claude Code itself (`/plugin`).
 
-What the skill does and what it leaves to you: [Installing with an agent](docs/install-with-an-agent.md). To install
-by hand, follow the [quick start](#quick-start).
+2. **Codex, Cursor and other agents with a folder of skills**: copy the skill's folder from a release into the
+   program's personal folder of skills: `~/.agents/skills/` for Codex, `~/.cursor/skills/` for Cursor (as these
+   programs' documentation said on 8 December 2026; the Cursor path was not tried for this release). On Windows,
+   run the same lines in Git Bash:
+
+   ```bash
+   git clone --depth 1 --branch v0.3.2 https://github.com/Scientetiq/prisma-memory.git
+   mkdir -p ~/.agents/skills
+   cp -R prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install ~/.agents/skills/
+   ```
+
+   For Cursor, write `~/.cursor/skills` in the last two lines.
+
+   Then start a new session of your agent, so that it finds the skill.
+
+3. **Any other agent with a shell**: get the release the same way (the `git clone` line above) and tell your agent:
+
+   ```text
+   Read prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install/SKILL.md and follow it.
+   ```
+
+Then say to your agent: `Install Prisma Memory for me`.
+
+A chat without a shell on your computer (the Claude app, ChatGPT) cannot run the installation; once the memory is
+installed, it connects to it like any other agent ([Connect an agent](#connect-an-agent)). What the skill does and
+what it leaves to you: [Installing with an agent](docs/install-with-an-agent.md). To install by hand, follow the
+[quick start](#quick-start).
 
 ## Why
 
@@ -148,13 +179,15 @@ lists which endpoint may receive open records and which may receive closed ones.
 
 **🌐 The external part, where agents connect**<br>
 The external server, on a second host (recommended) or on the same one, holds a copy of the open records
-only; the internal server opens every connection to it. It is the one way people's agents connect. Each person
-connects with the company address of the workplace and their work password (without a directory: a password for
-agents that the product makes). A new installation accepts Claude Code, Codex, the Claude app and ChatGPT; the
+only; the internal server opens every connection to it. It holds no vectors and no model key: for a search by
+meaning it sends the query, sealed, to the internal server, which answers with record ids and scores only. It is the one way people's agents connect. Each person connects with
+the company address of the workplace and their work password (without a directory: a password for agents that the
+product makes). A new installation accepts Claude Code, Codex, the Claude app and ChatGPT; the
 product makes the company addresses itself, those of the Claude app and ChatGPT only while a second factor is required
-for everyone. The installer opens the access as far as the
+for everyone. Cursor and VS Code are offered once an administrator adds a sign-in client for them. The installer opens the access as far as the
 product allows; writing from outside opens with sign-in. Sign-in from outside checks the password against Active Directory or, without a directory, a password for agents the product makes. The two-host mode was tested in this release; writing from outside
-was exercised on one host only, and Claude and ChatGPT were not tried against the live services.
+was exercised on one host only, and Claude and ChatGPT were not tried against the live services, nor the steps
+for Cursor and VS Code with those programs.
 
 </td>
 <td valign="top">
@@ -169,17 +202,20 @@ agents read is English by default. `tools/i18n/` helps translators add or comple
 </table>
 
 Also: an audit log, money budgets for model calls, a switch to another embedding model without
-downtime, setup without a browser, an installation skill for Claude Code, and a hardened Docker Compose install.
+downtime, setup without a browser, an installation skill for any coding agent with a shell, and a hardened Docker
+Compose install.
 
 ## What you need
 
 | What | Why |
 | --- | --- |
-| A Linux server with Docker | Rootful Docker, not rootless; the account that runs the installer is in the group `docker`. The installer builds the images there and starts the stack |
+| A Linux server with Docker | Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, with 7 GiB of RAM and swap together and 20 GiB free, which the installer checks ([requirements](docs/installation.md#requirements)). Rootful Docker, not rootless; the account that runs the installer is in the group `docker`. The installer builds the images there and starts the stack |
 | A chat model | It writes the summaries and extracts the events; without it records are stored and searched by keyword |
 | An embedding model | It adds search by meaning; without it search works by keyword |
+| An account with a model provider | Optional, and possible later: an API key for the two models above. One key can serve both; [Models](docs/models.md) names the recommended models and what they cost |
 | A directory, LDAP or OpenID Connect | Optional: people sign in through it; without one, the panel makes accounts with an e-mail and a password. The first administrator needs none |
-| A public name (and a second host, recommended) | For agents, which connect only through the [external server](docs/external-server.md): a public DNS name with a certificate and port 443 reachable from the internet, on a second host (recommended) or on the same server. Sign-in there checks the password against Active Directory or, without a directory, a password for agents the product makes. Without it the memory works for people through its pages, and no agent connects |
+| A public name (and a second host, recommended) | For every agent, whatever its program, since agents connect only through the [external server](docs/external-server.md): a DNS name of a domain you control, with a DNS record that points it at the server where the external part runs, a certificate for that name, and port 443 reachable from the internet, on a second host (recommended) or on the same server. Sign-in there checks the password against Active Directory or, without a directory, a password for agents the product makes. Without it the memory works for people through its pages, and no agent connects |
+| An authenticator app | On each person's phone, any app that shows six-digit codes: the second factor of the sign-in from outside, required by default, and of the panel when an administrator turns it on |
 | A way for people to reach the workplace | The workplace and the panel listen on `127.0.0.1` (with `--profile internal-http`, on the address you give in a closed network), and the installer has no HTTPS option. Every person opens the workplace at least once before their agent connects, to set up the second factor (required by default). On a server on the internet only the person with the SSH tunnel reaches it; colleagues need a closed network or a VPN that contains the server (`--profile internal-http`), or a TLS proxy of your own before the workplace port ([Publishing over HTTPS](docs/installation.md#publishing-over-https); the `deploy/front` kit serves only the gateway's port and never the workplace) |
 
 Record text goes only to the model endpoints you list in the data policy, for documents to the converter you set, and,
@@ -269,10 +305,24 @@ version: [backup and restore](docs/backup.md).
 
 Agents connect through the external part ([external server](docs/external-server.md)): a public DNS name with a
 certificate and port 443, on the same server (`deploy/compose/setup edge-link one-server`) or on a second one. Once
-it is open, each person sets up a second factor in the workplace and follows the page **Connect an agent**: for
-Claude Code it shows two commands with the company address inside, which add the memory and open the sign-in in the
-browser. The company address is a secret of the installation: keep it out of chats and tickets. Each person needs
-the workplace for this: how colleagues reach it is the last row of [What you need](#what-you-need).
+it is open, each person sets up a second factor in the workplace, opens the page **Connect an agent**, chooses their
+program and copies the sentence the page shows, with the company address and a client ID in it. They send it to
+their agent in its chat; the agent adds the server, a browser window opens, and they sign in: their login, the code
+from the app on their phone, and their password for agents (with a directory, their work password). Under the
+sentence, **Set it up by hand** holds the same as commands for Claude Code and Codex and as an entry for the settings
+file of Cursor and VS Code.
+
+| Program | How it connects |
+| --- | --- |
+| Claude Code, Codex | The sentence, out of the box |
+| Cursor, VS Code | The sentence or the settings entry, once an administrator has added and signed a sign-in client for the program ([agent clients](docs/external-server.md#agent-clients)); until then the page says to ask the administrator |
+| The Claude app, ChatGPT | Five steps in the assistant's own connector settings, out of the box, while a second factor is required for everyone (the default) |
+
+The company address is not public, but it is not a secret either: alone it opens nothing without the person's
+password and second factor, it is the same for every colleague, and if it leaks an administrator issues a new one in
+the panel. That is why the page tells you to send it to your agent; keep it out of public places. Passwords, keys and
+codes from the app never go into a chat. Each person needs the workplace for all of this: how colleagues reach it is
+the last row of [What you need](#what-you-need).
 
 The [installation skill](docs/install-with-an-agent.md) does all of this with you, and the
 [quick start](docs/quickstart.md) has a first check with a test key from the server. A meeting that an agent uploads
@@ -285,7 +335,7 @@ uploaded it.
 | --- | --- |
 | [Quick start](docs/quickstart.md) | one server, from download to the first answer of an agent |
 | [Installation](docs/installation.md) | requirements, server preparation, setup, models, first sign-in |
-| [Installing with an agent](docs/install-with-an-agent.md) | a skill for Claude Code that leads a non-technical person through the whole installation, the external part and their own agent's connection included, on one server or two |
+| [Installing with an agent](docs/install-with-an-agent.md) | a skill for any coding agent with a shell (Claude Code, Codex, Cursor and others) that leads a non-technical person through the whole installation, the external part and their own agent's connection included, on one server or two |
 | [Backup and restore](docs/backup.md) | a cold copy of an installation and how to bring it back |
 | [Configuration](docs/configuration.md) | where settings live and how they are read |
 | [Unattended setup](docs/unattended-setup.md) | installing and configuring without a browser: first administrator by API, provisioning files, setup mode |
@@ -307,7 +357,7 @@ packages/    gateway (MCP + REST) · workers (pipeline) · admin (web interface)
 deploy/      host preparation · the Docker Compose installs of the internal and the external server
 tools/       administration, service-key, licence-list, offline-kit, external-server build and translation tools
 docs/        documentation
-agent-skills/  skills that an agent runs for a person: the installation skill for Claude Code
+agent-skills/  skills that an agent runs for a person: the installation skill, for any coding agent with a shell
 ```
 
 ## Contributing and security

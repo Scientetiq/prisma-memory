@@ -53,4 +53,11 @@ export const PANEL_EXTERNAL_CALLS = {
     notSavedProfile: "Not saved: these settings are weaker than the default, and nobody has confirmed them since they were last changed:",
     profileConfirmStored: (page: string): string => `Confirm them on the page “${page}”, then save here again.`,
     profileStrictThisSave: (page: string): string => `In the strict mode such a value is stored only while access from outside is closed: close it, save, confirm on the page “${page}”, open again.`,
+    searchTitle: "Search by meaning from outside",
+    searchHint: "Agents connected from outside find records by meaning, not only by their words, when they search in mode hybrid or semantic.",
+    searchMaster: "Search by meaning for agents connected from outside",
+    searchNote: "The query of such an agent goes, sealed, to the internal server, is written to its journal as any search is, and is sent as text of the open class to the embeddings model and, when one is set up, to the reranker with the passages of the open records it orders. The external server gets back record ids and scores only and takes titles and snippets from its own copy. Off — search from outside runs by words. Writing from outside is not needed for it.",
+    searchWhat: "the switch of search by meaning from outside",
+    searchOn: "Search by meaning from outside is on",
+    searchOff: "Search by meaning from outside is off: searches from outside run by words",
 };

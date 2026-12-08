@@ -39,7 +39,8 @@ export const CALLS_SCHEMAS: Readonly<Record<"request" | "answer", JsonSchema>> =
           "memory_project_create",
           "memory_plan",
           "memory_apply",
-          "memory_meeting_upload"
+          "memory_meeting_upload",
+          "memory_search"
         ]
       },
       "arguments": {

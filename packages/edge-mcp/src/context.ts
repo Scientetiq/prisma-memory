@@ -1,6 +1,7 @@
 // The edge-mcp process state and the caller: built at start (index.ts) and passed to the handlers.
 import type { ConcurrencyLimits, EdgeAnchorsView, EdgeClient, EdgeEvents, EdgeLimiter, EdgeMetaSnapshot, EdgeQueryable, EdgeQuota, LinkRefusals, LinkResolver, RequestLink, StaleTracker } from "@memory/edge-core";
 import type { CallKeys } from "./calls/keys.ts";
+import type { InnerSearchArgs, RankOutcome } from "./calls/search-rank.ts";
 import type { EdgeC2ToolSpec } from "./tools.gen.ts";
 import type { SearchIds } from "./search-ids.ts";
 import type { SkillState } from "./skill.ts";
@@ -49,6 +50,11 @@ export interface CallsLane {
   status(c: Caller, callId: string): Promise<LaneToolResult>;
   /** PUT of an upload link (contracts/edge/calls.md 9.6): no token, the ticket is the right — under the sign-in link it was issued under */
   upload(req: Request, client: EdgeClient, via: RequestLink): Promise<Response>;
+  /**
+   * memory_search in mode hybrid or semantic carried inside (contracts/edge/calls.md 21): ids, chunk ids and scores, or why
+   * the search runs by words. Absent — every search runs by words ("not switched on").
+   */
+  rank?(c: Caller, args: InnerSearchArgs): Promise<RankOutcome>;
 }
 
 /** A connection that passed the gate (edge_call_gate, reason = ok), and all the gate said about the copy. */

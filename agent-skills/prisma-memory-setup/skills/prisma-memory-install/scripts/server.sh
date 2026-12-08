@@ -3,7 +3,12 @@
 # from here, so a lost connection loses nothing: run `server.sh wait NAME` to pick a step up again.
 #
 #   server.sh preflight [--as login|install]     facts about the server, read only (remote/preflight.sh)
-#   server.sh release                            the newest published release tag and its commit, as seen from here
+#   server.sh release                            the newest published release tag and its commit, as seen from here;
+#                                                a failure names its reason on a line "reason: unreachable|refused
+#                                                CODE|no-tag" (exit 3); when the tag this installation started from
+#                                                is not in the repository and a newer one is: "reason: newer" (exit
+#                                                5). Never a branch: only tags are asked for, and nothing falls back
+#                                                to main
 #   server.sh fetch [--as login|install] --tag TAG [--expect-commit SHA] [--url URL]
 #                                                clone the product at TAG into ~/prisma-memory and verify the commit
 #   server.sh prepare-check                      the product's own read-only report of what the server still needs
@@ -18,7 +23,12 @@
 #   server.sh wait STEP                          follow a step that is still running: prepare, install, admit, external,
 #                                                link-images, link-init, link-up, open; with --server edge: prepare,
 #                                                admit, install (the kit's setup there)
-#   server.sh admin ACTION [ARG...]              remote/admin.sh as the installing account; standard input is passed on
+#   server.sh admin ACTION [ARG...]              remote/admin.sh as the installing account; standard input is passed on.
+#                                                admin models-test: the product's probe of the saved models, a line per
+#                                                role ("chat: ok model=NAME", "embeddings: ok model=NAME dims=N", "ROLE:
+#                                                failed CODE", "ROLE: not configured"); exit 0 all configured passed, 1 one
+#                                                failed, 3 no answer from the product, 4 none configured; records
+#                                                models_probe ok|failed (on exits 0 and 1)
 #   server.sh line-account create|remove --sudo root|nopasswd|password
 #                                                the private line's own account (memory-line) on the server
 #   server.sh sudo-step STEP                     the consumer of the sudo password: secret.sh give starts it, with
@@ -82,11 +92,29 @@ ipv4_ok() {
 }
 
 DEFAULT_URL="https://github.com/Scientetiq/prisma-memory.git"
-MIN_VERSION="0.3.0"
+MIN_VERSION="0.3.1"
 FOLLOW_SECONDS="${PRISMA_INSTALL_FOLLOW:-420}"
 REPO_DIR='$HOME/prisma-memory'
 
 run_script() { as="$1"; shift; pm_ssh_key "$(pm_account "$as")" "$(remote_cmd "$@")"; }
+
+# git_refusal TEXT: the refusal a repository's address gave, from git's own words: an HTTP code, not-found or sign-in;
+# empty when the address was not reached at all
+git_refusal() {
+  code="$(printf '%s' "$1" | sed -n 's/.*returned error: \([0-9][0-9][0-9]\).*/\1/p' | head -n 1)"
+  if [ -n "$code" ]; then printf '%s' "$code"; return; fi
+  case "$1" in
+    *"Authentication failed"*|*"could not read Username"*|*"terminal prompts disabled"*|*"Invalid username or password"*) printf 'sign-in' ;;
+    *"Repository not found"*|*"not found"*|*"does not appear to be a git repository"*) printf 'not-found' ;;
+  esac
+}
+refusal_words() {
+  case "$1" in
+    sign-in) printf 'it asks for a sign-in' ;;
+    not-found) printf 'no such repository there' ;;
+    *) printf 'HTTP %s' "$1" ;;
+  esac
+}
 
 # the line's own account on the server (made by remote/line-account.sh, as root)
 LINE_ACCOUNT=memory-line
@@ -481,17 +509,33 @@ case "$sub" in
     # on macOS /usr/bin/git is a placeholder that opens an installer window when the developer tools are absent
     if [ "$(pm_platform)" = macos ] && ! xcode-select -p >/dev/null 2>&1; then usable=0; fi
     if [ "$usable" = 0 ]; then echo "release: this computer has no git, so the tag cannot be looked up from here; look it up on the server (fetch prints the commit) and compare it with the release page by eye"; exit 3; fi
-    tags="$(git ls-remote --tags "$url" 2>/dev/null)" || { echo "release: cannot reach $url from this computer"; exit 3; }
+    errf="$(mktemp "${TMPDIR:-/tmp}/pm-release.XXXXXX")" || pm_die "cannot make a temporary file"
+    # a request for a sign-in is a refusal, never a question on a terminal
+    tags="$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false git ls-remote --tags -- "$url" 2>"$errf" </dev/null)"; rc=$?
+    err="$(tr '\n' ' ' < "$errf" | sed 's/  */ /g; s/ $//' | cut -c1-300)"; rm -f "$errf"
+    if [ "$rc" != 0 ]; then
+      why="$(git_refusal "$err")"
+      if [ -n "$why" ]; then echo "release: $url answered with a refusal ($(refusal_words "$why")); nothing was fetched"; echo "reason: refused $why"
+      else echo "release: cannot reach $url from this computer (${err:-no answer}); nothing was fetched"; echo "reason: unreachable"; fi
+      exit 3
+    fi
     best="$(printf '%s\n' "$tags" | sed -n 's|.*refs/tags/\(v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$|\1|p' | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -n 1)"
-    [ -n "$best" ] || { echo "release: no release tag of the form vX.Y.Z in $url"; exit 3; }
+    [ -n "$best" ] || { echo "release: no release tag of the form vX.Y.Z in $url"; echo "reason: no-tag"; exit 3; }
     commit="$(printf '%s\n' "$tags" | awk -v t="refs/tags/$best^{}" '$2 == t {print $1}')"
     [ -n "$commit" ] || commit="$(printf '%s\n' "$tags" | awk -v t="refs/tags/$best" '$2 == t {print $1}')"
     echo "repository: $url"
     echo "tag: $best"
     echo "commit: $commit"
     lowest="$(printf '%s\n%s\n' "v$MIN_VERSION" "$best" | sort -t. -k1.2,1n -k2,2n -k3,3n | head -n 1)"
-    if [ "$lowest" != "v$MIN_VERSION" ]; then echo "usable: NO — this skill needs release $MIN_VERSION or newer (the first published release with the installation without a browser); the newest published tag is $best"; exit 4; fi
-    echo "usable: yes" ;;
+    if [ "$lowest" != "v$MIN_VERSION" ]; then echo "usable: NO — this skill needs release $MIN_VERSION or newer; the newest published tag is $best"; exit 4; fi
+    echo "usable: yes"
+    # the tag this installation started from (the state's tag) is not in the repository, and a newer one is
+    started="$(pm_get_raw tag)"
+    if [ -n "$started" ] && [ "$started" != "$best" ] && ! printf '%s\n' "$tags" | awk -v t="refs/tags/$started" '$2 == t || $2 == t "^{}" {f = 1} END {exit !f}'; then
+      echo "newer: $started is not in the repository; the newest release is $best: server.sh fetch --tag $best --expect-commit $commit (an installation already made from $started moves over by the upgrade steps, references/finish.md \"Upgrades\")"
+      echo "reason: newer"
+      exit 5
+    fi ;;
 
   fetch)
     as=install; tag=""; expect=""; url="$DEFAULT_URL"
@@ -928,6 +972,13 @@ case "$sub" in
   admin)
     [ $# -ge 1 ] || pm_die "admin ACTION [ARG...]"
     run_script install admin.sh "$@"; rc=$?
+    if [ "$1" = models-test ]; then
+      # the product's probe decides the step: ok only when every configured role passed
+      case "$rc" in
+        0) pm_set models_probe ok; pm_journal "model probe: ok" ;;
+        1) pm_set models_probe failed; pm_journal "model probe: failed" ;;
+      esac
+    fi
     if [ "$rc" = 0 ]; then
       case "$1" in
         first-run) pm_set setup_mode open; pm_set admin_login "$(printf '%s' "$2" | tr 'A-Z' 'a-z')"; pm_journal "first administrator created ($2); setup mode opened" ;;
@@ -941,5 +992,5 @@ case "$sub" in
     fi
     exit "$rc" ;;
 
-  *) sed -n '2,68p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,77p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

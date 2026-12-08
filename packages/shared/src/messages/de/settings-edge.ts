@@ -171,4 +171,6 @@ export default overlay<typeof M>()({
     "Ohne Verzeichnis: die Anmeldung von außen ruht nach so vielen Tagen ohne Anmeldung am Arbeitsplatz (1–365) und kehrt nach der nächsten zurück. 0 – aus. Geändert von der Administration mit einer persönlichen Sitzung",
   record_link_base:
     "Die Adresse des Arbeitsplatzes, mit der von außen verbundene Agenten auf Einträge verlinken: Die Seite eines Eintrags ist diese Adresse, gefolgt vom Pfad des Eintrags. Eine einfache https-Adresse ohne Schrägstrich am Ende, Benutzername, Abfrage oder Fragment (https://memory.example.com). Der Wert wird an den externen Server gesendet und jedem von außen verbundenen Agenten mitgeteilt. Leer – Agenten außen nennen nur den Pfad",
+  search_semantic:
+    "Suche nach Bedeutung für von außen verbundene Agenten. Die Anfrage eines solchen Agenten geht versiegelt an den internen Server, wird wie jede Suche in sein Protokoll geschrieben und als Text der offenen Klasse an das Embedding-Modell gesendet und, wenn ein Reranker eingerichtet ist, an diesen zusammen mit den Passagen der offenen Einträge, die er ordnet; der externe Server erhält nur Kennungen von Einträgen und Bewertungen zurück. Aus – die Suche von außen läuft nach Wörtern. Schreiben von außen ist dafür nicht nötig",
 });

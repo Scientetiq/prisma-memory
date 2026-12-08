@@ -129,6 +129,7 @@
     "personal_admin_self": { "text": "No puede confirmar su propio inicio de sesión como administrador personal: lo hace otro administrador personal o la línea de comandos del servidor (memory-admin personal-admin confirm)" },
     "personal_admin_not_ready": { "text": "Este inicio de sesión aún no se puede confirmar: debe estar activado, vinculado a una persona activa y tener su propio código (details.missing indica qué falta)" },
     "directory_present": { "text": "No disponible aquí: solo funciona sin directorio de la empresa, en el modo de seguridad básico y, para el inicio de sesión desde fuera, con la contraseña para agentes" },
-    "login_ambiguous": { "text": "Este inicio de sesión coincide con más de una persona (sus inicios de sesión solo difieren en mayúsculas y minúsculas), así que no se restableció nada. Primero haga que los inicios de sesión sean distintos" }
+    "login_ambiguous": { "text": "Este inicio de sesión coincide con más de una persona (sus inicios de sesión solo difieren en mayúsculas y minúsculas), así que no se restableció nada. Primero haga que los inicios de sesión sean distintos" },
+    "search_off": { "text": "La búsqueda por significado desde fuera está desactivada en esta memoria: la búsqueda va por palabras." }
   }
 }

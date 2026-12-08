@@ -55,4 +55,11 @@ export const PANEL_EXTERNAL_CALLS: Messages<typeof en.PANEL_EXTERNAL_CALLS> = {
     notSavedProfile: "Non enregistré : ces paramètres sont moins stricts que la valeur par défaut, et personne ne les a confirmés depuis leur dernière modification :",
     profileConfirmStored: (page: string): string => `Confirmez-les sur la page « ${page} », puis enregistrez de nouveau ici.`,
     profileStrictThisSave: (page: string): string => `En mode strict, une telle valeur n’est enregistrée que tant que l’accès depuis l’extérieur est fermé : fermez-le, enregistrez, confirmez sur la page « ${page} », puis rouvrez-le.`,
+    searchTitle: "Recherche par le sens depuis l’extérieur",
+    searchHint: "Les agents connectés depuis l’extérieur trouvent les entrées par leur sens, pas seulement par leurs mots, quand ils cherchent en mode hybrid ou semantic.",
+    searchMaster: "Recherche par le sens pour les agents connectés depuis l’extérieur",
+    searchNote: "La requête d’un tel agent part, scellée, vers le serveur interne, est écrite dans son journal comme toute recherche et est envoyée comme texte de la classe ouverte au modèle d’embeddings et, s’il est configuré, au modèle de reclassement avec les passages des entrées ouvertes qu’il ordonne. Le serveur externe ne reçoit en retour que des identifiants d’entrées et des scores, et prend les titres et extraits dans sa propre copie. Désactivé — la recherche depuis l’extérieur se fait par mots. L’écriture depuis l’extérieur n’est pas nécessaire.",
+    searchWhat: "l’interrupteur de la recherche par le sens depuis l’extérieur",
+    searchOn: "La recherche par le sens depuis l’extérieur est activée",
+    searchOff: "La recherche par le sens depuis l’extérieur est désactivée : les recherches depuis l’extérieur se font par mots",
 };

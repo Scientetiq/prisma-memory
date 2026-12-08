@@ -18,10 +18,12 @@
 //   6. the clean-up timer of daily quotas (edge_quota_gc: at once and hourly, counters older than 8 days);
 //   7. the calls lane (calls/, contracts/edge/calls.md 9): the signing keys edge-mcp-sign-<skid> of the key folder (read
 //      once; bad files are counted, never logged by content) and the anchors' call_keys / edge_mcp_sign_keys. Only while
-//      edge.c2_enabled is on (calls/switch.ts, followed at run time): the LISTEN call_answer connection; every row an earlier
-//      run left queued or waiting for a body is withdrawn; the deadline timer. With writing off the process holds no LISTEN
-//      connection and runs no sweep. Without usable keys the lane lists and serves no write tool (calls_key_missing while
-//      writing is on);
+//      edge.c2_enabled or edge.search_semantic is on (calls/switch.ts, followed at run time): the LISTEN call_answer
+//      connection; every row an earlier run left queued or waiting for a body is withdrawn; the deadline timer. With both off
+//      the process holds no LISTEN connection and runs no sweep. Write tools are offered and served only while
+//      edge.c2_enabled is on (calls/gate.ts); search_semantic carries memory_search in modes hybrid and semantic only.
+//      Without usable keys the lane lists and serves no write tool (calls_key_missing while writing is on) and searches run
+//      by words;
 //   8. listen on :8480.
 // Every route lives under a sign-in link (contracts/edge/links.md): the link store is read through PgLinkResolver; refused
 // requests are counted in memory and reported every minute as link_refused (LinkRefusals), never one row per request.
@@ -30,7 +32,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  AnchorsSeenReporter, bootEdge, callsSettings, ConcurrencyLimits, EdgeAuditSink, EdgeCredentialsError, EdgeLimiter, EdgeMeta, edgePool, EdgeQuota, EX_CONFIG, isMainModule, LinkRefusals, listenEdge,
+  AnchorsSeenReporter, bootEdge, callsLaneOn, callsSettings, ConcurrencyLimits, EdgeAuditSink, EdgeCredentialsError, EdgeLimiter, EdgeMeta, edgePool, EdgeQuota, EX_CONFIG, isMainModule, LinkRefusals, listenEdge,
   PgLinkResolver, readEdgeTls, StaleTracker, type AnchorsSeenReporterOptions, type BootDeps, type EdgeListener, type EdgeQueryable,
 } from "@memory/edge-core";
 import { LINK_KEY_MIN_BYTES } from "@memory/wire/common";
@@ -96,7 +98,7 @@ export interface CallsLaneParts {
 
 /**
  * Build the calls lane of a context (step 7 of the header) and set it as ctx.calls; nothing starts here — the switch does,
- * and only while writing is on. The database gives the LISTEN connection when it is a pool (connect).
+ * and only while writing or search by meaning from outside is on. The database gives the LISTEN connection when it is a pool (connect).
  */
 export function buildCallsLane(ctx: EdgeMcpContext, anchors: ConstructorParameters<typeof CallKeys>[0], creds: string | null, o: { timer?: Timer } = {}): CallsLaneParts {
   const waiters = new CallWaiters();
@@ -111,7 +113,7 @@ export function buildCallsLane(ctx: EdgeMcpContext, anchors: ConstructorParamete
   });
   ctx.calls = lane;
   const sw = new CallsLaneSwitch({
-    enabled: () => callsSettings(ctx.meta.current().settings).c2Enabled,
+    enabled: () => callsLaneOn(callsSettings(ctx.meta.current().settings)),
     idle: () => lane.idle(),
     up: async () => { await answers?.start(); await lane.start(); },
     down: async () => { lane.stop(); await answers?.stop(); },

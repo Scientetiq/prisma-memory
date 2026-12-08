@@ -1214,6 +1214,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "edge.record_link_base": {
     "label": "Dirección del espacio de trabajo para enlaces a registros de los agentes de fuera"
   },
+  "edge.search_semantic": {
+    "label": "Búsqueda por significado para agentes conectados desde fuera"
+  },
   "edge.global_binds_per_min": {
     "label": "Comprobaciones de contraseña para el inicio de sesión externo por minuto"
   },

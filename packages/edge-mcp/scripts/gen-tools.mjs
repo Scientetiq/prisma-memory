@@ -4,6 +4,8 @@
 //   - the C1 tools of contracts/edge/mcp-tools-edge.json: name, title, description, input schema and hints come
 //     from contracts/mcp-tools.json as is (the skill works unchanged), the output schema is the edge's (derive rule); the input
 //     schema gets only the input.set values of the edge (its own max_tokens default for memory_read; the edge has no settings);
+//     a C1 entry with its own `description` (memory_me: the answer outside has other fields) is served with that one;
+//     memory_search and memory_list get one outside sentence after the inner description (C1_SENTENCES);
 //   - the C2 tools (writes, contracts/edge/calls.md 9.1): the input schema is the inner one with input.set and input.drop, and
 //     the argument named by body.argument is never required (without it the answer is an upload link); the output schema is
 //     oneOf [derive(inner output), c2.accepted] and, for a tool with a body, c2.upload_link; derive is the same function as
@@ -53,7 +55,8 @@ export const CODES_4 = ["c2_off", "action_off", "consent_required", "connection_
 /**
  * The edge sentences of a C2 description (contracts/edge/calls.md 9.2, 15): written here once, in English, after the inner
  * description. own — the tool acts only on the caller's own records; proposal — another's record is a proposal; open — no
- * closed target and the saved_closed answer; later — the copy sees the change a few seconds later; body — the upload link
+ * closed target and the saved_closed answer; later — the copy sees the change a few seconds later; formats — no formats or
+ * size limit in advance (memory_me has no upload outside) and no progress in a read; body — the upload link
  * without the body argument ({argument}); bulk — the two plan operations; slug — a project's slug from outside always takes a
  * random suffix (spaces.ts projectSlugCandidates); accepted — what accepted means (every C2 tool).
  */
@@ -62,16 +65,27 @@ export const EDGE_SENTENCES = {
   proposal: "From outside, a record of another person is always a proposal (`status: proposed`), whatever the person's role in the space; a record of the person is corrected at once.",
   open: "From outside, a space that keeps closed records is refused; a record that fails the open-data check is saved closed in the person's personal space and the answer has `saved_closed`: tell the person in plain words that colleagues and agents do not see it, and give them its link.",
   later: "A search here may see the change a few seconds later.",
+  formats: "From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). "
+    + "The text appears within minutes and a read from outside shows no progress; do not upload the file again, a repeat only returns `already_known`.",
   meeting: "From outside the answer has no id or link of the meeting: it appears in the person's workplace.",
   bulk: "From outside only the operations `delete` and `close`, with `ids` or `criteria`.",
   slug: "From outside the slug always gets a random suffix, whether or not it is taken: use the `slug` and `path` of the answer.",
   body: "Without `{argument}` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`.",
   accepted: "When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
 };
+/**
+ * Outside sentences of a C1 description, after the inner one, which stays as it is: memory_search — hybrid and semantic are
+ * carried out with the inner server, and when it cannot answer the search runs as keyword with one note of the reason
+ * (src/tools/search.ts, FALLBACK_NOTES); memory_list — no logins outside, /people/<login> is not_found (src/tools/list.ts).
+ */
+export const C1_SENTENCES = {
+  memory_search: "From outside, `hybrid` and `semantic` are carried out with the memory's inner server; when it cannot answer, the search runs as `keyword` and `notes` says why.",
+  memory_list: "From outside there is no `/people/<login>`: logins are not shown.",
+};
 /** Which edge sentences each C2 tool gets, in this order (accepted is added to every one). */
 export const C2_SENTENCES = {
   memory_remember: ["open", "later"],
-  memory_upload: ["open", "body", "later"],
+  memory_upload: ["formats", "open", "body", "later"],
   memory_meeting_upload: ["body", "meeting"],
   memory_close: ["own", "later"],
   memory_delete: ["own", "later"],
@@ -240,7 +254,8 @@ const sentences = (text) => text.split(/(?<=[.!?])\s+(?=[A-Z`"«])/);
  * sentences that name a field the edge drops or a tool it does not serve (c2Drops).
  */
 export const C2_DROP_PHRASES = {
-  memory_upload: ["refuses it in a shared open space"],
+  // the formats and the size are in memory_me.upload inside only; a read from outside has no conversion (sentence formats instead)
+  memory_upload: ["refuses it in a shared open space", "`memory_me.upload`", "`conversion.phase`"],
   memory_delete: ["(the link is in the answer)"],
   // from outside the action project_create of edge.c2_actions decides, not the installation's setting for agents inside
   memory_project_create: ["Whether an agent may create a project is a setting of the installation"],
@@ -297,7 +312,8 @@ export function genTools(toolsText, edgeText, errorsText, forbidden = []) {
       if (!e.outputSchema) throw new Error(`mcp-tools-edge.json: ${t.name} (C1) has no outputSchema`);
       const inputSchema = edgeInput(t.inputSchema, e.input, t.name);
       checkFormats(inputSchema, t.name);
-      c1.push({ name: t.name, title: t.title, description: t.description, inputSchema, outputSchema: e.outputSchema, annotations: t.annotations ?? {} });
+      if (e.description !== undefined && (typeof e.description !== "string" || !e.description.trim())) throw new Error(`mcp-tools-edge.json: ${t.name} (C1): description must be a non-empty string`);
+      c1.push({ name: t.name, title: t.title, description: e.description ?? [t.description, ...(C1_SENTENCES[t.name] ? [C1_SENTENCES[t.name]] : [])].join(" "), inputSchema, outputSchema: e.outputSchema, annotations: t.annotations ?? {} });
     } else if (e.class === "C2") {
       if (!Array.isArray(e.actions) || !e.actions.length || !e.actions.every((a) => actionNames.includes(a)))
         throw new Error(`mcp-tools-edge.json: ${t.name} (C2): actions must name actions of actions.names`);

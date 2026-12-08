@@ -1,7 +1,7 @@
 # Off the main road
 
 The main road is: the default security mode; the memory on one Linux server, or on two with the external part on a
-second one; the memory's pages reached through a private tunnel from the person's computer; the external part on
+second one; the memory's pages reached through the private line from the person's computer; the external part on
 the internet, at a public name with a certificate, where agents connect. Each section below is a situation that
 leaves it. For each one this file says whether the skill **leads** it, **leads part of it**, or **does not do it**,
 and what you tell the person. "Does not do it" is a full answer: say it plainly, name the document (paths are in the
@@ -139,8 +139,8 @@ memory.example.com that points at <the server's public address>; whoever manages
 nothing of the external part, and mark the stage with what is true (`sh "$S/state.sh" done external "not installed:
 no public name yet"`), so that their own sign-in, closing setup mode and the handover go on; stage `open` and the
 agent's connection wait for the name, and the handover says so. When the name exists and they come back, run stage
-`external` again from its start (every step of it can run again), then stage `open` and the agent's part of
-`references/finish.md`, section 4. Never use a raw address instead of a name, and never a name of a third-party
+`external` again from its start (every step of it can run again), then stage `open` and the agent's part,
+`references/connect.md`. Never use a raw address instead of a name, and never a name of a third-party
 service that you choose for them.
 
 ## No certificate yet
@@ -192,13 +192,14 @@ gives each person the pages from their own computer.
 Nothing to ask and nothing to run. A new installation's external part signs in Claude (the app and claude.ai) and
 ChatGPT next to Claude Code and Codex. While a second factor is required for everyone (the default), the product makes
 one company address for each of them by itself as soon as sign-in from outside is open; the panel lists them under
-**External access**, **Company links**, and each person adds the address in the assistant's own settings. If the
+page "External access" (`/admin/external`), tab "Company links", and each person adds the address in the assistant's own settings. If the
 second factor was lowered to optional or off before they exist, these two addresses wait, and the panel's list says
 so; they come once it is required again. Once they exist, lowering it is refused while they are live. Do not ask whether the team uses them, and do not issue their addresses by hand. Asked, say:
 "They are already prepared: their company addresses appear by themselves while the second factor is required for
 everyone." An installation made before this version gets them with the two steps of `docs/external-server.md`
-("Claude and ChatGPT"); that is an upgrade, which this skill does not lead. This skill connects Claude Code on the
-person's computer only; other programs on people's computers connect from the page "Connect an agent".
+("Claude and ChatGPT"); that is an upgrade, which this skill does not lead. This skill connects the agent's program
+on this computer when it is Claude Code or Codex, and leads the person through the page for others
+(`references/connect.md`); every other program on people's computers connects from the page "Connect an agent".
 
 ## The strict security mode (`advanced`)
 
@@ -251,7 +252,7 @@ Look at the preflight with the person and decide together:
 
 Led on request, usually an IT team's: `sh "$S/server.sh" install --admin-port <port>` runs the panel alone on its
 own port, so that it can be opened to a narrower network than the pages. Decide before the first run where
-possible; switching later signs everybody out. The tunnel then forwards that port too. Details:
+possible; switching later signs everybody out. The private line then forwards that port too. Details:
 `docs/installation.md`, "The admin panel on its own port".
 
 ## A second installation, the site folder

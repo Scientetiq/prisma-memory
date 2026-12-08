@@ -10,8 +10,8 @@
 #
 # Services: authcheck (opens and answers the external server's sign-in checks), exporter (open records out), intake
 # (the external server's logs and back channel in), reconciler (inventory compare), memory-callexec (the executor of
-# calls from outside: pulls them through the relay and hands each to the gateway over the calls socket; idle while
-# edge.c2_enabled is off), memory-relay (the only process that talks to the external server's database; serves the
+# calls from outside: pulls them through the relay and hands each to the gateway over the calls socket; idle only
+# while both edge.c2_enabled and edge.search_semantic are off), memory-relay (the only process that talks to the external server's database; serves the
 # five over mTLS); profile edge-probe: probe.
 # Published: nothing. Every service: the same hardening as compose.yaml (read-only root, all capabilities dropped,
 # no-new-privileges, tmpfs /tmp, pids and memory limits), one uid:gid (the installing user), restart on-failure:5 so a
@@ -115,7 +115,8 @@ services:
     networks: [ db-edge, relay-api ]
 
   # The executor of calls from outside (contracts/edge/calls.md 7, 8). Started only once the anchors carry the calls
-  # keys (setup edge-link sign-anchors on a link made before them); it pulls nothing while edge.c2_enabled is off.
+  # keys (setup edge-link sign-anchors on a link made before them); it pulls calls while edge.c2_enabled or
+  # edge.search_semantic is on, and nothing while both are off.
   memory-callexec:
     <<: *inner
     command: [ "node", "--import", "tsx", "packages/callexec/src/index.ts" ]

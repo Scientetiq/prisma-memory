@@ -9,6 +9,8 @@
 #   admin.sh [--repo DIR] test-key LOGIN             a test person and a personal key, kept in a file on this server
 #   admin.sh [--repo DIR] mcp-proof                  saves a note through MCP and finds it again, with the test key
 #   admin.sh [--repo DIR] health | readiness | setup-mode | summary
+#   admin.sh [--repo DIR] models-test                the product's probe of the saved model connections, per role
+#   admin.sh [--repo DIR] skill-file manifest|archive  the memory skill of this installation, on standard output only
 #   admin.sh [--repo DIR] close-setup                closes setup mode and replaces the system key in one step
 #   admin.sh [--repo DIR] forget-test-key            deletes the test key file
 #   admin.sh [--repo DIR] personal-admin-list        memory-admin personal-admin list
@@ -63,6 +65,10 @@ case "$action" in
     [ -s "$keys/test-agent-key" ] || { echo "admin: no test key yet (run test-key first)" >&2; exit 3; }
     { printf '\0'; cat "$keys/test-agent-key"; } | call mcp-proof ;;
   health) with_key health < /dev/null ;;
+  models-test) with_key models-test < /dev/null ;;
+  skill-file)
+    case "${1:-}" in manifest|archive) ;; *) echo "admin: skill-file manifest|archive" >&2; exit 2 ;; esac
+    printf '\0' | call skill-file "$1" ;;
   readiness) with_key readiness < /dev/null ;;
   setup-mode) memory_admin setup-mode status ;;
   personal-admin-list) memory_admin personal-admin list < /dev/null ;;
@@ -81,5 +87,5 @@ case "$action" in
     # the facts of the installation that are safe to read: .env never holds a secret
     grep -E '^(MEMORY_INSTANCE_ID|MEMORY_HOME|MEMORY_VERSION|MEMORY_COMMIT|MEMORY_DEPLOY_PROFILE|MEMORY_PUBLISH_ADDR|GATEWAY_PORT|WEB_PORT|ADMIN_PORT)=' "$compose/.env"
     ( cd "$compose" && docker compose ps --format '{{.Service}} {{.State}} {{.Ports}}' ) ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -460,6 +460,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "edge.agents_admit_default": L("Without a directory: every active account is admitted from outside"),
   "edge.agents_idle_days": L("Without a directory: outside access rests after days without a workplace sign-in (0 — off)"),
   "edge.record_link_base": L("Workplace address for links to records given to agents outside"),
+  "edge.search_semantic": L("Search by meaning for agents connected from outside"),
   "edge.global_binds_per_min": L("External sign-in password checks per minute"),
   "edge.spray_alert_accounts_10min": L("Alert: failures across different accounts in 10 minutes"),
   "edge.spray_pause_accounts_10min": L("Automatic pause: failures across different accounts in 10 minutes"),

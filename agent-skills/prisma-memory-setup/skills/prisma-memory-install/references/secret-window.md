@@ -33,7 +33,7 @@ If nobody answers within ten minutes (exit 11) the same holds; announce again wh
 | `sudo-password` | the account's password for administrator commands | sudo on the server, on its standard input, before one fixed step | `sh "$S/server.sh" prepare ... --sudo password`; for a restart `sh "$S/secret.sh" give --purpose sudo-password --target "<account>@<host>" --step reboot` |
 | `admin-password` | a new password for the first administrator (typed twice, 12 characters or more) | the product's first-run call on the server | `sh "$S/secret.sh" give --purpose admin-password --target "<host>" --login <login>` |
 | `model-key-chat`, `model-key-embeddings` | the API key of the model provider | the product's settings, which store it encrypted | `sh "$S/secret.sh" give --purpose model-key-chat --target "<endpoint host>"` (and `model-key-embeddings`) |
-| `company-address` | the company address from the page "Connect an agent": the page's first command for Claude Code, or the address alone (have them copy it first, then announce: an announcement is good for 15 minutes) | the one command that adds the memory to Claude Code on this computer (`claude mcp add ...`); Claude Code keeps it in its own settings. The window says that the address is on that command's line for a moment | `sh "$S/secret.sh" give --purpose company-address --target "Claude Code"` |
+| `company-address` | only when the person prefers the window to pasting it (`references/connect.md`, section 4): the sentence of the page "Connect an agent", the first command of "Set it up by hand" for their program, or the address alone (have them copy it first, then announce: an announcement is good for 15 minutes) | the one command that adds the memory to their program on this computer (`claude mcp add ...` or `codex mcp add ...`); the program keeps it in its own settings. The window says that the address is on that command's line for a moment | `sh "$S/secret.sh" give --purpose company-address --target "Claude Code"` (or `--target "Codex"`) |
 | `test` | any word; it is thrown away | nowhere | `sh "$S/secret.sh" give --purpose test --target "trial"` |
 
 The target of the `ssh-password` and `sudo-password` announcements is exactly `<account>@<host>` as recorded by
@@ -86,15 +86,15 @@ Tell them this in their words. Every sentence is true of what the scripts do; do
 
 - "What you type stays on your computer until the helper hands it to the one place fixed for it: the ssh program
   for a server password, sudo on your server for its administrator password, your own memory on your own server for
-  the administrator password and the model keys, Claude Code on this computer for the company address. I cannot
-  point it anywhere else: I only say which of these it is."
+  the administrator password and the model keys, your agent's program on this computer for the company address. I
+  cannot point it anywhere else: I only say which of these it is."
 - "The helper never shows it to me. It tells me only that something was entered and how many characters; if the
   server's answer repeated it, that line is held back. It is not written into our conversation, into a log, or into
   the notes I keep about the installation."
 - "A password or a key is never part of a command line, so it cannot show up in the list of running programs or in
   a command history." The company address is the one exception, and the window says so: it is on the line of the
-  one command that adds the memory to Claude Code, for a moment, exactly as with the page's own command, and Claude
-  Code keeps it in its settings.
+  one command that adds the memory to their program, for a moment, exactly as with the page's own command, and the
+  program keeps it in its settings.
 - "Between your computer and the server it travels inside the encrypted SSH connection, to a server whose identity
   was pinned at the start."
 - "The window shows a check code that I tell you just before. Any program on your computer could draw a window
@@ -107,9 +107,9 @@ And the limits, when they ask or when it matters:
   cannot stop a program that already runs on your computer with your rights, and that includes an assistant that
   ignored its rules, from drawing a window of its own or watching what you type; the check code in our chat is
   your defence against a window that is not this helper's."
-- "Claude Code keeps the company address in its own settings in your user folder. Anyone who can use your account
-  on this computer can read it there, as with every address an agent uses; signing in still needs your password for
-  agents and your second factor."
+- "Your agent's program keeps the company address in its own settings in your user folder. Anyone who can use your
+  account on this computer can read it there, as with every address an agent uses; signing in still needs your
+  password for agents and your second factor."
 - "On the server, whoever may administer the server can read the installation's secrets. That is how every server
   works, and it is why the server's sign-in matters."
 - "The password of the first administrator is one you choose and keep. I cannot recover it for you."
@@ -122,16 +122,29 @@ without passing through you. The one-time link for a person's first sign-in is o
 `sh "$S/invite.sh"` and shown to nobody. The test key for the proof stays in a file on the server and is used there
 by `mcp-proof`; it never comes to this computer. Never print any of these "to check".
 
-The company address is a secret of the installation too, though the product shows it to every person on the page
-"Connect an agent": it is the way to the sign-in from outside. It reaches Claude Code only through the window; never
-repeat it, and never write it into the state file, the journal or a note (the state script refuses it). When a
-person pastes it into the chat anyway, do not use it from there and do not repeat it: say that it is now in this
-conversation, ask them to use the window, and tell them that an administrator can issue a new one in the panel
-(**External access**, **Company links**) if this conversation is kept or shared anywhere.
+## The company address: not public, and not a password
+
+The company address is not one of the secrets above. The product shows it to every person whose access from outside
+is on, on the page "Connect an agent", and tells them to send its sentence to their agent; it is the same for every
+colleague, and it opens nothing by itself: the sign-in behind it still needs the person's password for agents and
+their code (`docs/external-server.md`, "Connecting agents: company links"). Still, it is not public: it should not end up on a web page or
+in a shared document. So:
+
+- The person may give it to you either way, and both are fine: the page's sentence pasted into the chat, or the
+  window. Say once that the window keeps it out of the conversation's history, and let them choose
+  (`references/connect.md`, section 4).
+- Pasted into the chat: take it as it is, pass it on to `connect-agent.sh add-link` on its standard input
+  (`references/connect.md`), and do not ask them to do it again through the window.
+- Never repeat it: not in a message, the state file, the journal or a note (the state script refuses it), nor in a
+  summary of what you did. Scripts print it as `<the company address>`.
+- When the person worries that it is in a conversation that is kept or shared somewhere, an administrator can issue
+  a new one in the panel: page "External access" (`/admin/external`), tab "Company links", button "Issue a new link";
+  the old one then stops working for everyone, and each colleague takes the new sentence from their page.
 
 ## What you never do
 
-- Ask for a secret in the chat, or accept one offered there.
+- Ask for a secret in the chat (a password, a key, a one-time code, an app's code), or use one offered there. The
+  company address is not such a secret (above).
 - Call `sh "$S/askpass.sh"` or `sh "$S/secret.sh" askpass` yourself: that mode is only for the system ssh running
   the command of `install-key`, and it refuses every other caller.
 - Capture a value with a command of your own (`osascript`, `read`, a file) "because the script failed". If the
