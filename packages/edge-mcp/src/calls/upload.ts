@@ -4,19 +4,21 @@
 //   2. the ticket's link in the memory of this process (the answer key lives only here): unknown, used up, expired, or
 //      issued to a call that came through another sign-in link than the one of this path — the uniform "not found",
 //      counted against the address, no database trip (hygiene already refused a missing, frozen or revoked sign-in link);
-//   3. at most 10 PUTs and 3 bodies read per link — then the link is given up (404); over the ticket's limit by the announced
-//      length — 413, the ticket kept; one PUT in progress per person (busy);
+//   3. at most 10 PUTs that reach the database and 3 bodies read per link — then the link is given up (404); over the
+//      ticket's limit by the announced length — 413, the ticket kept; one PUT in progress per person (busy, the text of
+//      upload_busy: upload one after another; the link still works and the PUT spends no try);
 //   4. the gate of a tool call (gate.ts uploadGate): writing on and the keys usable, the copy on and fresh, the connection
 //      active and its person active with outside access, fresh directory data and an enabled program, the resource of the
 //      host, the connection still of the sign-in link of the path, consent version 2, an action of the tool still allowed, the second-factor grace — a connection or person that
 //      fails is the same 404, the rest their codes;
 //   5. the lane healthy, a waiter free, c2_mib with the announced length (asked, not spent), room for the sealed body;
-//   6. the claim (one UPDATE: a second PUT of the same ticket loses — 404).
+//   6. the claim (one UPDATE: a second PUT of the same ticket loses — 404), under the lock of the person: at 2 bodies in
+//      flight of the person (store.ts claim) — busy with the text of upload_busy, the ticket unclaimed and no try spent.
 // The body is read as a stream and sealed chunk by chunk (lane.ts writeBody): one plaintext chunk in memory at a time,
 // zeroed, each sealed record written before the next read. A PUT that breaks off wipes the records already written and
 // frees the ticket. When the trailer is written the PUT spends c2_mib (enforced), the row becomes queued and the PUT waits
 // like a tool call. Its answer is JSON:
-//   200 {"status": "done", "result": …} — the tool's structured answer (a meeting: only {"status": "accepted"});
+//   200 {"status": "done", "result": …} — the tool's structured answer (a meeting: the id and path of the caller's own meeting);
 //   202 {"status": "accepted", "call_id": "…"} — taken inside and still running;
 //   4xx/5xx {"status": "refused", "code": "…", "message": "…"} — nothing was written (for call_answer_lost: it may have been),
 //   so `curl --fail-with-body` fails on a refusal.
@@ -24,10 +26,10 @@
 import { build404, callsSettings, type AuthOutcome, type EdgeClient, type RequestLink } from "@memory/edge-core";
 import { authThrottled, quotaRefusal } from "../quota.ts";
 import { EDGE_ERROR_TEXTS, type EdgeC2ToolSpec } from "../tools.gen.ts";
-import { MAX_UPLOAD_ATTEMPTS, sealedSizeOf, TICKET_RE, ticketHash, type EdgeCallsLane } from "./lane.ts";
+import { MAX_BODY_CALLS_PER_PERSON, MAX_UPLOAD_ATTEMPTS, sealedSizeOf, TICKET_RE, ticketHash, type EdgeCallsLane } from "./lane.ts";
 
 export const UPLOADS_PREFIX = "/api/v1/uploads/";
-/** PUTs of one link that reach the database (the gate query); after them the link is given up. */
+/** PUTs of one link that reach the database (the gate query) and are not refused busy; after them the link is given up. */
 export const MAX_UPLOAD_TRIES = 10;
 
 /** What the gate says of a PUT: go on; the connection or person is gone (the same 404); or a refusal with its code. */
@@ -84,7 +86,7 @@ export async function serveUpload(lane: EdgeCallsLane, req: Request, client: Edg
     }
     outcome = "passed";
     const id = link.id;
-    if (++link.tries > MAX_UPLOAD_TRIES || link.attempts >= MAX_UPLOAD_ATTEMPTS) {
+    if (link.tries >= MAX_UPLOAD_TRIES || link.attempts >= MAX_UPLOAD_ATTEMPTS) {
       // a link tried too often: given up, its ticket expired and its row withdrawn (the sweep does it if this fails)
       lane.forgetLink(id);
       await lane.store.retire(hash).catch(() => undefined);
@@ -105,7 +107,8 @@ async function putBody(lane: EdgeCallsLane, req: Request, client: EdgeClient, vi
   const busy = (reason: string): Response => {
     d.events.emit("info", "calls_busy", { reason });
     event("busy");
-    return laneJson("busy", 1);
+    // the person's own uploads fill the place: the words say to upload one after another; the code stays busy
+    return reason === "person" ? refusedJson("busy", EDGE_ERROR_TEXTS.upload_busy!.text, undefined, 1) : laneJson("busy", 1);
   };
   const declared = req.headers.get("content-length");
   const declaredBytes = declared !== null && /^\d{1,15}$/.test(declared) ? Number(declared) : null;
@@ -114,6 +117,8 @@ async function putBody(lane: EdgeCallsLane, req: Request, client: EdgeClient, vi
     return tooLarge();
   }
   if (!lane.startUpload(id, link.personId)) return busy("person");
+  // from here the PUT reaches the database: it spends one of the link's tries (given back when it is refused busy)
+  link.tries++;
   let claimed = false, queued = false;
   let max = link.maxBytes;
   try {
@@ -146,7 +151,11 @@ async function putBody(lane: EdgeCallsLane, req: Request, client: EdgeClient, vi
         return refusedJson(r.code, r.message, 429, r.retry_after);
       }
       if (!(await lane.reserveBytes(id, sealedSizeOf(declaredBytes ?? link.maxBytes)))) return busy("bodies");
-      const claim = await lane.store.claim(hash);
+      const claim = await lane.store.claim(hash, MAX_BODY_CALLS_PER_PERSON);
+      if (claim === "busy") {
+        link.tries--;
+        return busy("person");
+      }
       claimed = claim !== null;
       if (claim) max = Math.min(max, claim.maxBytes);
     } catch {
@@ -223,8 +232,7 @@ async function putBody(lane: EdgeCallsLane, req: Request, client: EdgeClient, vi
       const code = j.body.code;
       return refusedJson(code, j.body.message, Object.hasOwn(EDGE_ERROR_TEXTS, code) ? undefined : 422, j.body.retry_after);
     }
-    // a meeting answers no id of a record: only that it was accepted
-    return link.spec.name === "memory_meeting_upload" ? json({ status: "accepted" }) : json({ status: "done", result: j.structured });
+    return json({ status: "done", result: j.structured });
   } finally {
     lane.endUpload(id, link.personId);
     lane.releaseBytes(id);

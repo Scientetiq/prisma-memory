@@ -1336,7 +1336,7 @@
     },
     "calls_busy": {
       "title": "Aufruf von außen abgelehnt: Speicher ausgelastet",
-      "hint": "Ein Schreibaufruf wurde abgelehnt, bevor etwas versiegelt oder gespeichert wurde: zu viele Aufrufe warten in edge-mcp auf eine Antwort, die Person hat bereits zwei Aufrufe mit einer Datei laufen, oder die versiegelten Dateien in der Warteschlange haben ihre Grenze erreicht. Eine Suche nach Bedeutung von außen, die keinen Platz findet (reason search: die laufenden Suchen sind an ihrer Grenze; waiting: zu viele Aufrufe warten), läuft stattdessen nach Wörtern. reason nennt den Grund"
+      "hint": "Ein Schreibaufruf wurde abgelehnt, bevor etwas versiegelt oder gespeichert wurde: zu viele Aufrufe warten in edge-mcp auf eine Antwort, die Person hat bereits zwei Aufrufe mit einer Datei laufen, oder die versiegelten Dateien in der Warteschlange haben ihre Grenze erreicht. Ein Upload-Link über der Grenze wartender Links: upload_links_limit (reason upload_links_connection oder upload_links_person). Eine Suche nach Bedeutung von außen, die keinen Platz findet (reason search: die laufenden Suchen sind an ihrer Grenze; waiting: zu viele Aufrufe warten), läuft stattdessen nach Wörtern. reason nennt den Grund"
     },
     "call_upload": {
       "title": "Hochladen über den Einmal-Link eines Aufrufs",

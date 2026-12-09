@@ -80,10 +80,11 @@ export function registerSkillMcp(server: Server, deps: SkillMcpDeps): void {
   });
 
   // SEP-2640: one entry — the memory skill. No paging: we give no nextCursor, a sent cursor is foreign, -32602 as in
-  // the base list methods. The SDK sets ttlMs/cacheScope only for its own methods — for skills/list they come from the contract.
+  // the base list methods. The SDK sets ttlMs/cacheScope only for its own methods — for skills/list and skills/get they
+  // come from the contract, the same pair on both (the extension requires them on both results, in every protocol era).
+  const cache = { ttlMs: skills.list_ttl_ms, cacheScope: skills.list_cache_scope };
   server.setRequestHandler("skills/list", { params: ListParams }, async (p, ctx) => {
     if (p.cursor !== undefined) throw new ProtocolError(INVALID_PARAMS, "Invalid cursor");
-    const cache = { ttlMs: skills.list_ttl_ms, cacheScope: skills.list_cache_scope };
     if (!deps.allowed) return { skills: [], ...cache };
     deps.limit({ params: p }, ctx);
     return { skills: [skillEntry()], ...cache };
@@ -93,6 +94,6 @@ export function registerSkillMcp(server: Server, deps: SkillMcpDeps): void {
     // the address is compared whole, with no normalizing: only the core of this skill (SEP: params.uri — the SKILL.md address)
     if (!deps.allowed || p.uri !== entry.uri) throw new ProtocolError(INVALID_PARAMS, "Skill not found");
     deps.limit({ params: p }, ctx);
-    return { skill: entry };
+    return { skill: entry, ...cache };
   });
 }

@@ -9,7 +9,7 @@ import { denyAuditor } from "@/lib/admin-guard";
 import { gw } from "@/lib/api";
 import { GatewayError } from "@/lib/gateway";
 import type { SettingsResponse, SettingsUpdateResponse } from "@/lib/types";
-import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current, sameActions, searchSemanticOn } from "@/lib/external-calls";
+import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current, meetingStatusesOn, sameActions, searchSemanticOn } from "@/lib/external-calls";
 import { gatewaySentences, readinessLink, saveAdvice, saveAnswerLines } from "@/lib/settings-save";
 import { settingLabel } from "@/lib/setting-labels";
 import { PANEL_EXTERNAL_CALLS as T } from "@/messages/panel-external-calls";
@@ -78,6 +78,8 @@ export async function saveWritingAction(_prev: ActionState, formData: FormData):
     else pause[k] = n;
   }
   if (Object.keys(fieldErrors).length) return failState(T.fixFields, { fieldErrors });
+  // naming colleagues of a new project serves nothing without creating projects (the gateway refuses such a list as well)
+  if (actions.includes("project_members") && !actions.includes("project_create")) return failState(T.membersNeedCreate);
   let wasOn = false;
   const sent = new Set<string>();
   try {
@@ -127,6 +129,30 @@ export async function saveSearchAction(_prev: ActionState, formData: FormData): 
     refresh();
     const link = advice.link ? { link: advice.link } : {};
     return okState(T.saved, { lines: [on ? T.searchOn : T.searchOff, ...more], ...link });
+  } catch (e) {
+    if (e instanceof GatewayError) return refusalState(e, sent) ?? failState(T.notSavedBecause(e.message));
+    throw e;
+  }
+}
+
+/** The switch of participant statuses of meetings from outside (edge.meeting_statuses): sent alone, only when it changed. */
+export async function saveMeetingStatusesAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const denied = await denyAuditor(); if (denied) return denied;
+  const on = formData.get("meeting_statuses") === "on";
+  const sent = new Set<string>();
+  try {
+    const before = meetingStatusesOn(await gw<SettingsResponse>("/api/v1/admin/settings"));
+    if (before === on) return okState(T.noChanges);
+    const changes = [{ category: "edge" as const, key: "meeting_statuses", value: on }];
+    sent.add("edge.meeting_statuses");
+    const saved = await gw<SettingsUpdateResponse>("/api/v1/admin/settings", { method: "PUT", body: { items: changes } });
+    const pending = approvalPendingOf(saved);
+    if (pending) { refresh(); return approvalPendingState(pending); }
+    const more = saveAnswerLines(saved);
+    const advice = saveAdvice(saved);
+    refresh();
+    const link = advice.link ? { link: advice.link } : {};
+    return okState(T.saved, { lines: [on ? T.statusesOn : T.statusesOff, ...more], ...link });
   } catch (e) {
     if (e instanceof GatewayError) return refusalState(e, sent) ?? failState(T.notSavedBecause(e.message));
     throw e;

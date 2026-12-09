@@ -71,8 +71,10 @@ On one server the part that faces the internet and every record share one machin
 administrator account, kept apart only by Docker, with no network firewall between them. A captured front can open
 connections to this server's own addresses, the internal server's published ports included, until the egress rules of
 [`deploy/compose-edge/README.md`](../deploy/compose-edge/README.md#egress-log-optional) (step 1) are applied, as root;
-the external server's setup prints them on one server. On two hosts the external host holds only a copy of the open
-records and never opens a connection to the internal server. There is no supported move from one server to two yet.
+the external server's setup prints them on one server, with the command that applies them and keeps them across
+restarts (`deploy/host/prepare-host.sh --only hostrules --hold front-egress`). On two hosts the external host holds
+only a copy of the open records and never opens a connection to the internal server. There is no supported move from
+one server to two yet.
 
 ## The two variants of the sign-in from outside
 
@@ -246,8 +248,16 @@ only, and an administrator in a personal session in the panel. The system key ca
 mode is open ([Unattended setup](unattended-setup.md#what-always-needs-a-person)).
 
 `setup edge-link status` prints the fingerprints, the anchors serial and the last kit number; `setup edge-link down`
-stops the link services and leaves the core running. `setup upgrade` brings an enabled link back by itself: it builds
-the link images of the new version when they are missing and runs what `up` does. If that step fails the core upgrade
+stops the link services and leaves the core running; they stay stopped, also after a restart of Docker, until
+`setup edge-link up`. After a restart of Docker or a reboot, `setup edge-link boot` starts the link services that
+Docker left stopped, once the core runs; the boot unit runs it at every start of Docker (install it once as root:
+`deploy/host/prepare-host.sh --only boot`, the command `setup edge-link up` prints;
+[`deploy/host/README.md`](../deploy/host/README.md#after-a-restart-of-docker-or-a-reboot-block-boot)). The external
+part has the same command, `compose-edge/setup boot`, named by the same unit (`--boot-edge`).
+
+`setup upgrade` brings an enabled link back by itself: it builds the link images of the new version when they are
+missing and runs what `up` does; after `setup edge-link down` it
+builds them and leaves the link services stopped until `setup edge-link up`. If that step fails the core upgrade
 stays done and `setup upgrade` prints a warning: run `setup edge-link up`. An offline upgrade (`--offline KIT`) cannot
 build the link images: build them first, with network access, by `setup edge-link images` on the new tree.
 
@@ -277,7 +287,9 @@ iptables -I DOCKER-USER -i <bridge> -p tcp -d <edge address> --dport <port> -j A
 iptables -I INPUT -i <bridge> -j DROP
 ```
 
-Keep the rules across reboots (with the tool of the host's firewall).
+To apply them and keep them across restarts of Docker and of the host, run once as root the `prepare-host.sh` command
+`up` prints after them (for example `--only hostrules --hold link-egress=pmle-core@192.0.2.10:5432`,
+[`deploy/host/README.md`](../deploy/host/README.md#host-rules-of-the-products-bridges-block-hostrules)).
 
 On the external host, allow the published database port only from the internal server's address (its
 `--relay-addr`). The internal server's address as the external database sees it is the internal host's address:
@@ -563,9 +575,22 @@ Start narrow. A first set that covers most use: **Save notes and events in open 
 Markdown files** (`text_file`), **Correct their own records** (`correct_own`) and **Propose corrections to other
 people's records** (`suggest_correction`). Add deletions and hiding (`delete_own`, `close_own`), documents through the
 converter (`document`, which needs a connected converter, see [document formats](configuration.md#document-formats)),
-projects (`project_create`), bulk changes (`bulk`) and meetings (`meeting`) when people ask for them. Whatever the
-settings say, from outside an agent never opens a closed record, never changes the members of a space, never writes
-into a space that keeps closed records and never writes into the work profile.
+projects (`project_create`), bulk changes (`bulk`) and meetings (`meeting`) when people ask for them. With
+`project_create`, **Name colleagues of a new project** (`project_members`) lets an agent name up to 20 colleagues of a
+project it creates for the person: a person with an account joins at once, a person of the company directory is
+invited until the first sign-in, any other address is skipped. The answer never says who was found (the person sees
+it on the project's page), each member is recorded in the journal, and each named address counts as a change toward
+the pause. `project_members` is never allowed alone: a list with it and without `project_create` is refused at save.
+Whatever the settings say, from outside an agent never opens a closed record, never changes the members of a space
+that exists, never writes into a space that keeps closed records and never writes into the work profile.
+
+**Participant statuses of meetings** (**edge.meeting_statuses**, off by default; section **Participant statuses of
+meetings from outside** of the same tab, saved by an administrator in a personal session): when it is on, the answer to
+a meeting uploaded from outside tells for each participant the person named whether the memory knows them (`resolved`),
+only the company directory does (`in_directory`), or neither (`not_found`) — never a login, a name from the directory
+or a department — and an agent may check the participants without saving anything (`check_only`). Up to 300
+participants a person a day; over that the meeting is still saved without the statuses. Off, an agent outside gets the
+names as written and `check_only` is refused. The setting is read by the internal server only.
 
 What people see:
 
@@ -585,6 +610,10 @@ What people see:
 - A file inside a call may be at most **edge.calls_body_max_mib** MiB (default 20, at most 50). A file that does not
   fit inline in the call goes through an upload link the tool hands out (valid for **edge.calls_upload_link_sec**,
   default 900 s); over the limit the external server answers `413`.
+- **Upload links.** Up to 16 links of a connection and 32 of a person wait for their files at a time, apart from the
+  two files of a person being written at once. A request for a link over either cap is refused with
+  `upload_links_limit` and the seconds until the oldest waiting link expires; no request ends another link. A file
+  sent while two of the person's files are being written answers `busy`, and its link keeps working.
 - **The pause.** The internal server counts per person the deletions and the changes (corrections, proposals, hidden
   records) made from outside. A call that would go over a threshold of **edge.c2_pause** (per hour or per day; by
   default 100 and 300 deletions, 200 and 600 changes) is not run, and the person's access from outside is **paused**:
@@ -642,8 +671,8 @@ deploy/compose/setup edge-link kit --out /srv/edge-kit-3
 #   /srv/edge-kit-3/compose-edge/setup upgrade --kit /srv/edge-kit-3
 ```
 
-- `setup upgrade` brings an enabled link back by itself, building the link images of the new version when they are
-  missing; an offline upgrade (`--offline KIT`) cannot build them, so run `setup edge-link images` on the new tree
+- `setup upgrade` brings an enabled link back by itself (not after `setup edge-link down`), building the link images of
+  the new version when they are missing; an offline upgrade (`--offline KIT`) cannot build them, so run `setup edge-link images` on the new tree
   first, with network access.
 - `sign-anchors` signs the anchors again (serial + 1, new key terms) and needs two of the three private signer keys in
   place (see [Keys](#keys)). It decides by what runs: if it stopped part-way, run it again; with nothing left to do it
@@ -685,8 +714,8 @@ version to go back to is 0.3.1.
 
 Whatever the direction:
 
-- **Calls in flight**: calls still queued on the external server are dropped with its queue; a call the internal
-  server had taken is lost with the rollback of its database. Agents get no answer for them, and the tool texts tell
+- **Calls in flight**: the external server's step back from this version changes no table, so calls still queued
+  there stay queued; a call the internal server had taken is lost with the rollback of its database. Agents get no answer for them, and the tool texts tell
   them to look with a search before they repeat.
 - **Records written since the upgrade** are gone: the internal database returns to its copy. Those that reached the
   external copy are taken out of it by the reconciler, which raises `reconcile_extra` for them. Follow
@@ -838,9 +867,10 @@ secrets backup.
   iptables -I INPUT -i pmad-<instance> -j DROP
   ```
 
-  Apply it, keep it across reboots, and run `up` again after the directory servers change. iptables holds addresses, not
-  names: `up` prints a server given by name with the addresses this host resolves it to at that moment (apply the lines
-  again when they change), or with a placeholder `<address of NAME>` to replace by hand when the name does not resolve
+  Apply it and keep it across reboots with the `prepare-host.sh` command `up` prints after it (`--only hostrules
+  --hold directory=pmad-core@192.0.2.40:636`, one ADDR:PORT per server), and run `up` and that command again after the
+  directory servers change. iptables holds addresses, not names: `up` prints a server given by name with the addresses
+  this host resolves it to at that moment (apply the lines again when they change), or with a placeholder `<address of NAME>` to replace by hand when the name does not resolve
   here. Name resolution is not affected: Docker answers it inside the container.
 - **Database logins of the link roles.** Each of the six link roles may log in to `db` only from the fixed subnet of
   its own network (`db-auth` 172.31.254.32/28 for authcheck, `db-edge` 172.31.254.16/28 for exporter, intake and
@@ -942,8 +972,9 @@ with those programs. A truly offline external host and a real DMZ were not tried
   reads the stored files. Records, links and everything else are exported; agents on the external server get no file
   downloads.
 - In the directory variant, `authcheck` holds the gateway's settings key (`svc/authcheck/settings-key-1`, see
-  "Security notes") and needs a way out to the domain controllers (`auth-dc`); `up` prints the host rule that narrows it, but applying and keeping
-  it is the operator's step. A key that opens only the directory settings is not built in this release.
+  "Security notes") and needs a way out to the domain controllers (`auth-dc`); `up` prints the host rule that narrows
+  it and the `prepare-host.sh --only hostrules --hold directory=…` command that applies and keeps it; running that
+  command is the operator's step. A key that opens only the directory settings is not built in this release.
 - The optional probe (profile `edge-probe`) looks at the external server's public address through `probe-egress`,
   which has no host rule of its own.
 - Sign-in from outside checks passwords against Active Directory or, without a directory, against the password for

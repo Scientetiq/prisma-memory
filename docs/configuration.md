@@ -82,6 +82,14 @@ settings decide who is admitted; both are changed only by a personal administrat
 
 In that variant `edge.login_groups`, the lockout and PDC keys and `edge.optin_first_confirm` are not read.
 
+**Calls from outside.** Two of the settings of writing from outside
+([switching writing on](./external-server.md#switching-writing-on)):
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `edge.c2_actions` | `[]` | The actions agents connected from outside may take, a list of at most 11 names: `note`, `text_file`, `document`, `correct_own`, `suggest_correction`, `delete_own`, `close_own`, `bulk`, `meeting`, `project_create`, `project_members`. `project_members` (naming colleagues of a new project) takes effect only with `project_create`; a list with it alone is refused at save |
+| `edge.meeting_statuses` | `false` | The answer to a meeting uploaded from outside tells each named participant's status, and `check_only` checks participants without saving; up to 300 participants a person a day. Read by the internal server only |
+
 **The second factor and the addresses of Claude and ChatGPT.** `edge.mfa_mode` (`required` by default; `optional`,
 `off`) is the second-factor mode of the sign-in from outside; the anchors' floor (`setup edge-link sign-anchors
 --mfa-min`) can raise it and never lower it. Claude and ChatGPT look for sign-in at the root of the public name, so

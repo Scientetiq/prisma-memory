@@ -47,7 +47,7 @@ agent the skill in one of three ways:
    /plugin install prisma-memory-setup@prisma-memory
    ```
 
-   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.3.2`. The command from a terminal
+   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.3.3`. The command from a terminal
    is the form `claude plugin install --help` showed on 8 December 2026; that help names neither a tag after `#`
    nor the commands inside Claude Code, so check those in Claude Code itself (`/plugin`).
 
@@ -57,7 +57,7 @@ agent the skill in one of three ways:
    run the same lines in Git Bash:
 
    ```bash
-   git clone --depth 1 --branch v0.3.2 https://github.com/Scientetiq/prisma-memory.git
+   git clone --depth 1 --branch v0.3.3 https://github.com/Scientetiq/prisma-memory.git
    mkdir -p ~/.agents/skills
    cp -R prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install ~/.agents/skills/
    ```

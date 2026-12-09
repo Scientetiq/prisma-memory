@@ -291,7 +291,7 @@ export async function search(ctx: EdgeMcpContext, c: Caller, a: SearchArgs): Pro
     const org = orgReviewOf(s.rec.org_review_state);
     return {
       id: s.rec.id, path: recordPath(slug, s.rec.type, s.rec.occurred_at, s.rec.id), type: s.rec.type, event_kind: s.rec.event_kind,
-      title: s.rec.title ?? "", snippet: snippetOf(s.cand?.text ?? s.rec.summary_line ?? s.rec.title ?? "", query, snippetTokens),
+      title: s.rec.title ?? "", summary_line: s.rec.summary_line ?? null, snippet: snippetOf(s.cand?.text ?? s.rec.summary_line ?? s.rec.title ?? "", query, snippetTokens),
       locator: locatorFor(s.rec, s.cand), occurred_at: new Date(s.rec.occurred_at).toISOString(), ingested_at: new Date(s.rec.ingested_at).toISOString(),
       // confidence: the same key as at the internal gateway; the model estimate (attrs.confidence) stays off the edge: null;
       // origin: from method by the gateway's function (the copy origin column is as in the database: human and agent only)

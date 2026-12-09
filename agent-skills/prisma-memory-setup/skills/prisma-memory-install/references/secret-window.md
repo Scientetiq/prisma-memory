@@ -145,6 +145,10 @@ in a shared document. So:
 
 - Ask for a secret in the chat (a password, a key, a one-time code, an app's code), or use one offered there. The
   company address is not such a secret (above).
+- Take a sign-in or a credential of the network branch at all, in the chat or in this window: the person's accounts
+  with Tailscale and Cloudflare, and the credential of Cloudflare Tunnel, go only into those programs' own prompts
+  and pages, or into a file only root reads on the server, typed by the person in their own session
+  (`references/cloudflare-tunnel.md`). The window has no purpose for them, and none is added.
 - Call `sh "$S/askpass.sh"` or `sh "$S/secret.sh" askpass` yourself: that mode is only for the system ssh running
   the command of `install-key`, and it refuses every other caller.
 - Capture a value with a command of your own (`osascript`, `read`, a file) "because the script failed". If the

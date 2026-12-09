@@ -5,6 +5,7 @@ import { buildMessages, defang, eventLocator, loadOutputSchema, loadPromptVersio
          type RawEvent, type Segment, type SummaryData } from "../pipeline/index.ts";
 import { dateLabel, loadRecordForModel, modelDispatchFence, modelRecheck, openDerivedRefused, peopleOf, replaceDerived, untilHandoff, type Rec } from "./common.ts";
 import { linkMeetingChildren } from "./named.ts";
+import { contentDateAfterDescribe } from "./document-dates.ts";
 import { rebuildSummaryActions, withCardActions } from "./summary-actions.ts";
 
 async function linkChildrenSafe(ctx: DbCtx, cls: DataClass, recordId: string): Promise<void> {
@@ -212,6 +213,8 @@ export async function describe(ctx: Ctx, job: StageJob): Promise<"done" | "skipp
                      || jsonb_build_object('pipeline_mentions', COALESCE(attrs->'pipeline_mentions', '{}'::jsonb) || jsonb_build_object('describe', $9::jsonb))
      WHERE id = $1`,
     [rec.id, d.summary_line === null ? null : String(d.summary_line).slice(0, 160), tags, d.description, d.doc_type, JSON.stringify(d.keywords ?? []), d.document_date ?? null, JSON.stringify({ model: out.servedModel, prompt: prompt.version }), JSON.stringify(d.mentions ?? [])]);
+  // a document whose caller gave no date takes the date found in it (not after the day of upload; a caller's date — never)
+  await contentDateAfterDescribe(ctx, job.class, rec, d.document_date);
   return "done";
   });
 }

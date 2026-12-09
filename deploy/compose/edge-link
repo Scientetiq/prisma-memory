@@ -44,9 +44,16 @@
 #                                          images only: no build, no pull, no network; refused while the anchors lack
 #                                          the keys of calls from outside (run sign-anchors first)
 #   setup edge-link status                 fingerprints, anchors serial, last kit number, the link services
-#   setup edge-link down                   stop the link services (the core keeps running)
+#   setup edge-link down                   stop the link services (the core keeps running); they stay stopped, also
+#                                          after a restart of Docker and through setup upgrade, until the next up
+#   setup edge-link boot                   start the link services that stopped with Docker (they restart only after a
+#                                          failure, not after a clean stop of Docker or a reboot): no build, no key, no
+#                                          setting; nothing after down, nothing without a link, nothing while the core
+#                                          does not run (it waits for the core up to 180 s). Quiet when all run;
+#                                          exit 1 when one did not start. prisma-memory-boot.service runs it after
+#                                          every start of Docker (deploy/host/prepare-host.sh --only boot)
 #   setup edge-link resume                 run by `setup upgrade` when the link is set up: build the link images of
-#                                          the new version when missing, then what `up` does
+#                                          the new version when missing, then what `up` does (after down: nothing more)
 #   setup edge-link one-server --edge-name NAME --front-cert FILE --front-key FILE --publish ADDR [--port N]
 #                        [--mfa-min required|optional|off] [--password-source directory|agents] [--clients FILE]
 #                        [--edge-home DIR] [--work-dir DIR] [--closed]
@@ -122,6 +129,8 @@ REPO="$(cd -- "$D/../.." && pwd -P)"
 ENVF="$D/.env"
 LINKF="$D/.env.edge-link"
 STAGE=""; LOCKED=0
+# set by need_install: MEMORY_HOME/data/edge-link/down, written by down, removed by up
+DOWN_MARK=""
 # 1 inside one-server only: init and kit leave out the next steps they name when run on their own
 ONE_RUN=0
 # one-server: the temporary kit folder this run made with mktemp -d under the work folder (KIT_PARENT), nothing else
@@ -166,6 +175,7 @@ need_install() {
   [ -f "$H/data/pg/PG_VERSION" ] || refuse "$H holds no database: install first with deploy/compose/setup"
   [ -d "$H/secrets" ] && [ ! -L "$H/secrets" ] || refuse "$H/secrets is missing or a symbolic link"
   K="$H/secrets/edge-link"
+  DOWN_MARK="$H/data/edge-link/down"
   command -v docker >/dev/null 2>&1 || refuse "docker is not installed"
   ME="$(id -u)"
   [ "$ME" = 0 ] || [ "$ME" = "$TUID" ] || refuse "run as the installing user (uid $TUID) or as root"
@@ -707,6 +717,7 @@ do_up() {
   # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names, probe empty or one fixed option
   dc $probe up -d --no-build --pull never --wait --wait-timeout 300 db s3 gateway $LINK_SERVICES ${probe:+probe} \
     || fail "the link services did not start: $(dc_line) logs $LINK_SERVICES"
+  rm -f "$DOWN_MARK" || fail "cannot remove $DOWN_MARK (written by down)"
   if [ "$LANE" = 1 ]; then
     # compose does not recreate an unchanged running gateway: one without its calls socket is restarted here
     running="$(dc ps --services --status running 2>/dev/null | tr '\n' ' ')" || running=""
@@ -726,8 +737,10 @@ do_up() {
     say "  iptables -I DOCKER-USER -i $BRIDGE ! -o $BRIDGE -j DROP"
     say "  iptables -I DOCKER-USER -i $BRIDGE -p tcp -d $ADDR --dport $PG_PORT -j ACCEPT"
     say "  iptables -I INPUT -i $BRIDGE -j DROP"
+    say "  to apply them and keep them across restarts of Docker and of the host, run once as root: bash $REPO/deploy/host/prepare-host.sh --only hostrules --hold link-egress=$BRIDGE@$ADDR:$PG_PORT"
   fi
   [ "$PSRC" = agents ] || directory_rule
+  boot_say
   say "after export is first switched on, and after \"Recreate canaries\": deploy/compose/setup edge-link canaries"
 }
 # authcheck holds the gateway's settings key and parses what the external server sends: its network auth-dc has a way
@@ -741,7 +754,7 @@ directory_rule() {
   fi
   say "authcheck reaches the directory through the bridge $AD_BRIDGE; a host rule narrows it to the configured directory servers:"
   say "  iptables -I DOCKER-USER -i $AD_BRIDGE ! -o $AD_BRIDGE -j DROP"
-  n=0
+  n=0; pairs=""; open=0
   # a here-document, not a word list: no field of a setting is ever globbed or split further
   while read -r host port rest; do
     [ -n "$host" ] || continue
@@ -749,12 +762,16 @@ directory_rule() {
       && printf '%s\n' "$port" | grep -Eqx '[1-9][0-9]{0,4}' && [ "$port" -le 65535 ]; then
       if printf '%s\n' "$host" | grep -Eqx '([0-9]{1,3}[.]){3}[0-9]{1,3}'; then
         say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d $host --dport $port -j ACCEPT"; n=$((n + 1))
+        case ",$pairs," in *",$host:$port,"*) ;; *) pairs="${pairs:+$pairs,}$host:$port" ;; esac
       elif addrs="$(getent ahostsv4 "$host" 2>/dev/null | awk '$1 ~ /^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$/ && !seen[$1]++ { print $1 }')" && [ -n "$addrs" ]; then
         # addrs holds only dotted IPv4 addresses (the awk filter): splitting it is safe
-        for a in $addrs; do say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d $a --dport $port -j ACCEPT"; n=$((n + 1)); done
+        for a in $addrs; do
+          say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d $a --dport $port -j ACCEPT"; n=$((n + 1))
+          case ",$pairs," in *",$a:$port,"*) ;; *) pairs="${pairs:+$pairs,}$a:$port" ;; esac
+        done
         say "  # $host resolves now to $(printf '%s ' $addrs | sed 's/ $//'): apply the lines again if its addresses change"
       else
-        say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d <address of $host> --dport $port -j ACCEPT"; n=$((n + 1))
+        say "  iptables -I DOCKER-USER -i $AD_BRIDGE -p tcp -d <address of $host> --dport $port -j ACCEPT"; n=$((n + 1)); open=1
         say "  # $host does not resolve on this host: put its address in place of <address of $host> before applying the rule"
       fi
     else
@@ -764,6 +781,8 @@ directory_rule() {
 $servers
 SERVERS
   say "  iptables -I INPUT -i $AD_BRIDGE -j DROP"
+  say "  to apply them and keep them across restarts of Docker and of the host, run once as root (again when the servers or their addresses change): bash $REPO/deploy/host/prepare-host.sh --only hostrules --hold directory=$AD_BRIDGE${pairs:+@$pairs}"
+  [ "$open" = 0 ] || say "  # add the address of each server that does not resolve here to that list as ADDR:PORT"
   [ "$n" -gt 0 ] || say "no directory server is configured yet (ldap.servers): run up again after setting them, to print their lines"
 }
 cmd_down() {
@@ -771,7 +790,74 @@ cmd_down() {
   need_install; lock; need_link
   # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names
   dc stop $LINK_SERVICES memory-callexec probe || fail "the link services did not stop"
-  say "down: the link services are stopped; the core runs on"
+  # the mark keeps boot from starting them again after a restart of Docker; up removes it
+  : >"$DOWN_MARK" && mine "$DOWN_MARK" || fail "cannot write $DOWN_MARK"
+  say "down: the link services are stopped and stay stopped, also after a restart of Docker and through setup upgrade, until edge-link up; the core runs on"
+}
+# boot: the link services run with restart on-failure:5 (a service that exits without its keys must not loop), so a
+# clean stop of Docker or a reboot leaves them down. boot starts the ones whose containers exist and do not run; it
+# builds, provisions and changes nothing. After down (the mark), without a link, or before the first up: nothing.
+# It brings back only what stopped because Docker restarted: the core (db, gateway) restarts with Docker by itself, so
+# boot starts nothing while the core does not run (an install stopped by a person stays stopped). Docker may still be
+# starting the core when the boot unit runs: boot waits for it at most BOOT_WAIT seconds, then decides.
+BOOT_WAIT=180
+cmd_boot() {
+  [ $# = 0 ] || usage "boot takes no option"
+  need_install
+  [ -e "$LINKF" ] || return 0
+  lock; need_link
+  if [ -f "$DOWN_MARK" ]; then
+    say "boot: the link services were stopped with edge-link down; nothing started (edge-link up starts them)"
+    return 0
+  fi
+  out="$(dc ps --services --status running)" || fail "boot: cannot read which link services run ($(dc_line) ps)"
+  running=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+  out="$(dc ps --all --services)" || fail "boot: cannot read which link services have containers ($(dc_line) ps --all)"
+  made=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+  rc=0; todo=""; none=1
+  for s in $LINK_SERVICES; do
+    case "$made" in *" $s "*) none=0 ;; esac
+    case "$running" in *" $s "*) ;; *) todo="$todo $s" ;; esac
+  done
+  [ -n "$todo" ] || return 0
+  if [ "$none" = 1 ]; then
+    say "boot: the link services were never started here; nothing started (edge-link up starts them)"
+    return 0
+  fi
+  waited=0
+  while :; do
+    case "$running" in *" db "*) case "$running" in *" gateway "*) break ;; esac ;; esac
+    if [ "$waited" -ge "$BOOT_WAIT" ]; then
+      say "boot: the core (db, gateway) does not run (stopped by a person, or Docker did not start it within $BOOT_WAIT s); nothing started (deploy/compose/setup starts the core, then edge-link boot the link services)"
+      return 0
+    fi
+    sleep 5; waited=$((waited + 5))
+    out="$(dc ps --services --status running)" || fail "boot: cannot read which services run ($(dc_line) ps)"
+    running=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+  done
+  for s in $todo; do
+    case "$running" in *" $s "*) continue ;; esac
+    case "$made" in
+      *" $s "*)
+        if dc start "$s" >/dev/null 2>&1; then say "boot: $s: started"
+        else say "boot: $s: did not start: $(dc_line) logs $s"; rc=1; fi ;;
+      *) say "boot: $s: has no container here: edge-link up makes it"; rc=1 ;;
+    esac
+  done
+  return "$rc"
+}
+# one line for up and one-server: how the link services come back after a restart of Docker or a reboot
+boot_say() {
+  unit=prisma-memory-boot.service
+  if command -v systemctl >/dev/null 2>&1 && [ "$(systemctl is-enabled "$unit" 2>/dev/null)" = enabled ] \
+    && systemctl cat "$unit" 2>/dev/null | grep -q "^ExecStart=.* inner $D\( \|\$\)"; then
+    say "after a restart: $unit starts the link services again whenever Docker starts"
+  else
+    owner="$(stat -c %U -- "$ENVF" 2>/dev/null || stat -f %Su -- "$ENVF" 2>/dev/null)" || owner=""
+    # the same filter as the two setups: a name prepare-host.sh takes as written, else USER
+    printf '%s\n' "$owner" | grep -Eqx '[A-Za-z0-9_][A-Za-z0-9_.@-]{0,63}' || owner=USER
+    say "after a restart: Docker leaves the link services stopped until edge-link boot or up runs; to have that done at every start of Docker, run once as root: bash $REPO/deploy/host/prepare-host.sh --only boot --boot-user $owner --boot-inner $D"
+  fi
 }
 
 # ---------------------------------------------------------------- canaries
@@ -1115,6 +1201,12 @@ cmd_resume() {
     || refuse "resume runs only from deploy/compose/setup upgrade (no site record of this run handed over)"
   need_link
   have_image "prisma-memory-inner:$V" && have_image "prisma-memory-relay:$V" || build_link_images
+  # stopped by a person with edge-link down (the upgrade's own stop writes no mark): the images of the new version are
+  # in place, and the services stay stopped
+  if [ -f "$DOWN_MARK" ]; then
+    say "resume: the link services were stopped with edge-link down and stay stopped; deploy/compose/setup edge-link up starts them with this version"
+    return 0
+  fi
   do_up
 }
 cmd_status() {
@@ -1631,6 +1723,7 @@ case "${1:-}" in
   init) shift; cmd_init "$@" ;;
   up) shift; cmd_up "$@" ;;
   down) shift; cmd_down "$@" ;;
+  boot) shift; cmd_boot "$@" ;;
   status) shift; cmd_status "$@" ;;
   kit) shift; cmd_kit "$@" ;;
   canaries) shift; cmd_canaries "$@" ;;

@@ -13,7 +13,8 @@ does do.
 | A server an IT team runs | leads |
 | A server that already runs something | leads part (the careful form), or stops |
 | A team inside a closed network (office network, VPN) | leads part |
-| A team on a server on the internet | leads the agents' way in; the pages stay behind the private line of this computer, so colleagues need a way to them that the skill does not make |
+| A team on a server on the internet | leads the agents' way in; the pages stay behind the private line of this computer, so colleagues need a way to them: a closed network, an HTTPS front of their own, or, on a server of their own, the network branch the person chose |
+| The network branch: a private network of the person's devices for the pages and SSH, Cloudflare Tunnel for agents | leads part, only when the person chose it: explains, checks and records; installs and configures neither program |
 | The external part, on one server or on a second one | leads |
 | No public name yet | leads part: says what is needed, installs the memory, waits for the name |
 | No certificate yet | leads: makes the key and a signing request on the server |
@@ -113,14 +114,34 @@ So, for colleagues, one of these, and say which before they order anything (`ref
   proxy of their own before the pages' port; the front of `deploy/front/README.md` is not this one, it serves the
   gateway's port only and never the pages). Not done by this skill; once it stands, colleagues' links use its
   address (`invite.sh hand --base <its address>`).
+- **A private network of the person's devices** (the network branch, `references/network-access.md`): on a server
+  of their own, and only when the person chose it in stage `server`. Each person's devices join that network in the
+  person's account with its provider; the pages are passed there over HTTPS from the server's loopback address, and
+  colleagues' links use its address (`invite.sh hand --base <net_pages_url>`). The skill explains and checks it; the
+  person sets it up.
 - **Neither**: only the person at this computer reaches the pages, through the line, and finishes connecting an
   agent. Say it plainly, as a fact of this layout, not as a step that comes later: "your colleagues' agents cannot
   connect until your organisation gives them a way to the pages (a VPN with the memory in it, or an HTTPS front);
   the external part is ready for them the day they can". An installation made without the closed network gets it
   later only by an administrator's change of `deploy/compose/.env` (the closed-network section).
 
-Do not solve it by publishing the pages' ports on the public address, by a tunnel service of a third party, or by
-giving colleagues the installation's key or the line's key.
+Never publish the pages' ports on the public address, and never give colleagues the installation's key or the
+line's key. A private network or a tunnel service of another company is never your own initiative: only the named
+optional branch, offered once in stage `server` and taken only after the person chose it
+(`references/network-access.md`).
+
+## The network branch
+
+Led in part, and only when the person chose it (`references/server.md`, "The network branch"; then
+`references/network-access.md`). On a server of their own without a closed network the skill offers once: the pages
+and SSH over a private network of the person's devices (Tailscale), the agents' address through Cloudflare Tunnel, or
+both. It is never offered on a server an IT team runs. The skill says what each changes, gives the steps, checks the
+server with `sh "$S/server.sh" survey`, moves its own SSH route only to the same machine
+(`sh "$S/access.sh" retarget`), proves the front's origin and has it believe the observed connector address before
+the person switches the agents' name (`sh "$S/server.sh" tunnel-origin`, `tunnel-believe`), and records the answers;
+the person installs, signs in to and configures both programs, and closes any old way last. On a server the person
+already uses in that private network with routes or an exit node, the private-network half stops. Untested with
+this release.
 
 ## The external part, on one server or on a second one
 
@@ -141,7 +162,8 @@ no public name yet"`), so that their own sign-in, closing setup mode and the han
 agent's connection wait for the name, and the handover says so. When the name exists and they come back, run stage
 `external` again from its start (every step of it can run again), then stage `open` and the agent's part,
 `references/connect.md`. Never use a raw address instead of a name, and never a name of a third-party
-service that you choose for them.
+service on your own initiative: only the name the person chose (with Cloudflare Tunnel, their own name in their
+account, `references/cloudflare-tunnel.md`).
 
 ## No certificate yet
 
@@ -185,7 +207,8 @@ agents after a directory is connected, and changing that is a new key ceremony (
 Not done. The external part's HTTPS is for agents only. For the pages, an administrator can put their own HTTPS
 proxy in front of the pages' port; it must pass the original `Host` and the header `X-Forwarded-Proto: https`
 (`docs/installation.md`, "Publishing over HTTPS"). Offer to finish the installation without it: the private line
-gives each person the pages from their own computer.
+gives each person the pages from their own computer. The one exception is the network branch, when the person chose
+it: Serve of their private network ends HTTPS for the pages inside that network (`references/tailscale.md`).
 
 ## Claude (the app and claude.ai) and ChatGPT
 

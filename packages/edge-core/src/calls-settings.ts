@@ -3,12 +3,13 @@
 // bound, a missing key its default; each switch is on only for the literal true (an
 // inner server that does not export search_semantic leaves search by meaning off); the action list keeps only the names of the
 // registry (mcp-tools-edge.json#/actions/names) — an unknown name is dropped, never widened into another, and is reported
-// as meta_out_of_bounds (key c2_actions); a value that is not a list is the empty list. An anchor bound (edge_bounds) of
+// as meta_out_of_bounds (key c2_actions); a value that is not a list is the empty list. project_members without
+// project_create offers no tool and is dropped the same way (the inner settings refuse such a list; calls.md 2.2). An anchor bound (edge_bounds) of
 // a number key wins over the own range, as for the other keys.
 import { clampValue, type EdgeBound, type EdgeBounds, type OutOfBounds } from "@memory/wire/common";
 
 /** The action names of edge.c2_actions (mcp-tools-edge.json#/actions/names; test/calls-settings.test.ts keeps them equal). */
-export const C2_ACTIONS = ["note", "text_file", "document", "correct_own", "suggest_correction", "delete_own", "close_own", "project_create", "bulk", "meeting"] as const;
+export const C2_ACTIONS = ["note", "text_file", "document", "correct_own", "suggest_correction", "delete_own", "close_own", "project_create", "project_members", "bulk", "meeting"] as const;
 export type C2Action = (typeof C2_ACTIONS)[number];
 
 /** Defaults of the number keys (calls.md 12.1). */
@@ -56,15 +57,22 @@ export function clampCallsSettings(settings: Record<string, unknown>, anchorBoun
   const list = Array.isArray(raw) ? raw : [];
   const kept: C2Action[] = [];
   for (const a of list) if ((C2_ACTIONS as readonly unknown[]).includes(a) && !kept.includes(a as C2Action)) kept.push(a as C2Action);
+  const lone = withoutLoneMembers(kept);
+  if (lone.length !== kept.length) kept.splice(0, kept.length, ...lone);
   if (!Array.isArray(raw) || kept.length !== list.length) outOfBounds.push({ key: "c2_actions", bound: ACTIONS_BOUND, reason: "not_allowed" });
   settings.c2_actions = kept;
+}
+
+/** The actions without project_members when project_create is not among them (alone it widens nothing it could serve). */
+function withoutLoneMembers(actions: readonly C2Action[]): C2Action[] {
+  return actions.includes("project_members") && !actions.includes("project_create") ? actions.filter((a) => a !== "project_members") : [...actions];
 }
 
 /** The calls settings of a clamped snapshot (metaSnapshot already ran clampCallsSettings). */
 export function callsSettings(settings: Readonly<Record<string, unknown>>): CallsSettings {
   const int = (v: unknown, fallback: number): number => (typeof v === "number" && Number.isInteger(v) ? v : fallback);
-  const actions = Array.isArray(settings.c2_actions)
-    ? (settings.c2_actions as unknown[]).filter((a): a is C2Action => (C2_ACTIONS as readonly unknown[]).includes(a)) : [];
+  const actions = withoutLoneMembers(Array.isArray(settings.c2_actions)
+    ? (settings.c2_actions as unknown[]).filter((a): a is C2Action => (C2_ACTIONS as readonly unknown[]).includes(a)) : []);
   return {
     c2Enabled: settings.c2_enabled === true, searchSemantic: settings.search_semantic === true, c2Actions: actions,
     waitSec: int(settings.calls_wait_sec, CALLS_DEFAULTS.calls_wait_sec),

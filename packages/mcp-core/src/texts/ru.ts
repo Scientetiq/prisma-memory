@@ -10,6 +10,7 @@ export const RU: McpWords = {
     readHint: (id) => `Читать находку: memory_read {"path": "<путь находки>", "search_id": ${JSON.stringify(id)}}; если в строке находки есть "range" — добавьте его.`,
     pages: (from, to) => `стр. ${from}${to !== null && to !== from ? `–${to}` : ""}`,
     sourceTime: (clock) => `в источнике ${clock}`,
+    saved: (day) => `сохранено ${day}`,
     nothing: "ничего не найдено",
     confirmed: "подтверждено",
     extended: "расширенный доступ",
@@ -33,6 +34,7 @@ export const RU: McpWords = {
     typeCounts: (items) => `Записей по типам: ${items || "нет"}.`,
     months: (items) => `По месяцам: ${items}.`,
     more: (cursor) => `Ещё: cursor=${cursor}`,
+    placedFrom: (slug) => `размещена здесь из ${slug}`,
   },
   me: {
     spaces: (n) => `пространств: ${n}`,

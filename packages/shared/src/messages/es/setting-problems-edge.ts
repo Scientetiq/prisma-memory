@@ -47,7 +47,8 @@ export default overlay<typeof SP_EDGE>()({
   objectGuid: "objectGUID como 01234567-89ab-cdef-0123-456789abcdef",
   programClientId:
     "client_id del programa tomado de las anclas (letras latinas, dígitos y guiones)",
-  c2Action: "una acción de escritura desde fuera (note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create)",
+  c2Action: "una acción de escritura desde fuera (note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members)",
+  c2MembersWithoutCreate: "project_members (nombrar a colegas de un proyecto nuevo) solo funciona junto con project_create (crear proyectos): permita también project_create o quite project_members",
   c2PauseField: "{k}: un número entero de 1 a 100000",
   listItemExpected: "{value}: se esperaba {what}",
   duplicateValue: "{value}: valor duplicado",

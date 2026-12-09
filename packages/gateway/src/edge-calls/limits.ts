@@ -3,7 +3,7 @@
 // pause counters of deletions and changes per hour and per day against edge.c2_pause. A call that would take a counter
 // over its threshold is not run and pauses the account.
 import type pg from "pg";
-import type { Settings } from "@memory/shared";
+import { tx, type Settings } from "@memory/shared";
 import type { ToolResult } from "./record.ts";
 
 type Q = Pick<pg.PoolClient, "query">;
@@ -12,6 +12,13 @@ export interface PauseThresholds { deletes_per_hour: number; deletes_per_day: nu
 export const C2_PAUSE_DEFAULT: Readonly<PauseThresholds> = Object.freeze({ deletes_per_hour: 100, deletes_per_day: 300, changes_per_hour: 200, changes_per_day: 600 });
 const DELETING = new Set(["memory_delete"]);
 const CHANGING = new Set(["memory_close", "memory_correct"]);
+/**
+ * The participants of meetings a person may have looked up with their statuses from outside in a day (edge.meeting_statuses,
+ * calls.md 9.8): an answer with statuses — an upload or a check — counts its participants.
+ */
+export const MEETING_STATUS_LOOKUPS_PER_DAY = 300;
+/** The most colleagues one memory_project_create call names from outside (the edge input schema, calls.md 9.8). */
+export const PROJECT_MEMBERS_OUTSIDE_MAX = 20;
 
 /** The zone of the day of the quotas (edge.quota_daily.tz); an unknown zone is UTC. */
 export function quotaZone(settings: Pick<Settings, "get">): string {
@@ -43,12 +50,14 @@ async function sums(q: Q, personId: string, tz: string): Promise<Sums> {
   return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v)])) as unknown as Sums;
 }
 
-async function add(q: Q, instanceId: string, personId: string, tz: string, d: { items?: number; bytes?: number; deletes?: number; changes?: number }): Promise<void> {
-  await q.query(`INSERT INTO edge_call_counters (instance_id, person_id, hour, day, items, bytes, deletes, changes)
-                 VALUES ($1, $2, date_trunc('hour', now()), (now() AT TIME ZONE $3)::date, $4, $5, $6, $7)
+async function add(q: Q, instanceId: string, personId: string, tz: string,
+                   d: { items?: number; bytes?: number; deletes?: number; changes?: number; lookups?: number }): Promise<void> {
+  await q.query(`INSERT INTO edge_call_counters (instance_id, person_id, hour, day, items, bytes, deletes, changes, lookups)
+                 VALUES ($1, $2, date_trunc('hour', now()), (now() AT TIME ZONE $3)::date, $4, $5, $6, $7, $8)
                  ON CONFLICT (person_id, hour) DO UPDATE SET items = edge_call_counters.items + EXCLUDED.items, bytes = edge_call_counters.bytes + EXCLUDED.bytes,
-                   deletes = edge_call_counters.deletes + EXCLUDED.deletes, changes = edge_call_counters.changes + EXCLUDED.changes`,
-                [instanceId, personId, tz, d.items ?? 0, d.bytes ?? 0, d.deletes ?? 0, d.changes ?? 0]);
+                   deletes = edge_call_counters.deletes + EXCLUDED.deletes, changes = edge_call_counters.changes + EXCLUDED.changes,
+                   lookups = edge_call_counters.lookups + EXCLUDED.lookups`,
+                [instanceId, personId, tz, d.items ?? 0, d.bytes ?? 0, d.deletes ?? 0, d.changes ?? 0, d.lookups ?? 0]);
 }
 
 const lock = (q: Q, personId: string) => q.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`edge-call-counters:${personId}`]);
@@ -61,7 +70,9 @@ export const APPLY_CHUNK_MAX = 50;
 
 /**
  * Before the call (13.2: "every applied item is counted before it is applied"): memory_delete — a deletion, memory_close and
- * memory_correct — a change, memory_apply — what this call can still apply of a plan it may apply: the plan's pending items,
+ * memory_correct — a change, memory_project_create — a change for each colleague its `members` names (at most the bound of
+ * the edge input schema: a longer list is refused by the schema after this reservation, which it keeps),
+ * memory_apply — what this call can still apply of a plan it may apply: the plan's pending items,
  * at most one call's chunk, of a deletion or closing plan of this person prepared through an edge connection and not yet
  * finished (delete — deletions, close — changes). A finished plan (its repeat only returns the stored result), a plan prepared
  * inside or another person's (the tool answers not_found), a plan sent to the workplace (the tool refuses it for any key)
@@ -83,6 +94,8 @@ export async function plannedDeltas(q: Q, personId: string, tool: string, args: 
         GROUP BY p.op`, [id, personId, APPLY_CHUNK_MAX])).rows[0] : undefined;
     return { deletes: row?.op === "delete" ? row.n : 0, changes: row?.op === "close" ? row.n : 0 };
   }
+  if (tool === "memory_project_create")
+    return { deletes: 0, changes: Array.isArray(args.members) ? Math.min(new Set(args.members).size, PROJECT_MEMBERS_OUTSIDE_MAX) : 0 };
   return { deletes: DELETING.has(tool) ? 1 : 0, changes: CHANGING.has(tool) ? 1 : 0 };
 }
 
@@ -159,4 +172,24 @@ export async function releaseCounters(db: Q, personId: string, d: Deltas): Promi
 export async function recordCounters(db: Q, instanceId: string, personId: string, settings: Pick<Settings, "get">, d: { deletes: number; changes: number }): Promise<void> {
   if (!d.deletes && !d.changes) return;
   await add(db, instanceId, personId, quotaZone(settings), d);
+}
+
+/**
+ * Participant statuses from outside (calls.md 9.8): takes `n` looked-up participants from the person's budget of the day
+ * (MEETING_STATUS_LOOKUPS_PER_DAY, the day of edge.quota_daily.tz) under the person's lock. Over the budget nothing is
+ * taken and the answer names when the next day begins; the statuses are then left out, the call itself goes on.
+ */
+export async function takeStatusLookups(db: pg.Pool, instanceId: string, personId: string, settings: Pick<Settings, "get">, n: number)
+    : Promise<{ ok: true } | { ok: false; resetsAt: string }> {
+  const tz = quotaZone(settings);
+  return tx(db, async (q) => {
+    await lock(q, personId);
+    const r = (await q.query<{ used: string; next: Date }>(
+      `SELECT COALESCE(SUM(lookups) FILTER (WHERE day = (now() AT TIME ZONE $2)::date), 0) AS used,
+              (((now() AT TIME ZONE $2)::date + 1)::timestamp AT TIME ZONE $2) AS next
+         FROM edge_call_counters WHERE person_id = $1`, [personId, tz])).rows[0]!;
+    if (Number(r.used) + n > MEETING_STATUS_LOOKUPS_PER_DAY) return { ok: false as const, resetsAt: new Date(r.next).toISOString() };
+    if (n > 0) await add(q, instanceId, personId, tz, { lookups: n });
+    return { ok: true as const };
+  });
 }

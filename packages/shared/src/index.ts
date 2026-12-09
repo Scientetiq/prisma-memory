@@ -80,6 +80,7 @@ export * from "./outcomes-settings.ts";
 export * from "./outcomes-norm.ts";
 export * from "./outcomes-week.ts";
 export * from "./zoned-time.ts";
+export * from "./document-date.ts";
 export * from "./ru-date.ts";
 export * from "./due-date.ts";
 export * from "./outcomes-build-state.ts";

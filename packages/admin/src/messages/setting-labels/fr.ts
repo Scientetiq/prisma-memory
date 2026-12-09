@@ -1214,6 +1214,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "edge.search_semantic": {
     "label": "Recherche par le sens pour les agents connectés depuis l’extérieur"
   },
+  "edge.meeting_statuses": {
+    "label": "Statuts des participants aux réunions pour les agents connectés depuis l’extérieur"
+  },
   "edge.agents_idle_days": {
     "label": "Sans annuaire : l’accès depuis l’extérieur est mis en veille après ce nombre de jours sans connexion à l’espace de travail (0 — désactivé)"
   },

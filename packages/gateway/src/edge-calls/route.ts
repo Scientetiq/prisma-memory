@@ -104,9 +104,17 @@ async function journalRefusal(app: App, caller: Caller | null, code: string, id:
   await audit(app, caller, { event_type: "auth_failure", details: { reason: code, origin: "edge", edge_call: id, connection_id: connectionId, call_kind: kind } });
 }
 
-/** Step 8: the tool is C2 by the edge table, not on the never list, and one of its actions is allowed. */
+/** An argument the call gives a value: a non-empty list, or any other value but null. */
+const given = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null);
+
+/**
+ * Step 8: the tool is C2 by the edge table, not on the never list, and one of its actions is allowed; an argument the
+ * table names in argument_actions (members of memory_project_create) needs its actions as well when the call gives it a value.
+ */
 export function actionAllowed(tool: EdgeC2Tool | null, args: Record<string, unknown>, allowed: ReadonlySet<string>): boolean {
   if (!tool) return false;
+  for (const [arg, acts] of Object.entries(tool.argumentActions ?? {}))
+    if (given(args[arg]) && !acts.every((a) => allowed.has(a))) return false;
   if (tool.name === "memory_upload") return allowed.has(uploadAction(args.mime));
   return tool.actions.some((a) => allowed.has(a));
 }
@@ -235,8 +243,10 @@ async function decideAndRun(app: App, c: Context, id: string, head: CallHead, pa
 
   // 10. the body as the edge table says for the tool (a second check of what the executor read), then the arguments
   // against the edge input schema: a tool refusal, the call reached the tool
+  // a meeting's check of its participants (check_only) is the one call of a body tool that comes without a body
   const rule = decided.tool.body;
-  if (!!rule !== !!head.body || (rule && head.body!.field !== rule.field))
+  const bodyless = !!rule && !head.body && head.tool === "memory_meeting_upload" && head.arguments.check_only === true;
+  if ((!!rule !== !!head.body && !bodyless) || (rule && head.body && head.body.field !== rule.field))
     return finish({ answer: { v: 1, verdict: "done", result: { ok: false, error: { code: "invalid_argument", message: tr(WORKPLACE_REQUEST.edge_call_body_mismatch) } } }, units, bytes });
   const args = structuredClone(head.arguments);
   const valid = validateEdgeCallInput(decided.tool, args);

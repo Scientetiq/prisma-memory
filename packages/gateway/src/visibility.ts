@@ -58,6 +58,8 @@ export async function recordVisible(db: Queryable, caller: Pick<Caller, "scope" 
 }
 
 export const spaceMembersRead = (rec: Pick<VisibleRec, "audience">): boolean => rec.audience === "space";
+/** The same in SQL on the alias r: a placement shows a record in another space only in the "space" scope (list, counts). */
+export const SPACE_SCOPE_SQL = "r.audience = 'space'";
 
 export async function factsFor(db: Queryable, ids: readonly string[], personId: string): Promise<Map<string, { listed: string[]; placed: string[] }>> {
   const out = new Map<string, { listed: string[]; placed: string[] }>(ids.map((id) => [id, { listed: [], placed: [] }]));

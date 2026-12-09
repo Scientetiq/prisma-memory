@@ -25,10 +25,19 @@ export const HANDOVER_ALL_SPEC: ConfirmSpec = derived(() => ({
 const decisionTitle = (d: MeetingDecision): string =>
   d.title || (d.event_kind && EVENT_KIND_TITLES[d.event_kind] ? capitalize(EVENT_KIND_TITLES[d.event_kind]!) : M.untitledDecision);
 
+/**
+ * The project the hand-over form starts with: the meeting's mark when the person may hand decisions to it (a mark is a
+ * proposal: the organiser — or an agent at upload — names the project, and decisions still go there only from this form,
+ * after the confirmation); otherwise the one project there is, or none.
+ */
+export const handOverDefault = (handTo: readonly ProjectChoice[], mark: ProjectChoice | null): string =>
+  mark && handTo.some((p) => p.slug === mark.slug) ? mark.slug : handTo.length === 1 ? handTo[0]!.slug : "";
+
 export function MeetingProject({ meetingId, decisions, handTo, markTo, mark }: {
   meetingId: string; decisions: readonly MeetingDecision[]; handTo: readonly ProjectChoice[]; markTo: readonly ProjectChoice[] | null; mark: ProjectChoice | null;
 }) {
   const hand = decisions.length > 0 && handTo.length > 0;
+  const handFirst = handOverDefault(handTo, mark);
   if (!hand && !markTo) return null;
   return (
     <Section title={M.meetingAndProject} id="meeting-project" icon="briefcase"
@@ -54,7 +63,7 @@ export function MeetingProject({ meetingId, decisions, handTo, markTo, mark }: {
           <summary>{rich(M.handOverAllDecisionsToA, { tag0: () => <Icon name="send" /> })}</summary>
           <ActionForm action={handoverAllAction} submitLabel={M.sendToProject} pendingLabel={M.handingOver} danger confirm={HANDOVER_ALL_SPEC}>
             <Field label={M.project}>
-              <select name="to_space" required defaultValue={handTo.length === 1 ? handTo[0]!.slug : ""}>
+              <select name="to_space" required defaultValue={handFirst}>
                 {handTo.length > 1 ? <option value="">{rich(M.chooseAProject, null)}</option> : null}
                 {handTo.map((p) => <option key={p.slug} value={p.slug}>{p.name}</option>)}
               </select>

@@ -115,6 +115,20 @@ lines that apply:
   people. By default every active account may sign in from outside, with its second factor. Records marked closed
   never go there." "Install it, but keep it closed" is a valid answer: then the installer gets `--closed` and
   nothing is opened; record it (`sh "$S/state.sh" set open_closed yes`). Opening it later is a new word of theirs.
+- **the network branch**, only when the person chose it in stage `server` (`net_offer accepted`;
+  `references/network-access.md`). Say what it is and what it is not, with these sentences, never shortened: "With a
+  private network of your devices (Tailscale) the pages and SSH are reached only from your devices in it, not from
+  the public internet. Who is on that network is decided in your account with its provider, not by the memory;
+  sign-in and rights are still checked by the memory itself. The server's name in that network is written into the
+  public certificate ledger, so choose one that says nothing." And with Cloudflare Tunnel: "HTTPS ends at Cloudflare,
+  the provider of Cloudflare Tunnel: it sees everything agents send and receive, the sign-in, the passwords for
+  agents, the codes, the tokens and the answers, and its logging is set by Cloudflare and your account there, not by
+  the memory. In return, once the old way is closed, no inbound port is open for agents and the name no longer leads
+  to the server's address, which the usual road published before." Then: you set both programs up in your accounts,
+  I explain and check; my own SSH moves to the private network only when the server there shows the same identity
+  keys; the front first believes the address the connector comes from (a few seconds' break, said at the moment);
+  the name's record is replaced at the switch, after the server side is proven and before agents have tried the new
+  way; and the public port is closed last, by you, after the new way is proven. Untested with this release.
 
 The small steps between (fetching the release, the name and language settings, the test person for the proof, a
 certificate request on the server, their own sign-in) belong to the package without a line each.
@@ -139,7 +153,8 @@ However general the consent, these wait for the person, each time, because nobod
 
 - **What only they can do:** typing a password or a code, signing in in their browser, scanning a code with their
   phone, adding a DNS record, ordering or paying for a server, a click in the panel that the product accepts only
-  from a person. You say exactly what and where, and wait.
+  from a person; in the network branch, everything in their accounts with Tailscale and Cloudflare, installing those
+  programs, and closing an old way in (a public port, a DNS record). You say exactly what and where, and wait.
 - **A choice only they can make:** one server or two; the public name; which network a closed network admits, and
   "anywhere" only on their plain word; keeping the external part closed; the model provider. Choosing a provider is
   their consent to send it the text of open records, so the warning is part of the question itself

@@ -2,9 +2,13 @@
 import { asData } from "./markers.ts";
 import type { McpTexts } from "./texts/index.ts";
 
-/** A hit in the text: path, kind, date, origin, marks, title and snippet. */
+/** A hit in the text: path, kind, date (and the day of saving when it differs), origin, marks, title, a document's description line and snippet. */
 export interface SearchHitView {
   path: string; type: string; event_kind?: string | null; occurred_at: string; origin: string; title: string; snippet: string;
+  /** When the record was saved: shown after the record's own date when the day differs (savedTail). */
+  ingested_at?: string | null;
+  /** The record's one-line description (describe stage): a line under a document's title when it adds something (hitSummaryLine). */
+  summary_line?: string | null;
   /** «confirmed» — when the record has no company knowledge review state. */
   confirmed?: boolean | null;
   /** Review state of the company knowledge space (key texts.search.orgReview) — instead of «confirmed». */
@@ -118,6 +122,32 @@ export function hitLocatorText(loc: HitLocator | null | undefined, texts: McpTex
   return parts.length ? ` · ${parts.join(" · ")}` : "";
 }
 
+/**
+ * " · saved YYYY-MM-DD" after a record's own date — when the day it was saved differs from the day of its date (a document
+ * written earlier than it was uploaded, a note about an earlier meeting); empty otherwise. Both are the UTC days of the
+ * two instants the answer carries (occurred_at, ingested_at), as the date of the line itself.
+ */
+export function savedTail(occurredAt: string, ingestedAt: string | null | undefined, texts: McpTexts): string {
+  const own = occurredAt.slice(0, 10), saved = typeof ingestedAt === "string" ? ingestedAt.slice(0, 10) : "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(saved) && saved !== own ? ` · ${texts.search.saved(saved)}` : "";
+}
+
+/** Whitespace collapsed, ellipses of a cut snippet dropped, lower case: the form in which two record texts are compared. */
+const comparable = (s: string): string => s.replace(/\s+/g, " ").replace(/^…|…$/g, "").trim().toLowerCase();
+
+/**
+ * The description line of a document hit, or null: only for a document, one line, and only when it adds something — not
+ * when it repeats the title, or when it and the snippet hold one another (a hit without a matching fragment takes its
+ * snippet from this very line).
+ */
+export function hitSummaryLine(h: Pick<SearchHitView, "type" | "title" | "snippet" | "summary_line">): string | null {
+  if (h.type !== "document" || typeof h.summary_line !== "string") return null;
+  const line = h.summary_line.replace(/\s+/g, " ").trim();
+  const own = comparable(line), title = comparable(h.title), snippet = comparable(h.snippet);
+  if (!own || own === title) return null;
+  return snippet && (snippet.includes(own) || own.includes(snippet)) ? null : line;
+}
+
 export interface SearchView<H extends SearchHitView = SearchHitView> {
   hits: readonly H[]; total_estimate: number; mode: string; current_space?: string | null; search_id: string; notes?: readonly string[] | null;
 }
@@ -137,7 +167,8 @@ export function searchText<H extends SearchHitView>(view: SearchView<H>, o: { re
   // an unknown review state prints as before the catalogue: «org: undefined» (own keys only — not Object.prototype)
   const word = (s: string): string | undefined => Object.hasOwn(t.orgReview, s) ? t.orgReview[s] : undefined;
   const org = (h: H): string => h.org_review ? ` · org: ${word(h.org_review)}` : h.confirmed ? ` · ${t.confirmed}` : "";
-  const lines = view.hits.map((h, i) => `${i + 1}. ${h.path} · ${h.type}${h.event_kind ? `/${h.event_kind}` : ""} · ${h.occurred_at.slice(0, 10)} · origin: ${h.origin}${org(h)}${h.extended_write ? ` · ${t.extended}` : ""}${hitLocatorText(h.locator, o.texts, h.type)}${o.hitTail?.(h, i) ?? ""}\n   ${h.title}\n   ${h.snippet}`);
+  const described = (h: H): string => { const line = hitSummaryLine(h); return line ? `\n   ${line}` : ""; };
+  const lines = view.hits.map((h, i) => `${i + 1}. ${h.path} · ${h.type}${h.event_kind ? `/${h.event_kind}` : ""} · ${h.occurred_at.slice(0, 10)}${savedTail(h.occurred_at, h.ingested_at, o.texts)} · origin: ${h.origin}${org(h)}${h.extended_write ? ` · ${t.extended}` : ""}${hitLocatorText(h.locator, o.texts, h.type)}${o.hitTail?.(h, i) ?? ""}\n   ${h.title}${described(h)}\n   ${h.snippet}`);
   const head = t.header({ shown: view.hits.length, total: view.total_estimate, mode: view.mode, space: view.current_space || null, searchId: view.search_id,
                           notes: view.notes?.length ? view.notes.join("; ") : null });
   // how to read a hit — server words under the header, only when there is a hit to read and the key can read it

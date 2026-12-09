@@ -219,8 +219,12 @@ export const SP_EDGE = defineMessages("shared.setting-problems-edge", {
     ru: "«required»",
   },
   c2Action: {
-    en: "an action of writing from outside (note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create)",
-    ru: "действие записи извне (note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create)",
+    en: "an action of writing from outside (note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members)",
+    ru: "действие записи извне (note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members)",
+  },
+  c2MembersWithoutCreate: {
+    en: "project_members (naming colleagues of a new project) works only together with project_create (creating projects): allow project_create as well, or leave project_members out",
+    ru: "project_members (называть коллег участниками нового проекта) работает только вместе с project_create (создание проектов): разрешите и project_create или уберите project_members",
   },
   c2PauseField: {
     en: "{k}: an integer from 1 to 100000",

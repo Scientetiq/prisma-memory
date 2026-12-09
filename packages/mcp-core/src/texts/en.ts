@@ -10,6 +10,7 @@ export const EN: McpWords = {
     readHint: (id) => `Read a hit: memory_read {"path": "<path of the hit>", "search_id": ${JSON.stringify(id)}}; add the hit's "range" when its line shows one.`,
     pages: (from, to) => `p. ${from}${to !== null && to !== from ? `–${to}` : ""}`,
     sourceTime: (clock) => `in the source ${clock}`,
+    saved: (day) => `saved ${day}`,
     nothing: "nothing found",
     confirmed: "confirmed",
     extended: "extended access",
@@ -33,6 +34,7 @@ export const EN: McpWords = {
     typeCounts: (items) => `Records by type: ${items || "none"}.`,
     months: (items) => `By month: ${items}.`,
     more: (cursor) => `More: cursor=${cursor}`,
+    placedFrom: (slug) => `placed here from ${slug}`,
   },
   me: {
     spaces: (n) => `spaces: ${n}`,

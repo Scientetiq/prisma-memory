@@ -3,7 +3,7 @@ name: prisma-memory-install
 description: Installs Prisma Memory (the self-hosted memory server for AI agents) on Linux from zero to a proven working result, leading a person who is not technical through every stage - one server or two, which servers to get, SSH access, the product's installer, models, the first administrator, the external part that agents on the internet connect to, opening it, and their own agent's connection - and doing everything a command on the server can do for them. Works in any coding agent that has a shell (Claude Code, Codex, Cursor, VS Code and others). Use it whenever someone wants to install, set up, deploy, self-host or try Prisma Memory, asks what server or VPS it needs, got a server from an IT team and wants the memory on it, wants to continue an installation that was interrupted, or wants to take the installer's access away - also when they only say "set up the memory server" or name it in another language. Passwords and keys are typed into a window on the person's own computer and never enter the conversation. Not for using a memory that already works (the memory_* tools have their own rules) and not for upgrading or restoring an installation.
 compatibility: A coding agent with a shell (Claude Code, Codex, Cursor, VS Code or another) on macOS, Linux, or Windows with Git for Windows, and ssh on the person's computer. The server is Ubuntu 22.04/24.04/26.04 or Debian 12/13.
 metadata:
-  version: "0.3.2"
+  version: "0.3.3"
 ---
 
 # Installing Prisma Memory with a person
@@ -63,6 +63,10 @@ it is there.
 | `references/open.md` | Stage `open`: what is open, what still keeps something closed, and what you do about each reason |
 | `references/branches.md` | Anything off the main road: strict security modes, a closed network, a company directory, a server without internet, an IT-managed server, a GPU, a server that already runs something, no public name |
 | `references/resume.md` | A new conversation, a new session after the agent was connected, a lost connection, a step that failed |
+| `references/network-access.md` | The network branch, only on a server of the person's own and only after they chose it in stage `server`: what it changes, the state, when it is done |
+| `references/tailscale.md` | That branch: the pages over a private network of the person's devices (Tailscale Serve) |
+| `references/cloudflare-tunnel.md` | That branch: the agents' address through Cloudflare Tunnel, and where HTTPS then ends |
+| `references/network-migration.md` | That branch: adding a new way in, proving it, the person closing the old one last; moving SSH (`access.sh retarget`) |
 
 Read a reference when you reach its stage, not all at once: each is written to be acted on while fresh.
 
@@ -104,7 +108,8 @@ or on two.
    "The trial"), so they know what a genuine one looks like.
 2. **Server** (`references/server.md`). First how everything will be reached: the three ways in, as a small drawing
    with arrows; then who the memory is for, one server or two (two recommended, said with both sides), what each
-   server needs, and the facts of each server. Before anything touches a server, the consent package
+   server needs, and the facts of each server; on a server of their own without a closed network, one optional
+   question of the network branch, asked once. Before anything touches a server, the consent package
    (`references/talking.md`).
 3. **Access** (`references/access.md`). Make the key of this installation, pin the server's host key, get the key
    onto the server (through the provider's panel, or one password sign-in through the window), then look at the
@@ -125,6 +130,9 @@ or on two.
    person's own sign-in, the personal administrator where there is no company directory, their second factors,
    their own agent connected and checked link by link, the skill for using the memory; then close setup mode. Each
    of these is marked on its own: one "done" from the person never counts for two settings.
+   **The network branch**, only when the person chose it in stage `server` (`net_offer accepted`;
+   `references/network-access.md`): after People and before Handover, each chosen half is added, proven from their
+   computer and recorded; the person sets up both programs and closes any old way last. Untested with this release.
 9. **Handover** (`references/finish.md`, section 6). Two answers, never merged: what **works now**, and what is
    still missing before it is **ready for operation** (it survives a restart and a failure: backups, the firewall
    lines after a restart), said in the summary itself; then what to keep, how upgrades work, and exactly what access

@@ -8,9 +8,11 @@
  * code of edge-mcp (one version for edge code 1e and 1d); 3 — e01, second-factor steps in login.tx (e02);
  * 4 — e01, edge liveness signal: request kind ping = 7 in login.checks (e02); 5 — e01 and e02, sign-in links
  * (edge_login_links, the link of a connection, a transaction, a session and a code); 6 — e01, calls from outside: the
- * schema calls and the bridge role edge_calls (e03, e00), the consent version of the code rows (e02).
+ * schema calls and the bridge role edge_calls (e03, e00), the consent version of the code rows (e02); 7 — e01, no table
+ * changes: the answers and settings of calls from outside that an edge of schema 6 does not take (a meeting's id, path,
+ * participant status and mode checked, the action project_members), so the two servers serve calls only at one version.
  */
-export const EDGE_SCHEMA_VERSION = 6;
+export const EDGE_SCHEMA_VERSION = 7;
 
 /** A bound: numbers — [min, max], an enumeration — the allowed values (the first is the strictest). */
 export type EdgeBound = readonly [number, number] | readonly string[];

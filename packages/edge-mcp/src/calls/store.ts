@@ -6,10 +6,14 @@
 // the moment the row became queued: a row inserted to wait for its body gets it again when the body is whole (bodyDone), so
 // every deadline of a call whose body comes by an upload link — the 120 s, the 10 minutes, the 150 s of memory_status, the
 // order of calls_take — runs from the moment its body is complete, not from the issue of the link.
-// A body call is admitted (admitBody) under a lock of its person inside one transaction when the pool gives a client
-// (pg.Pool.connect): the count of the person's body calls, the withdrawal of the oldest unused link of the same connection
-// at the limit, the row and its ticket — so the limit holds under concurrency, also across edge-mcp processes, and a sweep
-// never sees a link's row without its ticket.
+// Two counts of a person are decided under a lock of the person inside one transaction when the pool gives a client
+// (pg.Pool.connect), so they hold under concurrency, also across edge-mcp processes, and a sweep never sees a link's row
+// without its ticket:
+//   - pending links (admitLink): rows waiting for their body whose live ticket nobody has claimed — at most per connection
+//     and per person; at a cap the link is refused with the seconds until the first pending link of that scope expires;
+//   - bodies in flight (admitInline, claim): a body being written (an inline body, or a claimed ticket) or queued or taken
+//     with its body — at most per person; an inline body and the claim of a PUT are refused at the cap.
+// No admission ever withdraws another row.
 import type { EdgeQueryable } from "@memory/edge-core";
 import type { SealedCallBodyHead, SealedCallBodyRecord, SealedCallEnvelope } from "@memory/wire/calls-edge";
 
@@ -35,27 +39,46 @@ export interface ClaimedTicket {
 
 /** The SQL that wipes the payload of a row (envelope and body columns; the body records go by the trigger). */
 const WIPE = "blob = NULL, body_head = NULL, body_records = NULL, body_bytes = NULL";
-/** The live body calls of a person (waiting for a body, or queued and taken with one). */
-const BODY_CALLS = `SELECT count(*) AS n FROM calls.queue WHERE person_id = $1::uuid
-          AND (state = 'awaiting_body' OR (state IN ('queued', 'taken') AND body_head IS NOT NULL))`;
+/**
+ * The bodies in flight of a person: queued or taken with a body, or waiting for a body that is being written — an inline body
+ * (a row without a ticket) or a claimed ticket. A row whose ticket nobody has claimed is a pending link, not a body.
+ */
+const BODIES_IN_FLIGHT = `SELECT count(*) AS n FROM calls.queue q WHERE q.person_id = $1::uuid
+          AND ((q.state IN ('queued', 'taken') AND q.body_head IS NOT NULL)
+               OR (q.state = 'awaiting_body'
+                   AND NOT EXISTS (SELECT 1 FROM calls.tickets t WHERE t.call_id = q.id AND t.used_at IS NULL)))`;
+/**
+ * The pending links of a person and of one connection of the person (a live ticket nobody has claimed, its row waiting for
+ * its body), and the whole seconds until the first of each expires.
+ */
+const PENDING_LINKS = `SELECT count(*) FILTER (WHERE q.connection_id = $2::uuid) AS conn, count(*) AS person,
+       ceil(extract(epoch FROM min(t.expires_at) FILTER (WHERE q.connection_id = $2::uuid) - clock_timestamp())) AS conn_left,
+       ceil(extract(epoch FROM min(t.expires_at) - clock_timestamp())) AS person_left
+  FROM calls.queue q JOIN calls.tickets t ON t.call_id = q.id
+ WHERE q.person_id = $1::uuid AND q.state = 'awaiting_body' AND t.used_at IS NULL AND t.expires_at > clock_timestamp()`;
+const INSERT_ROW = "INSERT INTO calls.queue (id, kind, connection_id, person_id, state, blob) VALUES ($1::uuid, 1, $2::uuid, $3::uuid, 'awaiting_body', $4::bytea)";
 
 /** A client of one transaction (pg.PoolClient). */
 interface TxClient extends EdgeQueryable { release(err?: unknown): void }
 
-/** What admitBody decided: the row (and its ticket) written, or the person's limit. withdrawn — the ids of links given up for it. */
-export type Admitted = { ok: true; expiresAt: Date | null; withdrawn: string[] } | { ok: false; withdrawn: string[] };
+/** What admitLink decided: the row and its ticket written, or a cap of pending links (scope, the cap, seconds until a place frees). */
+export type LinkAdmitted =
+  | { ok: true; expiresAt: Date }
+  | { ok: false; scope: "connection" | "person"; limit: number; retryAfterSec: number };
+
+/** What claim decided: the ticket claimed; "busy" — the person's bodies in flight are at the cap (the ticket stays as it was); null — no such live ticket. */
+export type Claim = ClaimedTicket | "busy" | null;
+
+const seconds = (x: string | number | null | undefined): number => Math.max(1, Number.isFinite(Number(x)) ? Math.ceil(Number(x)) : 1);
 
 export class CallStore {
   constructor(private readonly db: EdgeQueryable & { connect?: () => Promise<TxClient> }) {}
 
   /**
-   * A body call of a person: the row (awaiting_body), and for a link its ticket, only while the person has fewer than max live
-   * body calls. replaceLinkOf — a new link of this connection at the limit withdraws its oldest link nobody is uploading to
-   * (a ticket never claimed). One transaction under the person's lock when the pool gives a client; otherwise (a test double)
-   * the same statements one after another.
+   * fn under the lock of the person, in one transaction when the pool gives a client; otherwise (a test double) the same
+   * statements one after another. fn says whether its writes commit.
    */
-  async admitBody(r: { id: string; connectionId: string; personId: string; blob: SealedCallEnvelope; max: number; replaceLinkOf?: string;
-                       ticket?: { hash: Buffer; maxBytes: number; ttlSec: number } }): Promise<Admitted> {
+  private async underPerson<T>(personId: string, fn: (q: EdgeQueryable) => Promise<{ value: T; commit: boolean }>): Promise<T> {
     const tx = typeof this.db.connect === "function" ? await this.db.connect() : null;
     const q = tx ?? this.db;
     let open = false;
@@ -63,46 +86,51 @@ export class CallStore {
       if (tx) {
         await tx.query("BEGIN");
         open = true;
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('calls.person:' || $1::text, 0))", [r.personId]);
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('calls.person:' || $1::text, 0))", [personId]);
       }
-      const withdrawn: string[] = [];
-      let n = Number((await q.query<{ n: string | number }>(BODY_CALLS, [r.personId])).rows[0]?.n ?? 0);
-      if (n >= r.max && r.replaceLinkOf) {
-        const old = await q.query<{ id: string }>(
-          `UPDATE calls.queue SET state = 'withdrawn', closed_at = clock_timestamp(), ${WIPE}
-            WHERE id = (SELECT q.id FROM calls.queue q WHERE q.connection_id = $1::uuid AND q.state = 'awaiting_body'
-                           AND NOT EXISTS (SELECT 1 FROM calls.tickets t WHERE t.call_id = q.id AND t.used_at IS NOT NULL)
-                         ORDER BY q.created_at, q.id LIMIT 1)
-              AND state = 'awaiting_body' RETURNING id`, [r.replaceLinkOf]);
-        for (const x of old.rows) withdrawn.push(x.id);
-        n -= old.rows.length;
-      }
-      if (n >= r.max) {
-        if (tx) await tx.query(withdrawn.length ? "COMMIT" : "ROLLBACK");
-        open = false;
-        return { ok: false, withdrawn };
-      }
-      await q.query(
-        "INSERT INTO calls.queue (id, kind, connection_id, person_id, state, blob) VALUES ($1::uuid, 1, $2::uuid, $3::uuid, 'awaiting_body', $4::bytea)",
-        [r.id, r.connectionId, r.personId, r.blob]);
-      let expiresAt: Date | null = null;
-      if (r.ticket) {
-        const t = await q.query<{ expires_at: Date | string }>(
-          `INSERT INTO calls.tickets (hash, call_id, connection_id, person_id, max_bytes, expires_at)
-           VALUES ($1::bytea, $2::uuid, $3::uuid, $4::uuid, $5::bigint, clock_timestamp() + make_interval(secs => $6::int))
-           RETURNING expires_at`,
-          [r.ticket.hash, r.id, r.connectionId, r.personId, r.ticket.maxBytes, r.ticket.ttlSec]);
-        expiresAt = new Date(t.rows[0]!.expires_at);
-      }
-      if (tx) await tx.query("COMMIT");
+      const r = await fn(q);
+      if (tx) await tx.query(r.commit ? "COMMIT" : "ROLLBACK");
       open = false;
-      return { ok: true, expiresAt, withdrawn };
+      return r.value;
     } catch (e) {
       if (tx && open) await tx.query("ROLLBACK").catch(() => undefined);
       throw e;
     } finally {
       tx?.release();
     }
+  }
+
+  /**
+   * An upload link: the row (awaiting_body) and its ticket, only while the connection has fewer than perConnection pending
+   * links and the person fewer than perPerson. At a cap nothing is written and nothing is withdrawn; retryAfterSec — until
+   * the first pending link of the scope that is full expires.
+   */
+  async admitLink(r: { id: string; connectionId: string; personId: string; blob: SealedCallEnvelope; perConnection: number; perPerson: number;
+                       ticket: { hash: Buffer; maxBytes: number; ttlSec: number } }): Promise<LinkAdmitted> {
+    return this.underPerson<LinkAdmitted>(r.personId, async (q) => {
+      const p = (await q.query<{ conn: string | number; person: string | number; conn_left: string | number | null; person_left: string | number | null }>(
+        PENDING_LINKS, [r.personId, r.connectionId])).rows[0];
+      const conn = Number(p?.conn ?? 0), person = Number(p?.person ?? 0);
+      if (conn >= r.perConnection) return { value: { ok: false, scope: "connection", limit: r.perConnection, retryAfterSec: seconds(p?.conn_left) }, commit: false };
+      if (person >= r.perPerson) return { value: { ok: false, scope: "person", limit: r.perPerson, retryAfterSec: seconds(p?.person_left) }, commit: false };
+      await q.query(INSERT_ROW, [r.id, r.connectionId, r.personId, r.blob]);
+      const t = await q.query<{ expires_at: Date | string }>(
+        `INSERT INTO calls.tickets (hash, call_id, connection_id, person_id, max_bytes, expires_at)
+         VALUES ($1::bytea, $2::uuid, $3::uuid, $4::uuid, $5::bigint, clock_timestamp() + make_interval(secs => $6::int))
+         RETURNING expires_at`,
+        [r.ticket.hash, r.id, r.connectionId, r.personId, r.ticket.maxBytes, r.ticket.ttlSec]);
+      return { value: { ok: true, expiresAt: new Date(t.rows[0]!.expires_at) }, commit: true };
+    });
+  }
+
+  /** An inline body: the row (awaiting_body, no ticket), only while the person has fewer than max bodies in flight. false — the cap. */
+  async admitInline(r: { id: string; connectionId: string; personId: string; blob: SealedCallEnvelope; max: number }): Promise<boolean> {
+    return this.underPerson<boolean>(r.personId, async (q) => {
+      const n = Number((await q.query<{ n: string | number }>(BODIES_IN_FLIGHT, [r.personId])).rows[0]?.n ?? 0);
+      if (n >= r.max) return { value: false, commit: false };
+      await q.query(INSERT_ROW, [r.id, r.connectionId, r.personId, r.blob]);
+      return { value: true, commit: true };
+    });
   }
 
   /** A new row: queued (a call without a body, a status request) or awaiting_body (a body still to come). */
@@ -139,19 +167,36 @@ export class CallStore {
 
   /**
    * Claim a ticket for one PUT: unknown, used, expired, of a connection that is revoked or expired, or of a row that no longer
-   * waits for its body — null, all the same. Exactly one PUT claims (the update is the lock).
+   * waits for its body — null, all the same, whatever the person's bodies in flight. The claim makes the link a body in flight:
+   * under the lock of the ticket's person, a ticket that could be claimed is first held (FOR UPDATE), then at max bodies in
+   * flight the answer is "busy" and the ticket stays unclaimed and usable. Exactly one PUT claims (the update is the lock).
    */
-  async claim(hash: Buffer): Promise<ClaimedTicket | null> {
-    const r = await this.db.query<{ call_id: string; connection_id: string; person_id: string; max_bytes: string | number }>(
-      `UPDATE calls.tickets t SET used_at = clock_timestamp()
-         FROM calls.queue q, edge_connections c
-        WHERE t.hash = $1::bytea AND t.used_at IS NULL AND t.expires_at > clock_timestamp()
-          AND q.id = t.call_id AND q.state = 'awaiting_body'
-          AND c.connection_id = t.connection_id AND c.state = 'active'
-          AND c.expires_at > clock_timestamp() AND c.idle_expires_at > clock_timestamp()
-       RETURNING t.call_id, t.connection_id, t.person_id, t.max_bytes`, [hash]);
-    const row = r.rows[0];
-    return row ? { callId: row.call_id, connectionId: row.connection_id, personId: row.person_id, maxBytes: Number(row.max_bytes) } : null;
+  async claim(hash: Buffer, max: number): Promise<Claim> {
+    const owner = (await this.db.query<{ person_id: string }>("SELECT person_id FROM calls.tickets WHERE hash = $1::bytea", [hash])).rows[0];
+    if (!owner) return null;
+    return this.underPerson<Claim>(owner.person_id, async (q) => {
+      // claimable at all — the same conditions as the update below; a dead ticket is null before the count is read
+      const live = await q.query(
+        `SELECT 1 FROM calls.tickets t, calls.queue q, edge_connections c
+          WHERE t.hash = $1::bytea AND t.used_at IS NULL AND t.expires_at > clock_timestamp()
+            AND q.id = t.call_id AND q.state = 'awaiting_body'
+            AND c.connection_id = t.connection_id AND c.state = 'active'
+            AND c.expires_at > clock_timestamp() AND c.idle_expires_at > clock_timestamp()
+          FOR UPDATE OF t`, [hash]);
+      if (live.rows.length === 0) return { value: null, commit: false };
+      const n = Number((await q.query<{ n: string | number }>(BODIES_IN_FLIGHT, [owner.person_id])).rows[0]?.n ?? 0);
+      if (n >= max) return { value: "busy", commit: false };
+      const r = await q.query<{ call_id: string; connection_id: string; person_id: string; max_bytes: string | number }>(
+        `UPDATE calls.tickets t SET used_at = clock_timestamp()
+           FROM calls.queue q, edge_connections c
+          WHERE t.hash = $1::bytea AND t.used_at IS NULL AND t.expires_at > clock_timestamp()
+            AND q.id = t.call_id AND q.state = 'awaiting_body'
+            AND c.connection_id = t.connection_id AND c.state = 'active'
+            AND c.expires_at > clock_timestamp() AND c.idle_expires_at > clock_timestamp()
+         RETURNING t.call_id, t.connection_id, t.person_id, t.max_bytes`, [hash]);
+      const row = r.rows[0];
+      return { value: row ? { callId: row.call_id, connectionId: row.connection_id, personId: row.person_id, maxBytes: Number(row.max_bytes) } : null, commit: true };
+    });
   }
 
   /** A ticket that may not be tried again (too many attempts): it expires now; the sweep then withdraws its row. */
@@ -264,9 +309,9 @@ export class CallStore {
           AND (created_at < clock_timestamp() - interval '24 hours' OR (kind = 2 AND NOT (id = ANY ($1::uuid[]))))`, [alive]);
   }
 
-  /** Back-pressure: the live body calls of a person (waiting for a body, or queued and taken with one). */
-  async bodyCallsOf(personId: string): Promise<number> {
-    const r = await this.db.query<{ n: string | number }>(BODY_CALLS, [personId]);
+  /** Back-pressure: the bodies in flight of a person. */
+  async bodiesInFlightOf(personId: string): Promise<number> {
+    const r = await this.db.query<{ n: string | number }>(BODIES_IN_FLIGHT, [personId]);
     return Number(r.rows[0]?.n ?? 0);
   }
 

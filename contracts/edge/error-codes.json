@@ -156,6 +156,8 @@
         { "code": "too_large", "where": "edge-mcp, gateway", "text": "The file is larger than this memory accepts from outside ({limit} MiB)." },
         { "code": "expired", "where": "edge-mcp, gateway", "text": "The call waited too long and was not run. Nothing was written. Repeat it." },
         { "code": "busy", "where": "edge-mcp, gateway", "text": "The memory is busy. Nothing was written. Try again in a few seconds." },
+        { "code": "upload_busy", "where": "edge-mcp", "text": "The memory is busy with another file of this person. Nothing was written, and the upload link still works. Upload the files one after another: send this one again in a few seconds." },
+        { "code": "upload_links_limit", "where": "edge-mcp", "text": "{limit} upload links are already waiting for their files (on this connection, or on all connections of this person together). Nothing was written, and the links you hold still work. Upload those files one after another, or ask for a new link in {seconds} seconds, when the first of them expires." },
         { "code": "unreachable", "where": "edge-mcp, gateway", "text": "The memory is not reachable right now. Nothing was written. Try again later." },
         { "code": "call_accepted", "where": "edge-mcp", "text": "The memory has taken the call and is still working on it. Call memory_status with call_id {id} in a minute. Do not repeat the call." },
         { "code": "call_answer_lost", "where": "edge-mcp", "text": "The answer from the memory was lost. The call may have been carried out. Call memory_status with call_id {id} before repeating it." },

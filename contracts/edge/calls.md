@@ -35,7 +35,7 @@ Rules that hold on every step:
 
 ### 2.2 Actions
 
-The values of the list setting `edge.c2_actions` (registry: `mcp-tools-edge.json#/actions`). A write tool is served only when one of its actions is in the list.
+The values of the list setting `edge.c2_actions` (registry: `mcp-tools-edge.json#/actions`). A write tool is served only when one of its actions is in the list. An argument may need an action besides (`argument_actions` of the tool's row): `members` of `memory_project_create` needs `project_members` as well as `project_create`; the edge and the inner server each refuse such a call with `action_off`. `project_members` is never stored alone: a list with it and without `project_create` is refused at save, and an edge that reads one drops it (`meta_out_of_bounds`).
 
 | Action | Tool | What it allows |
 |---|---|---|
@@ -47,6 +47,7 @@ The values of the list setting `edge.c2_actions` (registry: `mcp-tools-edge.json
 | `delete_own` | `memory_delete` | a record whose author is the caller, to the trash |
 | `close_own` | `memory_close` | a record whose author is the caller |
 | `project_create` | `memory_project_create` | a project space of the open class, without members |
+| `project_members` | `memory_project_create` | together with `project_create`: colleagues of the new project named in `members` (at most 20 e-mails) |
 | `bulk` | `memory_plan`, `memory_apply` | operations `delete` and `close` over the caller's own records |
 | `meeting` | `memory_meeting_upload` | a meeting transcript (closed class) |
 
@@ -68,9 +69,12 @@ The codes of `refused` and `retry` answers and of the refusals the edge makes it
 | `too_large` | edge, inside | refused | The file is larger than this memory accepts from outside ({limit} MiB). |
 | `expired` | inside | refused | The call waited too long and was not run. Nothing was written. Repeat it. |
 | `busy` | edge, inside | retry | The memory is busy. Nothing was written. Try again in a few seconds. |
+| `upload_links_limit` | edge | refused | {limit} upload links are already waiting for their files (on this connection, or on all connections of this person together). Nothing was written, and the links you hold still work. Upload those files one after another, or ask for a new link in {seconds} seconds, when the first of them expires. |
 | `unreachable` | edge, inside | retry | The memory is not reachable right now. Nothing was written. Try again later. |
 
 `clock` (the edge clock is ahead) is answered inside as `retry` with the code `unreachable` and an alert: the agent cannot mend a clock.
+
+A PUT of an upload link refused `busy` because another body of the same person is being written or two are in flight (9.5, 9.6) carries the code `busy` with the text `upload_busy` of `error-codes.json`: "The memory is busy with another file of this person. Nothing was written, and the upload link still works. Upload the files one after another: send this one again in a few seconds."
 
 Two answers of the edge that are not refusals:
 
@@ -297,7 +301,7 @@ Order of the decisions for a write call and a status request; the first refusal 
 5. the person and "External access" — `access_off`; paused — `account_paused`;
 6. kind `status`: the answer is built from `edge_calls WHERE id = call_id AND connection_id = this connection`; no such row — `absent`, or, with `expire: true`, the row is inserted as `not_run` (`expired`) for this connection and that is the answer (section 9.7). A row of another connection is `absent` and is never touched. Nothing else is checked for a status request;
 7. `consent_version ≥ 2` — `consent_required`;
-8. the tool is a C2 tool of `mcp-tools-edge.json` and one of its actions is in `edge.c2_actions` (for `memory_upload` by `mime`; for `memory_correct` by whose record it is, decided in the tool) — `action_off`;
+8. the tool is a C2 tool of `mcp-tools-edge.json` and one of its actions is in `edge.c2_actions` (for `memory_upload` by `mime`; for `memory_correct` by whose record it is, decided in the tool; for `memory_project_create` with a non-empty `members`, `project_members` as well, before any person is looked up — checked on the edge and inside) — `action_off`;
 9. the daily limits of section 13.1 — `quota_exceeded`; the pause counters of section 13.2 — `account_paused`;
 10. the arguments against the edge input schema of the tool — the tool refusal `invalid_argument` (verdict `done`);
 11. the tool, through the same dispatcher and the same per-key and per-person rate limits as a call on `/mcp`;
@@ -325,13 +329,13 @@ Kept, each with a test that tries to cross it:
 
 ### 8.6 The bound
 
-The edge names the connection. A taken-over edge, or a taken-over executor, can therefore act as any person who has a live connection with consent 2 — in the allowed actions, with open-class data, within that person's limits, and every such call is recorded with the connection id. It cannot act for a person without such a connection, cannot read or write closed data, cannot reach an inner tool that is not on the list, and cannot exceed the limits, because all of these are decided inside. With a search call (section 21) it can also search as any person with a live connection, consent of any version, open records only: it learns ids and scores, never a text, within that person's per-key limit and the inner cap of searches at once.
+The edge names the connection. A taken-over edge, or a taken-over executor, can therefore act as any person who has a live connection with consent 2 — in the allowed actions, with open-class data, within that person's limits, and every such call is recorded with the connection id. Where `project_members` is allowed it can also name colleagues of a project it creates for that person; it cannot add anyone to a project that already exists. While `edge.meeting_statuses` is on, it can also learn for that person whether named participants of a meeting are people of the memory, in the directory or not found — the status only, never a login, name or department, at most 300 participants a person a day, counted inside. It cannot act for a person without such a connection, cannot read or write closed data, cannot reach an inner tool that is not on the list, and cannot exceed the limits, because all of these are decided inside. With a search call (section 21) it can also search as any person with a live connection, consent of any version, open records only: it learns ids and scores, never a text, within that person's per-key limit and the inner cap of searches at once.
 
 ## 9. The edge side
 
 ### 9.1 Tools and the gate
 
-`tools/list` of a connection = the read tools + the C2 tools for which all hold: `c2_enabled` is true in `edge_meta.settings`; one of the tool's actions is in `c2_actions`; the connection's `consent_version ≥ 2`; a call key and a signing key are usable (section 3). `memory_status` is listed whenever a C2 tool is. A C2 call by a name that is not listed is refused in text like an unknown name.
+`tools/list` of a connection = the read tools + the C2 tools for which all hold: `c2_enabled` is true in `edge_meta.settings`; one of the tool's actions is in `c2_actions`; the connection's `consent_version ≥ 2`; a call key and a signing key are usable (section 3). `memory_status` is listed whenever a C2 tool is. A C2 call by a name that is not listed is refused in text like an unknown name. A listed tool called with an argument of its `argument_actions` given a value while one of those actions is not in `c2_actions` (`members` of `memory_project_create` without `project_members`) is refused in text with `action_off` before anything is sealed, queued or spent.
 
 `memory_me` of a connection says what the same offer gives (the function `tools/list` uses, so the two cannot disagree):
 
@@ -361,7 +365,7 @@ These are decided inside, by the mark `edgeCall` of the caller, and tested there
 
 1. **Own records only.** `memory_delete`, `memory_close` and the plan operations act only on records whose author is the caller; the rights a space owner has over other people's records are not used. `memory_correct` of another person's record is always a proposal.
 2. **No closed target.** A write into a space whose records are closed by the space's nature (a closed team space; the personal space of a person who turned agent notes off; a key program that writes closed) is refused with `class_denied` and the list of the caller's open write places. Exceptions: a meeting (always closed), and the record the open-data check saves closed (section 11).
-3. **No members; the slug always takes a suffix.** `memory_project_create` takes no member list. Its slug always gets a random suffix, whether or not a space holds it, so the answer never tells whether a slug is in use (the reserved slugs are refused as inside). The setting `access.agent_project_create` does not apply; the action `project_create` decides.
+3. **Members only at creation; the slug always takes a suffix.** `memory_project_create` takes `members` (at most 20 e-mails) only where `edge.c2_actions` holds `project_members` as well as `project_create`; otherwise a call with members is refused with `action_off` before any person is looked up, and nothing is created. A person with a card becomes a member, a person in the company directory without a card gets an invitation that turns into membership at the first sign-in, any other address is skipped. The answer is the same whoever exists: `members_requested` and one fixed sentence; who joined is seen by the owner on the project's page in the workplace. No member is ever added from outside to a project that exists (`memory_space_add_member` is on the never list, 2.2): the project is new and empty, so the grant covers only what is written there afterwards. Its slug always gets a random suffix, whether or not a space holds it, so the answer never tells whether a slug is in use (the reserved slugs are refused as inside). The settings `access.agent_project_create` and `access.agent_member_add` do not apply; the actions decide.
 4. **No addresses.** Section 10.
 
 ### 9.3 The queue
@@ -420,13 +424,14 @@ What is wiped, and when:
 
 ### 9.5 Back-pressure and health
 
-- At most **64** calls waiting for an answer in one `edge-mcp` process, at most **2** body calls per person, at most **256 MiB** of sealed bodies in `calls.chunks`. Over any of them: `busy`, before anything is sealed.
+- At most **64** calls waiting for an answer in one `edge-mcp` process, at most **2** bodies in flight per person, at most **256 MiB** of sealed bodies in `calls.chunks`. Over any of them: `busy`, before anything is inserted. A body is in flight from the moment it starts to be written — an inline body at its admission, a body by link when its PUT claims the ticket — while it is written and while its row is `queued` or `taken` with the body. The count is taken under a lock of the person, in the same transaction as the row of an inline body or the claim of a ticket, so it holds across `edge-mcp` processes; the executor takes at most 2 body calls at once (section 19).
+- **Upload links waiting for their body** — a row `awaiting_body` whose live ticket nobody has claimed: at most **16** per connection and **32** per person, counted under the same lock as the row and its ticket are written. A waiting link holds no body bytes and is not a body in flight. A link request at a cap is refused with `upload_links_limit`: nothing is written and no other link is touched; `details.limit` is the cap reached, and `retry_after` (top level and in `details`) the whole seconds until the first waiting link of the connection expires — of the person, when the person's cap is the one reached. Links of one connection never make another connection of the person answer `busy`. One `edge-mcp` process keeps the keys of at most **1 024** links; over that a link request is `busy`.
 - After 3 calls in a row that nobody took within 10 s, or after an answer that did not open, the lane is **unhealthy** for 30 s (2 minutes after a bad answer): write tools answer `unreachable` at once, except one probing call every 10 s. One taken call clears the flag. Searches (section 21) neither count here nor read the flag: they have a breaker of their own.
 - The existing limits stay: concurrency per connection and per person, the daily quotas.
 
 ### 9.6 Upload links
 
-A body tool called without its body argument (`memory_upload` without `content_base64`; `memory_meeting_upload` without `text`) answers `c2.upload_link` of `mcp-tools-edge.json`: a one-time link under the same address the agent calls — the sign-in link prefix of the call included — a ready `curl -T` command and the call id.
+A body tool called without its body argument (`memory_upload` without `content_base64`; `memory_meeting_upload` without `text` and without `check_only: true`) answers `c2.upload_link` of `mcp-tools-edge.json`: a one-time link under the same address the agent calls — the sign-in link prefix of the call included — a ready `curl -T` command and the call id.
 
 ```
 PUT <edge address>/<k|t>/<code>/api/v1/uploads/<ticket>   ticket = "edge_upl_" ‖ 32 random bytes, base64url
@@ -435,10 +440,13 @@ PUT <edge address>/<k|t>/<code>/api/v1/uploads/<ticket>   ticket = "edge_upl_" �
 - Like every external route (`links.md` 5, 6) the upload route lives only under the link prefixes `/k/<code>/…` and `/t/<code>/…`: without a live link (the root, an unknown, frozen or revoked link, a team link's source outside its networks) it is the uniform "not found". A ticket is served only under the sign-in link of the tool call that issued it, and only while the ticket's connection is still of that link; under another link it answers as an unknown ticket. A paused team link serves the PUT as it serves reads: the connections of a paused link keep working.
 
 - At issue the envelope is sealed and the row inserted with state `awaiting_body`; only the SHA-256 of the ticket is stored. The link lives `edge.calls_upload_link_sec` (60–900 s, default 900) and is used once.
+- Up to 16 links of a connection and 32 of a person wait at a time (9.5); over a cap the request for a link is refused with `upload_links_limit` and the seconds until a place frees. No request — for a link or with the body inline — withdraws another link: a link ends only by its PUT, by its expiry, when it is given up after its tries, when writing is switched off or when `edge-mcp` starts again (9.4). A link nobody used expires: its row is withdrawn and wiped by the next pass of the timer, and `memory_status` with its call id answers `not_run` for the 24 hours the row is kept (`awaiting_body` until that pass, at most a second).
+- One PUT of a person is written at a time, and the claim of a ticket counts the person's bodies in flight (9.5). A PUT over either answers 503 `busy` with `Retry-After: 1` and the text `upload_busy` (2.3): upload the files one after another. Its ticket stays unclaimed, the link stays usable, and the refusal spends none of the link's tries. A link is given up — the same 404, its row withdrawn — after 10 PUTs that reached the database and were not refused `busy`, or after 3 bodies read.
 - The PUT needs no token: the ticket is the right, and it is bound to the connection that asked for it. A ticket whose connection is revoked or expired, or that is unknown, used or expired, answers the same 404. The route is served by `edge-mcp`, has the body limit of the ticket and strips every cookie.
-- The body is sealed as it arrives (section 5). When the trailer is written the row becomes `queued`, and the PUT waits like a tool call (9.4). Its answer is JSON: `{"status": "done", "result": …}` with the tool's structured answer, `{"status": "accepted", "call_id": "…"}`, or `{"status": "refused", "code": "…", "message": "…"}`. For a meeting the answer is only `{"status": "accepted"}` — no id of a record.
+- The body is sealed as it arrives (section 5). When the trailer is written the row becomes `queued`, and the PUT waits like a tool call (9.4). Its answer is JSON: `{"status": "done", "result": …}` with the tool's structured answer, `{"status": "accepted", "call_id": "…"}`, or `{"status": "refused", "code": "…", "message": "…"}`. For a meeting `result` names the id and path of the caller's own meeting and nothing of its content (9.8, 16).
 - Over the limit — 413, the ticket is kept. A PUT that breaks off wipes the records already written and frees the ticket.
 - The tool call that issued the link spends `c2_items`; the PUT spends `c2_mib`.
+- `memory_meeting_upload` with `check_only: true` is the one call of a body tool that goes without a body and without a link: it is sealed and carried like a call of a tool without a body, and the `calls` route accepts it without one (and refuses any other body-tool call that comes without its body).
 
 ### 9.7 `memory_status`
 
@@ -460,13 +468,15 @@ Input `{call_id}`. The edge looks at its own row first (`id = call_id AND connec
 | `memory_correct` | never → C2 | `correct_own`, `suggest_correction` | — | as inside | drop `workplace_url` | `correctTool`, `decideStatus` (`corrections.ts`) | for an edge caller: the author's own record — as inside; anyone else's — always `proposed`, whatever the role; `own_note` only by the author; counted as a change |
 | `memory_delete` | C2 → C2 (now defined) | `delete_own` | — | as inside | drop `trash_url` | `deleteRecord`, `ownedLocator` (`owner.ts`) | for an edge caller: only `owner_id` = the caller; counted as deletions (`affected`) |
 | `memory_close` | C2 → C2 (now defined) | `close_own` | — | as inside | — | `close` (`owner.ts`) | for an edge caller: only `owner_id` = the caller; counted as changes |
-| `memory_project_create` | new tool, C2 | `project_create` | — | `name` ≤ 120, `slug` optional, `description` ≤ 2 000; no members | `slug`, `path`, `name`, `kind: "project"`, `class: "open"` | new; `createOwnedSpace` (`spaces.ts`) with `kind: "project"`, `via: "mcp"` | the tool itself (inner contract, texts, the setting `access.agent_project_create` for callers inside); the name, description and slug pass the open-data check and a finding is a refusal, as today; `limits.projects_per_person` applies; an empty project reaches the copy (section 15) |
+| `memory_project_create` | new tool, C2 | `project_create`; `members` needs `project_members` as well | — | `name` ≤ 120, `slug` optional, `description` ≤ 2 000; `members` ≤ 20 e-mails | drop `members_added`, `members_invited`, `members_unknown`; `slug`, `path`, `name`, `kind: "project"`, `class: "open"`, and `members_requested` when `members` named any | `projectCreate` (`owner.ts`) → `createOwnedSpace` (`spaces.ts`) with `kind: "project"`, `via: "mcp"`; members by `newProjectMembers` (`space-people.ts`) | the tool itself (inner contract, texts, the settings `access.agent_project_create` and `access.agent_member_add` for callers inside); the name, description and slug pass the open-data check and a finding is a refusal, as today; `limits.projects_per_person` applies; members: a card — a member, the directory — an invitation, anything else — skipped; for an edge caller the directory is asked about every address and the answer carries only `members_requested`; one `space_member_add` or `space_invite` event per member besides `space_create`; each address counts as a change (13.2); an empty project reaches the copy (section 15) |
 | `memory_plan` | never → C2 | `bulk` | — | `op` only `delete`, `close`; no `to_space`, `correct` | drop `workplace_url`; `op` of two values; item `class` is `open` | `planTool` (`plans.ts`) | for an edge caller: only the two operations; records that are not the caller's own are skipped with a reason; a plan that inside is applied only in the workplace stays so and the text names the section |
 | `memory_apply` | never → C2 | `bulk` | — | as inside | drop `trash_url` | `applyTool` (`plans.ts`) | for an edge caller: only a plan the same person prepared through an edge connection, with `delete` or `close`; every applied item is counted (13.2) before it is applied |
-| `memory_meeting_upload` | never → C2 | `meeting` | `text` (UTF-8) | as inside; without `text` — an upload link | drop the record's `id`, `path`, `version`, `already_known`, `supersedes_id`, `stages`, `existing`, `participants_changed`, `participants_unknown`, `workplace_url`; participants keep `input` only; consent keeps `version`, `accepted_at` | `meetingUploadTool` (`uploads.ts`) → `acceptMeeting` (`meetings.ts`) | for an edge caller the transcript is the payload of the call, of any size up to `meetings.upload_max_mb`, and goes straight to `acceptMeeting`; no inner upload ticket is ever issued for an edge connection |
+| `memory_meeting_upload` | never → C2 | `meeting` | `text` (UTF-8) | as inside; without `text` — an upload link | drop `version`, `already_known`, `supersedes_id`, `stages`, `existing`, `participants_changed`, `participants_unknown`, `workplace_url`; the meeting's own `id` and `path` stay; participants keep `input`, and `status` (optional: set `required` to `input`) only as the rule of this row allows; consent keeps `version`, `accepted_at` | `meetingUploadTool` (`uploads.ts`) → `acceptMeeting` (`meetings.ts`) | for an edge caller the transcript is the payload of the call, of any size up to `meetings.upload_max_mb`, and goes straight to `acceptMeeting`; no inner upload ticket is ever issued for an edge connection; `project` marks the meeting with one of the caller's readable projects that is not archived (`attrs.project_mark`, as the workplace writes it); any other slug leaves it unmarked with the warning `project_not_marked`, one answer whether the project is absent, archived or not the caller's; who sees the meeting does not change; the mark is a proposal: it hands no decision to the project — the answer of a marked meeting ends with "Decisions stay closed: the organiser hands them to the project on the meeting's page.", the meeting's page starts its hand-over form with the marked project, and no argument of an agent's call hands decisions over; participant statuses: only while `edge.meeting_statuses` (inside only, off by default) is on, each participant keeps `status` (`resolved`, `in_directory`, `not_found`; an ambiguous name is `not_found`), within the person's budget of 300 looked-up participants a day (`edge_call_counters.lookups`, the day of `edge.quota_daily.tz`); over it the meeting is still accepted, the statuses are left out and the warning `participant_statuses_limit` with a sentence says when the budget comes back; `check_only: true` writes nothing, issues no link and needs no transcript or consent: the answer is `mode: "checked"` with the statuses under the same setting and budget, one `c2_items` like any call; with the setting off it is refused `forbidden` (`details.reason: meeting_statuses_off`) with "The administrator has not allowed participant checks from outside." |
 | `memory_status` | edge only, C2 | — (listed with any C2 tool) | — | `call_id` | `call {id, state, tool?}`, `result` or `error` | the `calls` route, from `edge_calls` | — |
 
 The inner tool `memory_project_create` and its row in `mcp-tools-edge.json` are added together with the code that serves it; until then the name is refused like any unknown tool.
+
+**Mixed versions of a meeting's answer.** The edge schema version is 7 (`EDGE_SCHEMA_VERSION`; the step from 6 changes no table). An external server refuses every call (`edge_off`) while its build's version, its database's `schema_version` and the version the bridge writes into `edge_meta.expected_schema_version` are not one number (`edge-core` `schemaOk`, the gates of `e01-replica.sql`). So from the restart of the internal link services until the external server runs the kit of the same version, the external server refuses every call, and an external server at 7 refuses them against an internal server at 6, for the same reason: a meeting's `id`, `path`, `status` and the mode `checked` never meet a server that does not know them.
 
 ## 10. The outbound filter
 
@@ -476,7 +486,7 @@ Every answer for an edge caller passes the filter **inside**, in the gateway's `
 2. **Never in an answer**, whatever a rule says: the property names the contract check forbids for the read tools (`hidden_closed`, `hidden`, `workplace_url`, `open_check`, `open_check_accepted`, `personal_class`, `personal_class_reason`, `extended_write`, `extended_open`, `key_expires_at`, `expires_warning`), and `trash_url`. The check that builds the output schemas applies the same list to C2.
 3. **Text.** For an edge caller the tools render the variant without addresses: where an inside answer gives a workplace link, the outside answer names the workplace section (the existing fallback of `workplaceWhere` when no address is set). Then a second line of defence: the text and every string of the structured result are searched for the installation's inner addresses — the origins and host names of `access.workplace_url`, `access.public_base_url`, `access.agent_hosts`, the panel address — and a hit replaces the answer by `answer_withheld` with the alert `call_answer_filtered`.
 4. **Refusals.** `error.details` keeps only the keys allowed for the code: `field`, `reason`, `limit`, `retry_after`, `already_known`, `root_id`, `positions`; never `workplace_url`, never a list of people (`candidates` of an ambiguous participant), never `consent.text` longer than the consent text itself. A refusal of the open-data check (`open_check`, from any tool and any path) leaves with a fixed text and no `details`, naming no finding, rule or position: "The content did not pass the open-data check and was not saved. Nothing was written. Leave out what must not be shared, or ask the person to save it in the workplace."; when the check did not run (busy, out of time, failed): "The open-data check could not run right now. Nothing was written. Try again in a few minutes." Inside, the caller keeps its finding in the refusal as today.
-5. **People.** A person is named by the display name; logins, departments and directory matches are not given (`memory_meeting_upload.participants` keeps only `input`).
+5. **People.** A person is named by the display name; logins, departments and directory matches are not given (`memory_meeting_upload.participants` keeps only `input`, and `status` while `edge.meeting_statuses` is on — 9.8). The meeting's own `id` and `path` are the caller's own record, not a person (16.7).
 6. **The one exception.** `saved_closed.link` (section 11) is the page of the record that the open-data check saved closed. It is written by one function, only for that case, and the address search of point 3 skips exactly that value.
 
 ## 11. The open-data check
@@ -505,18 +515,20 @@ Without a workplace address the last sentence names the section: "The person fin
 | Key | Type, range | Product default | Class (`settings-policy.json`) | Where |
 |---|---|---|---|---|
 | `edge.c2_enabled` | boolean | `false` | policy, `bool_false_to_true`, always | both |
-| `edge.c2_actions` | list of the action names of 2.2, at most 10 | `[]` | policy, `list_add`, always, dark-launch | both |
+| `edge.c2_actions` | list of the action names of 2.2, at most 11; `project_members` only with `project_create` | `[]` | policy, `list_add`, always, dark-launch | both |
 | `edge.c2_pause` | object of four integers 1–100 000 (13.2) | `{"deletes_per_hour":100,"deletes_per_day":300,"changes_per_hour":200,"changes_per_day":600}` | policy, `any`, always | inside |
 | `edge.calls_wait_sec` | integer 5–50 | `20` | operational | edge |
 | `edge.calls_body_max_mib` | integer 1–50 | `20` | operational | edge |
 | `edge.calls_upload_link_sec` | integer 60–900 | `900` | operational | edge |
 | `edge.search_semantic` | boolean | `true` (an upgrade inserts it too) | as `settings-policy.json` gives it | both |
+| `edge.meeting_statuses` | boolean | `false` (an upgrade inserts it off) | policy, `bool_false_to_true`, always, dark-launch | inside |
 | `access.agent_project_create` | `workplace` \| `allow` | `workplace` | policy, `enum_order:[allow,workplace]` | inside |
 
-- The allowed actions are a **list**, not an object of booleans: the policy grammar then says the right thing by itself — adding an action weakens and needs the confirmation, removing one applies at once — and the dark-launch default is the empty list. The panel shows ten switches.
+- The allowed actions are a **list**, not an object of booleans: the policy grammar then says the right thing by itself — adding an action weakens and needs the confirmation, removing one applies at once — and the dark-launch default is the empty list. The panel shows eleven switches.
 - `edge.c2_enabled` and `edge.c2_actions` are changed only by an administrator in a personal session, like the other switches that open the outside perimeter, and the change is confirmed on "Readiness" — or, once, by the product together with sign-in (below), in that person's own save.
 - `access.agent_project_create` decides `memory_project_create` for agents **inside**: `workplace` — only a person in the workplace, the call is refused with the section for the person; `allow` — the tool creates the project. For a call from outside the action `project_create` of `edge.c2_actions` decides alone.
 - Nothing an existing installation has is changed by an upgrade: both new switches arrive off, and an upgrade or a restart opens nothing for writing. `edge.search_semantic` is the exception that opens no write: it arrives on, so an upgraded installation searches by meaning from outside (section 21), and the lane runs for it with writing off.
+- `edge.meeting_statuses` lets an agent connected from outside learn the status of each participant it names in `memory_meeting_upload`, and check them with `check_only` (9.8). It is read only by the gateway, is not exported to the edge, and is its own switch on the panel's "Calls from outside" tab, apart from the actions of `edge.c2_actions`; turning it on is changed only by an administrator in a personal session.
 - `edge.search_semantic` is exported to the edge in `edge_meta` under the key `search_semantic`. The edge reads it as on only for the literal `true`: an inner server that does not export it leaves search by meaning from outside off.
 
 **Writing opens with sign-in.** When an administrator in a personal session saves a batch (`PUT /api/v1/admin/settings`) that turns `edge.login_enabled` from not-on to on and names none of `edge.c2_enabled`, `edge.c2_actions`, `edge.c2_pause`, `edge.quota_mode`, while the stored `edge.c2_actions` is empty, `edge.c2_enabled` is not on and the installation has no mark `writing_default` (`maintenance_state`), the product appends three items to that batch, in this order: `edge.c2_actions` = `["note","text_file","document","correct_own","suggest_correction"]` (the default actions: new records and corrections of the caller's own records, proposals for others' records; no delete, close, bulk, meeting or project action), `edge.quota_mode` = `enforce` when it is `observe`, `edge.c2_enabled` = `true`. The product opens writing by itself only at such an opening, on an installation where nobody has decided about writing yet. The installer's command on the server (`memory-admin edge on`, `POST /cli/edge`) gives writing this chance again on a later run while sign-in is already on and nobody has decided about writing yet (no mark, the actions empty, the switch not on): it appends the same items under the same conditions and writes the mark by `product`.
@@ -608,7 +620,7 @@ The gateway counts, per person, what calls from outside did:
 | Counter | Counts |
 |---|---|
 | deletions | records moved to the trash by `memory_delete` and by applied `delete` items of a plan (`affected` of the answer) |
-| changes | applied corrections, proposals, records closed by `memory_close` and by applied `close` items |
+| changes | applied corrections, proposals, records closed by `memory_close` and by applied `close` items, and each address `members` of `memory_project_create` names (at most 20, counted before the call and kept when the call is refused after it) |
 
 A call that would take a counter over its threshold in `edge.c2_pause` (per hour or per day) is **not run** and pauses the account:
 
@@ -625,13 +637,13 @@ A call that would take a counter over its threshold in `edge.c2_pause` (per hour
 ## 15. Return to the copy
 
 - A record written through the lane reaches the edge copy by the export as any open record does, within seconds. Every write answer for an edge caller ends with: "A search here may see it a few seconds later."
-- **An empty new project reaches the copy.** `v_edge_spaces` and `edge_ref_live('space', …)` also admit a space of kind `project` with the open default class, not archived and not a demo space, that has a member whose "External access" is on — without any published record.
+- **An empty new project reaches the copy.** `v_edge_spaces` and `edge_ref_live('space', …)` also admit a space of kind `project` with the open default class, not archived and not a demo space, that has a member whose "External access" is on — without any published record. The reconciler expects such a project by the same rule in its own SQL, and a full synchronisation sends it. A switch of the project to open publishes it at once; switched to people only (closed), it leaves the copy at the next reconciliation, without an alarm.
 - `edge_projection.can_write_open` is filled: true where the person may write and the record would be open — by the same rule as the gateway's write places. `memory_me` shows it as `can_write` of each space, together with the offer of the write tools of the connection (9.1); the right is decided inside at every call.
 - Proposals of corrections are not exported: they are decided inside. An accepted one changes the record, and that is exported.
 
 ## 16. Meetings: why the invariants hold
 
-A meeting is always of the closed class. Claim: no byte of a meeting — title, participants, transcript — is stored on the edge in clear or returned to an outside caller.
+A meeting is always of the closed class. Claim: no byte of a meeting — title, participants, transcript — is stored on the edge in clear or returned to an outside caller. The answer names the id and path of the caller's own meeting, which are not its content, and — only while an administrator has turned `edge.meeting_statuses` on — the status of each participant the caller named: whether the memory knows that name, never who it is (9.8, 8.6).
 
 1. **Receipt.** The tool call or the PUT ends TLS at the front proxy and reaches `edge-mcp` in memory. `edge-mcp` reads a tool call into memory within the route's body limit, and a PUT one chunk at a time. Neither path writes a temporary file.
 2. **Before anything is stored.** The description of the meeting (`meeting_ref`, title, start, participants, consent) is in `arguments`, sealed in the envelope; the transcript is the body, sealed chunk by chunk with the buffer zeroed after each. The only function that inserts into `calls.queue` and `calls.chunks` takes sealed values (a distinct type made only by the sealing functions of `@memory/wire`); there is no code path that hands it plaintext.
@@ -639,7 +651,7 @@ A meeting is always of the closed class. Claim: no byte of a meeting — title, 
 4. **What the edge cannot do.** It has no private call key: it cannot open the envelope, the body or — once the answer key is gone from memory — the answer. A copy of the edge database, of its write-ahead log or of a backup holds only sealed bytes.
 5. **Logs.** `mcp_call` and `mcp_refused` carry the tool name, the outcome, the duration and the connection — never arguments, paths or texts; the input check names a field, never its value. The upload route logs the size and the outcome.
 6. **The bridge** carries blobs and cannot open them.
-7. **The answer.** For a meeting the inner tool already answers the external channel with no id, path, version or earlier version (`uploads.ts`, `externalAccepted`); the filter of section 10 also removes the participants' logins, names and match status and the consent author. The PUT answers `{"status": "accepted"}`.
+7. **The answer.** For a meeting the inner tool answers an edge caller with the id and path of the caller's own meeting and with no version, earlier version or "already known" (`uploads.ts`, `edgeAccepted`), so a repeat of the same transcript differs from a new meeting only by an id the caller already holds. The id and path are not content: the path holds the slug of the space the caller's meeting lies in (their personal space unless they moved it) and the month of its start, and a closed record's id opens nothing from outside — every tool answers `not_found` for it (8.5). The filter of section 10 also removes the participants' logins, names and match method and the consent author; a participant's status stays only while `edge.meeting_statuses` is on. The PUT answers `{"status": "done", "result": …}` with the same answer.
 8. **What remains in memory** of `edge-mcp` for the duration of one request: the plaintext it is sealing. That is the same exposure a password has on the sign-in path, and the same deployment rules cover it: no core dumps, no swap for the process, no debug endpoint.
 
 The same eight points hold for every write tool: a note that fails the open-data check is closed text too, and it was sealed before it was stored.
@@ -653,7 +665,7 @@ Added to `audit-codes.json`, section `4`, with the commit that emits them.
 | `calls_key_missing` | edge-mcp | high | no usable call key or signing key while writing or search by meaning from outside is on |
 | `call_answer_bad` | edge-mcp | high | an answer did not open or broke the schema (for a search also its own shape, reason `search_shape`) |
 | `calls_lane_unhealthy` | edge-mcp | medium | the lane was marked unhealthy; reason `search` — the search breaker opened (section 21), write calls are not affected |
-| `calls_busy` | edge-mcp | metric | a call refused by back-pressure; reason `search` — a search found no place in flight within its budget |
+| `calls_busy` | edge-mcp | metric | a call refused by back-pressure; reason `search` — a search found no place in flight within its budget; `upload_links_connection`, `upload_links_person` — a link refused at a cap of waiting links |
 | `call_wrong_key`, `call_open_failed`, `call_bad_payload` | memory-callexec | high | steps 1, 2, 4 of section 7 |
 | `call_unsigned` | memory-callexec | high | step 3 |
 | `call_body_bad` | memory-callexec | high | step 6 |
@@ -699,6 +711,7 @@ Four routes, all `x-call: inbox`, role `edge_calls`, client `memory-callexec` (`
 | not taken → withdrawn | 10 s |
 | wait for the answer | `edge.calls_wait_sec`, 5–50 s, default 20 |
 | waiting calls per `edge-mcp` / body calls per person / sealed bodies queued | 64 / 2 / 256 MiB |
+| upload links waiting for their body per connection / per person; links kept per `edge-mcp` | 16 / 32; 1 024 |
 | executor: calls at once / with a body | 4 / 2 |
 | edge row without payload kept / inner result kept / inner row kept | 24 h / 24 h / 7 days |
 | `running` row of a dead runner → `unknown` | at gateway start; else after 10 min |

@@ -91,7 +91,7 @@ export default overlay<typeof M>()({
   c2_enabled:
     "Écriture depuis l’extérieur : les agents connectés depuis l’extérieur peuvent enregistrer, déposer, fermer, supprimer et corriger des fiches, dans la limite des actions permises par edge.c2_actions. L’administration l’active avec une session personnelle, et seulement quand toutes les conditions de préparation de l’écriture depuis l’extérieur sont remplies",
   c2_actions:
-    "Actions permises aux agents connectés depuis l’extérieur : note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create (10 au plus). Vide : rien n’est écrit depuis l’extérieur. L’administration le modifie avec une session personnelle",
+    "Actions permises aux agents connectés depuis l’extérieur : note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members (11 au plus). Vide : rien n’est écrit depuis l’extérieur. L’administration le modifie avec une session personnelle",
   c2_pause:
     "Seuils de pause de l’écriture depuis l’extérieur, par personne : deletes_per_hour, deletes_per_day, changes_per_hour, changes_per_day (1–100000 chacun). Un appel qui en franchirait un n’est pas exécuté, et l’accès de la personne depuis l’extérieur est mis en pause jusqu’à ce que l’administration le reprenne",
   calls_wait_sec:
@@ -108,4 +108,6 @@ export default overlay<typeof M>()({
     "L’adresse de l’espace de travail que les agents connectés depuis l’extérieur utilisent pour les liens vers les entrées : la page d’une entrée est cette adresse suivie du chemin de l’entrée. Une adresse https simple sans barre oblique finale, nom d’utilisateur, requête ni fragment (https://memory.example.com). La valeur est envoyée au serveur externe et donnée à chaque agent connecté depuis l’extérieur. Vide — les agents de l’extérieur citent seulement le chemin",
   search_semantic:
     "Recherche par le sens pour les agents connectés depuis l’extérieur. La requête d’un tel agent part, scellée, vers le serveur interne, est écrite dans son journal comme toute recherche et est envoyée comme texte de la classe ouverte au modèle d’embeddings et, s’il est configuré, au modèle de reclassement avec les passages des entrées ouvertes qu’il ordonne ; le serveur externe ne reçoit en retour que des identifiants d’entrées et des scores. Désactivé — la recherche depuis l’extérieur se fait par mots. L’écriture depuis l’extérieur n’est pas nécessaire",
+  meeting_statuses:
+    "Statuts des participants pour les agents connectés depuis l’extérieur : une réunion téléversée, ou une vérification avec check_only, indique pour chaque participant nommé s’il est une personne de la mémoire (resolved), s’il figure seulement dans l’annuaire (in_directory) ou s’il est introuvable (not_found). Jusqu’à 300 participants par personne et par jour. Désactivé — un agent de l’extérieur reçoit les noms tels qu’écrits. Modifié par un administrateur avec une session personnelle",
 });

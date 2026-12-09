@@ -981,12 +981,14 @@ export const edgeCallCounters = pgTable("edge_call_counters", {
 	bytes: bigint({ mode: "number" }).default(0).notNull(),
 	deletes: integer().default(0).notNull(),
 	changes: integer().default(0).notNull(),
+	lookups: integer().default(0).notNull(),
 }, (table) => [
 	check("edge_call_counters_bytes_check", sql`bytes >= 0`),
 	check("edge_call_counters_changes_check", sql`changes >= 0`),
 	check("edge_call_counters_deletes_check", sql`deletes >= 0`),
 	check("edge_call_counters_hour", sql`hour = date_trunc('hour'::text, hour)`),
 	check("edge_call_counters_items_check", sql`items >= 0`),
+	check("edge_call_counters_lookups_check", sql`lookups >= 0`),
 	foreignKey({
 			columns: [table.instanceId],
 			foreignColumns: [instances.id],

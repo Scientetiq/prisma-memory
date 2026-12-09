@@ -474,7 +474,8 @@ export async function runEdgeCallTool(app: App, caller: Caller, name: string, ar
     if (!caller.edgeCall || !names.includes(name)) throw notFound();
     const a: Record<string, unknown> = structuredClone(args);
     if (name === "memory_upload") a.__payload = payload ?? Buffer.alloc(0);
-    if (name === "memory_meeting_upload") {
+    // a check of the participants (check_only) comes without a transcript
+    if (name === "memory_meeting_upload" && a.check_only !== true) {
       let text: string;
       try { text = new TextDecoder("utf-8", { fatal: true }).decode(payload ?? new Uint8Array()); }
       catch { throw new MemoryError("invalid_argument", tr(WORKPLACE_REQUEST.edge_call_transcript_not_utf8)); }

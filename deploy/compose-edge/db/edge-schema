@@ -14,8 +14,8 @@
 #      that an earlier edge-schema still accepts it. Without the file edge_calls keeps its sign-in as it is (NOLOGIN
 #      from e00-roles.sql on a new database).
 # `edge-schema down` (setup upgrade --rollback, with the edge processes stopped): the rollback files of this image's
-# version, in reverse name order (e03, e02, e01), and nothing else: the schema goes back one version (6 → 5), the queue
-# of calls from outside is dropped with it. Every file is safe to repeat.
+# version, in reverse name order, and nothing else: the schema goes back one version (7 → 6, no table changes). Every
+# file is safe to repeat.
 set -eu
 export PGHOST=/var/run/postgresql PGUSER=postgres
 SCHEMA_DIR=/opt/memory-edge-schema

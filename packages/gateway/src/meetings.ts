@@ -15,6 +15,7 @@ import { createRecord, DESCENDANTS_SQL, originalKey, queueOf, resolveEntities, s
 import { withKeyLock } from "./control-lock.ts";
 import { checkDiskForUpload, takeUploadDaily } from "./limits.ts";
 import { daytimeCapExceeded } from "./intake-lane.ts";
+import { callerProject, writeProjectMark } from "./meetings/project-mark.ts";
 
 // Parsing and channel types are shared by all meeting clients.
 import { MEETING_MAX_PARTICIPANTS, meetingLanguage, type MeetingChannel, type MeetingEnvelope } from "./meetings/envelope.ts";
@@ -201,6 +202,13 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
   const hash = sourceHash(bytes, {});
   if (caller.tier === "T1") throw classDenied("A meeting is closed class. The T1 channel does not accept it");
   await checkDiskForUpload(app);
+  // the project an agent marks its meeting with (memory_meeting_upload `project`): one of the uploader's readable projects,
+  // else the meeting is accepted without a mark and the answer warns — a slug that is absent, archived or not theirs alike
+  const asked = channel === "agent" && m.project ? m.project : null;
+  const project = asked ? await callerProject(app, caller, asked) : null;
+  const markWarn = asked && !project ? ["project_not_marked"] : [];
+  const mark = (id: string, cls: DataClass) => project
+    ? writeProjectMark(app, caller, { id, owner_id: owner.id, class: cls, source_kind: "transcriber", source_ref: m.meetingRef }, project) : null;
   return withMeetingLock(`${owner.id}\u0000${m.meetingRef}`, async (): Promise<MeetingAccepted> => {
   const prev = await currentMeeting(app, caller, channel, owner.id, m.meetingRef);
   if (prev?.other_prev && await otherStillCurrent(app, caller, prev.other_prev)) await retireOtherClass(app, caller, prev.other_prev, prev.id);
@@ -208,7 +216,8 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
     const home = (await meetingHome(app, prev.space_id, space)) ?? space.slug;
     const known = { id: prev.id, path: recordPath(home, "transcript", prev.occurred_at, prev.id), type: "transcript", space: home, class: prev.class, version: prev.version, supersedes_id: null,
                     already_known: true, stages: await stagesOf(app.db.recordsForWrite(prev.class, caller.scope), prev.id), queue: await queueOf(app, prev.attrs), format: m.format, ...meetingPage(app, prev.id) };
-    if (!m.participants.length) return { status: 200, body: serializeMeeting("IngestResult", known, "base") };
+    await mark(prev.id, prev.class);
+    if (!m.participants.length) return { status: 200, body: serializeMeeting("IngestResult", { ...known, ...(markWarn.length ? { warnings: markWarn } : {}) }, "base") };
     const rp = await meetingParticipants(app, caller, m.participants);
     if (channel === "service" && !caller.netBound) await onlyNarrows(app, caller, prev.id, owner.id, rp, prev.class, await meetingLeft(app, caller, owner.id, m.meetingRef));
     const applied = await applyParticipants(app, caller, prev.id, owner.id, rp, "ingest", { waitSec: o.waitSec, sourceParticipants });
@@ -216,7 +225,7 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
       .catch((e: Error) => log.warn("meeting_mail_failed", { error: logText(e, "message").slice(0, 160) }));
     const unknown = rp.items.filter((x) => x.status !== "resolved").map((x) => x.input);
     const left = applied.left ?? [];
-    const warnings = [...rp.warnings, ...(applied.skipped.length ? ["participants_not_added"] : []), ...(left.length ? ["participants_left"] : [])];
+    const warnings = [...rp.warnings, ...(applied.skipped.length ? ["participants_not_added"] : []), ...(left.length ? ["participants_left"] : []), ...markWarn];
     return { status: 200, body: serializeMeeting("IngestResult", { ...known, participants: rp.items.map(publicParticipant), ...(unknown.length ? { participants_unknown: unknown } : {}),
                                   ...(applied.changed ? { participants_changed: true } : {}), ...(left.length ? { participants_left: left } : {}), ...(warnings.length ? { warnings } : {}) }, "base") };
   }
@@ -289,7 +298,8 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
   dailyKept = true;
   if (narrowed) await narrowReport(app, caller, versions, narrowed);
   if (cross) await retireOtherClass(app, caller, prev!.id, created.id);
-  const warns = [...m.warnings, ...rp.warnings, ...(leftOut.length ? ["participants_left"] : [])];
+  await mark(created.id, cls);
+  const warns = [...m.warnings, ...rp.warnings, ...(leftOut.length ? ["participants_left"] : []), ...markWarn];
   if (!prev) await notifyParticipants(app, { id: created.id, title: m.title || `Meeting ${m.startedAt.toISOString().slice(0, 10)}`, occurred_at: m.startedAt, owner_id: owner.id }, known)
     .catch((e: Error) => log.warn("meeting_mail_failed", { error: logText(e, "message").slice(0, 160) }));
   if (pending.length) {

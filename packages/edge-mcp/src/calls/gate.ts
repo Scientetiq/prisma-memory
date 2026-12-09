@@ -3,6 +3,9 @@
 //   2. the lane exists in this process and a call key and a signing key are usable (keys.ts);
 //   3. the connection's consent_version (edge_connections, recorded inside at consent and exported) is at least 2;
 //   4. one of the tool's actions is in edge.c2_actions.
+// An argument the edge table names in argument_actions (members of memory_project_create) needs those actions as well when
+// the call gives it a value: c2ArgumentRefusal answers action_off before anything is sealed, queued or spent; the inner
+// server decides it again (calls.md 8.4 step 8).
 // memory_status is offered whenever a C2 tool is. A C2 name that is not offered is refused as tool text before anything is
 // spent or stored: the code says why (c2_off, consent_required, action_off; the texts of error-codes.json section 4). The
 // consent is read only when 1 and 2 hold: with writing off the gate costs no database trip. Nothing the gate decides is a
@@ -52,6 +55,21 @@ export async function c2Offer(ctx: Pick<EdgeMcpContext, "db" | "meta" | "calls" 
   const allowed = new Set<string>(s.c2Actions);
   const tools = EDGE_C2_TOOLS.filter((t) => t.actions.some((a) => allowed.has(a)));
   return { tools, why: tools.length ? null : "action_off" };
+}
+
+/** An argument the call gives a value: a non-empty list, or any other value but null (as the inner server counts it). */
+const given = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== null);
+
+/**
+ * action_off when an argument of an offered C2 tool that needs actions besides the tool's (argumentActions) has a value and
+ * one of those actions is not in edge.c2_actions; null — the arguments need nothing more.
+ */
+export function c2ArgumentRefusal(ctx: Pick<EdgeMcpContext, "meta">, spec: Pick<EdgeC2ToolSpec, "argumentActions">, rawArgs: unknown): "action_off" | null {
+  if (!spec.argumentActions || rawArgs === null || typeof rawArgs !== "object" || Array.isArray(rawArgs)) return null;
+  const allowed = new Set<string>(callsSettings(ctx.meta.current().settings).c2Actions);
+  for (const [arg, acts] of Object.entries(spec.argumentActions))
+    if (given((rawArgs as Record<string, unknown>)[arg]) && !acts.every((a) => allowed.has(a))) return "action_off";
+  return null;
 }
 
 /** The tools/list entries of an offer: the offered C2 tools and memory_status with them. */

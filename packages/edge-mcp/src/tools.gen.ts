@@ -12,7 +12,7 @@ export interface EdgeToolSpec {
  * apart. The title and the tool texts are the English canonical contract whatever locale.mcp_language says: the edge does not
  * get that setting yet, so on a Russian installation its title differs from the gateway's.
  */
-export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.48.0"} as const;
+export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.49.0"} as const;
 
 /**
  * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and
@@ -272,6 +272,13 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
             },
             "title": {
               "type": "string"
+            },
+            "summary_line": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The record's one-line description, written by the processing of a document; null when there is none. The text answer shows it under a document's title when it neither repeats the title nor the snippet"
             },
             "snippet": {
               "type": "string",
@@ -1386,6 +1393,10 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
                   "disputed"
                 ],
                 "description": "Only for \"Company knowledge\" records under review, as `org_review` of a memory_search hit; no field — the record is not under review"
+              },
+              "home_space": {
+                "type": "string",
+                "description": "Only in the list of a space, on a record placed there from another space (the same file uploaded into this space too): the slug of the record's home space. `path` is its home path; it is one record, listed and counted in both spaces"
               }
             },
             "required": [
@@ -1717,9 +1728,13 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
   }
 ];
 
-/** A write tool (C2): actions — one of them must be in edge.c2_actions; body — the argument that travels as the sealed body. */
+/**
+ * A write tool (C2): actions — one of them must be in edge.c2_actions; argumentActions — an argument that needs these
+ * actions as well when the call gives it a value; body — the argument that travels as the sealed body.
+ */
 export interface EdgeC2ToolSpec extends EdgeToolSpec {
   readonly actions: readonly string[];
+  readonly argumentActions?: Readonly<Record<string, readonly string[]>>;
   readonly body: { readonly field: "content" | "text"; readonly argument: string; readonly encoding: "base64" | "utf8" } | null;
 }
 
@@ -2063,7 +2078,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
   {
     "name": "memory_upload",
     "title": "Upload a document",
-    "description": "Uploads a file as a document. Default — the personal space. A document headed for an open space is checked like a note: a finding saves it closed in personal, also when it was meant for a shared open space. A file with macros or a password is refused with a text for the person: do not retry it under another name or type. From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). The text appears within minutes and a read from outside shows no progress; do not upload the file again, a repeat only returns `already_known`. From outside, a space that keeps closed records is refused; a record that fails the open-data check is saved closed in the person's personal space and the answer has `saved_closed`: tell the person in plain words that colleagues and agents do not see it, and give them its link. Without `content_base64` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
+    "description": "Uploads a file as a document. Default — the personal space. A document headed for an open space is checked like a note: a finding saves it closed in personal, also when it was meant for a shared open space. A file with macros or a password is refused with a text for the person: do not retry it under another name or type. From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). The text appears within minutes and a read from outside shows no progress; do not upload the file again, a repeat only returns `already_known`. From outside, a space that keeps closed records is refused; a record that fails the open-data check is saved closed in the person's personal space and the answer has `saved_closed`: tell the person in plain words that colleagues and agents do not see it, and give them its link. Without `content_base64` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. Up to 16 upload links of a connection (32 of a person) wait for their files at a time, and the files are uploaded one after another; at the cap the answer is `upload_links_limit` with the seconds to wait. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -2097,7 +2112,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
         "occurred_at": {
           "type": "string",
           "format": "date-time",
-          "description": "Date of the document; default — from the file metadata or now"
+          "description": "When it was written, not uploaded: pass it for anything older than today. Without it: a full `date:` or `created:` in the front matter of a Markdown or text file, else a date in the content after processing, else the upload day"
         },
         "entities": {
           "type": "array",
@@ -2161,7 +2176,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
             },
             "already_known": {
               "type": "boolean",
-              "description": "This file was already in memory (the source hash matched); a placement was added; for your own file closed by the open check — `open_check` with the reason, the class is the class of the found record"
+              "description": "This file was already in memory (the source hash matched): nothing new was saved, `id`, `path` and `space` are those of the existing record (its home space); when that is another space, the record is placed into the requested one as well — `placed` and `note` say so; for your own file closed by the open check — `open_check` with the reason, the class is the class of the found record"
             },
             "bytes": {
               "type": "integer",
@@ -2175,14 +2190,14 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
             },
             "placed": {
               "type": "boolean",
-              "description": "The file is in the requested space. false with already_known — the placement was not created (a personal key and the closed class): why — in `note`"
+              "description": "The file shows in the requested space: a new record there, or with `already_known` the existing record — its home is there or it is placed there now. A placed record is one record shown in two spaces: the list, the search and the `memory_me` counts of the requested space include it, and moving it to the trash removes it from both. false with already_known — the placement was not created (a personal key and the closed class, or a file you already see elsewhere sent to your personal space): why — in `note`"
             },
             "note": {
               "type": [
                 "string",
                 "null"
               ],
-              "description": "Explanation when the request was not carried out literally (the placement was not created) or, with original_stored false, the reason in words — fixed for each value of original_reason; never a provider answer, a storage address, bucket, object path, secret or file content; null — nothing to explain"
+              "description": "An explanation in words to pass on as is: with `already_known` and a placement — the record's path and home space, that it is now also shown in the requested space, that it is one record whose title and author stay as they are (said outright when the call sent another title) and that moving it to the trash removes it from both spaces; when the placement was not created — why; with original_stored false — the reason in words, fixed for each value of original_reason; never a provider answer, a storage address, bucket, object path, secret or file content; null — nothing to explain"
             },
             "original_stored": {
               "type": "boolean",
@@ -2462,7 +2477,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
   {
     "name": "memory_meeting_upload",
     "title": "Upload a meeting",
-    "description": "Uploads a meeting transcript into the person's memory: closed class, personal space, readable by the participants. Pass `meeting_ref` (a stable identifier, the repeat key), the start time, the title, the participants as the person named them and `consent` — the person confirms it, never you: without it the error carries the consent text to show them. The answer has the recognized participants and a one-time `curl -T` command: run it with the path to the transcript file (txt, srt, vtt, json) instead of reading the file into the context; `text` is only for a transcript pasted into the chat. Agents do not read the meeting itself. Without `text` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. From outside the answer has no id or link of the meeting: it appears in the person's workplace. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
+    "description": "Uploads a meeting transcript into the person's memory: closed class, personal space, readable by the participants. Pass `meeting_ref` (the repeat key), the start time, the title, the participants as the person named them and `consent` — the person confirms it, never you: without it the error carries the consent text to show them. The answer has the recognized participants and a one-time `curl -T` command: run it with the path to the transcript file (txt, srt, vtt, json) instead of reading the file into the context. Agents do not read the meeting itself. Without `text` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. From outside the answer has the meeting's `id` and `path` and no link: a link is `record_links.base` of memory_me followed by the path. Participants keep a `status` only where this memory allows it, up to 300 a person a day; `check_only` is refused where it does not. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -2476,7 +2491,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
           "type": "string",
           "minLength": 1,
           "maxLength": 200,
-          "description": "Identifier of the meeting at the source (a Zoom recording, a calendar event) or another stable string; the repeat key"
+          "description": "The meeting's id at its source (a Zoom recording, a calendar event) or another stable string; the repeat key"
         },
         "title": {
           "type": "string",
@@ -2501,7 +2516,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
           "type": "object",
           "required": [],
           "additionalProperties": false,
-          "description": "The participants' consent confirmed by the person: {accepted: true, version}. Missing or outdated — an error: its text and `details.consent` carry the exact consent text. Show the person that text and ask; never set it yourself",
+          "description": "The participants' consent the person confirmed: {accepted: true, version}. Missing or outdated: the error's `details.consent` has the exact text to show the person and ask about. Never set it yourself",
           "properties": {
             "accepted": {
               "type": "boolean",
@@ -2517,7 +2532,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
           "type": "string",
           "minLength": 1,
           "maxLength": 100000,
-          "description": "The whole transcript — only one the person pasted into the chat, or when you have no command line. A file on disk goes with the `curl -T` command of the answer, even a short one"
+          "description": "The whole transcript, only one the person pasted into the chat or when you have no command line; a file on disk goes by the answer's `curl -T` command, even a short one"
         },
         "format": {
           "type": "string",
@@ -2543,6 +2558,15 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
           "maxItems": 20,
           "uniqueItems": true,
           "description": "What the record is about. A record in a project space gets `project:<slug>` by itself; pass it for a record elsewhere, for example in personal. A key that does not exist or that you may not link comes back in `entities_unresolved`"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,62}$",
+          "description": "A project of the person (slug) to mark the meeting with; access does not change"
+        },
+        "check_only": {
+          "type": "boolean",
+          "description": "true — only check the participants: nothing is saved, no link or text"
         },
         "duration_sec": {
           "type": "integer",
@@ -2573,9 +2597,10 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
               "type": "string",
               "enum": [
                 "upload",
-                "accepted"
+                "accepted",
+                "checked"
               ],
-              "description": "`upload` — a link was issued, the file is not accepted yet; `accepted` — the text was passed at once and the meeting is accepted"
+              "description": "`upload` — a link was issued, the file is not accepted yet; `accepted` — the text was passed at once and the meeting is accepted; `checked` — check_only, nothing saved"
             },
             "meeting_ref": {
               "type": "string"
@@ -2626,6 +2651,14 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
                 "properties": {
                   "input": {
                     "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "resolved",
+                      "in_directory",
+                      "not_found"
+                    ]
                   }
                 }
               }
@@ -2645,6 +2678,13 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
                   "format": "date-time"
                 }
               }
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "path": {
+              "type": "string"
             },
             "format": {
               "type": "string"
@@ -3922,7 +3962,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
   {
     "name": "memory_project_create",
     "title": "Create a project space",
-    "description": "Creates a project space of the open class and makes the caller its owner, without other members: the person adds colleagues in the workplace. Only when the person explicitly asks. Records written there are open by default, so the members' agents read them. The name, the description and the slug are checked like open text: a finding refuses the call. From outside the slug always gets a random suffix, whether or not it is taken: use the `slug` and `path` of the answer. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
+    "description": "Creates an open project space owned by the caller, only on the person's explicit request. `members` (e-mails): a person with a card joins at once, one in the company directory at the first sign-in, other addresses are skipped; without them the person adds colleagues in the workplace. Records there are open by default: the members' agents read them. Name, description and slug are checked like open text: a finding refuses the call. Where the installation does not let an agent create a project or name its members, the refusal names the workplace section where the person creates it. From outside the slug always gets a random suffix, whether or not it is taken: use the `slug` and `path` of the answer. From outside `members` takes at most 20 addresses and only where this memory allows naming colleagues from outside; otherwise the call is refused and nothing is created. The answer never says who was found: the person sees who joined on the project's page in the workplace. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3940,6 +3980,17 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
         "description": {
           "type": "string",
           "maxLength": 2000
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Employee login (corporate email)",
+            "format": "email",
+            "maxLength": 254
+          },
+          "maxItems": 20,
+          "uniqueItems": true
         }
       },
       "additionalProperties": false,
@@ -3974,6 +4025,11 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
             "class": {
               "type": "string",
               "const": "open"
+            },
+            "members_requested": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "How many addresses `members` named; present only when it named any"
             }
           },
           "additionalProperties": false,
@@ -4024,6 +4080,11 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
     "actions": [
       "project_create"
     ],
+    "argumentActions": {
+      "members": [
+        "project_members"
+      ]
+    },
     "body": null
   }
 ];
@@ -4115,7 +4176,7 @@ export const EDGE_STATUS_TOOL: EdgeToolSpec = {
 };
 
 /** The action names of edge.c2_actions (mcp-tools-edge.json#/actions/names). */
-export const EDGE_C2_ACTIONS: readonly string[] = ["note","text_file","document","correct_own","suggest_correction","delete_own","close_own","project_create","bulk","meeting"];
+export const EDGE_C2_ACTIONS: readonly string[] = ["note","text_file","document","correct_own","suggest_correction","delete_own","close_own","project_create","project_members","bulk","meeting"];
 
 /** Refusal texts of edge-mcp (sections 1b, 1e, 1d, 1f and 4 of error-codes.json); http — the answer code if the refusal is not a tool text. */
 export const EDGE_ERROR_TEXTS: Readonly<Record<string, { readonly text: string; readonly http?: number }>> = {
@@ -4193,6 +4254,12 @@ export const EDGE_ERROR_TEXTS: Readonly<Record<string, { readonly text: string; 
   },
   "busy": {
     "text": "The memory is busy. Nothing was written. Try again in a few seconds."
+  },
+  "upload_busy": {
+    "text": "The memory is busy with another file of this person. Nothing was written, and the upload link still works. Upload the files one after another: send this one again in a few seconds."
+  },
+  "upload_links_limit": {
+    "text": "{limit} upload links are already waiting for their files (on this connection, or on all connections of this person together). Nothing was written, and the links you hold still work. Upload those files one after another, or ask for a new link in {seconds} seconds, when the first of them expires."
   },
   "unreachable": {
     "text": "The memory is not reachable right now. Nothing was written. Try again later."

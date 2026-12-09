@@ -38,6 +38,8 @@ export const spaceRecords: Messages<typeof en.spaceRecords> = {
   whatToDoWithIt: "Was Sie damit tun können",
   generatedAutomaticallyPleaseCheck: "Automatisch erstellt – bitte prüfen",
   generatedAutomatically: "automatisch erstellt",
+  placedHereFrom: (value0: unknown): string => `hier eingeordnet aus ${value0}`,
+  placedHereFromTitle: "Derselbe Eintrag wie in seinem Heimatbereich, auch hier angezeigt; im Papierkorb verschwindet er aus beiden Bereichen",
   recentRecordsLine: "<tag1/>Neueste Einträge",
   listCouldNotBeLoadedLine: "Die Liste konnte nicht geladen werden: {value1}",
   pageNotFoundTheLinkMayLine: "<tag1>Seite nicht gefunden.</tag1> Der Link ist möglicherweise veraltet, oder Sie haben keinen Zugriff. {value1}",

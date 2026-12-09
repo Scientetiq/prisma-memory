@@ -93,6 +93,8 @@ CREATE TABLE IF NOT EXISTS edge_call_counters (
 CREATE INDEX IF NOT EXISTS edge_call_counters_day_idx ON edge_call_counters (person_id, day);
 GRANT SELECT, INSERT, UPDATE, DELETE ON edge_call_counters TO memory_gateway;
 GRANT SELECT (person_id) ON edge_call_counters TO memory_test_purge;
+-- participants looked up for an answer with their statuses (edge.meeting_statuses), against the daily budget of a person
+ALTER TABLE edge_call_counters ADD COLUMN IF NOT EXISTS lookups int NOT NULL DEFAULT 0 CHECK (lookups >= 0);
 
 -- ---------------------------------------------------------------- consent recorded on the one-time grant
 ALTER TABLE edge_grants ADD COLUMN IF NOT EXISTS consent_version smallint CHECK (consent_version BETWEEN 1 AND 2);

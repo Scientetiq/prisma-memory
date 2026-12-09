@@ -82,7 +82,7 @@ export async function readRecord(ctx: EdgeMcpContext, c: Caller, a: ReadArgs): P
     derived: derived.rows.map((d) => ({ id: d.id, type: d.type, event_kind: d.event_kind, title: d.title ?? "" })),
   };
   const text = readText({
-    path: metadata.path, type: rec.type, event_kind: rec.event_kind, occurred_at: metadata.occurred_at, origin, confirmed: rec.confirmed,
+    path: metadata.path, type: rec.type, event_kind: rec.event_kind, occurred_at: metadata.occurred_at, ingested_at: metadata.ingested_at, origin, confirmed: rec.confirmed,
     class: "open", title: metadata.title, part, call: { id: rec.id, search_id: a.search_id, max_tokens: a.max_tokens },
   }, [o && rec.agent_file && tooLarge ? ORIGINAL_INSIDE_ONLY : ""], EDGE_TEXTS);
   return { result, text, fromSearch: ctx.searches.matches(a.search_id, c.connectionId, rec.id, ctx.now()) };

@@ -29,11 +29,35 @@ because the facts live in files, not in the conversation:
    - `models_choice` and `models_probe`; a probe that `failed` is run again, not asked about;
    - each `people_*` key that says `done`: that setting is not done again, and the person is not asked whether it
      is. One that is missing is the next of theirs;
-   - each `chain_*` key that says `ok`, and `usage_skill`.
+   - each `chain_*` key that says `ok`, and `usage_skill`;
+   - `net_offer`, the network branch's question (`references/network-access.md`): `declined` or `accepted` is the
+     answer, and it is never asked again, a refusal least of all; `asked` or `asked-again` means it was put and the
+     answer did not come: `sh "$S/state.sh" net-offer` says whether to put it once more (after the second time it
+     records `declined`). With `accepted`, the halves are `net_pages_reach`, `net_ssh_route`, `net_agents_entry` and
+     `tls_ends`; a half with its proof recorded (`net_pages_url`, `net_ssh_route tailnet`, `net_tunnel_state
+     proven` or later) is not done again, and the next one waits before stage `handover`.
+   - `net_tunnel_state`, where the agents' address through Cloudflare Tunnel stopped
+     (`references/cloudflare-tunnel.md`), and the next act:
+
+     | Value | What holds | Next |
+     |---|---|---|
+     | (empty) | Nothing of this half recorded, or a way back from phase 1 cleared it | Step 1, or nothing when the person went back |
+     | `prepared` | The connector runs from its credential file; no public hostname saved | `sh "$S/server.sh" tunnel-origin` (step 2) |
+     | `origin-proven` | The front answers where it listens; the peer and the outside check (`net_tunnel_outside`) are recorded; nothing changed on the server | When `net_tunnel_outside` is `none` or `no-vantage`, the question of step 3 first; on the person's yes: `sh "$S/server.sh" tunnel-believe` (step 3) |
+     | `proxy-believed` | The front believes the peer beside its earlier proxies; agents still come the old way | The person saves the public hostname (step 4): ask whether they did |
+     | `route-saved` | Agents come through Cloudflare; not yet proven | The proofs (step 5): `reach`, `tunnel-seen`, the agent's links |
+     | `proven` | Real agents proved the path; the old way is open (or open again after the way back from phase 2) | Phase 2, only on the person's word |
+     | `port-closed` | The provider's port 443 is closed (`net_public_closed`); the front is on its address of before (never moved, or moved back) | Optional: `sh "$S/server.sh" tunnel-front` (step 7); otherwise done. Going back: reopen the port ("Back from phase 2", steps 2 to 4) |
+     | `front-moved` | The front was moved to loopback (`external_publish` says `127.0.0.1`); a cut may have come before the peer was observed and believed again | `sh "$S/server.sh" tunnel-origin` once more; `sh "$S/server.sh" tunnel-believe` when it names another peer (it says `already believed` otherwise); then `reach` and `tunnel-seen` |
+
+     The values of before (`net_tunnel_upstream_before`, `net_tunnel_publish_before`, `net_tunnel_external_before`)
+     are the way back; they are written once per attempt, by `tunnel-origin`, never by hand, and cleared with the
+     rest of the attempt by `tunnel-believe --back`.
 2. Greet them with where things stand in one or two lines and what comes next: "Welcome back. The server is
    prepared and the product was being built when we stopped; I am checking how far it got."
 3. `sh "$S/access.sh" check` (and `--as install` once that account exists; for the second server the same with
-   `--server edge`). `access: ok`: continue. A failure: see the table below.
+   `--server edge`). `access: ok`: continue. A failure: see the table below. After `access.sh retarget` the check
+   goes the new route (`host`), and `host_previous` is the way back (`references/network-migration.md`).
 4. Continue with the stage `state.sh show` names on its last line, `next-stage:`: the first stage that is not marked
    done, in the order `start server access preflight prepare fetch install admin models settings proof external
    open people handover`.
@@ -91,6 +115,7 @@ A secret is asked again when its step runs again; that is by design, since none 
 | The private line | `tunnel.sh setup --sudo <kind>` finds its account there and writes the key line again; with only new local ports, `setup` needs no `--sudo`; each run tries the key's limits again; `start` does nothing when it runs |
 | Their agent | `connect-agent.sh add-link` again keeps the program's registration until the new one is accepted, then replaces the entry under the same name; `login` again signs in again; `usage-skill.sh install` again keeps the old copy when it fails |
 | Closing setup mode | Closing twice is harmless; each close with rotation replaces the system key file |
+| The network branch | `server.sh survey`, `ready`, `tunnel-origin` and `tunnel-seen` only read (`tunnel-origin` records the values of before once per attempt); `tunnel-believe` again prints `already believed; nothing changed` when the front believes the peer already, and calls nothing; `tunnel-front` again runs the kit's `setup publish` with the same address, which recreates the front (a short break); `access.sh retarget` to the route already in use changes nothing, and to another one goes on only with the same host keys; `tunnel.sh starter` writes the same starter again. What the person did in their accounts stays theirs |
 
 ## When something fails
 
@@ -99,6 +124,18 @@ A secret is asked again when its step runs again; that is by design, since none 
 | `access: failed` with "Permission denied" | The key is not (or no longer) accepted for that account | `references/access.md`, step 4, again. After a full preparation password sign-in is off: the key must go in through the provider's panel or console |
 | `access: failed` (or any step) with "ssh: Host key verification failed" | The server shows another identity key than the pinned one; nothing was sent. OpenSSH's own warning is in the journal, not on the screen | Stop. `sh "$S/access.sh" scan` shows the new fingerprints; ask the person whether the server was reinstalled. Trust again only on their word; a reinstalled server has also lost the key line and the helpers: install-key again (or the panel), then `remote.sh push` |
 | `access: failed` with a timeout or "Connection refused" | The server is off, the address changed, or a firewall closes the port | Ask them to look at the server in the provider's panel. Do not change anything from another route |
+| `retarget: REFUSED` (exit 4) | The machine at the new address shows other host keys than the pinned ones; nothing changed | Stop and tell the person; it may be another machine. Never trust it around the pin (`references/network-migration.md`) |
+| `retarget: no answer ...` (exit 1) | Nothing answered SSH at the new address; nothing changed | The person checks that the server's firewall admits the SSH port on the private network's interface (`references/network-migration.md`, step 1) |
+| `access: failed` after `retarget`, with a timeout | The new route does not answer (the private network's program stopped, or this computer left the network) | While the public SSH port is open: `sh "$S/access.sh" retarget --back`. When the person closed it: `references/network-migration.md`, "When the SSH connection is lost" |
+| `ready: FAILED the link services ... do not run` | A reboot or a restart of Docker stopped them, and no boot unit brings them back | The command `ready` names, as the installing account; the boot unit is the administrator's root step (`references/finish.md`, "What to keep") |
+| `ready: NOT ready after a restart` | Everything runs now, but services that restart after a failure only have no boot entry | The root command `ready` names, by the person (untested with this release) |
+| `ready: NOT confirmed` | What the installing account can read holds; the lines it names need root | The person's read-only root checks (`references/network-access.md`, "What only root can read") |
+| `ready: FAILED the Docker guard is not in force` | On a server prepared in full the guard's unit is absent, not enabled or not active | The skill's `admit` step that `ready` names (`sh "$S/server.sh" admit --sudo <kind>`), on the person's yes |
+| `ready: FAILED` or `NOT ready after a restart` for the connector or the private network | The way agents or the pages come in would not run, or not after a restart | The person's root command `ready` names (`systemctl enable ...`), untested with this release |
+| `tunnel-origin: not proven` | The front did not answer at its address under the name, its certificate did not verify, the peer was not observed, or the `outside:` line is `FAILED` or `UNKNOWN` (callers from outside already arrive as the peer, or it is not known); nothing recorded | Tell the person the line above it; the branch's agents' half stops until a later run records them |
+| `tunnel-seen: STOP` | After the switch the front logged the call under the connector's address, a non-public one, or not at all: agents would share one address and its limits | Go back at once: `references/cloudflare-tunnel.md`, "Back from phase 1"; tell the person the line |
+| `tunnel-seen: not checked` | This computer did not reach the name, the answer did not come through Cloudflare (resolvers still hold the old address), or the log was not read | `reach` first; try again later |
+| `tunnel-believe --back` or `tunnel-front --back` refused | The state says phase 2 is not undone (`front-moved`, `port-closed`), or the front was not moved | Undo in the order of `references/cloudflare-tunnel.md`: phase 2's way back first |
 | `secret: not announced` (exit 12) | The window had no fresh announcement | Announce, tell the person the code, run the step |
 | `secret: cancelled` (exit 10), `no answer` (exit 11) or `three entries were too short or did not match` (exit 13) | Nothing was sent | Ask whether to try again; for 13, say again how long the value must be |
 | `follow: the connection failed` | Only your view was cut; the step goes on | `server.sh wait <step>` |

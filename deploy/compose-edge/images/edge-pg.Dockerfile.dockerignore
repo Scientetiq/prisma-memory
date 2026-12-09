@@ -1,6 +1,6 @@
 *
 !contracts/schema/edge/e*.sql
-!contracts/schema/rollback/edge/e*.4.down.sql
+!contracts/schema/rollback/edge/e*.7.down.sql
 !deploy/compose-edge/db/edge-pg-start
 !deploy/compose-edge/db/edge-schema
 !deploy/compose-edge/db/edge-place

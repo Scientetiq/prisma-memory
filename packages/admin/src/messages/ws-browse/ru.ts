@@ -37,6 +37,8 @@ export const spaceRecords: Messages<typeof en.spaceRecords> = {
   whatToDoWithIt: "Что с ней сделать",
   generatedAutomaticallyPleaseCheck: "Составлено автоматически — проверьте",
   generatedAutomatically: "составлено автоматически",
+  placedHereFrom: (value0: unknown): string => `размещена здесь из ${value0}`,
+  placedHereFromTitle: "Та же запись, что в её домашнем пространстве, показана и здесь; перенос в корзину убирает её из обоих",
   recentRecordsLine: "<tag1/>Последние записи",
   listCouldNotBeLoadedLine: "Список не загрузился: {value1}",
   pageNotFoundTheLinkMayLine: "<tag1>Не нашли эту страницу.</tag1> Возможно, ссылка устарела или у вас нет доступа. {value1}",

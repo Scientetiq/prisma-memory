@@ -4,8 +4,9 @@
 //    the org table can be many); for "Company common knowledge" — neither a list nor a count (all employees see it);
 //  - call in a colleague with the "member" or "read only" role, including someone who has never signed in to memory: if they are
 //    in the company directory, the invitation waits for their first sign-in (access.space_invite_days, 90 days by default) and
-//    turns into membership by itself; if it does not, it is removed by itself. Only a person in the workplace; agents still call
-//    memory_space_add_member (a full member, only with a card);
+//    turns into membership by itself; if it does not, it is removed by itself. Only a person in the workplace; agents call
+//    memory_space_add_member (a full member, only with a card), and name colleagues of a new project in memory_project_create
+//    (a card — a member, the directory — an invitation, as here: newProjectMembers);
 //  - the owner changes "Who sees new records" themselves: to "people only" — at once, to "and AI agents" — with the same
 //    confirmation and check of name, description and address as on creation. It touches only new records: already
 //    saved ones stay as they were. The space_class_change {from, to} event — in the log and in the morning report.
@@ -13,9 +14,9 @@ import { invalid, log, MemoryError, neverOpen, notFound, searchTokens, tx, type 
 import type { App, Caller } from "./context.ts";
 import type { SpaceAccess } from "./access.ts";
 import { audit } from "./audit.ts";
-import { lookupDirectory } from "./directory.ts";
+import { ldapErrorCode, lookupDirectory } from "./directory.ts";
 import { directoryReject } from "./space-groups.ts";
-import { archivedManageDenied, checkSpaceMeta, managedSpace, mySpace, neverOpenSlug, ownerMeta, PROJECTS, resolveWithArchive } from "./spaces.ts";
+import { archivedManageDenied, checkSpaceMeta, managedSpace, mySpace, neverOpenSlug, ownerMeta, PROJECTS, resolveWithArchive, type DirectoryInvitee } from "./spaces.ts";
 import { readmeEnabled } from "./space-readme.ts";
 import { isHumanSession, requireHuman } from "./workplace.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
@@ -199,6 +200,44 @@ export async function callToSpace(app: App, caller: Caller, ref: string, body: u
   // in the log — the fact and the role, without the invitee's email (they have no card yet)
   await audit(app, caller, { event_type: "admin", space_id: s.id, details: { op: "space_invite", role, days, via: "owner" } });
   return { status: "invited", login, role, display_name: hit.display_name ?? null, expires_at: iso(row?.expires_at) ?? undefined };
+}
+
+/** Colleagues named for a new project (memory_project_create): who joins by the card, who is invited, who is skipped. */
+export interface NewMembers { cards: string[]; invites: DirectoryInvitee[]; skipped: string[] }
+
+/**
+ * The colleagues `members` of memory_project_create names, resolved as "Call in" resolves one (callToSpace) before the project
+ * exists: an active card that is not a demo persona — a member; no card, but the company directory has exactly this login —
+ * an invitation until the first sign-in; anything else (an inactive card, a demo persona, the caller, unknown to the
+ * directory, the directory off or failing) — skipped, never a member. For a call from outside (`everyone`) the directory is
+ * asked about every address, the carded ones too, so that a card, a directory entry and nothing take the same kind of trip.
+ */
+export async function newProjectMembers(app: App, caller: Caller, logins: readonly string[], o: { everyone: boolean }): Promise<NewMembers> {
+  const out: NewMembers = { cards: [], invites: [], skipped: [] };
+  if (!logins.length) return out;
+  const rows = (await app.db.control.query(
+    "SELECT login, id, active AND COALESCE(attrs->>'demo','') <> 'true' AS live FROM people WHERE instance_id = $1 AND login = ANY($2::text[])",
+    [app.instanceId, [...logins]])).rows as Array<{ login: string; id: string; live: boolean }>;
+  const card = new Map(rows.map((r) => [r.login, r]));
+  for (const login of logins) {
+    const c = card.get(login);
+    const hit = !c || o.everyone ? await directoryEntry(app, login) : null;
+    if (c) (c.live && c.id !== caller.person?.id ? out.cards : out.skipped).push(login);
+    else if (hit) out.invites.push({ login, display_name: hit.display_name ?? null, department: hit.department ?? null });
+    else out.skipped.push(login);
+  }
+  return out;
+}
+
+/** The company directory's entry of exactly this login; null — none, the directory off, or failing (the failure is logged). */
+async function directoryEntry(app: App, login: string): Promise<{ display_name?: string | null; department?: string | null } | null> {
+  try {
+    const found = await lookupDirectory(app, searchTokens(login), 10);
+    return found?.items.find((h) => h.login.toLowerCase() === login) ?? null;
+  } catch (e) {
+    ldapErrorCode(e);
+    return null;
+  }
 }
 
 /** DELETE /me/spaces/{slug}/invites/{login} — cancel an invitation (in an archive too: it narrows). None — removed: false. */

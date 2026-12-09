@@ -11,7 +11,7 @@
 // The verdict is taken on the lines the text answer prints, built by the same mcp-core renderers — "# <title>" of a read,
 // "• <path> — <title> — <summary line>" of a list entry, the indented title and snippet of a hit — so the text and the
 // structure of one answer never disagree.
-import { hitLocatorText, instructionLines, listEntryLine, type HitLocator, type McpTexts } from "@memory/mcp-core";
+import { hitLocatorText, hitSummaryLine, instructionLines, listEntryLine, type HitLocator, type McpTexts } from "@memory/mcp-core";
 import { leanResult, type LeanCall, type LeanEntry } from "@memory/shared";
 
 /** Tools whose answers carry record text. */
@@ -29,12 +29,17 @@ const flagged = (line: string): boolean => instructionLines(line).length > 0;
  * locator part of the hit line (the section path is record text too).
  */
 const hitLines = (h: Obj, texts: McpTexts): string =>
-  `   ${text(h.title)}\n   ${text(h.snippet)}\n${hitLocatorText(plain(h.locator) ? (h.locator as HitLocator) : null, texts, typeof h.type === "string" ? h.type : undefined)}`;
+  `   ${text(h.title)}\n${described(h)}   ${text(h.snippet)}\n${hitLocatorText(plain(h.locator) ? (h.locator as HitLocator) : null, texts, typeof h.type === "string" ? h.type : undefined)}`;
+/** A document's description line as the hit text prints it (search-text.ts hitSummaryLine), with its line break; else empty. */
+const described = (h: Obj): string => {
+  const line = hitSummaryLine({ type: text(h.type), title: text(h.title), snippet: text(h.snippet), summary_line: typeof h.summary_line === "string" ? h.summary_line : null });
+  return line ? `   ${line}\n` : "";
+};
 /** The line of a list entry in the text of memory_list (list-text.ts listEntryLine). */
-const entryLine = (e: Obj): string => listEntryLine({
+const entryLine = (e: Obj, texts: McpTexts): string => listEntryLine({
   path: text(e.path), kind: e.kind === "folder" ? "folder" : "record", title: text(e.title),
-  count: typeof e.count === "number" ? e.count : null, summary_line: text(e.summary_line) || null,
-});
+  count: typeof e.count === "number" ? e.count : null, summary_line: text(e.summary_line) || null, home_space: text(e.home_space) || null,
+}, texts);
 /** The lean answer with the fields only it carries, after the others (a new object; none — the same reference). */
 const withExtra = (r: unknown, extra: Readonly<Record<string, unknown>> | undefined): unknown => (extra && plain(r) ? { ...r, ...extra } : r);
 /** {lines, first} of the flagged \n-lines of a text (numbers from 1), or null when none is flagged. */
@@ -74,7 +79,7 @@ export function shapeResult(tool: string, result0: unknown, texts: McpTexts, lea
       const readme = lineFlags(result.readme);
       if (readme) out.instruction_like = readme;
       // a hidden entry prints the gateway's words instead of its title (list.ts listTextArgs): nothing of the record to flag
-      if (Array.isArray(result.entries)) out.entries = result.entries.map((e) => (plain(e) && e.hidden !== true && flagged(entryLine(e)) ? { ...e, instruction_like: true } : e));
+      if (Array.isArray(result.entries)) out.entries = result.entries.map((e) => (plain(e) && e.hidden !== true && flagged(entryLine(e, texts)) ? { ...e, instruction_like: true } : e));
       break;
     }
     default: break;                                     // memory_me: the notice only

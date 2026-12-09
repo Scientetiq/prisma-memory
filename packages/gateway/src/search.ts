@@ -785,7 +785,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
     const mark = marks.get(s.rec.id);
     return {
       id: s.rec.id, path: recordPath(slug, s.rec.type, s.rec.occurred_at, s.rec.id), type: s.rec.type, event_kind: s.rec.event_kind,
-      title: s.rec.title ?? "", snippet: snippetOf(s.cand?.text ?? s.rec.summary_line ?? s.rec.title ?? "", query, snippetTokens, { window: snippetWindow, terms: termsByClass.get(s.cls) }),
+      title: s.rec.title ?? "", summary_line: s.rec.summary_line ?? null, snippet: snippetOf(s.cand?.text ?? s.rec.summary_line ?? s.rec.title ?? "", query, snippetTokens, { window: snippetWindow, terms: termsByClass.get(s.cls) }),
       locator: locatorOf(s.rec, s.cand), occurred_at: new Date(s.rec.occurred_at).toISOString(), ingested_at: new Date(s.rec.ingested_at).toISOString(),
       space: slug, class: s.cls, origin: originOf(s.rec.method), confirmed: s.confirmed ?? s.rec.confirmed_at !== null, confidence: confidenceOf(s.rec),
       score: Number(s.score.toFixed(6)), token_count: s.rec.token_count ?? 0,

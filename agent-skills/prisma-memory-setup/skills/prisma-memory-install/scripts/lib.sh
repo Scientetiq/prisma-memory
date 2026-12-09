@@ -12,8 +12,8 @@
 #
 # Two targets: `memory` (the memory's server, the default) and `edge` (the second server). The scripts that reach a
 # server take `--server memory|edge` as their first option. The second server has its own key, its own host-key pin
-# and its own state keys (edge_host, edge_port, edge_login_user, edge_install_user, edge_prepare_mode,
-# edge_access_revoked, edge_line_*, edge_rule_*, edge_*_exit):
+# and its own state keys (edge_host, edge_port, edge_host_previous, edge_port_previous, edge_login_user,
+# edge_install_user, edge_prepare_mode, edge_access_revoked, edge_line_*, edge_rule_*, edge_*_exit):
 # nothing of one server is ever used for the other.
 
 set -u
@@ -44,7 +44,7 @@ pm_use_target memory
 # The state keys that belong to one server: for the second server they carry the prefix edge_.
 pm_kname() {
   if [ "$PM_TARGET" = edge ]; then
-    case "$1" in host|port|login_user|install_user|prepare_mode|access_revoked|line_*|rule_*|*_exit) printf 'edge_%s' "$1"; return 0 ;; esac
+    case "$1" in host|port|host_previous|port_previous|login_user|install_user|prepare_mode|access_revoked|line_*|rule_*|*_exit) printf 'edge_%s' "$1"; return 0 ;; esac
   fi
   printf '%s' "$1"
 }
@@ -67,9 +67,14 @@ pm_value_refusal() {
   case "$1" in
     *password*|*passwd*|*secret*|*token*|*api_key*|*apikey*|*private*) [ "$1" = "secrets_dir" ] || { echo "the key name suggests a secret"; return 0; } ;;
   esac
+  # "sk-" and "tskey-" (a private network's key) count at the start of the value or after a character that is not a
+  # letter or a digit, so a host name such as desk-01.example.net can be recorded
   case "$2" in
-    *mem_p_*|*mem_s_*|*mem_sys_*|*mem_x_*|*sk-[A-Za-z0-9]*|*"BEGIN "*"PRIVATE KEY"*|*"Bearer "*) echo "the value looks like a key"; return 0 ;;
+    *mem_p_*|*mem_s_*|*mem_sys_*|*mem_x_*|sk-[A-Za-z0-9]*|*[!A-Za-z0-9]sk-[A-Za-z0-9]*|tskey-[A-Za-z0-9]*|*[!A-Za-z0-9]tskey-[A-Za-z0-9]*|*"BEGIN "*"PRIVATE KEY"*|*"Bearer "*) echo "the value looks like a key"; return 0 ;;
   esac
+  # a tunnel's credential: "eyJ" and at least 40 more characters of base64url, at the start or after a character that
+  # is not a letter or a digit
+  if printf '%s' "$2" | LC_ALL=C grep -qE '(^|[^A-Za-z0-9])eyJ[A-Za-z0-9_=-]{40}'; then echo "the value looks like a key"; return 0; fi
   # a company address (https://<host>/t/<43 characters>/mcp) is not public: the state and the journal never hold it
   if printf '%s' "$2" | LC_ALL=C grep -qE '/[kt]/[A-Za-z0-9_-]{43}(/|$)'; then echo "the value looks like a company address"; return 0; fi
   return 1
@@ -158,7 +163,8 @@ pm_ssh_key() {
   pm_user_ok "$account" || pm_die "the account to sign in as is not a plain account name"
   pm_ssh_base
   pm_state_init
-  sk_held="$(mktemp "$PM_STATE_DIR/run/ssh-refusal.XXXXXX" 2>/dev/null)" || sk_held=""
+  # named after the script's own process ($$ is the same in its subshells), so that the script's own end can remove it
+  sk_held="$(mktemp "$PM_STATE_DIR/run/ssh-refusal.$$.XXXXXX" 2>/dev/null)" || sk_held=""
   if [ -z "$sk_held" ]; then pm_ssh_run "$account" "$@"; return; fi
   { sk_rc="$( { { pm_ssh_run "$account" "$@" 2>&1 1>&4 4>&- 3>&-; echo "$?" >&3; } | pm_ssh_errors "$sk_held" >&2 3>&- 4>&-; } 3>&1 )"; } 4>&1
   if [ -s "$sk_held" ]; then

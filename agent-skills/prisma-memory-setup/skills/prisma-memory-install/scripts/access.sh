@@ -8,7 +8,11 @@
 #   access.sh install-key      one password sign-in through the secret window, to add the public key to the
 #                              account's authorized_keys (announce --purpose ssh-password --target USER@HOST first)
 #   access.sh check [--as login|install]   sign in with the key and print `access: ok` or the reason
-#   access.sh forget           what this installation can still reach, and how each item is taken away (prints only)
+#   access.sh retarget --host NEW [--port N]   another route to the same server (references/network-migration.md):
+#                              only when NEW shows exactly the pinned host keys (exit 4 otherwise, nothing changes);
+#                              pins them under NEW, proves a sign-in, keeps the earlier route, writes the line's
+#                              starter again. `retarget --back` goes back to the earlier route the same way
+#   access.sh forget          what this installation can still reach, and how each item is taken away (prints only)
 #   access.sh revoke --yes     take the installation's key off the server (both accounts) and delete its private half
 #                              here: after it, this skill can no longer sign in. The tunnel's own key is not touched
 #
@@ -26,7 +30,9 @@ case "$sub" in
   target)
     host=""; port=22; user=""
     while [ $# -gt 0 ]; do
-      case "$1" in --host) host="${2:-}"; shift 2 ;; --port) port="${2:-}"; shift 2 ;; --user) user="${2:-}"; shift 2 ;; *) pm_die "unknown option: $1" ;; esac
+      # an option without its value is a usage error (a bare `shift 2` with one word left loops under some sh)
+      case "$1" in --host|--port|--user) [ $# -ge 2 ] || pm_die "$1 needs a value" ;; esac
+      case "$1" in --host) host="$2"; shift 2 ;; --port) port="$2"; shift 2 ;; --user) user="$2"; shift 2 ;; *) pm_die "unknown option: $1" ;; esac
     done
     pm_host_ok "$host" || pm_die "--host is an address or a name"
     pm_user_ok "$user" || pm_die "--user is an account name"
@@ -95,13 +101,82 @@ case "$sub" in
     exit "$rc" ;;
   check)
     as=login
-    while [ $# -gt 0 ]; do case "$1" in --as) as="${2:-}"; shift 2 ;; *) pm_die "unknown option: $1" ;; esac; done
+    while [ $# -gt 0 ]; do case "$1" in --as) [ $# -ge 2 ] || pm_die "--as needs a value"; as="$2"; shift 2 ;; *) pm_die "unknown option: $1" ;; esac; done
     # pm_account has said what is wrong (one line on stderr); a wrong call exits 2, never "access: failed"
     account="$(pm_account "$as")" || exit 2
     if out="$(pm_ssh_key "$account" 'echo ok; id -un' 2>&1)"; then
       echo "access: ok ($(printf '%s' "$out" | tail -n 1)@$(pm_get host))"
     else
       echo "access: failed"; printf '%s\n' "$out" | tail -n 3; exit 1
+    fi ;;
+  retarget)
+    # Another route to the same server (its address in a private network of the person's devices, say): only when
+    # the server there shows exactly the host keys pinned here. Nothing else changes the server's address.
+    [ -s "$PM_KNOWN" ] || pm_die "nothing is pinned yet: retarget moves a route that works (access.sh scan and trust first)"
+    old="$(pm_get host)"; oldport="$(pm_get port)"; [ -n "$oldport" ] || oldport=22
+    [ -n "$old" ] || pm_die "run access.sh target first"
+    if [ "${1:-}" = --back ]; then
+      [ $# -eq 1 ] || pm_die "--back takes no other option"
+      host="$(pm_get host_previous)"; port="$(pm_get port_previous)"; [ -n "$port" ] || port=22
+      [ -n "$host" ] || pm_die "no earlier route is recorded: nothing to go back to"
+      how=back
+    else
+      host=""; port=22; how=new
+      while [ $# -gt 0 ]; do
+        case "$1" in --host|--port) [ $# -ge 2 ] || pm_die "$1 needs a value" ;; esac
+        case "$1" in --host) host="$2"; shift 2 ;; --port) port="$2"; shift 2 ;; *) pm_die "unknown option: $1" ;; esac
+      done
+    fi
+    # everything is checked before anything changes: what pm_set would refuse later is refused here
+    pm_host_ok "$host" || pm_die "--host is an address or a name"
+    pm_port_ok "$port" || pm_die "--port is a port number"
+    if why="$(pm_value_refusal host "$host")"; then pm_die "--host cannot be recorded: $why"; fi
+    if [ "$host" = "$old" ] && [ "$port" = "$oldport" ]; then echo "retarget: the route is already $host port $port; nothing changed"; exit 0; fi
+    if [ "$PM_TARGET" = edge ]; then other="$(pm_get_raw host)"; else other="$(pm_get_raw edge_host)"; fi
+    [ -z "$other" ] || [ "$other" != "$host" ] || pm_die "$host is the other server of this installation, not another route to this one"
+    account="$(pm_account login)" || exit 2
+    pm_state_init
+    seen="$PM_STATE_DIR/run/retarget-scan.$$"; keep="$PM_STATE_DIR/run/retarget-pin.$$"; stage=none
+    # until the success line, any end (an error, Ctrl-C, a closed terminal) puts the pin and the route back and
+    # leaves no file in run/
+    retarget_undo() {
+      if [ "$stage" = pinned ] && [ -f "$keep" ]; then
+        cat "$keep" > "$PM_KNOWN"
+        pm_set host "$old"; pm_set port "$oldport"
+        stage=restored
+      fi
+      # and what an ssh cut short by the same end held back (lib.sh pm_ssh_key)
+      rm -f "$seen" "$keep" "$PM_STATE_DIR"/run/ssh-refusal.$$.*
+    }
+    trap 'retarget_undo' 0
+    trap 'exit 1' 1 2 15
+    { ssh-keyscan -T 15 -p "$port" -t ed25519,ecdsa,rsa "$host" 2>/dev/null || :; } | { grep -v '^#' || :; } > "$seen"
+    [ -s "$seen" ] || { echo "retarget: no answer from $host port $port (the route does not reach the server's SSH yet); nothing changed"; exit 1; }
+    # the keys alone (type and key), without the name they were pinned under: the same set, or a refusal
+    if [ "$(awk '{print $2 " " $3}' "$seen" | sort -u)" != "$(grep -v '^#' "$PM_KNOWN" | awk '{print $2 " " $3}' | sort -u)" ]; then
+      pm_journal "retarget to $host port $port refused: its host keys are not the ones pinned for $old"
+      echo "retarget: REFUSED — the server at $host port $port shows other host keys than the ones pinned for $old, so it may be another machine. Nothing changed: the route stays $old port $oldport. Stop and tell the person."
+      exit 4
+    fi
+    cp "$PM_KNOWN" "$keep" || pm_die "cannot keep the current pin"
+    stage=pinned
+    sort "$seen" > "$PM_KNOWN"
+    pm_set host "$host"; pm_set port "$port"
+    if out="$(pm_ssh_key "$account" 'echo ok; id -un' 2>&1)"; then :; else
+      retarget_undo
+      pm_journal "retarget to $host port $port not done: the sign-in there failed; the route stays $old port $oldport"
+      echo "retarget: not done — the host keys match, but signing in at $host port $port failed; the route stays $old port $oldport"
+      printf '%s\n' "$out" | tail -n 3
+      exit 1
+    fi
+    pm_set host_previous "$old"; pm_set port_previous "$oldport"
+    stage=done
+    rm -f "$seen" "$keep"
+    trap - 0 1 2 15
+    pm_journal "SSH route moved from $old port $oldport to $host port $port ($how; the same host keys, a sign-in proven)"
+    echo "retarget: done — $(printf '%s' "$out" | tail -n 1)@$host port $port signs in with the same host keys; the earlier route ($old port $oldport) is kept for access.sh$([ "$PM_TARGET" = memory ] || printf ' --server edge') retarget --back"
+    if [ "$PM_TARGET" = memory ] && [ -x "$PM_STATE_DIR/tunnel-start.sh" ]; then
+      sh "$PM_SKILL_DIR/scripts/tunnel.sh" starter || echo "retarget: the line's starter was not written again (see above); tunnel.sh starter tries again"
     fi ;;
   forget)
     key="$PM_KEY.pub"
@@ -161,5 +236,5 @@ case "$sub" in
     pm_set access_revoked "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
     pm_journal "the installation's key was removed from the server (confirmed for $accounts) and deleted here"
     echo "revoke: done — the installation's key no longer signs in, and its private half is deleted from this computer" ;;
-  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

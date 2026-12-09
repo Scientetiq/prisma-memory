@@ -97,7 +97,10 @@ A finished project is archived: records stay readable, nothing new is written.
 ## Creating a space
 
 - "Create a project": an open project space. `memory_project_create` makes it, only on the person's explicit request;
-  they become its owner and add colleagues in the workspace. Where the installation leaves it to the person, the call
+  they become its owner. For a team, pass the colleagues' e-mails the person names in `members`: a person with an
+  account joins at once, one from the company directory joins at the first sign-in, other addresses are not added
+  (the answer lists each group; from outside only `members_requested`, `outside.md`). Without `members` they add
+  colleagues in the workspace. Where the installation leaves it to the person, the call
   is refused with `human_confirmation_required`: they do it in the workspace, "Spaces and projects" → "New project"
   (`/projects/new`) — give the link. Don't call `memory_space_create` for a project. The project page then gives the
   line for the repository.

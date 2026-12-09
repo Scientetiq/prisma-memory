@@ -101,6 +101,8 @@ export interface ExportStore extends Meta1eSource, Meta1fSource {
   eligibleRecords(): Promise<string[]>;
   eligibleLinks(): Promise<string[]>;
   externalPeople(): Promise<string[]>;
+  /** Every space of v_edge_spaces: the full sync sends them, an open project without a record included (calls.md 15). */
+  liveSpaces(): Promise<string[]>;
   /** Sign-in links as the edge holds them (v_edge_login_links): these ids, or every link (null, the full sync). */
   loginLinks?(ids: string[] | null): Promise<LoginLink[]>;
   /**
@@ -396,6 +398,10 @@ export class PgExportStore implements ExportStore {
 
   async externalPeople(): Promise<string[]> {
     return (await this.control.query("SELECT person_id::text AS id FROM v_people_min WHERE external_access ORDER BY person_id")).rows.map((r) => r.id);
+  }
+
+  async liveSpaces(): Promise<string[]> {
+    return (await this.control.query("SELECT space_id::text AS id FROM v_edge_spaces ORDER BY space_id")).rows.map((r) => r.id);
   }
 
   /**

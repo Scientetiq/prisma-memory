@@ -3,7 +3,7 @@ import type { Catalog } from "../../pages/catalog.ts";
 
 /** The allowed actions from outside in plain words (contracts/edge/calls.md 2.2; the keys are action_<name>). */
 export type ConsentActionKey = "action_note" | "action_text_file" | "action_document" | "action_correct_own" | "action_suggest_correction"
-  | "action_delete_own" | "action_close_own" | "action_project_create" | "action_bulk" | "action_meeting";
+  | "action_delete_own" | "action_close_own" | "action_project_create" | "action_project_members" | "action_bulk" | "action_meeting";
 export type ConsentKey = "heading" | "allow" | "cancel" | "list_separator" | ConsentActionKey;
 
 export const CONSENT_TEXT: Catalog<ConsentKey> = {
@@ -20,6 +20,7 @@ export const CONSENT_TEXT: Catalog<ConsentKey> = {
     action_delete_own: "move your own records to the trash",
     action_close_own: "close your own records",
     action_project_create: "create projects",
+    action_project_members: "name colleagues as members of new projects",
     action_bulk: "delete or close your own records in bulk",
     action_meeting: "upload meeting transcripts",
   },
@@ -36,6 +37,7 @@ export const CONSENT_TEXT: Catalog<ConsentKey> = {
     action_delete_own: "mover tus propios registros a la papelera",
     action_close_own: "cerrar tus propios registros",
     action_project_create: "crear proyectos",
+    action_project_members: "nombrar a colegas como miembros de proyectos nuevos",
     action_bulk: "eliminar o cerrar tus propios registros en bloque",
     action_meeting: "subir transcripciones de reuniones",
   },
@@ -52,6 +54,7 @@ export const CONSENT_TEXT: Catalog<ConsentKey> = {
     action_delete_own: "eigene Einträge in den Papierkorb verschieben",
     action_close_own: "eigene Einträge schließen",
     action_project_create: "Projekte anlegen",
+    action_project_members: "Kolleginnen und Kollegen als Mitglieder neuer Projekte benennen",
     action_bulk: "eigene Einträge gesammelt löschen oder schließen",
     action_meeting: "Besprechungsprotokolle hochladen",
   },
@@ -68,6 +71,7 @@ export const CONSENT_TEXT: Catalog<ConsentKey> = {
     action_delete_own: "mettre vos propres enregistrements à la corbeille",
     action_close_own: "fermer vos propres enregistrements",
     action_project_create: "créer des projets",
+    action_project_members: "nommer des collègues comme membres de nouveaux projets",
     action_bulk: "supprimer ou fermer vos propres enregistrements en masse",
     action_meeting: "envoyer des transcriptions de réunions",
   },
@@ -84,6 +88,7 @@ export const CONSENT_TEXT: Catalog<ConsentKey> = {
     action_delete_own: "переносить свои записи в корзину",
     action_close_own: "закрывать свои записи",
     action_project_create: "создавать проекты",
+    action_project_members: "называть коллег участниками новых проектов",
     action_bulk: "удалять или закрывать свои записи пачкой",
     action_meeting: "загружать стенограммы встреч",
   },

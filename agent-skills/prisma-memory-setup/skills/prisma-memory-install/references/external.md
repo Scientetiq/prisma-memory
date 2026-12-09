@@ -195,9 +195,14 @@ address or a half-applied set ends as the documented set. A failed run ends with
   a change of the memory's server address, that old line drops the new address too: the copy's database stays
   blocked to the memory's server until the line is removed.
 
-The rules hold until the server restarts: keeping them across a
-restart is the firewall's own tool (the documents name `iptables-persistent`), which this skill does not install;
-say so, and list it at the handover.
+The rules hold until the server restarts. The product's own command keeps the same rules across restarts of Docker
+and of the server: block `hostrules` of the preparation script, which the installer names after its rules, on a line
+that begins `to apply them and keep them across restarts of Docker and of the host, run once as root` (or `to apply it
+and keep it` for one rule) and gives the command (the external part's setup, for example, ends `run once as root,
+from the release: bash deploy/host/prepare-host.sh --only hostrules --hold front-egress`). It is a root step that this skill does not run in this
+release, and it was not yet tried on a real server with this release: say so, give the person or their
+administrator that line with the values the installer printed, and list it at the handover
+(`references/finish.md`, "What to keep").
 
 ## 3. One server
 

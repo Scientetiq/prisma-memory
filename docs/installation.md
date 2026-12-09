@@ -208,6 +208,17 @@ a second installation on the same server are described in `deploy/compose/README
 [Stop and start](../deploy/compose/README.md#stop-and-start) and
 [A second install on one server](../deploy/compose/README.md#a-second-install-on-one-server).
 
+A running installation starts again when Docker starts; a stopped one stays stopped. With the
+[external server](external-server.md) set up, its link services and the external part's own processes come back after a
+restart of Docker or a reboot through their boot commands (`deploy/compose/setup edge-link boot`, the external part's
+`setup boot`), which start only what Docker left stopped while the core runs. To have them run at every start of
+Docker, install the boot unit once as root; `setup` and `setup edge-link up` print the command with the values of the
+installation, for example:
+
+```bash
+sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-inner /home/user/prisma-memory/deploy/compose
+```
+
 ## First sign-in
 
 Both ports listen on `127.0.0.1`. From your own computer, open a tunnel for the gateway's port (8080, for keys) and
@@ -523,8 +534,15 @@ connect: the second factor, required by default, is set up there, and the page *
 company address and, without a directory, the password for agents. The external part shows none of this. So on a
 server on the internet, without a closed network, colleagues cannot use the workplace and their agents cannot connect
 until they have a way to the pages: a VPN that contains the server, with the installation made with
-`--profile internal-http --publish <its address in that network>`, or a TLS proxy of your own before the workplace
-port (below). The installer makes neither.
+`--profile internal-http --publish <its address in that network>`; a TLS proxy of your own before the workplace
+port (below); or a private network of the devices of the people concerned whose HTTPS front on the server passes
+the workplace port, such as Tailscale Serve to `http://127.0.0.1:8081` (it passes the original `Host` and
+`X-Forwarded-Proto: https`, as below; the installation keeps both ports on `127.0.0.1`, and who is in that network is
+decided in the account with its provider, not by the memory). Such a program can put its own firewall jump above
+`DOCKER-USER`, which bypasses the Docker guard (`deploy/host/README.md`, "The first rule of `FORWARD`"); Tailscale
+adds none with `--netfilter-mode=nodivert`. The installer makes none of them. The install skill
+([Install with an agent](./install-with-an-agent.md)) explains the private network's setup, offered only on a
+server of your own, and checks it; it was not tried on a real server with this release.
 
 If you put a TLS proxy of your own in front of the panel and workplace port (8081), make it pass the original `Host`
 and the header `X-Forwarded-Proto: https`. The session cookies are marked `Secure` from that header; without it they

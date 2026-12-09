@@ -854,11 +854,14 @@ BEGIN
                                                WHERE n.id = ANY (down) AND l.space_id = n.id AND l.class = 'open' AND n.archived_at IS NOT NULL),
                                         'space_down', false);
         END IF;
+        -- the default class too: closed → open brings an empty open project into the copy (calls.md 15), and either way
+        -- the projection is refreshed (can_write_open follows the class). Open → closed queues no revocation: placements
+        -- live in memory_open, so only the reconciler knows whether the space is still needed, and it removes it if not
         up := ARRAY(SELECT n.id FROM old_t o JOIN new_t n ON n.id = o.id
                      WHERE n.archived_at IS NULL
                        AND (o.archived_at IS NOT NULL
-                            OR (o.name, o.slug, o.description, o.readme, o.kind, o.org_unit_id)
-                               IS DISTINCT FROM (n.name, n.slug, n.description, n.readme, n.kind, n.org_unit_id)));
+                            OR (o.name, o.slug, o.description, o.readme, o.kind, o.org_unit_id, o.default_class)
+                               IS DISTINCT FROM (n.name, n.slug, n.description, n.readme, n.kind, n.org_unit_id, n.default_class)));
         IF cardinality(up) > 0 THEN
             PERFORM edge_enqueue('publish', 'space', edge_ref_live('space', up), 'meta_change');
             PERFORM edge_enqueue('publish', 'projection', ARRAY[nil], 'projection_grow');
@@ -1073,6 +1076,19 @@ BEGIN
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     END LOOP;
 END $$;
+
+-- On every apply, with the export on: a publication row for each open project the copy needs (edge_ref_live), so
+-- that an empty open project reaches the copy right after an upgrade and the reconciler, which skips ids with rows in
+-- the queue, does not count it missing while the exporter's full sync is still running. With the export off nothing
+-- is written (edge_enqueue). Idempotent: a waiting row of the same space absorbs a second one.
+DO $open_projects$
+BEGIN
+    PERFORM edge_enqueue('publish', 'space',
+                         edge_ref_live('space', ARRAY(SELECT s.id FROM spaces s
+                                                       WHERE s.kind = 'project' AND s.default_class = 'open' AND s.archived_at IS NULL
+                                                       ORDER BY s.id)),
+                         'meta_change');
+END $open_projects$;
 
 GRANT SELECT ON v_edge_gate_control, v_edge_spaces, v_people_min, v_edge_projection, v_edge_links_control, v_edge_entities_control,
                 v_edge_export_settings, v_edge_canary_hashes TO memory_exporter;

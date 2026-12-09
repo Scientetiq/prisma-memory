@@ -14,7 +14,9 @@
 //      trust root of the accepted anchors go to edge_meta (edge_anchors_seen) at start and every 30 s (the database may not have
 //      answered at start; the report time shows the process is alive): the bridge passes them inside;
 //   5. the skill from skill_dir (default /opt/memory-edge/skill, the release folder), signature checked: no files, no signature,
-//      no skill_signing_pub key in the anchors, or no match: 503 on the skill paths and skill_sig_bad {file};
+//      no skill_signing_pub key in the anchors, or no match: 503 on the skill paths and skill_sig_bad {file}; a skill that
+//      passed, but whose archive members or generated header do not match its signed manifest: the skill routes serve, the
+//      skill is not offered over MCP and one log line skill_mcp_off {file, problem} says why (skill.ts skillMcp);
 //   6. the clean-up timer of daily quotas (edge_quota_gc: at once and hourly, counters older than 8 days);
 //   7. the calls lane (calls/, contracts/edge/calls.md 9): the signing keys edge-mcp-sign-<skid> of the key folder (read
 //      once; bad files are counted, never logged by content) and the anchors' call_keys / edge_mcp_sign_keys. Only while
@@ -44,7 +46,7 @@ import { CallAnswerListener, CallWaiters, type ListenConn, type Timer } from "./
 import type { EdgeMcpContext } from "./context.ts";
 import { edgeMcpFetch } from "./http.ts";
 import { SearchIds } from "./search-ids.ts";
-import { loadSkill } from "./skill.ts";
+import { loadSkill, reportSkill } from "./skill.ts";
 
 export const PROCESS = "edge-mcp";
 /** The process-wide limit of concurrent calls: this many queued calls per pool connection. */
@@ -150,8 +152,7 @@ export function main(deps: MainDeps = {}): number | Promise<Running> {
   events.emit("info", "anchors_loaded", { serial: view.serial, process: PROCESS });
   const meta = new EdgeMeta(db, view.bounds, events);
   const skill = loadSkill(config.skill_dir, view.skillSigningPub);
-  // no signature or a mismatch, the same way: the skill routes answer 503, the on-call sees skill_sig_bad
-  if (!skill.ok) events.emit("error", "skill_sig_bad", { file: skill.file });
+  reportSkill(events, skill);
   const ctx: EdgeMcpContext = {
     db, meta, events, view, kLink, skill,
     limits: new ConcurrencyLimits(config.pg.pool_max * CALLS_PER_DB_CONNECTION),

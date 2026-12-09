@@ -50,14 +50,15 @@ export const CODES_1D = ["quota_exceeded"];
 export const CODES_1F = ["mfa_login_required"];
 /** Refusals of the calls lane (section 4 of error-codes.json, contracts/edge/calls.md 2.3) and the two edge answers that are not refusals. */
 export const CODES_4 = ["c2_off", "action_off", "consent_required", "connection_invalid", "access_off", "account_paused", "too_large", "expired",
-  "busy", "unreachable", "call_accepted", "call_answer_lost", "status_unavailable"];
+  "busy", "upload_busy", "upload_links_limit", "unreachable", "call_accepted", "call_answer_lost", "status_unavailable"];
 
 /**
  * The edge sentences of a C2 description (contracts/edge/calls.md 9.2, 15): written here once, in English, after the inner
  * description. own — the tool acts only on the caller's own records; proposal — another's record is a proposal; open — no
  * closed target and the saved_closed answer; later — the copy sees the change a few seconds later; formats — no formats or
  * size limit in advance (memory_me has no upload outside) and no progress in a read; body — the upload link
- * without the body argument ({argument}); bulk — the two plan operations; slug — a project's slug from outside always takes a
+ * without the body argument ({argument}); links — how many upload links wait at a time, one upload after another (the caps of
+ * calls.md 9.5, CALLS_MAX_PENDING_LINKS_PER_CONNECTION and _PER_PERSON of the wire; a test keeps them equal); bulk — the two plan operations; slug — a project's slug from outside always takes a
  * random suffix (spaces.ts projectSlugCandidates); accepted — what accepted means (every C2 tool).
  */
 export const EDGE_SENTENCES = {
@@ -67,10 +68,14 @@ export const EDGE_SENTENCES = {
   later: "A search here may see the change a few seconds later.",
   formats: "From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). "
     + "The text appears within minutes and a read from outside shows no progress; do not upload the file again, a repeat only returns `already_known`.",
-  meeting: "From outside the answer has no id or link of the meeting: it appears in the person's workplace.",
+  meeting: "From outside the answer has the meeting's `id` and `path` and no link: a link is `record_links.base` of memory_me followed by the path. "
+    + "Participants keep a `status` only where this memory allows it, up to 300 a person a day; `check_only` is refused where it does not.",
   bulk: "From outside only the operations `delete` and `close`, with `ids` or `criteria`.",
   slug: "From outside the slug always gets a random suffix, whether or not it is taken: use the `slug` and `path` of the answer.",
+  members: "From outside `members` takes at most 20 addresses and only where this memory allows naming colleagues from outside; otherwise the call is refused and nothing is created. "
+    + "The answer never says who was found: the person sees who joined on the project's page in the workplace.",
   body: "Without `{argument}` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`.",
+  links: "Up to 16 upload links of a connection (32 of a person) wait for their files at a time, and the files are uploaded one after another; at the cap the answer is `upload_links_limit` with the seconds to wait.",
   accepted: "When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
 };
 /**
@@ -85,14 +90,14 @@ export const C1_SENTENCES = {
 /** Which edge sentences each C2 tool gets, in this order (accepted is added to every one). */
 export const C2_SENTENCES = {
   memory_remember: ["open", "later"],
-  memory_upload: ["formats", "open", "body", "later"],
+  memory_upload: ["formats", "open", "body", "links", "later"],
   memory_meeting_upload: ["body", "meeting"],
   memory_close: ["own", "later"],
   memory_delete: ["own", "later"],
   memory_correct: ["proposal", "later"],
   memory_plan: ["bulk", "own"],
   memory_apply: ["own", "later"],
-  memory_project_create: ["slug", "later"],
+  memory_project_create: ["slug", "members", "later"],
 };
 
 const read = (rel) => readFileSync(`${ROOT}${rel}`, "utf8");
@@ -257,8 +262,9 @@ export const C2_DROP_PHRASES = {
   // the formats and the size are in memory_me.upload inside only; a read from outside has no conversion (sentence formats instead)
   memory_upload: ["refuses it in a shared open space", "`memory_me.upload`", "`conversion.phase`"],
   memory_delete: ["(the link is in the answer)"],
-  // from outside the action project_create of edge.c2_actions decides, not the installation's setting for agents inside
-  memory_project_create: ["Whether an agent may create a project is a setting of the installation"],
+  // from outside the actions project_create and project_members of edge.c2_actions decide, not the installation's settings for
+  // agents inside
+  memory_project_create: ["Whether an agent may create a project"],
 };
 
 /** Property names never in an answer from outside (contracts/edge/calls.md 10.2): a sentence naming one is not for the edge. */
@@ -319,6 +325,12 @@ export function genTools(toolsText, edgeText, errorsText, forbidden = []) {
         throw new Error(`mcp-tools-edge.json: ${t.name} (C2): actions must name actions of actions.names`);
       if (e.outputSchema !== undefined) throw new Error(`mcp-tools-edge.json: ${t.name} (C2): outputSchema is built from derive, not stored`);
       const body = e.body === undefined ? null : e.body;
+      // argument_actions: an inner input argument → the actions it needs besides one of the tool's (the edge refuses the call
+      // with action_off when the argument has a value and one of them is not allowed, calls.md 8.4 step 8)
+      const argumentActions = e.argument_actions === undefined ? null : e.argument_actions;
+      if (argumentActions !== null && (!isObj(argumentActions) || !Object.entries(argumentActions).every(([arg, acts]) =>
+        isObj(t.inputSchema?.properties?.[arg]) && Array.isArray(acts) && acts.length > 0 && acts.every((a) => actionNames.includes(a)))))
+        throw new Error(`mcp-tools-edge.json: ${t.name} (C2): argument_actions maps input arguments to lists of action names`);
       if (body !== null && (!isObj(body) || !["content", "text"].includes(body.field) || typeof body.argument !== "string" || !["base64", "utf8"].includes(body.encoding)))
         throw new Error(`mcp-tools-edge.json: ${t.name} (C2): body is { field: content|text, argument, encoding: base64|utf8 }`);
       const inputSchema = c2Input(t.inputSchema, e, t.name);
@@ -326,7 +338,7 @@ export function genTools(toolsText, edgeText, errorsText, forbidden = []) {
       const outputSchema = c2Output(derive(t.outputSchema, e.derive ?? {}), edge.c2, body !== null);
       checkFormats(outputSchema, `${t.name} (output)`);
       c2.push({ name: t.name, title: t.title, description: c2Description(t.description, t.name, body, forbidden, c2Drops(t.name, t, e, edge.tools)), inputSchema, outputSchema,
-                annotations: t.annotations ?? {}, actions: [...e.actions], body });
+                annotations: t.annotations ?? {}, actions: [...e.actions], ...(argumentActions ? { argumentActions: structuredClone(argumentActions) } : {}), body });
     }
   }
   if (!c1.length) throw new Error("mcp-tools-edge.json: no C1 tools");
@@ -406,9 +418,13 @@ export function genTools(toolsText, edgeText, errorsText, forbidden = []) {
     "/** Tools of class C1 (reading) — in the order of contracts/mcp-tools.json. */",
     `export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = ${JSON.stringify(c1, null, 2)};`,
     "",
-    "/** A write tool (C2): actions — one of them must be in edge.c2_actions; body — the argument that travels as the sealed body. */",
+    "/**",
+    " * A write tool (C2): actions — one of them must be in edge.c2_actions; argumentActions — an argument that needs these",
+    " * actions as well when the call gives it a value; body — the argument that travels as the sealed body.",
+    " */",
     "export interface EdgeC2ToolSpec extends EdgeToolSpec {",
     "  readonly actions: readonly string[];",
+    "  readonly argumentActions?: Readonly<Record<string, readonly string[]>>;",
     "  readonly body: { readonly field: \"content\" | \"text\"; readonly argument: string; readonly encoding: \"base64\" | \"utf8\" } | null;",
     "}",
     "",

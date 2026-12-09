@@ -45,6 +45,8 @@ Blocks always run in this order; `--only docker,ssh` runs a subset in the same o
 | `docker` | Docker Engine and the compose plugin from `download.docker.com` (key fingerprint `9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88` checked with a throw-away gpg home, suite checked first); log limits 50 MB × 5 when there is no `daemon.json` yet; masks `cloud-init-hotplugd.socket` (it fails on every Docker interface; not under `--managed`). A Docker that is already there is kept: a distribution Docker (`docker.io`) without the compose plugin is reported as a failure and nothing is installed or removed; so is a server without Docker that has any package docker-ce conflicts with (`docker.io`, `docker-doc`, `docker-compose`, `docker-compose-v2`, `podman-docker`, `containerd`, `runc` — apt would remove them while installing docker-ce): the failure lists them and the script never removes a package; Docker counts as installed when `docker --version` and `docker compose version` answer (neither needs the daemon), and `--check` reports `docker.service` on its own line; when only the compose plugin of an installed docker-ce is missing, only `docker-compose-plugin` is installed (the engine is not upgraded); Docker is restarted for the log limits only when this run installed the engine or started it, or no container is running (otherwise a `WARN` says the limits apply after Docker's next restart) | `/etc/apt/keyrings/docker.asc`, `/etc/apt/sources.list.d/docker.sources`, `/etc/docker/daemon.json` (only if absent) | `apt-get purge docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`, delete the three files, `systemctl unmask cloud-init-hotplugd.socket` |
 | `user` | with `--user NAME`: a regular account with a locked password and no sudo; adds the keys of `--pubkey-file` that are not there yet; adds it to the group `docker` | the account's `~/.ssh/authorized_keys` (written as that account) | `gpasswd -d NAME docker`, `userdel -r NAME` |
 | `firewall` | ufw: allows every SSH port of `sshd -T` (and of the current connection) and no other port, then deny incoming by default and enable (access step above); never resets, deletes or rewrites a rule, never changes outgoing or routed policy (see "Rules of yours in ufw"). The Docker guard (below), with the pairs of --admit | `/usr/local/sbin/prisma-docker-guard`, `/etc/systemd/system/prisma-docker-guard.service` | `ufw disable`; `systemctl disable --now prisma-docker-guard`, delete both files, then `iptables -D DOCKER-USER -j PRISMA-DOCKER-GUARD; iptables -F PRISMA-DOCKER-GUARD; iptables -X PRISMA-DOCKER-GUARD` (and the same with `ip6tables`) |
+| `hostrules` | with `--hold`: the rule sets the installers print for the product's bridges, applied and kept across restarts of Docker and of the host (see "Host rules of the product's bridges"); without `--hold` or `--unhold` and nothing held: `SKIP` | `/usr/local/sbin/prisma-host-rules`, `/etc/systemd/system/prisma-host-rules.service` | `--unhold all`; or `systemctl disable --now prisma-host-rules`, delete both files, then `iptables -D DOCKER-USER -j PRISMA-HOST-FWD; iptables -D INPUT -j PRISMA-HOST-IN; iptables -F PRISMA-HOST-FWD; iptables -X PRISMA-HOST-FWD; iptables -F PRISMA-HOST-IN; iptables -X PRISMA-HOST-IN` (and the same with `ip6tables`) |
+| `boot` | with `--boot-user` and `--boot-inner` or `--boot-edge`: a unit that starts the link services and the external part's processes again after every start of Docker (see "After a restart of Docker or a reboot"); without them and no unit installed: `SKIP` | `/usr/local/sbin/prisma-memory-boot`, `/etc/systemd/system/prisma-memory-boot.service` | `systemctl disable --now prisma-memory-boot`, delete both files, `systemctl daemon-reload` |
 | `swap` | when RAM is below 7.5 GB and swap below 3.9 GB: a 4096 MB `/swapfile` (refused on btrfs or zfs, with less than 6 GB free, or when `/swapfile` exists already) | `/swapfile`, one line in `/etc/fstab` | `swapoff /swapfile`, remove the fstab line, delete the file |
 | `time` | switches on clock synchronisation (`systemd-timesyncd`, or keeps `chrony`); the time zone is not touched | — | `timedatectl set-ntp false` |
 | `journald` | caps the system journal at 1 GB | `/etc/systemd/journald.conf.d/60-prisma-memory.conf` | delete the file, `systemctl restart systemd-journald` |
@@ -149,11 +151,106 @@ The chain is jumped to as the first rule of
 unit `prisma-docker-guard.service` runs before `docker.service`, after `ufw`, `nftables` and `netfilter-persistent`,
 and again with every Docker restart, so containers with a restart policy never start before the guard after a reboot.
 
+The guard leaves the rules after its jump in `DOCKER-USER` alone, the jump to the held host rules (block `hostrules`,
+right after the guard's jump) among them; `--check` and a run warn about any other rule there.
+
 Limits: the guard recognises Docker bridges by name (`docker0`, `br-*`, `docker_gwbridge` and the product's `pmle-*`,
 `pmad-*`, `pm-edge-public`, `pm-edge-link`) — a network created with another custom bridge name is treated as
 external, and a server whose default route uses one of those names is refused. It works with Docker's `iptables` firewall backend; the `nftables` backend is reported as a failure. UDP 443 (HTTP/3) to
 a container stays closed. A server that forwards traffic between other interfaces (a router, a VPN gateway) loses
 new forwarded connections that pass through `DOCKER-USER`.
+
+**The first rule of `FORWARD`.** Block `firewall` requires the first rule of the IPv4 `FORWARD` chain to be the jump
+to `DOCKER-USER` (`iptables -S FORWARD`, the first `-A` line): a rule above it decides about new connections before
+the guard sees them. When another program puts a jump or a rule of its own first (a VPN client or another firewall
+tool can do this when it starts), `--check` prints `FAIL firewall the first FORWARD rule is not the jump to
+DOCKER-USER: the guard is bypassed`, and a run of block `firewall` loads the guard, then stops with exit 1 and the
+same line ending in `the guard would be bypassed`. Tailscale's documentation says its default netfilter mode puts
+its own jump first, and that `--netfilter-mode=nodivert` keeps that jump out of `FORWARD` and `INPUT`; this release
+has not been tried with Tailscale. The script never moves, deletes or reorders that other rule, and it does not relax
+the check. To see the order by hand, as root:
+
+    iptables -S FORWARD | grep '^-A' | head -n 3
+    iptables -L FORWARD -n -v --line-numbers
+
+The first command must print `-A FORWARD -j DOCKER-USER` first; the second shows which rule is first and how many
+packets it has taken. Then settle the order with whoever runs that program (have it add its rule below the jump to
+`DOCKER-USER`, or into `DOCKER-USER` after the guard), and run `--check` again: whether a restart of Docker or of
+that program changes the order depends on them, and only `--check` says what is in force.
+
+## Host rules of the product's bridges (block `hostrules`)
+
+The installers print host rules for the product's own bridges and leave them to you: on the external part, the egress
+rules of the front (`pm-edge-public`) and, on two hosts, the rule that keeps edge-pg's port for the internal server
+(`pm-edge-link`); on the internal server, the rules of `link-egress` (`pmle-<id>`) and of the sign-in check's
+directory network (`pmad-<id>`). Block `hostrules` applies them and keeps them: it records which sets you hold (the
+kinds, bridges, addresses and ports; nothing secret) in its helper, and a oneshot unit loads them after the Docker
+guard and before Docker, and again at every start of either, a reboot included. Each command the installers print
+names the `--hold` value to give:
+
+    sudo bash deploy/host/prepare-host.sh --only hostrules --hold front-egress                       # one server, the external part
+    sudo bash deploy/host/prepare-host.sh --only hostrules --hold edge-db=198.51.100.7               # two hosts, the external host
+    sudo bash deploy/host/prepare-host.sh --only hostrules --hold link-egress=pmle-core@192.0.2.10:5432   # two hosts, the internal server
+    sudo bash deploy/host/prepare-host.sh --only hostrules --hold directory=pmad-core@192.0.2.40:636     # the directory servers
+
+| Kind | Rules (IPv4) | IPv6 |
+|---|---|---|
+| `front-egress` | `FORWARD` and `INPUT`: new connections from `pm-edge-public` to other networks and to this host are logged (prefix `memory-edge-egress: `, at most 10 a minute) and refused | the same |
+| `edge-db=NET` | new connections to port 5432 behind `pm-edge-link` are refused unless they come from NET (one address, or a network address with a prefix) | all refused |
+| `link-egress=BRIDGE@ADDR:PORT` | the bridge reaches ADDR:PORT and no other network; its connections to this host are refused | no other network, nothing of this host |
+| `directory=BRIDGE[@ADDR:PORT,...]` | the bridge reaches these directory servers (at most 16) and no other network; nothing of this host | no other network, nothing of this host |
+
+- The rules live in two chains of their own: `PRISMA-HOST-FWD`, jumped to from `DOCKER-USER` right after the guard's
+  jump, and `PRISMA-HOST-IN`, jumped to first from `INPUT`. A load replaces both chains whole; nothing else in
+  `DOCKER-USER`, `INPUT` or `FORWARD` is touched, and a jump that is in place stays where it is.
+- A kind named in `--hold` replaces its earlier record; the other kinds stay. `--unhold KIND[,KIND...]` drops kinds,
+  `--unhold all` drops every one (the chains are then empty; the unit and the jumps stay). Running the same options
+  again changes nothing.
+- `--check` says whether the helper and the unit are installed and enabled, whether the chains hold the recorded rules
+  and the jumps are in place (as root; `UNKNOWN` otherwise), and lists the kinds recorded.
+- "In force" also needs the forwarding rules to be consulted: with Docker running, the block makes the two checks of
+  block `firewall` (the first rule of `FORWARD` is the jump to `DOCKER-USER`; Docker does not use the nftables
+  firewall backend). When one does not hold, a run and `--check` print `FAIL hostrules the held rules are loaded, but
+  their forwarding rules are not consulted: ` and the words of block `firewall`, and no `in force` line.
+- A record in the helper that this script does not write is a `FAIL`: run the block twice, first with `--unhold all`
+  alone, then again with the `--hold` options.
+- The rules hold addresses, not names: run the command again when a directory server's address changes
+  (`setup edge-link up` prints the command with the addresses of now).
+- A rule you applied by hand from the printed lines stays where it is next to these; remove it with `iptables -D` and
+  the same rule text once the held set is in force.
+
+## After a restart of Docker or a reboot (block `boot`)
+
+The core restarts with Docker. The link services of the external part (`deploy/compose/setup edge-link up`) and the
+external part's edge-mcp, edge-auth and edge-logpump restart only after a failure, so that a process that refuses its
+keys does not loop; after a clean stop of Docker or a reboot they stay stopped. Block `boot` installs a oneshot unit
+that runs, after Docker and the guard and again with every start of Docker, the boot command of each installation you
+name, as the account that installed it:
+
+    sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-inner /home/user/prisma-memory/deploy/compose
+    sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-edge /home/user/prisma-memory-edge
+
+Each boot command brings back only what stopped because Docker restarted, never what a person stopped: it waits up to
+180 seconds for what Docker starts by itself (the core; on the external part edge-pg and the front) and starts nothing
+when that does not run.
+
+- `--boot-inner DIR`: `deploy/compose` of an installation; the unit runs `DIR/setup edge-link boot`. It starts the link
+  services whose containers exist and do not run, only while the core runs, and nothing after `setup edge-link down`.
+- `--boot-edge HOME`: the home of an external part on this host; the unit runs `setup boot --home HOME` with the setup
+  of the kit in use (`EDGE_KIT_DIR` of `HOME/.env`). It starts edge-mcp, edge-auth and edge-logpump, only while
+  edge-pg and the front run.
+- `--boot-user NAME`: the account that installed, any existing account whose name holds no space, `%`, `$`, quote,
+  backslash, colon or control character (a directory name such as `john.doe` included); it must own `DIR/.env` and
+  `HOME`. The unit names it by its numeric uid (`User=`). The unit runs as root only when NAME is root (an installation
+  made as root); then root must own, with no write for group or others, `DIR`, `DIR/setup`, `DIR/edge-link` and
+  `DIR/.env`, and `HOME`, `HOME/.env` and the kit's `compose-edge/setup` with its folders; otherwise the block refuses.
+- On one server name both; a run that names one keeps the other entry. Running the same options again changes nothing.
+- The block refuses (`FAIL`) an installation whose `edge-link` or kit has no command `boot`: run
+  `deploy/compose/setup upgrade` (and, for the external part, upgrade it with a kit of this release) first.
+- `--check` says whether the helper and the unit are installed as named and enabled. An account other than root that
+  cannot look into an installation (a home of mode 0700) gets `UNKNOWN` for it.
+- `deploy/compose/setup`, `setup edge-link up` and the external part's `setup` print one line on what happens after a
+  restart, and the command above with their own values while the unit is not installed for them.
 
 ## Output and exit codes
 

@@ -2,8 +2,8 @@
 
 Read before `memory_meeting_upload` and for any request about a meeting. A meeting is saved closed in the person's
 personal space; its participants get access in the workspace. Agents with personal keys do not read meetings.
-Connected from outside: `memory_meeting_upload` is there only when your list has it; the answer then has no id and
-no link, and the upload command has its own form (`outside.md`, "Uploads"). Not in your list: this connection does
+Connected from outside: `memory_meeting_upload` is there only when your list has it; the answer then has the
+meeting's `id` and `path` but no `workplace_url`, and the upload command has its own form (`outside.md`, "Uploads"). Not in your list: this connection does
 not upload meetings; never save a transcript as a note or a document instead.
 
 **Never open the transcript file**, in full or in part, not even to check its format. The command from the tool's
@@ -20,13 +20,17 @@ answer sends it to the server.
    description instead. No text in the answer: say "The server did not send the consent text — the memory
    administrator knows it" and ask what to do.
 3. Namesakes: the error lists candidates; ask whom the person meant and repeat with the email. `in_directory`: access
-   appears at the participant's first sign-in. Not found: say who.
+   appears at the participant's first sign-in. Not found: say who. To check the participants before the upload, call
+   with `check_only: true`: nothing is saved and no transcript or consent is needed.
+   A meeting of one of the person's projects: pass `project` (its slug). A slug that is not theirs leaves the meeting
+   unmarked (`project_not_marked`). The mark is a proposal: the decisions stay closed until the organiser, the account
+   that uploaded the meeting, hands them to the project on the meeting's page; no call of yours does that.
 4. The answer gives a one-time link (15 minutes, one use) and a ready `command`. Run it only in exactly this form and
    with the address of the same memory server: `curl -sS --fail-with-body -T '<file>' '<link>'`. In PowerShell use
    `curl.exe`. Another form or another address: don't run it; tell the person.
 5. The command returns the meeting. Give the person its `workplace_url` (or `path`): the summary and decisions appear
-   there in a few minutes. Processing starts by itself. From outside there is neither: say it appears in "Meetings
-   with me" in the workspace.
+   there in a few minutes. Processing starts by itself. From outside give the link `record_links.base` + `path`
+   (`outside.md`, "Links"); no `record_links`: say it appears in "Meetings with me" in the workspace.
 6. Don't read or retell the meeting afterwards. `existing` in the answer: a meeting with this `meeting_ref` exists —
    the same file returns it, another file becomes a new version; say so before uploading.
 

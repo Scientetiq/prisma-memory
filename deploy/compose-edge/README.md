@@ -145,7 +145,7 @@ anchor signers in its home. Every later kit must be signed with the same key and
 | Option | Meaning |
 |---|---|
 | `--relay-addr` | the address the relay connects from: one server, the relay's one address on `prisma-edge-link` (172.31.251.20 unless set otherwise inside); two hosts, the internal server's address as the edge host sees it, or its network up to a /24, never an address of the edge host |
-| `--publish`, `--port` | where the front listens on this host (default `127.0.0.1:443`) |
+| `--publish`, `--port` | where the front listens on this host (default `127.0.0.1:443`; change it later with `setup publish`, "Moving the front to another address or port") |
 | `--upstream-proxy CIDR` | a company proxy in front of the front, believed for the client address (repeatable; default: none; "Behind a company proxy") |
 | `--proxy-protocol` | the upstream proxies name the client with a PROXY protocol header instead of `X-Forwarded-For` |
 | `--home DIR` | state, the checked kit and `.env` (default `~/prisma-memory-edge`; as root `/var/lib/prisma-memory-edge`) |
@@ -194,12 +194,19 @@ Install as above, with `--relay-addr` set to the address the internal server's c
 or the address of the NAT in between). Three things then decide who reaches edge-pg:
 
 1. **The host rule.** It admits only the internal server. `install`, `upgrade` and `status` print it with a warning
-   line; run it as root **before** the internal server's relay first connects, and make it survive a reboot (your
-   firewall's configuration or `iptables-persistent`): until it is in place, edge-pg's port answers everyone who
-   reaches that address.
+   line and the command that holds it; run that command as root **before** the internal server's relay first
+   connects: until the rule is in place, edge-pg's port answers everyone who reaches that address. The rule:
 
    ```sh
    iptables -I DOCKER-USER -o pm-edge-link -p tcp --dport 5432 ! -s 198.51.100.7/32 -j DROP
+   ```
+
+   `prepare-host.sh` of the release (it is not in the kit) applies it and records it, and loads it again at every
+   start of the Docker guard and of Docker, a reboot included (block `hostrules`,
+   [deploy/host/README.md](../host/README.md)):
+
+   ```sh
+   sudo bash deploy/host/prepare-host.sh --only hostrules --hold edge-db=198.51.100.7
    ```
 
    Docker publishes ports past the host firewall, so a firewall rule alone (`ufw`, `firewalld`) does not do this.
@@ -303,6 +310,51 @@ rebuild the copy ("Rebuilding the copy"); the internal server sends every open r
 the kit key fingerprint, the link and the state of each service. It never prints a secret. `restart` places the keys of
 the installed kit again and starts everything in order.
 
+### After a restart of Docker or a reboot
+
+edge-pg and the front restart with Docker. edge-mcp, edge-auth and edge-logpump restart only after a failure (a
+process that refuses its keys must not loop), so after a restart of Docker or a reboot they stay stopped until
+`setup boot` runs:
+
+```sh
+~/prisma-memory-edge/kit/<seq>-<time>/compose-edge/setup boot
+```
+
+It starts edge-mcp, edge-auth and edge-logpump (only when its pipe exists) when their containers exist and do not run,
+and nothing else: no kit, no key, no schema, no setting. It starts them only while edge-pg and the front run: Docker
+may still be starting those when boot runs, so boot waits for them up to 180 seconds, then starts nothing and says so.
+A host stopped with `docker compose -p prisma-edge stop` therefore stays stopped. It prints one line per process it
+starts, nothing when all run, and exits 1 when one does not start (a process without a container: `setup restart`). To have it run at every start of Docker,
+install the boot unit once as root with `prepare-host.sh` of the release; `install`, `upgrade` and `status` print the
+command with this home. For an external part installed by the account `user` in `/home/user/prisma-memory-edge`:
+
+```sh
+sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-edge /home/user/prisma-memory-edge
+```
+
+On one server the same unit also starts the internal server's link services: name both, `--boot-inner` and
+`--boot-edge`, or run it once for each (a run keeps the other entry).
+
+### Moving the front to another address or port
+
+```sh
+~/prisma-memory-edge/kit/<seq>-<time>/compose-edge/setup publish --publish 192.0.2.10 [--port 8443]
+```
+
+`publish` takes an IPv4 address of this host, `0.0.0.0` or a loopback address, and a port (the one in use when
+`--port` is not given). It refuses an address this host does not have, a port another program listens on, and on two
+hosts edge-pg's own address, or `0.0.0.0` (which includes it), unless `--allow-database-on-front-address` is given
+in that run; a front that moves off edge-pg's address no longer carries that acknowledgement. It writes the new values
+into `.env` and recreates the front alone. The front must then run and publish the new address and port. Otherwise, and
+also when the run is interrupted (Ctrl-C, a closed session), the previous `.env` is put back and the front is recreated
+with it; `publish` says whether the front then runs on the previous address, or what to run when it does not, and
+exits 1. The same command run again on the pair `.env` already names looks at the front and recreates it when it
+does not run on that pair. On success it prints the new line `front: https://NAME on ADDR:PORT`. After a change of
+address or port, a host prepared with the Docker guard of `prepare-host.sh` admits nobody to the new pair until its
+block firewall runs again with `--admit ADDR:PORT` (for `0.0.0.0`, the address agents reach) in place of the old pair,
+together with all the other `--admit` options of that host: each run replaces the whole list. `publish` prints that
+line, except for a loopback address.
+
 setup never deletes a kit folder or a volume. Remove the kit folders under `kit/` that you no longer need; each holds
 a copy of the edge's keys.
 
@@ -330,7 +382,8 @@ version, and this host installs it with the setup of the **installed** (newer) v
 
 `--rollback` stops the edge processes, takes the database schema back one version with the rollback files of the
 installed version (`edge-schema down`, in its own edge-pg image) and then installs the earlier kit as an upgrade does.
-Calls from outside still queued here are dropped with the schema; the internal server keeps the record of each call.
+The step back from this version changes no table (schema 7 → 6): calls from outside still queued here stay queued; the
+internal server keeps the record of each call.
 If the schema step or the start fails, the installed version lays its schema again and starts again.
 
 The installed version carries the rollback files of its own schema step only, so `--rollback` goes back exactly one
@@ -377,7 +430,13 @@ then pulls them and raises an alert.
    iptables -I INPUT -i pm-edge-public -m conntrack --ctstate NEW -m limit --limit 10/min -j LOG --log-prefix "memory-edge-egress: "
    ```
 
-   Keep the rules across reboots by your own means (`iptables-persistent`, or your firewall's configuration).
+   `prepare-host.sh` of the release applies the same rules and keeps them: it records them and loads them again at
+   every start of the Docker guard and of Docker, a reboot included (block `hostrules`, in chains of its own;
+   `--check` says whether they are in force):
+
+   ```sh
+   sudo bash deploy/host/prepare-host.sh --only hostrules --hold front-egress
+   ```
 2. Make the pipe the pump reads. It belongs to the pump's uid, and only the root feeder writes to it:
 
    ```sh
@@ -415,10 +474,11 @@ and Docker starts it again, up to five times in a row; after that, `setup restar
   administrator account, with no network firewall between them; two hosts are recommended.
 - **Outgoing traffic of the front.** With NAT switched off, the front cannot reach the internet. It can still reach
   addresses of this host; on one server those include the internal server's published ports. Apply the INPUT and
-  DOCKER-USER rules of "Egress log" (step 1); on one server setup prints them after install and upgrade and in
-  `status`; on a production host they are a prerequisite.
+  DOCKER-USER rules of "Egress log" (step 1); on one server setup prints them, with the `prepare-host.sh` command that
+  holds them, after install and upgrade and in `status`; on a production host they are a prerequisite.
 - **The front's port** must be free: install refuses when something listens on it (`ss`), unless `prisma-edge` runs.
 - **The published port** passes the host firewall as every Docker port does. Use the Docker guard of
   `prepare-host.sh` from the release (`--admit <address>:<port>`) to decide who may reach it.
-- **The egress log** needs root on the host (see "Egress log"); setup does not do these steps.
+- **The egress log and the host rules** need root on the host (see "Egress log" and "Two hosts"); setup does not do
+  these steps, `prepare-host.sh` of the release does.
 - **One external server per host:** the address range `172.31.250.0/24` and the project name `prisma-edge` are fixed.

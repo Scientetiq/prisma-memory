@@ -156,7 +156,7 @@ export default overlay<typeof M>()({
   c2_enabled:
     "Schreiben von außen: von außen verbundene Agenten dürfen Einträge speichern, hochladen, schließen, löschen und korrigieren, im Rahmen der in edge.c2_actions erlaubten Aktionen. Die Administration schaltet es mit einer persönlichen Sitzung ein, und nur, wenn alle Bereitschaftsbedingungen für das Schreiben von außen erfüllt sind",
   c2_actions:
-    "Aktionen, die von außen verbundenen Agenten erlaubt sind: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create (höchstens 10). Leer – von außen wird nichts geschrieben. Die Administration ändert es mit einer persönlichen Sitzung",
+    "Aktionen, die von außen verbundenen Agenten erlaubt sind: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members (höchstens 11). Leer – von außen wird nichts geschrieben. Die Administration ändert es mit einer persönlichen Sitzung",
   c2_pause:
     "Pausenschwellen für das Schreiben von außen, je Person: deletes_per_hour, deletes_per_day, changes_per_hour, changes_per_day (je 1–100000). Ein Aufruf, der eine Schwelle überschreiten würde, wird nicht ausgeführt, und der Zugang der Person von außen wird pausiert, bis die Administration ihn fortsetzt",
   calls_wait_sec:
@@ -173,4 +173,6 @@ export default overlay<typeof M>()({
     "Die Adresse des Arbeitsplatzes, mit der von außen verbundene Agenten auf Einträge verlinken: Die Seite eines Eintrags ist diese Adresse, gefolgt vom Pfad des Eintrags. Eine einfache https-Adresse ohne Schrägstrich am Ende, Benutzername, Abfrage oder Fragment (https://memory.example.com). Der Wert wird an den externen Server gesendet und jedem von außen verbundenen Agenten mitgeteilt. Leer – Agenten außen nennen nur den Pfad",
   search_semantic:
     "Suche nach Bedeutung für von außen verbundene Agenten. Die Anfrage eines solchen Agenten geht versiegelt an den internen Server, wird wie jede Suche in sein Protokoll geschrieben und als Text der offenen Klasse an das Embedding-Modell gesendet und, wenn ein Reranker eingerichtet ist, an diesen zusammen mit den Passagen der offenen Einträge, die er ordnet; der externe Server erhält nur Kennungen von Einträgen und Bewertungen zurück. Aus – die Suche von außen läuft nach Wörtern. Schreiben von außen ist dafür nicht nötig",
+  meeting_statuses:
+    "Teilnehmerstatus für von außen verbundene Agenten: Eine hochgeladene Besprechung oder eine Prüfung mit check_only sagt zu jedem genannten Teilnehmer, ob er eine Person des Gedächtnisses ist (resolved), nur im Verzeichnis steht (in_directory) oder nicht gefunden wurde (not_found). Bis zu 300 Teilnehmer pro Person und Tag. Aus — ein Agent außen erhält die Namen wie geschrieben. Ändert ein Administrator mit einer persönlichen Sitzung",
 });

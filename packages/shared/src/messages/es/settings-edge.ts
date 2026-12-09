@@ -160,7 +160,7 @@ export default overlay<typeof M>()({
   c2_enabled:
     "Escritura desde fuera: los agentes conectados desde fuera pueden guardar, subir, cerrar, eliminar y corregir registros, dentro de las acciones permitidas en edge.c2_actions. La administración la activa con una sesión personal, y solo cuando se cumplen todas las condiciones de preparación de la escritura desde fuera",
   c2_actions:
-    "Acciones permitidas a los agentes conectados desde fuera: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create (10 como máximo). Vacío: desde fuera no se escribe nada. La administración lo cambia con una sesión personal",
+    "Acciones permitidas a los agentes conectados desde fuera: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members (11 como máximo). Vacío: desde fuera no se escribe nada. La administración lo cambia con una sesión personal",
   c2_pause:
     "Umbrales de pausa de la escritura desde fuera, por persona: deletes_per_hour, deletes_per_day, changes_per_hour, changes_per_day (1–100000 cada uno). Una llamada que superaría uno no se ejecuta, y el acceso desde fuera de la persona queda en pausa hasta que la administración lo reanude",
   calls_wait_sec:
@@ -177,4 +177,6 @@ export default overlay<typeof M>()({
     "La dirección del espacio de trabajo que usan los agentes conectados desde fuera para enlazar registros: la página de un registro es esta dirección seguida de la ruta del registro. Una dirección https simple sin barra al final, nombre de usuario, consulta ni fragmento (https://memory.example.com). El valor se envía al servidor externo y se da a cada agente conectado desde fuera. Vacío: los agentes de fuera solo citan la ruta",
   search_semantic:
     "Búsqueda por significado para agentes conectados desde fuera. La consulta de un agente así va sellada al servidor interno, se escribe en su registro como cualquier búsqueda y se envía como texto de la clase abierta al modelo de embeddings y, si hay uno configurado, al modelo de reordenación junto con los fragmentos de los registros abiertos que ordena; el servidor externo solo recibe de vuelta identificadores de registros y puntuaciones. Desactivado: la búsqueda desde fuera va por palabras. No hace falta la escritura desde fuera",
+  meeting_statuses:
+    "Estados de los participantes para agentes conectados desde fuera: una reunión subida, o una comprobación con check_only, dice de cada participante nombrado si es una persona de la memoria (resolved), si solo está en el directorio (in_directory) o si no se encontró (not_found). Hasta 300 participantes por persona al día. Desactivado: un agente de fuera recibe los nombres tal como se escribieron. Lo cambia un administrador con una sesión personal",
 });

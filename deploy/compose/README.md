@@ -225,7 +225,22 @@ docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml
 
 For an install made with `--demo`, put `--profile demo` before `stop`, or the model simulator keeps running. The
 command acts on the install of this clone only, the one its `.env` names. A stopped install stays stopped after a
-reboot of the server; a running one starts again when Docker starts.
+reboot of the server; a running core starts again when Docker starts.
+
+The link services of the external part (`setup edge-link up`) restart only after a failure: a service that exits
+without its keys must not loop. After a restart of Docker or a reboot they stay stopped until
+`deploy/compose/setup edge-link boot` runs. It starts the link services whose containers exist and do not run, and
+nothing else: no build, no key, no setting. It starts them only while the core (`db`, `gateway`) runs: Docker may
+still be starting the core when boot runs, so boot waits for it up to 180 seconds, then starts nothing and says so;
+a stopped install therefore stays stopped. It prints one line per service it starts, nothing when all run, and exits
+1 when one does not start. After `setup edge-link down` the services stay stopped, a restart and `setup upgrade`
+included, until `setup edge-link up`. To have boot run at every start of Docker, install the boot unit once as root (`setup` and
+`setup edge-link up` print the command with this install's values; [deploy/host/README.md](../host/README.md)). For
+an install made by the account `user` in `/home/user/prisma-memory`:
+
+```bash
+sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-inner /home/user/prisma-memory/deploy/compose
+```
 
 To start it again, run `deploy/compose/setup` again with the options of the install. It keeps the data, the secrets
 and `.env` that exist, builds the images again, starts the stack and checks the storage isolation again, as on the

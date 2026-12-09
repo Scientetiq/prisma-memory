@@ -17,6 +17,7 @@ import { scheduleFtsReconcile } from "./jobs/fts-config.ts";
 import { describe, extractEvents, summarize } from "./jobs/llm.ts";
 import { linkEntities } from "./jobs/entities.ts";
 import { namedLinksPass } from "./jobs/named.ts";
+import { documentDatesPass } from "./jobs/document-dates.ts";
 import { auditMaint, dismissedRetention, fallbackRetryDelaySec, kickPurge, moveClass, profilesSync, projectTagsSync, purgeRetrying, reconcileClasses, reextractNightly, spaceInvitesExpire } from "./jobs/maintenance.ts";
 import { testLeftoversPass } from "./jobs/leftovers.ts";
 import { testPurgeAuto } from "./jobs/leftovers-purge.ts";
@@ -216,6 +217,9 @@ every(600_000, "profiles_sync", () => syncProfiles().finally(leftovers));   // c
 // name links for collections: new notes and events of people and agents and, until the recount for the current rule
 // version is done, the meetings already processed; no model, in batches, the cursor in maintenance_state.named_links
 every(600_000, "named_links", () => namedLinksPass(ctx));
+// a document's own date for documents saved before the date mark: once, no model, in batches until done (the cursor and the
+// done mark in maintenance_state.document_dates); a done pass reads only its state
+every(600_000, "document_dates", () => documentDatesPass(ctx));
 // final deletion of test data: its own chain once an hour, not at start.
 // The pass takes the session lock test_leftovers (try): it never overlaps the leftovers pass; busy — skipped. Off
 // (access.test_purge ≠ auto) — only the S10 mark in maintenance_state; failures log test_purge_failed
@@ -307,6 +311,7 @@ await orgReviewOnce().catch((e) => log.warn("org_review_failed", { error: logTex
 await syncProfiles().catch((e) => log.warn("profiles_sync_failed", { error: logText(e, "message") }));
 await leftovers();
 void namedLinksPass(ctx).catch((e) => log.warn("named_links_failed", { error: logText(e, "message").slice(0, 200) }));   // background: start does not wait
+void documentDatesPass(ctx).catch((e) => log.warn("document_dates_failed", { error: logText(e, "message").slice(0, 200) }));   // background: start does not wait
 await gate.init();
 const HANDLERS_LLM = Object.fromEntries([...LLM_STAGES].map((s) => [s, HANDLERS[s]]));
 const dispatcher = startLlmDispatcher({ ctx, gate, handlers: HANDLERS_LLM, afterStage: sched.afterStage, win });

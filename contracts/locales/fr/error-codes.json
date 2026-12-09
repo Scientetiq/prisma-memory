@@ -359,6 +359,12 @@
     "busy": {
       "text": "La mémoire est occupée. Rien n’a été écrit. Réessayez dans quelques secondes."
     },
+    "upload_busy": {
+      "text": "La mémoire est occupée par un autre fichier de cette personne. Rien n’a été écrit, et le lien de téléversement fonctionne toujours. Téléversez les fichiers l’un après l’autre : renvoyez celui-ci dans quelques secondes."
+    },
+    "upload_links_limit": {
+      "text": "{limit} liens de téléversement attendent déjà leurs fichiers (sur cette connexion, ou sur toutes les connexions de cette personne ensemble). Rien n’a été écrit, et les liens que vous détenez fonctionnent toujours. Téléversez ces fichiers l’un après l’autre, ou demandez un nouveau lien dans {seconds} secondes, quand le premier d’entre eux expire."
+    },
     "unreachable": {
       "text": "La mémoire n’est pas joignable pour le moment. Rien n’a été écrit. Réessayez plus tard."
     },

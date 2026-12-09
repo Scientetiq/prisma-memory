@@ -54,12 +54,14 @@ Say with it, in plain words:
   certificate for the name; nothing in between opens it. The memory's server is never reached by an agent: it sends
   to the external part, never the other way round.
 - **What only this computer reaches:** the pages, through the private line that this skill sets up for this
-  computer alone. **A limit of this release:** on a server on the internet without an office network or a VPN,
+  computer alone. **A limit of the usual road:** on a server on the internet without an office network or a VPN,
   colleagues have no way to the pages, and every person opens the workplace once before their agent can connect.
-  A team needs a VPN or a closed network where the memory's server has an address (or an HTTPS front that an
-  administrator puts before the pages; this skill does not make one). "How people will reach it" below asks this.
+  A team needs a VPN or a closed network where the memory's server has an address, or an HTTPS front that an
+  administrator puts before the pages (this skill does not make one), or, on a server of their own, the network
+  branch below, if the person chooses it. "How people will reach it" below asks this.
 - **A VPN is theirs.** Whatever VPN their organisation uses, this skill does not set one up; when the memory's
-  server is inside it, it is the closed network of `references/branches.md`.
+  server is inside it, it is the closed network of `references/branches.md`. A private network of the person's
+  devices is never your own initiative either: only the named optional branch below, after the person chose it.
 
 **Cloudflare is three different things; never mix them.** When the person mentions it, or their domain is managed
 there, say which one applies:
@@ -72,8 +74,9 @@ there, say which one applies:
   and if they keep the proxy, treat it as a name that points at a forwarder (`references/external.md`, section 1)
   and say again that it is unverified.
 - **Cloudflare Tunnel** (or any tunnel service of another company): a connector of another company's service that
-  runs on the server and reaches out to it. The installer does not set it up, and neither does this skill
-  (`references/branches.md`, "A team on a server on the internet").
+  runs on the server and reaches out to it; HTTPS then ends at that company. The installer does not set it up, and
+  this skill never brings it up on its own initiative: only as the named optional branch below, after the person
+  chose it, and then the person sets it up while the skill explains and checks (`references/cloudflare-tunnel.md`).
 
 Say only what this file and the product's documents say about these; what is not tested, call untested.
 
@@ -97,6 +100,46 @@ in your own words, with both sides, before you ask:
 anyway), otherwise one (one person, a trial, a small budget); say which you chose and why in one sentence. With
 two, every step of stages `access` to `fetch` is done for the second server too, with its own key and host-key pin
 (`references/access.md`, "The second server").
+
+## The network branch: one question, for a server of the person's own
+
+An optional branch, offered **once** and never imposed (`references/network-access.md`). Ask it only when all of
+these hold:
+
+- `server_kind own` (a person who rents a server now becomes `own`, and is asked then). It is never offered on a
+  server an IT team runs (`server_kind managed`): how that server is reached is theirs.
+- No closed network: `pages_reach` is not `closed` (the question of "How people will reach it" below, for a team,
+  comes first).
+- `sh "$S/state.sh" net-offer` prints `ask` or `ask again`. It records each time the question is put; the second
+  time without an answer is the last (`ask again`), and a third run records `net_offer declined` and prints
+  `do not ask`. `declined` or `accepted` means it was answered: never ask again.
+
+Ask it after the three questions at the top of this file and the closed-network question, and before the
+requirements and the consent package; `state.sh net-offer` is run right before you put it. Before the
+choice, say the sentences of `references/network-access.md`, "What to say before the choice": who decides who is on
+the private network, and that with Cloudflare Tunnel HTTPS ends at Cloudflare, which sees everything agents send and
+receive. Then, in these words or theirs:
+
+> There is one more way to reach the memory, if you want it; the usual road works without it. (a) The usual road:
+> the pages through the private line from this computer, SSH and the agents' address on the internet. (b) The pages
+> and SSH inside a private network of your devices (Tailscale), so they are not on the public internet. (c) Like
+> (b), and the agents' address through Cloudflare Tunnel, so that in the end no port of the server is open for agents. Both are
+> services of other companies that you choose, with accounts of your own; I explain and check, you set them up.
+> Which would you like, or shall I decide?
+
+"I don't know, decide for me" is (a). Record the answer, the two halves apart (`references/network-access.md`, "The
+question and the state"):
+
+- (a): `sh "$S/state.sh" set net_offer declined tls_ends front`
+- (b): `sh "$S/state.sh" set net_offer accepted net_pages_reach tailnet net_ssh_route public net_agents_entry direct tls_ends front`
+- (c): `sh "$S/state.sh" set net_offer accepted net_pages_reach tailnet net_ssh_route public net_agents_entry tunnel tls_ends front`
+- only the agents' address: `sh "$S/state.sh" set net_offer accepted net_pages_reach no net_agents_entry tunnel tls_ends front`
+
+With (c) or the agents' address alone, `tls_ends` becomes `tunnel-provider` only when the switch is proven
+(`references/cloudflare-tunnel.md`, step 5).
+
+Nothing of the branch is done now: the usual road is installed and proven first, and the branch follows before the
+handover. The consent package names it in one line (`references/talking.md`).
 
 ## What the product needs
 

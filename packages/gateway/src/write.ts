@@ -4,10 +4,10 @@ import { connectionExpiryWarning } from "./oauth.ts";
 import { acceptedFormatsList, archivedDenied, binder, classDenied, CLOUD_AGENT_BASE_SETTING, CONVERTER_FAST_PROFILE, CONVERTER_OFFICE_TEST_HOOK, converterConfigured as converterConfiguredBySettings, converterFormatsNeedCaps, converterMissing, convertibleFormats, convertibleMime, decodeVariants, legacyScanCharsetsOf, legacyCharsetOf,
          declaredTextLooksLikeDocument, CHAIN_HEAD, isShowcaseLogin, isTestDomainLogin, readConverterGate, recordText, sniffDocument, sniffRefusalText, textCharset, type ConverterCaps, type ConverterFormat, type UploadFormat, inProgress, invalid, jsonTextVariants, log, MemoryError, notFound, openCheckAdvice, openCheckSentence, openCheckWhy, visibleSql,
          newId, parseOpenCheckFallback, publicBaseUrl, tooLarge, recordPath, checkDerivation, instanceTz, showAnywayPath, showAnywayWhere, type DataClass, type Derivation, type DerivedKind, type OpenCheckFallback,
-         type OpenCheckView, logText, uploadAction } from "@memory/shared";
+         type OpenCheckView, logText, uploadAction, documentDayInstant, dayNotAfter, frontMatterDay, type DateSource } from "@memory/shared";
 import type { App, Caller, PersonRow } from "./context.ts";
 import { archivedWithRecords, canWrite, locate, readableSpaces, resolveSpace, serviceWriteSpace, spaceArchived, type SpaceAccess, type SpaceKind } from "./access.ts";
-import { classAllowed, hiddenClosedSql, listingSpec, recordVisible } from "./visibility.ts";
+import { classAllowed, hiddenClosedSql, listingSpec, recordVisible, SPACE_SCOPE_SQL } from "./visibility.ts";
 import { heldIds, orgSpace } from "./org-hold.ts";
 import { admitRecord, checkDomains, checkEntityList, checkText, createRecord, keepClosedHere, markViewFor, originalKey, parseWhen, queueOf, resolveEntities, SERVICE_SPACE_ONLY, sourceHash, stagesOf,
          uploadHashes, type NewRecord, type StageView } from "./records.ts";
@@ -672,6 +672,21 @@ async function ownFileHere(app: App, caller: Caller, space: SpaceAccess, hashes:
   return null;
 }
 
+/** The slug of a space by id (a space the caller may not read: the home of a record it sees through another space). */
+const spaceSlug = async (app: App, id: string): Promise<string | undefined> =>
+  (await app.db.control.query("SELECT slug FROM spaces WHERE id = $1", [id])).rows[0]?.slug;
+
+/**
+ * `note` and the text of the same file uploaded into another space where it now shows as a placement: one record, not a copy.
+ * Plain words an agent or the workplace passes on as they are: where the record lives, where it shows now, and what being one
+ * record means — the title and author it has stay (said outright when the caller sent another title), and the trash takes
+ * it out of both spaces.
+ */
+export const placedNote = (o: { path: string; home: string; target: string; titleKept: boolean }): string =>
+  `This file is already in memory as ${o.path} (space ${o.home}). It is now also shown in ${o.target}: the list and the search of ${o.target} find it there. `
+  + `It is one record, not a copy: ${o.titleKept ? "the title you sent is not applied, the record keeps its own title and author" : "its title and author stay as they are"}, `
+  + `and moving it to the trash removes it from both spaces`;
+
 export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller?: Caller) {
   const max = app.settings.get("limits.upload_max_bytes", 20_971_520);
   if (a.bytes.length > max) throw tooLarge(tr(WORKPLACE_REQUEST.file_exceeds, { mb: Math.floor(max / 1_048_576) }));
@@ -827,10 +842,16 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
           details: { op: "placement", type: "document", from_space: rec.space_id, ...markEvent(placeMark), ...(caller.transport ? { via: caller.transport } : {}) } });
         else placeMark = null;
       }
-      const slug = spaces.get(rec.space_id)?.slug ?? space.slug;
-      const result = { id: rec.id, path: recordPath(slug, "document", rec.occurred_at, rec.id), type: "document", space: slug, class: cls, already_known: true, bytes: a.bytes.length,
-                       placed: true, note: null as string | null, stages: await stagesOf(db, rec.id), queue: await queueOf(app, rec.attrs) };
-      return { result, text: `This file is already in memory: ${result.path}${placeMark ? JOURNAL_TAIL : ""}`, chain: chainFacts(rec) };
+      // the record's home space by its own slug, also when the caller reads the record through another space: the path then
+      // is the one memory_search and memory_read give for it
+      const here = rec.space_id === space.id;
+      const slug = here ? space.slug : spaces.get(rec.space_id)?.slug ?? await spaceSlug(app, rec.space_id as string) ?? space.slug;
+      const path = recordPath(slug, "document", rec.occurred_at, rec.id);
+      const note = here ? null
+        : placedNote({ path, home: slug, target: space.slug, titleKept: typeof a.title === "string" && a.title.trim() !== "" && a.title.trim() !== (rec.title ?? "") });
+      const result = { id: rec.id, path, type: "document", space: slug, class: cls, already_known: true, bytes: a.bytes.length,
+                       placed: true, note, stages: await stagesOf(db, rec.id), queue: await queueOf(app, rec.attrs) };
+      return { result, text: `${note ?? `This file is already in memory: ${path} · it is already in ${slug}, so nothing new was saved`}${placeMark ? JOURNAL_TAIL : ""}`, chain: chainFacts(rec) };
     }
     // no current document has these bytes, an older version of one does — the answer is its current version, not a new record
     const older = await olderVersionHit(db, caller, cls, hashes, spaces);
@@ -888,7 +909,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   const readings = converting ? [""] : decodeVariants(a.bytes, legacy, legacyScanCharsetsOf(app.settings)).map(recordText);
   const [text = "", ...otherReadings] = readings;
   const jsonReadings = [...new Set(readings.flatMap((r) => jsonTextVariants(r, mime)))];
-  const occurredAt = parseWhen(a.occurred_at, instanceTz(app.settings));
+  const { occurredAt, dateSource } = uploadDate(a.occurred_at, converting ? null : text, mime, instanceTz(app.settings));
   const entities = await resolveEntities(app, entityKeys, caller);
   // the record id — in advance: it is part of the original's key, and the original goes into storage before the rows are written
   const recordId = newId();
@@ -903,7 +924,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
     // the text original's encoding — for charset on output (originals.ts): the parameter is not written into original_mime —
     // the type goes to the edge too, where the bridge accepts only "type/subtype" (x-mime in bridge-api.yaml)
     attrs: { filename: a.filename, ...(converting ? { conversion: { status: "pending", profile } } : { original_charset: textCharset(a.bytes, legacy) }),
-             ...(keep && converting ? { keep_closed_on_findings: true } : {}), ...lane },
+             ...(keep && converting ? { keep_closed_on_findings: true } : {}), ...lane, ...(dateSource ? { date_source: dateSource } : {}) },
     openCheckExtra: [...otherReadings, ...jsonReadings].map((value) => ({ field: "text", value })),
     // personal open: a document into one's own personal space — open after the check, a finding — closed with a mark
     ...(mode === "open" || humanOpen ? { classOverride: "open" as const, personalOpen: true } : {}),
@@ -953,6 +974,22 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
     ? `Document accepted: ${created.path} · class ${created.class} · it will be converted to markdown (profile ${profile}), then indexed and described — follow the stage converted${hint}${unresolved}${marked}`
     : `Document accepted: ${created.path} · class ${created.class} · indexing has started, ${describeWhen(lane)}${hint}${unresolved}${marked}` };
   });
+}
+
+/** Text uploads whose front matter may carry the document's own date. */
+const FRONT_MATTER_MIME = new Set(["text/markdown", "text/x-markdown", "text/plain"]);
+
+/**
+ * The date of a new document and its mark (attrs.date_source). The caller's `occurred_at` — as given, no mark: nothing
+ * changes it later. Without it: a full date in the front matter of a Markdown or text file (`date:`, `created:`), not after
+ * today — noon of that day in the installation's zone, `content`; otherwise the moment of upload, `upload` — the describe
+ * stage may set the date it finds in the content (workers jobs/document-dates.ts). `text` — the record text of a text
+ * upload, null for a file the converter reads (its date comes from the describe stage only).
+ */
+export function uploadDate(given: string | undefined, text: string | null, mime: string, tz: string, now = new Date()): { occurredAt: Date; dateSource: DateSource | null } {
+  if (given) return { occurredAt: parseWhen(given, tz), dateSource: null };
+  const day = text !== null && FRONT_MATTER_MIME.has(mime) ? frontMatterDay(text) : null;
+  return day && dayNotAfter(day, now, tz) ? { occurredAt: documentDayInstant(day, tz), dateSource: "content" } : { occurredAt: now, dateSource: "upload" };
 }
 
 /** "Process now": the right — as for reading; a T2 key and a closed record — class_denied without reading the closed DB. */
@@ -1056,7 +1093,7 @@ export async function me(app: App, caller: Caller, tools: string[], o: { mcp?: {
   // "space" scope counted, and meetings with their summaries and decisions ("people" scope) did not — "Personal: 0 records" with
   // 18 in "My records". Now — the same builder and the same selection as the space list (memory_list /spaces/<slug>,
   // list.ts): the selection visibility rule (listingSpec: the "space" scope, the author by access.author_rule, the people list),
-  // the class gate (an extended key in closed — own ones only), the record's home in the space; those held in "Company
+  // the class gate (an extended key in closed — own ones only), the record's home or a placement in the space; those held in "Company
   // common knowledge" are not counted. Others' records the person does not read are not counted.
   const counts = await spaceRecordCounts(app, caller, spaceIds);
   // "hidden by the closed class": the person must tell "empty" from "there, but not visible".
@@ -1131,13 +1168,13 @@ export async function me(app: App, caller: Caller, tools: string[], o: { mcp?: {
 }
 
 /**
- * Records per space that the caller sees there: memory_me `spaces[].counts` (the rule is described in me()), and "What my
- * agent sees" with a personal key's caller of the same person and the open class only. `classes` — the classes to
- * count; by default the caller's.
+ * The parts both counts below share, per class: the visibility rule and the held ids (a class whose gate is none is not
+ * queried), and two selections of the records the caller sees in the spaces. `home` — a record whose own space is one of
+ * them; `placed` — a record of the "space" scope (as the visibility rule reads placements) placed into one of them from
+ * another space, one row per placement. Each stays on the index by space: a space without placements costs what it cost
+ * before placements were listed (an OR with the placements per record makes the planner scan the whole table).
  */
-export async function spaceRecordCounts(app: App, caller: Caller, spaceIds: string[], classes: readonly DataClass[] = caller.scope.classes)
-  : Promise<Map<string, { records: number; unprocessed: number }>> {
-  const counts = new Map<string, { records: number; unprocessed: number }>();
+async function* countParts(app: App, caller: Caller, spaceIds: string[], classes: readonly DataClass[]) {
   const spec = listingSpec(app, caller, spaceIds);
   const org = await orgSpace(app);
   const orgShown = !!org && spaceIds.includes(org.id);
@@ -1146,12 +1183,45 @@ export async function spaceRecordCounts(app: App, caller: Caller, spaceIds: stri
     const vis = visibleSql(spec, cls, bind);
     if (vis === null) continue;                                 // gate none: the class is not queried
     const held = orgShown ? await heldIds(app, caller, cls) : [];
-    const { rows } = await app.db.records(cls, caller.scope).query(
-      `SELECT r.space_id, count(*)::int AS n, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM record_stages s WHERE s.record_id = r.id AND s.status IN ('pending','running','failed')))::int AS u
-       FROM records_live r WHERE ${vis} AND r.space_id = ANY(${bind(spaceIds)}::uuid[])${held.length ? ` AND r.id <> ALL(${bind(held)}::uuid[])` : ""} GROUP BY r.space_id`, args);
+    const spaces = bind(spaceIds), notHeld = held.length ? ` AND r.id <> ALL(${bind(held)}::uuid[])` : "";
+    yield {
+      db: app.db.records(cls, caller.scope), args,
+      home: `FROM records_live r WHERE ${vis} AND r.space_id = ANY(${spaces}::uuid[])${notHeld}`,
+      placed: `FROM records_live r JOIN record_placements pl ON pl.record_id = r.id
+                WHERE ${vis} AND ${SPACE_SCOPE_SQL} AND pl.space_id = ANY(${spaces}::uuid[]) AND pl.space_id <> r.space_id${notHeld}`,
+    };
+  }
+}
+
+const UNPROCESSED_SQL = "count(*) FILTER (WHERE EXISTS (SELECT 1 FROM record_stages s WHERE s.record_id = r.id AND s.status IN ('pending','running','failed')))";
+
+/**
+ * Records per space that the caller sees there: memory_me `spaces[].counts` (the rule is described in me()), and "What my
+ * agent sees" with a personal key's caller of the same person and the open class only. `classes` — the classes to
+ * count; by default the caller's. The space of a record: its home and every space it is placed in — the same records the
+ * list of the space shows (list.ts inSpaceSql), each counted once per space. A sum over spaces counts a record placed into
+ * a second space twice: a total over spaces is recordTotal.
+ */
+export async function spaceRecordCounts(app: App, caller: Caller, spaceIds: string[], classes: readonly DataClass[] = caller.scope.classes)
+  : Promise<Map<string, { records: number; unprocessed: number }>> {
+  const counts = new Map<string, { records: number; unprocessed: number }>();
+  for await (const p of countParts(app, caller, spaceIds, classes)) {
+    const { rows } = await p.db.query(
+      `SELECT space_id, sum(n)::int AS n, sum(u)::int AS u FROM (
+         SELECT r.space_id, count(*) AS n, ${UNPROCESSED_SQL} AS u ${p.home} GROUP BY r.space_id
+         UNION ALL
+         SELECT pl.space_id, count(*) AS n, ${UNPROCESSED_SQL} AS u ${p.placed} GROUP BY pl.space_id) t GROUP BY space_id`, p.args);
     for (const r of rows) { const c = counts.get(r.space_id) ?? { records: 0, unprocessed: 0 }; c.records += r.n; c.unprocessed += r.u; counts.set(r.space_id, c); }
   }
   return counts;
+}
+
+/** The records the caller sees in the spaces, each once however many of them it shows in (spaceRecordCounts per space). */
+export async function recordTotal(app: App, caller: Caller, spaceIds: string[], classes: readonly DataClass[] = caller.scope.classes): Promise<number> {
+  let n = 0;
+  for await (const p of countParts(app, caller, spaceIds, classes))
+    n += (await p.db.query(`SELECT count(*)::int AS n FROM (SELECT r.id ${p.home} UNION SELECT r.id ${p.placed}) t`, p.args)).rows[0]?.n ?? 0;
+  return n;
 }
 
 /** The memory_me answer fields its text shows. */

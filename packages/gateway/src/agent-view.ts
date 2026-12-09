@@ -3,9 +3,11 @@
 // POST /api/v1/me/agent-view/open-plan — a bulk "show to agents" plan (op open) of the person's own hidden records.
 //
 // The numbers are exact, not locator estimates:
-//  - visible and spaces[].open — the per-space count that memory_me returns to a personal key of the same person
-//    (spaceRecordCounts with a personal key's caller and the open class): a session's own visibility differs (it sees records
-//    held in the company space, seesHeld), so the agent's caller is built explicitly and is used only for these two reads;
+//  - spaces[].open — the per-space count that memory_me returns to a personal key of the same person (spaceRecordCounts with
+//    a personal key's caller and the open class); visible — the same records over all those spaces, each counted once
+//    (recordTotal: a record placed into a second space is in both spaces' numbers, once in the total). A session's own
+//    visibility differs (it sees records held in the company space, seesHeld), so the agent's caller is built explicitly and
+//    is used only for these reads;
 //  - hidden — one aggregate in the closed database over the person's own current records;
 //  - held_by_check — locators of the person's closed records with an open-check mark (control database);
 //  - meetings_with_me — the predicate of "Meetings with me" (myMeetingsCount);
@@ -21,7 +23,7 @@ import { audit } from "./audit.ts";
 import { isHumanSession } from "./workplace.ts";
 import { isExternal } from "./channel.ts";
 import { myMeetingsCount } from "./my-meetings.ts";
-import { spaceRecordCounts } from "./write.ts";
+import { recordTotal, spaceRecordCounts } from "./write.ts";
 import { effectiveUploadDefault, uploadDefaultPolicy, type EffectiveUploadDefault } from "./upload-default.ts";
 import { uploadDefaultText } from "./upload-default.messages.ts";
 import { BULK_OPEN_TYPES, bulkOpenCandidates, bulkOpenState, type BulkOpenType } from "./bulk-open.ts";
@@ -74,7 +76,10 @@ export async function agentView(app: App, caller: Caller): Promise<AgentView> {
   const all = [...(await readableSpaces(app, caller, { archived: true })).values()];
   const active = all.filter((s) => !s.archived_at);
   const agent = agentCallerOf(caller);
-  const open = await part("visible", incomplete, () => spaceRecordCounts(app, agent, active.map((s) => s.id), ["open"]));
+  const activeIds = active.map((s) => s.id);
+  const open = await part("visible", incomplete, () => spaceRecordCounts(app, agent, activeIds, ["open"]));
+  // the total counts a record once: one placed into a second space the person reads is in both spaces' numbers
+  const total = open === null ? null : await part("visible", incomplete, () => recordTotal(app, agent, activeIds, ["open"]));
   const hidden = await part("hidden", incomplete, async () => (await app.db.records("closed", caller.scope).query(
     `SELECT r.space_id, r.type, count(*)::int AS n, count(*) FILTER (WHERE r.type = 'transcript' OR p.type = 'transcript')::int AS m
        FROM records_live r LEFT JOIN records p ON p.id = r.parent_id WHERE r.owner_id = $1 GROUP BY 1, 2`, [me])).rows as Array<{ space_id: string; type: string; n: number; m: number }>);
@@ -93,7 +98,7 @@ export async function agentView(app: App, caller: Caller): Promise<AgentView> {
   const listed = all.filter((s) => !s.archived_at || (hiddenBySpace.get(s.id) ?? 0) > 0)
     .sort((a, b) => Number(!!a.archived_at) - Number(!!b.archived_at) || a.slug.localeCompare(b.slug));
   return {
-    visible: open === null ? null : active.reduce((n, s) => n + (open.get(s.id)?.records ?? 0), 0),
+    visible: open === null ? null : total,
     hidden_mine: hidden === null ? null : hiddenTotal,
     meetings_with_me: meetings,
     spaces: listed.map((s) => ({ slug: s.slug, name: s.name, kind: s.kind, default_class: s.default_class, archived: !!s.archived_at,

@@ -359,6 +359,12 @@
     "busy": {
       "text": "Der Speicher ist ausgelastet. Es wurde nichts geschrieben. Versuchen Sie es in einigen Sekunden erneut."
     },
+    "upload_busy": {
+      "text": "Der Speicher ist mit einer anderen Datei dieser Person beschäftigt. Es wurde nichts geschrieben, und der Upload-Link funktioniert weiterhin. Laden Sie die Dateien nacheinander hoch: Senden Sie diese in einigen Sekunden erneut."
+    },
+    "upload_links_limit": {
+      "text": "{limit} Upload-Links warten bereits auf ihre Dateien (auf dieser Verbindung oder auf allen Verbindungen dieser Person zusammen). Es wurde nichts geschrieben, und die Links, die Sie haben, funktionieren weiterhin. Laden Sie diese Dateien nacheinander hoch oder fordern Sie in {seconds} Sekunden einen neuen Link an, wenn der erste von ihnen abläuft."
+    },
     "unreachable": {
       "text": "Der Speicher ist gerade nicht erreichbar. Es wurde nichts geschrieben. Versuchen Sie es später erneut."
     },

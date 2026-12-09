@@ -5,7 +5,8 @@
 //   - ids with rows in the queues (waiting or handled less than a minute ago) are not compared;
 //   - edge extras (records, links, projection, originals) → POST /v1/revoke (generation: tombstone edge_revoke_mark) +
 //     alarm reconcile_extra; two runs in a row → edge_kill('reconcile_extra_twice'); extra directories (people,
-//     spaces, entities stay on the edge when records go) are cleaned by the same revoke without an alarm;
+//     spaces, entities stay on the edge when records go) are cleaned by the same revoke without an alarm, a cleaned
+//     space with a projection refresh row (its projection rows left the edge with it);
 //   - missing → edge_enqueue_publish + reconcile_missing (the reconciler itself publishes nothing);
 //   - a canary in the inventory or marker search → edge_kill('canary') + canary_trip and revoke of the finds: decoy ids
 //     of the inventory by a tombstone; a record with a marker in title, text or fragment (edge_canary_scan gives the record
@@ -431,6 +432,9 @@ export class Reconciler {
     if (!killed) {
       for (const [k, db, kind] of pub) if (missing[k]?.length) await this.d.store.enqueuePublish(db, kind, missing[k]!, "reconcile_missing");
       if (missing.projection?.length) await this.d.store.enqueuePublish("control", "projection", [ZERO_UUID], "reconcile_missing");
+      // a cleaned space took its projection rows off the edge (edge_remove_one): a refresh puts them back before the
+      // next run, which would else see the person's projection hash differ
+      else if (res.revoke === "done" && extra.space?.length) await this.d.store.enqueuePublish("control", "projection", [ZERO_UUID], "reconcile_extra");
     }
 
     if (!res.extra && !res.missing && !res.canary) this.d.log("info", "reconcile_ok", { mode, rows: res.rows });

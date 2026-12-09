@@ -46,6 +46,30 @@
 #                                                that server, on the person's word (recorded as external_forwarded_from)
 #   server.sh reach                              from THIS computer: does https://NAME answer on port 443 with a
 #                                                certificate this computer trusts (curl; exit 0 yes, 1 no, 3 no curl)
+#   server.sh survey                             read only: remote/net-survey.sh as the installing account (a private
+#                                                network, Cloudflare Tunnel, the firewall's order, the units, the
+#                                                listeners, each service's state and restart policy)
+#   server.sh ready                              read only: what comes back after a restart. The product's health, the
+#                                                link services and the external part running (when not: the command
+#                                                that brings them back), a boot entry for each kind of service that
+#                                                restarts after a failure only (when not: the root command), the
+#                                                guard's lines (UNKNOWN: the person's root check), edge-link open
+#                                                --check and reach; exit 0 only when all of it holds
+#   server.sh tunnel-origin [--ca FILE]          read only (references/cloudflare-tunnel.md): the front answers at
+#                                                the address it listens on now, under the external name, with its
+#                                                certificate checked, and the peer address under which it sees a
+#                                                caller from that server (remote/net-origin.sh), and before the switch
+#                                                under which address a caller from THIS computer arrives (outside:);
+#                                                records them, and once the upstream list and the address of before
+#   server.sh tunnel-believe [--back]            setup upstream: the recorded peer believed beside the earlier list
+#                                                (nothing when the front believes it already), or (--back) the earlier
+#                                                list again and the branch's values cleared; recreates the front
+#   server.sh tunnel-seen                        read only, after the switch: a call from THIS computer through the
+#                                                agents' name, logged by the front under a public address that is not
+#                                                the peer (STOP otherwise)
+#   server.sh tunnel-front [--back]              after the proofs and the closed port: setup publish --publish
+#                                                127.0.0.1 (or, from front-moved, the earlier address), then the peer
+#                                                observed again
 #   server.sh cert-request --name NAME           a key and a signing request made on that server
 #                                                (~/prisma-memory-tls/NAME); the key never leaves it; prints the request
 #   server.sh cert-put --name NAME --file FILE   the certificate the issuer sent (PEM, with its chain) put next to its
@@ -74,7 +98,8 @@
 #   server.sh edge-link status|canaries          setup edge-link status (read only), setup edge-link canaries
 #
 #   server.sh --server edge SUBCOMMAND ...       preflight, fetch, prepare-check, prepare, admit, host-rules,
-#                                                external-check, cert-request, cert-put, wait and sudo-step on the
+#                                                external-check, cert-request, cert-put, survey, ready, tunnel-origin,
+#                                                tunnel-believe, tunnel-seen, tunnel-front, wait and sudo-step on the
 #                                                second server, with its own key, host-key pin and state keys
 #
 # Nothing here invents a step: `prepare` runs deploy/host/prepare-host.sh, `install` runs deploy/compose/setup and the
@@ -90,6 +115,8 @@ ipv4_ok() {
   case "$1" in ''|*[!0-9.]*|.*|*.|*..*) return 1 ;; esac
   printf '%s\n' "$1" | awk -F. 'NF != 4 {exit 1} {for (i = 1; i <= 4; i++) if ($i > 255 || length($i) > 3) exit 1}'
 }
+# an address of the shared space 100.64.0.0/10, where a private network of devices gives its addresses
+shared_ok() { ipv4_ok "$1" && printf '%s\n' "$1" | awk -F. '$1 == 100 && $2 >= 64 && $2 <= 127 {f = 1} END {exit !f}'; }
 
 DEFAULT_URL="https://github.com/Scientetiq/prisma-memory.git"
 MIN_VERSION="0.3.1"
@@ -385,7 +412,9 @@ admit_args() {
     # The copy's database is admitted from the memory's server alone, in the guard's own persistent rules
     # (prepare-host.sh --admit-source: that pair's own networks, restored by the guard's unit at every start); port 443
     # from anywhere. host-rules edge-db stays as the second layer.
-    printf '%s' "--admit $pub:443,$db:5432 --admit-source $db:5432@$r"
+    # a front moved to loopback (references/cloudflare-tunnel.md, the second phase) is reached from this server alone
+    case "$pub" in 127.*) printf '%s' "--admit $db:5432 --admit-source $db:5432@$r" ;;
+      *) printf '%s' "--admit $pub:443,$db:5432 --admit-source $db:5432@$r" ;; esac
     return 0
   fi
   aa_pairs=""; aa_ext=0; aa_closed=0; aa_admin=""
@@ -393,7 +422,8 @@ admit_args() {
     pub="$(pm_get external_publish)"
     if [ -n "$pub" ]; then
       ipv4_ok "$pub" || pm_die "the recorded external_publish is not an IPv4 address"
-      aa_pairs="$pub:443"; aa_ext=1
+      # a front moved to loopback is reached from this server alone: no pair from outside
+      case "$pub" in 127.*) ;; *) aa_pairs="$pub:443"; aa_ext=1 ;; esac
     else
       echo "admit: port 443 of the external part is not named: the state has no address for it yet (server.sh external-check --publish ADDR, then admit again)" >&2
     fi
@@ -478,6 +508,51 @@ rules_cmd() {
 # the recorded facts of the external part
 ext_name() { v="$(pm_need external_name 'run server.sh external-check --name NAME first')"; dns_ok "$v" || pm_die "the recorded external name is not a DNS name"; printf '%s' "$v"; }
 ext_path() { v="$(pm_need "$1" 'run server.sh external-check with --cert and --key first')"; path_ok "$v" || pm_die "the recorded $1 is not a plain absolute path"; printf '%s' "$v"; }
+# outside_probe NAME PEER: three requests from THIS computer to https://NAME/ the way a stranger sends them (public DNS,
+# the certificate checked, no ~/.curlrc, no proxy), with a method made fresh for them; then the server says under which
+# client address the front logged them. Prints first the value recorded as net_tunnel_outside (ok, none, no-vantage) or
+# a reason, then an `outside:` line. Exit 0: believing the peer adds nothing for callers from outside, as far as this
+# computer can see; 1: they already arrive as the peer, or it is not known
+outside_probe() {
+  h="$(pm_get host)"
+  case "$h" in 127.*|localhost|::1) echo no-vantage; echo "outside: UNKNOWN (no vantage outside the server: this skill reaches it at $h)"; return 0 ;; esac
+  command -v curl >/dev/null 2>&1 || { echo no-vantage; echo "outside: UNKNOWN (no vantage outside the server: this computer has no curl)"; return 0; }
+  tok="$(od -An -N6 -tx1 /dev/urandom 2>/dev/null | tr -cd '0-9a-f')"
+  [ "${#tok}" = 12 ] || { echo "no random source here"; echo "outside: UNKNOWN (no random source on this computer)"; return 1; }
+  m="PROBE-$tok"
+  since="$(pm_ssh_key "$(pm_account install)" 'date +%s' 2>/dev/null | tr -cd '0-9')"
+  [ -n "$since" ] || { echo "the server's time unknown"; echo "outside: UNKNOWN ($(pm_server_words) did not tell its time)"; return 1; }
+  since=$((since - 1))
+  err="$PM_STATE_DIR/run/outside.$$.err"; i=0
+  while [ "$i" -lt 3 ]; do
+    i=$((i + 1))
+    curl -q --noproxy '*' -sS -o /dev/null --connect-timeout 5 -m 10 -X "$m" -w '%{http_code}' "https://$1/" >/dev/null 2>"$err"; rc=$?
+    why="$(head -n 1 "$err" 2>/dev/null)"; rm -f "$err"
+    [ "$rc" = 0 ] && continue
+    if [ "$i" = 1 ]; then
+      case "$rc" in 6|7|28) echo none; echo "outside: none reaches the front from this computer (https://$1/: curl exit $rc)"; return 0 ;; esac
+    fi
+    echo "curl exit $rc"; echo "outside: UNKNOWN (https://$1/ from this computer: curl exit $rc: $why)"; return 1
+  done
+  lk="$(run_script install net-origin.sh --look "$m" --since "$since" 2>&1)" || { echo "the front's log not read"; echo "outside: UNKNOWN (the front's log was not read: $(printf '%s\n' "$lk" | tail -n 1))"; return 1; }
+  n="$(printf '%s\n' "$lk" | sed -n 's/^look-count: //p')"
+  cl="$(printf '%s\n' "$lk" | sed -n 's/^look-client: //p')"; a="$(printf '%s\n' "$cl" | awk 'NR == 1 {print $1}')"
+  if [ "$n" = 0 ]; then echo "not in the log"; echo "outside: UNKNOWN (https://$1/ answered this computer, but the front logged none of these requests: something else answers that name from here)"; return 1; fi
+  if [ "$n" != 3 ] || [ "$(printf '%s\n' "$cl" | grep -c .)" != 1 ] || [ "$a" = - ]; then echo "count off"; echo "outside: UNKNOWN (${n:-no} line(s) of the front's log carry these requests, under $(printf '%s\n' "$cl" | grep -c .) address(es); 3 under one were expected)"; return 1; fi
+  if [ "$a" = "$2" ]; then echo "arrive as the peer"; echo "outside: FAILED (callers from outside already arrive as $2: a forwarder on this server, or Docker without its packet rules; believing $2 would let any caller name its own client address)"; return 1; fi
+  echo ok; echo "outside: ok (seen as its own address)"
+}
+# the ports net-survey.sh reports listeners for: the agents' port, the pages' port, the panel's own port when there
+# is one, and the front's port (443 unless recorded otherwise)
+survey_ports() {
+  if [ "$PM_TARGET" = memory ]; then
+    for k in gateway_port web_port admin_port; do v="$(pm_get "$k")"; pm_port_ok "$v" && printf -- '--port %s ' "$v"; done
+    [ -n "$(pm_get gateway_port)" ] || printf -- '--port 8080 '
+    [ -n "$(pm_get web_port)" ] || printf -- '--port 8081 '
+  fi
+  v="$(pm_get_raw external_port)"; pm_port_ok "$v" || v=443
+  printf -- '--port %s' "$v"
+}
 ext_publish() { v="$(pm_need external_publish 'run server.sh external-check with --publish first')"; ipv4_ok "$v" || pm_die "the recorded address is not an IPv4 address"; printf '%s' "$v"; }
 need_servers() { [ "$(pm_get servers)" = "$1" ] || pm_die "this step is for $1 server(s), and the state records servers=$(pm_get servers) (state.sh set servers one|two, after asking the person)"; }
 # the memory's server's address as the second server sees it (the kit's --relay-addr, the second server's host rule):
@@ -667,7 +742,11 @@ case "$sub" in
     pm_port_ok "$port" || pm_die "--port is a port number"
     set -- --name "$name" --port "$port"
     [ -z "$cert" ] || set -- "$@" --cert "$cert" --key "$key"
-    h="$(pm_get host)"; ! ipv4_ok "$h" || set -- "$@" --expect "$h"
+    # the address the SSH route uses counts as this server's own; an address of a private network of devices
+    # (100.64.0.0/10, never an address a public name points at) does not: after access.sh retarget the earlier,
+    # public route is meant (a name as the route says nothing here either)
+    h="$(pm_get host)"; { ipv4_ok "$h" && ! shared_ok "$h"; } || h="$(pm_get host_previous)"
+    ! ipv4_ok "$h" || shared_ok "$h" || set -- "$@" --expect "$h"
     [ -z "$fwd" ] || set -- "$@" --forwarded-from "$fwd"
     run_script install external-check.sh "$@"; rc=$?
     # recorded only when the check passed: the later steps take these values as checked
@@ -675,6 +754,7 @@ case "$sub" in
       pm_set external_name "$name"
       [ -z "$cert" ] || { pm_set external_cert "$cert"; pm_set external_key_file "$key"; }
       [ -z "$pub" ] || pm_set external_publish "$pub"
+      pm_set external_port "$port"
       # the forwarding address the person named for this check, or empty when the name points at the server itself
       pm_set external_forwarded_from "$fwd"
       via=""; [ -z "$fwd" ] || via=" (the name points at $fwd, which forwards port 443, as the person said)"
@@ -704,6 +784,309 @@ case "$sub" in
     esac
     pm_journal "reach: $name port 443 from this computer: curl exit $rc"
     exit 1 ;;
+
+  survey)
+    # read only: remote/net-survey.sh as the installing account (it reads Docker; nothing runs as root)
+    run_script install net-survey.sh $(survey_ports) ;;
+
+  tunnel-origin)
+    # read only (requests to the front, which logs them): the front answers at the address it listens on now, the
+    # peer address under which it sees a caller from that server, and, before the switch, under which address it sees
+    # a caller from outside (references/cloudflare-tunnel.md, step 2)
+    ca=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --ca) [ $# -ge 2 ] || pm_die "--ca needs a value"; path_ok "$2" || pm_die "--ca is a plain absolute path on the server"; ca="$2"; shift 2 ;;
+        *) pm_die "unknown option: $1" ;;
+      esac
+    done
+    if [ -n "$ca" ]; then out="$(run_script install net-origin.sh --ca "$ca" 2>&1)"; else out="$(run_script install net-origin.sh 2>&1)"; fi; rc=$?
+    printf '%s\n' "$out"
+    o="$(printf '%s\n' "$out" | sed -n 's/^origin-address: //p')"; p="$(printf '%s\n' "$out" | sed -n 's/^peer: //p')"
+    fr="$(printf '%s\n' "$out" | sed -n 's/^front: //p')"; ub="$(printf '%s\n' "$out" | sed -n 's/^upstream-before: //p')"
+    xn="$(printf '%s\n' "$out" | sed -n 's/^external-name: //p')"
+    if [ "$rc" != 0 ] || ! ipv4_ok "$p" || ! ipv4_ok "${o%:*}" || ! ipv4_ok "${fr%:*}" || [ -z "$ub" ] || ! dns_ok "$xn"; then
+      echo "tunnel-origin: not proven; nothing recorded (the lines above say why). The branch stops here until a later run records both the origin and the peer"
+      exit 1
+    fi
+    # a caller from outside, the way a stranger comes: from this computer, through public DNS, with the certificate
+    # checked. Believing P is harmless only while no such caller already arrives as P (a forwarder on that server, or
+    # Docker without its packet rules). After the switch the name leads through Cloudflare: tunnel-seen checks then
+    case "$(pm_get net_tunnel_state)" in
+      route-saved|proven|port-closed|front-moved) outside=after-switch; echo "outside: not tried (the name leads through Cloudflare Tunnel now; server.sh$TFLAG tunnel-seen checks how agents arrive)" ;;
+      *) outside="$(outside_probe "$xn" "$p")"; orc=$?
+        printf '%s\n' "$outside" | sed -n '2,$p'
+        outside="$(printf '%s\n' "$outside" | sed -n 1p)"
+        if [ "$orc" != 0 ]; then
+          pm_journal "tunnel-origin: the outside caller's address was not confirmed ($outside); nothing recorded"
+          echo "tunnel-origin: not proven; nothing recorded (the outside line above says why). The branch stops here"
+          exit 1
+        fi ;;
+    esac
+    # what the front believed and where it listened before this branch changed anything: kept once, for the way back
+    [ -n "$(pm_get net_tunnel_upstream_before)" ] || pm_set net_tunnel_upstream_before "$ub"
+    [ -n "$(pm_get net_tunnel_publish_before)" ] || pm_set net_tunnel_publish_before "$fr"
+    eb="$(pm_get external_publish)"; [ -n "$(pm_get net_tunnel_external_before)" ] || pm_set net_tunnel_external_before "${eb:-none}"
+    was="$(pm_get net_tunnel_peer)"
+    pm_set net_tunnel_origin "$o"; pm_set net_tunnel_peer "$p"
+    [ "$outside" = after-switch ] || pm_set net_tunnel_outside "$outside"
+    case "$(pm_get net_tunnel_state)" in ''|prepared) pm_set net_tunnel_state origin-proven ;; esac
+    pm_journal "the front answers at $o under the external name; a caller from $(pm_server_words) reaches it as $p; outside: $outside"
+    echo "tunnel-origin: recorded — origin https://<external name> at $o, peer $p$([ -z "$was" ] || [ "$was" = "$p" ] || printf ' (was %s: believe it again with server.sh%s tunnel-believe)' "$was" "$TFLAG")"
+    case "$outside" in
+      none|no-vantage) echo "tunnel-origin: before tunnel-believe, ask the person: does any program on that server pass callers from outside to the front (a reverse proxy, a port forwarder)? Yes is a stop (references/cloudflare-tunnel.md, step 3)" ;;
+    esac ;;
+
+  tunnel-seen)
+    # read only, after the switch (references/cloudflare-tunnel.md, step 5): one call from this computer through the
+    # agents' name, then the front's log since just before it. Every line of that call's route must carry a public
+    # address other than the peer: the front takes the caller's address from the connector
+    p="$(pm_get net_tunnel_peer)"; ipv4_ok "$p" || pm_die "no peer address is recorded: server.sh$TFLAG tunnel-origin first"
+    name="$(ext_name)" || exit 2; pm_state_init
+    command -v curl >/dev/null 2>&1 || { echo "tunnel-seen: not checked: this computer has no curl"; exit 3; }
+    inst="$(pm_account install)" || exit 2
+    since="$(pm_ssh_key "$inst" 'date +%s' 2>/dev/null | tr -cd '0-9')"
+    [ -n "$since" ] || { echo "tunnel-seen: not checked: $(pm_server_words) did not tell its time"; exit 1; }
+    since=$((since - 1))
+    hd="$PM_STATE_DIR/run/tunnel-seen.$$"; err="$hd.err"
+    code="$(curl -q --noproxy '*' -sS -o /dev/null -D "$hd" --connect-timeout 10 -m 20 -w '%{http_code}' "https://$name/" 2>"$err")"; rc=$?
+    why="$(head -n 1 "$err" 2>/dev/null)"; cf=no; ! grep -qi '^cf-ray:' "$hd" 2>/dev/null || cf=yes; rm -f "$hd" "$err"
+    if [ "$rc" != 0 ]; then echo "tunnel-seen: not checked: https://$name did not answer from this computer (curl exit $rc: $why); run reach first"; exit 1; fi
+    if [ "$cf" != yes ]; then echo "tunnel-seen: not checked: the answer did not come through Cloudflare (no cf-ray header): resolvers here may still hold the old address; try again later"; exit 1; fi
+    lk="$(run_script install net-origin.sh --look GET --since "$since" --route no_route 2>&1)"; lrc=$?
+    n="$(printf '%s\n' "$lk" | sed -n 's/^look-count: //p')"
+    clients="$(printf '%s\n' "$lk" | sed -n 's/^look-client: //p')"
+    back="the way back: references/cloudflare-tunnel.md, \"Back from phase 1\" (the person deletes the public hostname and puts the address record back, then server.sh$TFLAG tunnel-believe --back)"
+    if [ "$lrc" != 0 ] || [ -z "$n" ]; then echo "tunnel-seen: not checked: the front's log was not read ($(printf '%s\n' "$lk" | tail -n 1))"; exit 1; fi
+    if [ "$n" = 0 ]; then
+      pm_journal "tunnel-seen: STOP, the call through the agents' name left no line in the front's log"
+      echo "tunnel-seen: STOP — the call from this computer (HTTP $code through Cloudflare) left no line in this front's log: the public hostname does not lead to this front; $back"; exit 1
+    fi
+    shared=""; other=""
+    for c in $(printf '%s\n' "$clients" | awk '{print $1 "|" $2}'); do
+      a="${c%%|*}"; k="${c##*|}"
+      if [ "$a" = "$p" ]; then shared="$a"; elif [ "$k" != global ]; then other="$other $a"; fi
+    done
+    if [ -n "$shared" ] || [ -n "$other" ]; then
+      under=""
+      [ -z "$shared" ] || under="the connector's address $shared"
+      [ -z "$other" ] || under="${under:+$under and }non-public addresses:$other"
+      pm_journal "tunnel-seen: STOP, the front logged calls through the agents' name under $under"
+      echo "tunnel-seen: STOP — the front logged the call under $under, not the caller's: the front does not take the caller's address from the connector (it is not seen as $p, or it sends no forwarded address), so every agent would share one address and its limits; $back"
+      exit 1
+    fi
+    pm_journal "tunnel-seen: the front saw the call through the agents' name under the caller's public address ($n line(s))"
+    echo "tunnel-seen: ok — the call through Cloudflare reached this front, which logged it under the caller's public address, not the connector's ($n line(s))" ;;
+
+  tunnel-believe)
+    # the front believes the recorded peer as an upstream proxy, beside the proxies it believed before; --back puts
+    # the earlier list back. Either recreates the front (a short break of the agents' address)
+    back=no; [ "${1:-}" != --back ] || { back=yes; shift; }
+    [ $# = 0 ] || pm_die "tunnel-believe [--back]"
+    before="$(pm_get net_tunnel_upstream_before)"
+    [ -n "$before" ] || pm_die "nothing is recorded yet: server.sh$TFLAG tunnel-origin first"
+    mode="${before%% *}"; list=""; [ "$mode" = "$before" ] || list="${before#* }"
+    case "$mode" in
+      none|header) ;;
+      *) pm_die "the front believes upstream proxies by $mode ($list); a Cloudflare Tunnel connector names the client by X-Forwarded-For, and both cannot be believed: the branch stops here (references/cloudflare-tunnel.md)" ;;
+    esac
+    args=""
+    for c in $list; do
+      ipv4_ok "${c%/*}" && case "${c#*/}" in [0-9]|[12][0-9]|3[0-2]) true ;; *) false ;; esac || pm_die "the recorded earlier list holds $c, which is not an address/prefix"
+      args="$args --upstream-proxy $c"
+    done
+    inst="$(pm_account install)" || exit 2
+    if [ "$back" = yes ]; then
+      case "$(pm_get net_tunnel_state)" in
+        front-moved|port-closed) pm_die "the state says $(pm_get net_tunnel_state): the front and the provider's port come back first (references/cloudflare-tunnel.md, \"Back from phase 2\"), then this" ;;
+      esac
+      [ -n "$args" ] || args=" --none"
+      what="the upstream proxies believed before ($before)"
+    else
+      p="$(pm_get net_tunnel_peer)"; ipv4_ok "$p" || pm_die "no peer address is recorded: server.sh$TFLAG tunnel-origin first"
+      # a repeat changes nothing: when the front already believes the peer, setup upstream (which recreates the front)
+      # is not called
+      now="$(pm_ssh_key "$inst" "sed -n 's/^EDGE_UPSTREAM_MODE=/mode=/p; s/^EDGE_TRUSTED_PROXIES=/list=/p' \"\$HOME/prisma-memory-edge/.env\"" 2>/dev/null | tr -d "\"'")" || now=""
+      nmode="$(printf '%s\n' "$now" | sed -n 's/^mode=//p' | tail -n 1)"; nlist="$(printf '%s\n' "$now" | sed -n 's/^list=//p' | tail -n 1)"
+      case "$nmode:,$(printf '%s' "$nlist" | tr ' ' ','),"  in
+        header:*",$p/32,"*)
+          case "$(pm_get net_tunnel_state)" in ''|prepared|origin-proven) pm_set net_tunnel_state proxy-believed ;; esac
+          echo "tunnel-believe: already believed; nothing changed (the front believes $p/32 now)"; exit 0 ;;
+      esac
+      args="$args --upstream-proxy $p/32"
+      what="the peer $p/32$([ -z "$list" ] || printf ', beside %s' "$list")"
+    fi
+    out="$(pm_ssh_key "$inst" "cd \"\$HOME/prisma-memory-edge\" && k=\"\$(sed -n 's/^EDGE_KIT_DIR=//p' .env | tail -n 1 | tr -d '\"')\" && case \"\$k\" in /*) ;; *) echo 'EDGE_KIT_DIR is not in .env'; exit 3 ;; esac && \"\$k/compose-edge/setup\" upstream$args --home \"\$HOME/prisma-memory-edge\"" 2>&1)"; rc=$?
+    printf '%s\n' "$out"
+    if [ "$rc" != 0 ]; then echo "tunnel-believe: not done (setup upstream ended with $rc; it puts the previous proxies back itself)"; exit 1; fi
+    if [ "$back" = yes ]; then
+      # the first phase is undone: nothing of this attempt stays recorded, so a later attempt records fresh values
+      for k in net_tunnel_state net_tunnel_peer net_tunnel_origin net_tunnel_outside net_tunnel_upstream_before net_tunnel_publish_before net_tunnel_external_before; do
+        pm_set "$k" ""
+      done
+      pm_journal "the front believes $what again; the branch's values of this attempt are cleared"
+    else
+      case "$(pm_get net_tunnel_state)" in ''|prepared|origin-proven) pm_set net_tunnel_state proxy-believed ;; esac
+      pm_journal "the front believes $what as an upstream proxy"
+    fi
+    echo "tunnel-believe: done — the front believes $what; the front was recreated" ;;
+
+  tunnel-front)
+    # the second phase, after the proofs and the closed port: the front on loopback (only the connector on this
+    # server reaches it). --back puts the earlier address back. Either recreates the front (under a minute)
+    back=no; [ "${1:-}" != --back ] || { back=yes; shift; }
+    [ $# = 0 ] || pm_die "tunnel-front [--back]"
+    before="$(pm_get net_tunnel_publish_before)"
+    [ -n "$before" ] || pm_die "nothing is recorded yet: server.sh$TFLAG tunnel-origin first"
+    baddr="${before%:*}"; bport="${before##*:}"
+    ipv4_ok "$baddr" && pm_port_ok "$bport" || pm_die "the recorded earlier address $before is not ADDR:PORT"
+    if [ "$back" = yes ]; then
+      [ "$(pm_get net_tunnel_state)" = front-moved ] || pm_die "the front was not moved by this branch (the state says $(pm_get net_tunnel_state)): nothing to put back"
+      to="$baddr"
+    else
+      case "$(pm_get net_tunnel_state)" in
+        port-closed|front-moved) ;;
+        *) pm_die "the front moves last: after the proofs with real clients and the provider's port closed by the person (state.sh set net_tunnel_state port-closed); the state says $(pm_get net_tunnel_state)" ;;
+      esac
+      to=127.0.0.1
+    fi
+    inst="$(pm_account install)" || exit 2
+    out="$(pm_ssh_key "$inst" "cd \"\$HOME/prisma-memory-edge\" && k=\"\$(sed -n 's/^EDGE_KIT_DIR=//p' .env | tail -n 1 | tr -d '\"')\" && case \"\$k\" in /*) ;; *) echo 'EDGE_KIT_DIR is not in .env'; exit 3 ;; esac && \"\$k/compose-edge/setup\" publish --publish $to --port $bport --home \"\$HOME/prisma-memory-edge\"" 2>&1)"; rc=$?
+    printf '%s\n' "$out"
+    if [ "$rc" != 0 ]; then echo "tunnel-front: not done (setup publish ended with $rc; it puts the previous address back itself)"; exit 1; fi
+    if [ "$back" = yes ]; then
+      eb="$(pm_get net_tunnel_external_before)"; [ "$eb" != none ] || eb=""
+      pm_set external_publish "$eb"
+      # the provider's port is still closed until the person opens it again (and says so: state proven)
+      pm_set net_tunnel_state port-closed
+      pm_journal "the front is back on $baddr:$bport"
+    else
+      pm_set external_publish 127.0.0.1
+      pm_set net_tunnel_state front-moved
+      pm_journal "the front moved to 127.0.0.1:$bport (was $before)"
+    fi
+    # the peer may differ on the new address: observed again, and believed again when it does
+    old="$(pm_get net_tunnel_peer)"
+    sh "$0"$TFLAG tunnel-origin || { echo "tunnel-front: the front moved, but the peer was not observed again: the person checks the agents' address now (references/cloudflare-tunnel.md, rollback of the second phase)"; exit 1; }
+    if [ "$(pm_get net_tunnel_peer)" != "$old" ]; then sh "$0"$TFLAG tunnel-believe || exit 1; fi
+    echo "tunnel-front: done — the front listens on $to:$bport" ;;
+
+  ready)
+    # read only: what holds after a restart. It starts nothing; it names the command that would. It says ok only
+    # when every line it relies on was read and holds
+    inst="$(pm_account install)" || exit 2
+    bad=0; gap=0; unknown=""
+    if [ "$PM_TARGET" = memory ]; then
+      echo "ready: the product's health"
+      run_script install admin.sh health < /dev/null || bad=1
+    fi
+    sv="$(run_script install net-survey.sh $(survey_ports) 2>&1)" || { echo "ready: FAILED the survey did not run on $(pm_server_words) (remote.sh$TFLAG push --as install first): $(printf '%s' "$sv" | tail -n 1)"; exit 1; }
+    printf '%s\n' "$sv" | grep -E '^(service |services:|guard-unit|host-rules|boot-unit|boot-entries|forward-first|docker-firewall|cloudflared-service|tailscale-state|tailscaled-unit|tailscale-serve|tailscale-funnel)' | sed 's/^/ready: /'
+    ! printf '%s\n' "$sv" | grep -Eq '^(forward-first|docker-firewall|host-rules|host-rules-unit|guard-unit|boot-unit): FAILED' || bad=1
+    unknown="$(printf '%s\n' "$sv" | grep -E '^(forward-first|docker-firewall|host-rules|host-rules-unit|guard-unit|boot-unit|services): UNKNOWN' | cut -d: -f1 | tr '\n' ' ' | sed 's/ $//')"
+    # the Docker guard: on a server prepared in the full form it is this skill's own, and ok means its unit is enabled
+    # and active (its rules loaded); a server prepared otherwise has no guard of this skill
+    gu="$(printf '%s\n' "$sv" | sed -n 's/^guard-unit: //p')"; pmode="$(pm_get prepare_mode)"; guard=in
+    case "$pmode" in
+      ''|own)
+        case "$gu" in
+          ok*) ;;
+          UNKNOWN*) guard=unknown ;;
+          *) bad=1; guard=out; gcmd="$(admit_script 2>/dev/null)" || gcmd=""
+            echo "ready: FAILED the Docker guard is not in force on $(pm_server_words) (guard-unit: ${gu:-no line}). The skill's step that puts it in place: sh \"\$S/server.sh\"$TFLAG admit --sudo root|nopasswd|password, which runs as root: ${gcmd:-bash $REPO_DIR/deploy/host/prepare-host.sh --only firewall --admit <every pair of this installation>}" ;;
+        esac ;;
+      *) guard=theirs
+        echo "ready: there is no guard of this skill on $(pm_server_words): it was prepared otherwise (prepare_mode $pmode), so its firewall belongs to the person or its administrators" ;;
+    esac
+    # what carries each way in: the connector of Cloudflare Tunnel where the front is, the private network's Serve on
+    # the memory's server
+    if [ "$(pm_get net_agents_entry)" = tunnel ] && { [ "$(pm_get servers)" = one ] || [ "$PM_TARGET" = edge ]; }; then
+      cs="$(printf '%s\n' "$sv" | sed -n 's/^cloudflared-service: //p')"
+      case "$cs" in
+        "ok (active), "*)
+          en="${cs#ok (active), }"; m="${en%% of *}"; nn="${en#* of }"; nn="${nn%% *}"
+          [ "$m" = "$nn" ] || { gap=1; echo "ready: NOT ready after a restart — the connector of Cloudflare Tunnel runs, but $en: it does not start after a restart, and agents arrive only through it (net_agents_entry tunnel). The person, as root: systemctl enable cloudflared"; } ;;
+        '') bad=1; echo "ready: FAILED no connector of Cloudflare Tunnel on $(pm_server_words), while the agents' address leads through it (net_agents_entry tunnel)" ;;
+        *) bad=1; echo "ready: FAILED the connector of Cloudflare Tunnel: $cs; the agents' address leads through it (net_agents_entry tunnel). The person, as root: systemctl status cloudflared" ;;
+      esac
+    fi
+    if [ "$PM_TARGET" = memory ] && [ "$(pm_get net_pages_reach)" = tailnet ]; then
+      tu="$(printf '%s\n' "$sv" | sed -n 's/^tailscaled-unit: //p')"; ts="$(printf '%s\n' "$sv" | sed -n 's/^tailscale-state: //p')"
+      tv="$(printf '%s\n' "$sv" | sed -n 's/^tailscale-serve: //p')"
+      case "$tu" in
+        ok*) ;;
+        "FAILED (installed, "*|absent) gap=1; echo "ready: NOT ready after a restart — the private network's daemon does not start after a restart (tailscaled-unit: ${tu}), and the pages are reached only through it. The person, as root: systemctl enable --now tailscaled" ;;
+        UNKNOWN*) unknown="${unknown:+$unknown }tailscaled-unit" ;;
+        *) bad=1; echo "ready: FAILED the private network's daemon: tailscaled-unit: ${tu:-no line}. The person, as root: systemctl status tailscaled" ;;
+      esac
+      case "$ts" in "ok (Running)") ;; *) bad=1; echo "ready: FAILED the private network is not connected on $(pm_server_words) (tailscale-state: ${ts:-no line}), and the pages are reached only through it (references/tailscale.md)" ;; esac
+      case "$tv" in
+        *https:*) ;;
+        UNKNOWN*) unknown="${unknown:+$unknown }tailscale-serve" ;;
+        *) bad=1; echo "ready: FAILED Serve of the private network holds no page address (tailscale-serve: ${tv:-no line}): the pages are not served there (references/tailscale.md, step 2)" ;;
+      esac
+      ! printf '%s\n' "$sv" | grep -q '^tailscale-funnel: FAILED' || bad=1
+    fi
+    there="$(pm_ssh_key "$inst" 'printf "home=%s\n" "$HOME"; f="$HOME/prisma-memory-edge/.env"; [ -f "$f" ] && sed -n "s/^EDGE_KIT_DIR=/kit=/p" "$f" | head -n 1; m="$(sed -n "s/^MEMORY_HOME=//p" "$HOME/prisma-memory/deploy/compose/.env" 2>/dev/null | tail -n 1)"; [ -n "$m" ] && [ -f "$m/data/edge-link/down" ] && echo linkdown=yes; :' 2>/dev/null)" || there=""
+    home="$(printf '%s\n' "$there" | sed -n 's/^home=//p')"; kit="$(printf '%s\n' "$there" | sed -n 's/^kit=//p' | tr -d "\"'")"
+    path_ok "$home" || home="~"
+    path_ok "$kit" || kit=""
+    entries="$(printf '%s\n' "$sv" | sed -n 's/^boot-entries: //p')"
+    # the services Docker does not start again by itself (restart on-failure), and the others (unless-stopped);
+    # WANT-all: every one of that kind, running or not
+    stopped() {
+      printf '%s\n' "$sv" | awk -v want="$1" '
+        /^service / { n = $2; sub(":$", "", n); split(n, p, "/"); st = $3; sub(",$", "", st); pol = $5
+          link = (p[1] ~ /^prisma-memory-/ && p[2] ~ /^(authcheck|exporter|intake|reconciler|memory-relay|link-egress|memory-callexec)$/)
+          edge = (p[1] == "prisma-edge" && p[2] ~ /^(edge-mcp|edge-auth|edge-logpump)$/)
+          # a one-off container (restart no) that ended is done, not down
+          core = (!link && !edge && (pol == "unless-stopped" || pol == "always"))
+          if (want == "link-all" && link) printf "%s ", p[2]
+          if (want == "edge-all" && edge) printf "%s ", p[2]
+          if (st != "running" && ((want == "link" && link) || (want == "edge" && edge) || (want == "core" && core))) printf "%s ", p[2] }'
+    }
+    bootcmd_inner="bash $home/prisma-memory/deploy/host/prepare-host.sh --only boot --boot-user $inst --boot-inner $home/prisma-memory/deploy/compose"
+    bootcmd_edge="bash $home/prisma-memory/deploy/host/prepare-host.sh --only boot --boot-user $inst --boot-edge $home/prisma-memory-edge"
+    down="$(stopped link)"
+    if [ -n "$down" ] && printf '%s\n' "$there" | grep -qx 'linkdown=yes'; then
+      echo "ready: the link services ${down% } are stopped by edge-link down, on purpose (edge-link up starts them); not counted as a failure"
+    elif [ -n "$down" ]; then
+      bad=1
+      echo "ready: FAILED the link services ${down% } do not run; Docker starts them again after a failure, not after a restart. They come back with, as $inst on the server: cd $home/prisma-memory && deploy/compose/setup edge-link boot (it starts only what a restart stopped, never what edge-link down stopped)"
+    fi
+    all="$(stopped link-all)"
+    if [ -n "$all" ]; then
+      case " $entries " in *" inner "*) ;; *) gap=1; echo "ready: NOT ready after a restart — the link services ${all% } restart after a failure only, and no boot entry starts them after a restart of Docker. Once as root (not yet tried on a real server with this release): $bootcmd_inner" ;; esac
+    fi
+    down="$(stopped edge)"
+    if [ -n "$down" ]; then
+      bad=1
+      echo "ready: FAILED the external part's ${down% } do not run; Docker starts them again after a failure, not after a restart. They come back with, as $inst on the server: ${kit:-<EDGE_KIT_DIR of $home/prisma-memory-edge/.env>}/compose-edge/setup boot --home $home/prisma-memory-edge"
+    fi
+    all="$(stopped edge-all)"
+    if [ -n "$all" ]; then
+      case " $entries " in *" edge "*) ;; *) gap=1; echo "ready: NOT ready after a restart — the external part's ${all% } restart after a failure only, and no boot entry starts them after a restart of Docker. Once as root (not yet tried on a real server with this release): $bootcmd_edge" ;; esac
+    fi
+    down="$(stopped core)"
+    [ -z "$down" ] || { bad=1; echo "ready: FAILED ${down% } do not run, although Docker starts them again by itself: a person stopped them, or they fail (docker compose logs)"; }
+    if [ "$PM_TARGET" = memory ] && [ -n "$(pm_get external_installed)" ]; then
+      if [ "$(pm_get open_closed)" = yes ]; then echo "ready: the external access stays closed on the person's word (open_closed=yes)"
+      else
+        oc="$(pm_ssh_key "$inst" "cd $REPO_DIR && deploy/compose/setup edge-link open --check; echo \"open-exit: \$?\"" 2>&1)"
+        printf '%s\n' "$oc" | sed 's/^/ready: /'
+        case "$oc" in *"open-exit: 0"*) ;; *) bad=1 ;; esac
+      fi
+      if rr="$(sh "$0" reach 2>&1)"; then :; else bad=1; fi
+      printf '%s\n' "$rr" | sed 's/^/ready: /'
+    fi
+    if [ -n "$unknown" ]; then
+      echo "ready: UNKNOWN $unknown — this account cannot read it (root only). The person checks as root on the server, read only: bash $home/prisma-memory/deploy/host/prepare-host.sh --check (in the blocks firewall, hostrules and boot every line reads OK or SKIP; a TODO, UNKNOWN or FAIL line there is a part not in place), and iptables -w -S FORWARD | grep '^-A' | head -n 1 (it prints -A FORWARD -j DOCKER-USER)$(case " $unknown " in *" tailscale"*) printf ', and tailscale serve status and systemctl is-enabled tailscaled (a page address served; enabled)' ;; esac)"
+    fi
+    if [ "$bad" != 0 ]; then echo "ready: NOT ready — the lines above say what, and the command for each"; pm_journal "ready: not ready"; exit 1
+    elif [ "$gap" != 0 ]; then echo "ready: NOT ready after a restart — what runs now runs; the lines above name what would not come back, and the root command for it"; pm_journal "ready: not ready after a restart"; exit 1
+    elif [ -n "$unknown" ] || [ "$guard" = unknown ]; then echo "ready: NOT confirmed — what this account can read holds; ${unknown:-guard-unit} needs the person's check as root (above)"; pm_journal "ready: not confirmed (${unknown:-guard-unit} unread)"; exit 1
+    elif [ "$guard" = theirs ]; then echo "ready: ok — what runs now comes back after a restart, as the lines above say; the firewall of this server is not this skill's"; pm_journal "ready: ok (no guard of this skill)"
+    else echo "ready: ok — what runs now comes back after a restart, and the guard is in force (its unit enabled and active), as the lines above say"; pm_journal "ready: ok"; fi ;;
 
   cert-request)
     [ "${1:-}" = --name ] && dns_ok "${2:-}" || pm_die "cert-request --name NAME (the public DNS name)"
@@ -992,5 +1375,5 @@ case "$sub" in
     fi
     exit "$rc" ;;
 
-  *) sed -n '2,77p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,103p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

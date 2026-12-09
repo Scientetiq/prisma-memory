@@ -157,8 +157,15 @@ export async function me(ctx: EdgeMcpContext, c: Caller): Promise<{ result: Reco
   const spaces = [...(await readableSpaces(ctx.db, c.personId)).values()];
   const counts = new Map<string, number>();
   if (spaces.length) {
+    // as the list of a space: its own records and those placed into it, a record counted once in every space it shows in. The
+    // placements are added from their own side: the records by home stay on the index by space (an OR with the placements
+    // per record makes the planner scan the whole table)
     const { rows } = await ctx.db.query<{ space_id: string; n: number }>(
-      "SELECT r.space_id, count(*)::int AS n FROM edge_records r WHERE r.is_current AND r.space_id = ANY($1::uuid[]) GROUP BY r.space_id", [spaces.map((s) => s.id)]);
+      `SELECT space_id, sum(n)::int AS n FROM (
+         SELECT r.space_id, count(*) AS n FROM edge_records r WHERE r.is_current AND r.space_id = ANY($1::uuid[]) GROUP BY r.space_id
+         UNION ALL
+         SELECT pl.space_id, count(*) AS n FROM edge_records r JOIN edge_placements pl ON pl.record_id = r.id
+          WHERE r.is_current AND pl.space_id = ANY($1::uuid[]) AND pl.space_id <> r.space_id GROUP BY pl.space_id) t GROUP BY space_id`, [spaces.map((s) => s.id)]);
     for (const r of rows) counts.set(r.space_id, r.n);
   }
   // the offer tools/list lists for this connection; with writing off it costs no database trip

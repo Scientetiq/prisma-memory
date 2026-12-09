@@ -50,7 +50,7 @@ Or inside Claude Code, in two steps:
 /plugin install prisma-memory-setup@prisma-memory
 ```
 
-To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.3.2`. The command from a terminal is
+To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.3.3`. The command from a terminal is
 the form `claude plugin install --help` showed on 8 December 2026; that help names neither a tag after `#` nor the
 commands inside Claude Code, so check those in Claude Code itself (`/plugin`). The install from a terminal
 lists nothing; `claude plugin details prisma-memory-setup@prisma-memory` shows what the plugin contains (one skill;
@@ -67,7 +67,7 @@ In Claude Code the skill can also be started by its name: `/prisma-memory-setup:
 Cursor path was not tried for this release). Take a release and copy the skill's folder there:
 
 ```bash
-git clone --depth 1 --branch v0.3.2 https://github.com/Scientetiq/prisma-memory.git
+git clone --depth 1 --branch v0.3.3 https://github.com/Scientetiq/prisma-memory.git
 mkdir -p ~/.agents/skills
 cp -R prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install ~/.agents/skills/
 ```
@@ -126,9 +126,9 @@ the default security mode. The pages people work in are reached through a privat
 own computer, or, for a team, inside a closed network (an office network or a VPN). On a server on the internet
 without one, your colleagues cannot open the workplace, where each person sets up the second factor and, without a
 directory, sees their password for agents, so their agents cannot connect until an administrator gives them a way
-in: a VPN with the memory in it, or a TLS proxy of your own before the workplace port
+in: a VPN with the memory in it, a TLS proxy of your own before the workplace port
 ([Installation](./installation.md#publishing-over-https); the `deploy/front` kit serves only the gateway's port,
-never the workplace). The skill asks about this before you order a server. Agents connect through the external
+never the workplace), or, on a server of your own, the private network of the optional branch below. The skill asks about this before you order a server. Agents connect through the external
 part, at its public name over HTTPS, and nowhere else; HTTPS ends on the external part itself, with the certificate
 for that name.
 
@@ -137,16 +137,37 @@ the tested way: traffic goes straight to the external part. Cloudflare's proxyin
 Cloudflare) was not tested with this release, and Cloudflare Tunnel is a service of another company that the
 installer does not set up.
 
+**An optional network branch, on a server of your own.** Once, at the server stage, and only on a server of your own
+without a closed network, the skill offers two things you may choose, each a service of another company with an
+account of your own: the pages and SSH inside a private network of your devices (Tailscale, with Serve passing the
+workplace port over HTTPS), and the agents' address through Cloudflare Tunnel. It says first what each means: who is
+on the private network is decided in your account with its provider, while the memory still checks sign-in and
+rights, and HTTPS there writes the server's name in that network into the public certificate ledger; with
+Cloudflare Tunnel, HTTPS ends at Cloudflare, which sees everything agents send and receive, and in return, once the
+old way is closed, no inbound port is open for agents. If you choose one, the usual road is installed and proven
+first; then you install and configure the programs in your accounts, and the skill gives the steps and the settings
+that matter for the memory (verification of the external part's certificate), checks the server with a read-only
+survey, moves its own SSH only to an address where the server shows the same identity keys, and records where HTTPS
+ends. For the agents' address it adds the new way beside the old one: it proves that the front answers where it
+listens now, observes the address the connector will come from and has the front believe it, and only then you
+switch the name over in your account: the name's record is replaced at that switch, after the server side is proven
+and before agents have tried the new way. You close the public port last, after the new way is proven. A question left unanswered twice counts as the usual road, and an answer is not asked again. Not tried on
+a real server with this release.
+
 It does not set up HTTPS for the pages, connect a company directory, switch on the security mode `advanced`,
 install from an offline kit, move an installation from one server to two later, or run upgrades. For each of these
-it says so and names the page that describes it. Two things that keep the installation alive after a restart or a
+it says so and names the page that describes it. Three things that keep the installation alive after a restart or a
 failure are **yours in this release**, and the skill says so in its summary, not in a footnote:
 
 - **Backups.** Nothing is backed up automatically, and the product has no backup command yet: follow
   [Backup and restore](./backup.md), or let your server's administrator back it up.
 - **The firewall lines the skill added** for the external part hold until that server restarts. Keeping them across
-  a restart is a step for the server's administrator; the skill names the lines and the command that puts them back,
-  and does not save all of the server's firewall rules blindly.
+  a restart is a step for the server's administrator, with the preparation script's block `hostrules`; the skill
+  names the lines, the command that puts them back and the one that keeps them, and does not save all of the
+  server's firewall rules blindly.
+- **After a restart** the link's services and the external part's sign-in processes wait for their boot command;
+  the preparation script's block `boot` runs it at every start of Docker. The skill checks what comes back
+  (`server.sh ready`) and names the commands; it runs neither root step in this release.
 
 ## The secret window
 

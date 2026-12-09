@@ -468,7 +468,8 @@
     "edge.agents_admit_default": { "class": "policy", "weaken": "bool_false_to_true", "audit": "value", "where": "inside", "always": true, "x-stage": "5" },
     "edge.agents_idle_days": { "class": "policy", "weaken": "any", "audit": "value", "where": "inside", "always": true, "x-stage": "5" },
     "edge.record_link_base": { "class": "policy", "weaken": "any", "audit": "value", "where": "edge", "default_off": true, "always": true, "x-stage": "5" },
-    "edge.search_semantic": { "class": "policy", "weaken": "bool_false_to_true", "audit": "value", "where": "both", "always": true, "x-stage": "5" }
+    "edge.search_semantic": { "class": "policy", "weaken": "bool_false_to_true", "audit": "value", "where": "both", "always": true, "x-stage": "5" },
+    "edge.meeting_statuses": { "class": "policy", "weaken": "bool_false_to_true", "audit": "value", "where": "inside", "default_off": true, "always": true, "x-stage": "5" }
   },
   "actions": {
     "$comment": "Actions that need a second signature (admin_approvals) in the mode advanced. always — in advanced whatever admin.second_signature says; in basic there are no requests. edge.revoke_all_external is not here: it narrows access, so one signature is enough in both modes.",

@@ -4,6 +4,89 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.3.3 — 9 December 2026
+
+Agents name the colleagues of a project they create, mark a meeting with a project and check its participants
+first, and give documents their own date. The external server serves the memory skill over MCP, keeps an open project
+visible before its first record, and limits waiting upload links per connection and per person. The link services and
+the external part come back after a restart of Docker or a reboot, and the host rules the installers print can be
+applied and kept by one command. The internal database gains one column (`edge_call_counters.lookups`); the edge
+schema version is 7, with no table changes. One setting is new, `edge.meeting_statuses`, off by default, and
+`edge.c2_actions` takes an eleventh action, `project_members`, off until an administrator adds it. The MCP and REST
+contract moves to 0.49.0, and the server's instructions name the memory skill 2.3.0
+([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)).
+
+To move an installation of 0.3.2 to this release, check out the tag `v0.3.3` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)).
+
+- **One window for both servers.** The edge schema version moves from 6 to 7. From the restart of the internal
+  server's link services until the external server runs the kit of this version, the external server refuses every
+  call (`edge_off`): upgrade both in one window, the internal server first.
+- The file of setting rules gained an entry: after `setup upgrade` and until the anchors are signed again, the panel
+  saves no setting (`policy_mismatch`).
+- **Optional, once, as root.** The boot unit that starts the link services and the external part after a restart of
+  Docker (`deploy/host/prepare-host.sh --only boot`), and the host rules the installers print, applied and kept across
+  restarts (`deploy/host/prepare-host.sh --only hostrules --hold …`). `setup` and `setup edge-link up` print the
+  commands with the values of the installation.
+- **What arrives off.** An administrator may switch on, on the tab **Calls from outside**: **Name colleagues of a new
+  project** (`project_members`, together with **Create projects**) and **Participant statuses of meetings from
+  outside** (`edge.meeting_statuses`, saved in a personal session). Both are off after the upgrade.
+- Agent sessions start again to read the new tool inputs and answer fields. A copy of the memory skill or of the
+  installation skill on a person's computer is replaced the way it was added
+  ([Install with an agent](docs/install-with-an-agent.md)).
+
+An installation of an earlier version follows the steps of 0.3.1 below with the tag `v0.3.3` in place of `v0.3.1`:
+the upgrade goes straight to this release.
+
+### Added
+
+- Colleagues of a new project. `memory_project_create` takes the colleagues' e-mails in `members`: a person with an
+  account joins at once, a person of the company directory joins at the first sign-in, other addresses are skipped.
+  From outside it needs the new action **Name colleagues of a new project** (`project_members`) besides **Create
+  projects**, takes at most 20 addresses, and answers only how many were named; each named colleague is recorded in
+  the journal and counts toward the pause thresholds
+  ([external server](docs/external-server.md#switching-writing-on)).
+- A meeting marked with a project. `memory_meeting_upload` takes `project`, a project of the uploader; the mark is a
+  proposal, and the decisions of the meeting stay closed until the organiser, the account that uploaded it, hands
+  them to the project on the meeting's page. `check_only` checks the named participants and saves nothing.
+- Meetings from outside answer with the meeting's id and path. With **Participant statuses of meetings from outside**
+  on, the answer tells for each named participant whether the memory knows them, only the company directory does, or
+  neither, up to 300 participants a person a day, and `check_only` works from outside too.
+- A document's own date. A document uploaded without a date takes a full `date:` or `created:` from the front matter
+  of a Markdown or text file at once, else a date found in its content after processing, else the day of upload.
+  Documents already in memory get their date the same way, once, without a model call. Search hits show a document's
+  description line, and answers show "saved YYYY-MM-DD" when it differs from the record's own date.
+- A file already in memory uploaded into another space now shows there too: the answer says where the record lives
+  and that it is one record, and that space's list and counts include it, marked "placed here from <slug>".
+- The external server serves the signed memory skill over MCP, through resources and the skills extension, once every
+  file of its archive is verified at start; a program that lists it reads it from there.
+- `setup edge-link boot` and the external part's `setup boot` start, after a restart of Docker or a reboot, the
+  processes Docker left stopped while the core runs; `deploy/host/prepare-host.sh --only boot` installs a unit that
+  runs them at every start of Docker. Link services stopped with `setup edge-link down` stay stopped until
+  `setup edge-link up`.
+- `deploy/host/prepare-host.sh --only hostrules --hold …` applies the host rules the installers print and keeps them
+  across restarts. The external part's `setup publish` moves its front to another address or port.
+- The installation skill offers, once and only on a server of the person's own, an optional network branch: the
+  workplace pages and SSH over a private network of the person's devices (Tailscale), and Cloudflare Tunnel for
+  agents. It explains each setup and what it means for where HTTPS ends, gives the person each step and checks the
+  result read-only. On the person's yes it changes only the product's own settings (the upstream proxy the front
+  believes, the address the front listens on, the SSH route the skill uses) and keeps the values of before for the
+  way back; it installs and configures none of those programs itself. The branch follows the providers'
+  documentation and was not tried on a real server with this release.
+- Memory skill 2.3.0: colleagues of a new project, meetings marked with a project and checked first, a document's own
+  date and its key decisions saved after it, a file shown in a second space, upload links from outside, and the skill
+  read from the server where the program lists it.
+
+### Changed
+
+- An open project with no records yet is visible to agents connected from outside, and switching a project to open
+  shows it at once.
+- From outside, up to 16 upload links of a connection and 32 of a person wait for their files at a time; a request
+  for a link over a cap is refused with `upload_links_limit` and the time to wait, and no request ends another link.
+  An upload that meets another file of the person being written answers `busy` and keeps its link.
+
 ## 0.3.2 — 8 December 2026
 
 Agents connected from outside search by meaning, and see for each space whether they can save there. The

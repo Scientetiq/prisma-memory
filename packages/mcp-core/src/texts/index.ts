@@ -40,6 +40,11 @@ export interface McpTexts {
      * transcript it came from) — "in the source 00:05:00–00:06:00"; such a hit gets no time range.
      */
     sourceTime(clock: string): string;
+    /**
+     * The day a record was saved, after its own date in a hit line and in the read header — only when the two days differ
+     * (a document written earlier than it was uploaded): the word "saved" and that day.
+     */
+    saved(day: string): string;
     /** The data block of a search without hits. */
     readonly nothing: string;
     /** Hit mark of a confirmed record without a review state of the company knowledge space. */
@@ -81,6 +86,8 @@ export interface McpTexts {
     months(items: string): string;
     /** The next-page line. */
     more(cursor: string): string;
+    /** The end of the line of a record placed into the listed space from another one: `slug` — its home space. */
+    placedFrom(slug: string): string;
   };
   readonly me: {
     spaces(n: number): string;

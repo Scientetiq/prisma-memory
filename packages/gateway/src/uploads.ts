@@ -4,15 +4,17 @@
 // same code as intake (owner, consent, T1, participants). The link: a keyless PUT, once, before the term, within the limit;
 // rights — the issuer key's at intake (revoked or dismissed — the link dies). Stored: only the ticket SHA-256 (upload_tickets).
 import { createHash, randomBytes } from "node:crypto";
-import { classDenied, invalid, log, newId, notFound, recordPath, tooLarge, logText } from "@memory/shared";
+import { classDenied, invalid, log, MemoryError, newId, notFound, recordPath, tooLarge, logText } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
 import { audit } from "./audit.ts";
 import { callerForKey } from "./auth.ts";
 import { isExternal, requestChannel } from "./channel.ts";
-import { acceptMeeting, checkConsent, consentText, currentMeeting, meetingHome, meetingOwner, parseMeetingBody, parseMeetingHead, withMeetingText, type MeetingAccepted, type MeetingChannel } from "./meetings.ts";
+import { acceptMeeting, checkConsent, consentText, currentMeeting, meetingHome, meetingOwner, meetingParticipants, parseMeetingBody, parseMeetingHead, withMeetingText, type MeetingAccepted, type MeetingChannel } from "./meetings.ts";
+import { MEETING_STATUS_LOOKUPS_PER_DAY, takeStatusLookups } from "./edge-calls/limits.ts";
 import { MEETING_HEAD_FIELDS } from "./meetings/envelope.ts";
 import { serializeMeeting } from "./meetings/serialize.ts";
 import { ambiguousError, publicParticipant, resolveParticipants } from "./participants.ts";
+import { callerProject } from "./meetings/project-mark.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
 
@@ -46,6 +48,9 @@ export async function issueUpload(app: App, caller: Caller, channel: Exclude<Mee
   if (caller.tier === "T1") throw classDenied("A meeting is of the closed class: a T1 channel does not accept it");
   const rp = await resolveParticipants(app, head.participants);
   if (rp.ambiguous.length) throw ambiguousError(rp.ambiguous);
+  // the project is checked again when the file arrives; asking now lets the agent tell the person before the upload
+  const unmarked = channel === "agent" && head.project && !(await callerProject(app, caller, head.project)) ? ["project_not_marked"] : [];
+  const warnings = [...rp.warnings, ...unmarked];
   if (rp.directory.lookups)
     await audit(app, caller, { event_type: "directory", result_count: rp.directory.found,
                                details: { source: "ldap", via: "meeting_upload", lookups: rp.directory.lookups, cached: rp.directory.cached, ...(rp.directory.error ? { ldap_error: rp.directory.error } : {}) } });
@@ -75,7 +80,7 @@ export async function issueUpload(app: App, caller: Caller, channel: Exclude<Mee
     existing,
     participants: rp.items.map(publicParticipant),
     consent: { version: consent.version },
-    ...(rp.warnings.length ? { warnings: rp.warnings } : {}),
+    ...(warnings.length ? { warnings } : {}),
   }, "base");
 }
 
@@ -148,6 +153,24 @@ export async function acceptUpload(app: App, token: string, req: Request, ip: st
   }
 }
 
+/** The sentence of the answer about the `project` the agent asked to mark the meeting with; none when it asked for none. */
+function projectLines(a: any, warnings: readonly unknown[] | undefined): string[] {
+  if (typeof a.project !== "string" || !a.project) return [];
+  return (warnings ?? []).includes("project_not_marked")
+    ? [`Not marked with project “${a.project}”: it is not one of the person's projects. The meeting is saved without the mark.`]
+    : [`Marked with project “${a.project}”.`];
+}
+
+/**
+ * The last line of an answer whose meeting got the project mark. A mark is a proposal: it hands nothing to the project —
+ * the decisions of the meeting stay closed until the organiser (the account that uploaded it) hands them over on the
+ * meeting's page; no call of an agent does that.
+ */
+export const MEETING_MARK_DECISIONS_TEXT = "Decisions stay closed: the organiser hands them to the project on the meeting's page.";
+
+const markedLast = (a: any, warnings: readonly unknown[] | undefined): string[] =>
+  typeof a.project === "string" && a.project && !(warnings ?? []).includes("project_not_marked") ? [MEETING_MARK_DECISIONS_TEXT] : [];
+
 /** Intake warnings that only an already stored meeting has: we do not give them to the external address. */
 const PRIOR_WARNINGS = new Set(["participants_not_added", "participants_left"]);
 
@@ -156,8 +179,8 @@ const PRIOR_WARNINGS = new Set(["participants_not_added", "participants_left"]);
  * path, version, previous version, stages, workplace link or "already exists": a closed-class meeting, and a repeat of the same
  * transcript must not differ from a new one. The contract's required fields and what is derived from the request remain.
  */
-function externalAccepted(app: App, a: any, b: Record<string, any>, caller?: Caller): { result: Record<string, unknown>; text: string } {
-  if (caller?.edgeCall) return edgeAccepted(app, a);
+async function externalAccepted(app: App, a: any, b: Record<string, any>, caller: Caller): Promise<{ result: Record<string, unknown>; text: string }> {
+  if (caller.edgeCall) return edgeAccepted(app, caller, a, b);
   const participants = Array.isArray(b.participants) ? b.participants : [];
   const warnings = Array.isArray(b.warnings) ? (b.warnings as unknown[]).filter((w) => typeof w === "string" && !PRIOR_WARNINGS.has(w)) as string[] : [];
   const result: Record<string, unknown> = serializeMeeting("MeetingToolResult", {
@@ -166,21 +189,92 @@ function externalAccepted(app: App, a: any, b: Record<string, any>, caller?: Cal
     ...(warnings.length ? { warnings } : {}),
   }, "base");
   return { result, text: ["Meeting accepted.", ...(participants.length ? ["Participants:", ...participantLines(participants)] : []),
-                          ...(warnings.length ? [`Warnings: ${warnings.join(", ")}`] : [])].join("\n") };
+                          ...(warnings.length ? [`Warnings: ${warnings.join(", ")}`] : []), ...projectLines(a, warnings), ...markedLast(a, warnings)].join("\n") };
 }
 
 /**
- * The same for a call from outside (contracts/edge/calls.md 9.8, 10.5): nothing about how a participant matched — no
- * status, login, department or name from the directory, no list of the unknown ones, no warning that describes the
- * directory; only the participants as the caller wrote them. The answer is the same whoever exists.
+ * The same for a call from outside (contracts/edge/calls.md 9.8, 10.5): the id and path of the caller's own meeting —
+ * not content: the path holds the caller's personal space and the month of the date they gave, and a closed record's id
+ * opens nothing outside; nothing about how a participant matched — no status, login, department or name from the
+ * directory, no list of the unknown ones, no warning that describes the directory; only the participants as the caller
+ * wrote them; no version, earlier version or "already known". The answer is the same whoever exists. With
+ * edge.meeting_statuses on, each participant also keeps its status (an ambiguous one is not_found) while the person's
+ * budget of the day lasts (edgeStatuses).
  */
-function edgeAccepted(app: App, a: any): { result: Record<string, unknown>; text: string } {
+async function edgeAccepted(app: App, caller: Caller, a: any, b: Record<string, any>): Promise<{ result: Record<string, unknown>; text: string }> {
   const written = (Array.isArray(a.participants) ? a.participants : []).filter((p: unknown): p is string => typeof p === "string");
+  const st = await edgeStatuses(app, caller, written.length, () => Array.isArray(b.participants) ? b.participants : []);
+  // the warnings that say nothing of the directory or of an earlier meeting: the project mark the caller asked for, and
+  // the statuses left out over the day's budget
+  const warnings = [...(Array.isArray(b.warnings) && b.warnings.includes("project_not_marked") ? ["project_not_marked"] : []), ...st.warnings];
   const result: Record<string, unknown> = serializeMeeting("MeetingToolResult", {
-    mode: "accepted", meeting_ref: a.meeting_ref, participants: written.map((input: string) => ({ input })), consent: { version: consentText(app).version },
-    ...(typeof a.format === "string" ? { format: a.format } : {}),
+    mode: "accepted", meeting_ref: a.meeting_ref, ...(typeof b.id === "string" ? { id: b.id } : {}), ...(typeof b.path === "string" ? { path: b.path } : {}),
+    participants: st.participants ?? written.map((input: string) => ({ input })), consent: { version: consentText(app).version },
+    ...(typeof a.format === "string" ? { format: a.format } : {}), ...(warnings.length ? { warnings } : {}),
   }, "base");
-  return { result, text: ["Meeting accepted.", ...(written.length ? [`Participants as written: ${written.join(", ")}`] : [])].join("\n") };
+  return { result, text: [typeof b.path === "string" ? `Meeting accepted: ${b.path}.` : "Meeting accepted.",
+                          ...(st.participants?.length ? ["Participants:", ...participantLines(st.participants)] : written.length ? [`Participants as written: ${written.join(", ")}`] : []),
+                          ...st.lines, ...projectLines(a, warnings), ...markedLast(a, warnings)].join("\n") };
+}
+
+/** Participant statuses for agents connected from outside (edge.meeting_statuses): only the literal true. */
+const statusesOutside = (app: App): boolean => app.settings.get<unknown>("edge.meeting_statuses", false) === true;
+
+/**
+ * The statuses of an answer from outside (calls.md 9.8, 10.5): with edge.meeting_statuses off — none; on — `n` participants
+ * are taken from the person's budget of the day and each keeps its input and status only; over the budget — none, and a
+ * warning and a sentence say when the budget comes back. `items` is called only within the budget (a check resolves the
+ * names only then).
+ */
+async function edgeStatuses(app: App, caller: Caller, n: number, items: () => Array<Record<string, any>> | Promise<Array<Record<string, any>>>)
+    : Promise<{ participants: Array<{ input: string; status: string }> | null; warnings: string[]; lines: string[] }> {
+  if (!n || !statusesOutside(app) || !caller.person) return { participants: null, warnings: [], lines: [] };
+  const took = await takeStatusLookups(app.db.control, app.instanceId, caller.person.id, app.settings, n);
+  if (!took.ok)
+    return { participants: null, warnings: ["participant_statuses_limit"],
+             lines: [`Participant statuses are left out: this person's limit of ${MEETING_STATUS_LOOKUPS_PER_DAY} checked participants a day is used up; it comes back at ${took.resetsAt}.`] };
+  const list = await items();
+  return { participants: list.map((p) => ({ input: String(p.input), status: String(p.status) })), warnings: [], lines: [] };
+}
+
+/** The refusal of check_only from outside while edge.meeting_statuses is off: a sentence the agent passes on. */
+export const MEETING_CHECK_OFF_TEXT = "The administrator has not allowed participant checks from outside. Nothing was checked or saved; the meeting can still be uploaded without check_only.";
+
+/**
+ * memory_meeting_upload with check_only: the participants as an upload would see them — nothing is written, no link is
+ * issued, no transcript or consent is needed. Inside — what an upload without text answers (statuses, logins, names; an
+ * existing meeting with this meeting_ref; an ambiguous name is an error). From outside — only with edge.meeting_statuses on
+ * (else refused with MEETING_CHECK_OFF_TEXT), within the person's budget of the day: input and status, an ambiguous name
+ * not_found. The call itself is one item of the daily count of calls from outside, as every call is.
+ */
+async function checkMeeting(app: App, caller: Caller, a: any, body: Record<string, unknown>): Promise<{ result: Record<string, unknown>; text: string }> {
+  if (a.text !== undefined) throw invalid("check_only takes no text: send the meeting without check_only to upload it.");
+  const owner = meetingOwner(caller, "agent");
+  const head = parseMeetingHead(body, { initiatorRequired: false });
+  if (head.initiator && head.initiator !== owner.login) throw invalid(tr(WORKPLACE_REQUEST.initiator_does_not_match_the_2));
+  if (caller.tier === "T1") throw classDenied("A meeting is of the closed class: a T1 channel does not accept it");
+  const consent = { version: consentText(app).version };
+  if (caller.edgeCall) {
+    if (!statusesOutside(app)) throw new MemoryError("forbidden", MEETING_CHECK_OFF_TEXT, { details: { reason: "meeting_statuses_off" } });
+    const st = await edgeStatuses(app, caller, head.participants.length, async () => (await meetingParticipants(app, caller, head.participants)).items.map(publicParticipant));
+    const participants = st.participants ?? head.participants.map((input) => ({ input }));
+    const result = serializeMeeting("MeetingToolResult", { mode: "checked", meeting_ref: a.meeting_ref, participants, consent, ...(st.warnings.length ? { warnings: st.warnings } : {}) }, "base");
+    return { result, text: ["Checked; nothing is saved.", ...(st.participants?.length ? ["Participants:", ...participantLines(st.participants)] : []), ...st.lines].join("\n") };
+  }
+  const rp = await meetingParticipants(app, caller, head.participants);
+  const prev = isExternal(caller) ? null : await currentMeeting(app, caller, "agent", owner.id, head.meetingRef);
+  const slug = prev ? await meetingHome(app, prev.space_id) : null;
+  const existing = prev && slug ? { id: prev.id, path: recordPath(slug, "transcript", prev.occurred_at, prev.id), version: prev.version } : null;
+  const participants = rp.items.map(publicParticipant);
+  const result = serializeMeeting("MeetingToolResult", {
+    mode: "checked", meeting_ref: a.meeting_ref, ...(isExternal(caller) ? {} : { existing }), participants, consent, ...(rp.warnings.length ? { warnings: rp.warnings } : {}),
+  }, "base");
+  return { result, text: [
+    "Checked; nothing is saved.",
+    ...(existing ? [`A meeting with this meeting_ref already exists: ${existing.path}, version ${existing.version}.`] : []),
+    ...(participants.length ? ["Participants:", ...participantLines(participants)] : []),
+    ...(rp.warnings.length ? [`Warnings: ${rp.warnings.join(", ")}`] : []),
+  ].join("\n") };
 }
 
 const STATUS_TEXT: Record<string, string> = { resolved: "recognised", in_directory: "in the directory — gets access once they appear in memory", not_found: "not found" };
@@ -194,12 +288,13 @@ const participantLines = (items: Array<Record<string, any>>): string[] =>
  */
 export async function meetingUploadTool(app: App, caller: Caller, a: any): Promise<{ result: Record<string, unknown>; text: string }> {
   const body: Record<string, unknown> = { meeting_id: a.meeting_ref, started_at: a.started_at, title: a.title, participants: a.participants, consent: a.consent,
-                                          format: a.format, entities: a.entities, duration_sec: a.duration_sec, language: a.language };
+                                          format: a.format, entities: a.entities, duration_sec: a.duration_sec, language: a.language, project: a.project };
   for (const k of Object.keys(body)) if (body[k] === undefined) delete body[k];
+  if (a.check_only === true) return checkMeeting(app, caller, a, body);
   if (typeof a.text === "string") {
     const r = await acceptMeeting(app, caller, "agent", parseMeetingBody({ ...body, text: a.text }, { initiatorRequired: false }));
     const b = r.body as Record<string, any>;
-    if (isExternal(caller)) return externalAccepted(app, a, b, caller);
+    if (isExternal(caller)) return await externalAccepted(app, a, b, caller);
     const result: Record<string, unknown> = serializeMeeting("MeetingToolResult", {
       mode: "accepted", meeting_ref: a.meeting_ref, id: b.id, path: b.path, version: b.version, already_known: b.already_known, supersedes_id: b.supersedes_id ?? null,
       stages: b.stages, format: b.format, participants: b.participants ?? [], consent: b.consent ?? { version: consentText(app).version },
@@ -209,9 +304,10 @@ export async function meetingUploadTool(app: App, caller: Caller, a: any): Promi
     const head = b.already_known ? `This meeting is already in memory (same text): ${b.path}, version ${b.version}.${b.participants_changed ? " The participant list is updated." : ""}`
       : b.supersedes_id ? `A new version of the meeting is accepted: ${b.path}, version ${b.version}.` : `Meeting accepted: ${b.path}.`;
     return { result, text: [head, ...(b.participants?.length ? ["Participants:", ...participantLines(b.participants)] : []),
-                            ...(b.warnings?.length ? [`Warnings: ${b.warnings.join(", ")}`] : []),
+                            ...(b.warnings?.length ? [`Warnings: ${b.warnings.join(", ")}`] : []), ...projectLines(a, b.warnings),
                             b.workplace_url ? `Give the person the link to the meeting page — the summary and decisions appear there in a few minutes: ${b.workplace_url}` : "Give the person this record path.",
-                            "Do not read the meeting itself: it is of the closed class, and an agent key does not receive its content."].join("\n") };
+                            "Do not read the meeting itself: it is of the closed class, and an agent key does not receive its content.",
+                            ...markedLast(a, b.warnings)].join("\n") };
   }
   const t = await issueUpload(app, caller, "agent", body) as Record<string, any>;
   const external = isExternal(caller);
@@ -226,6 +322,7 @@ export async function meetingUploadTool(app: App, caller: Caller, a: any): Promi
     "Run this on the person's computer with the path to the transcript file filled in (do not read the file itself into the context):",
     `  ${t.command}`,
     ...(t.participants.length ? ["Participants:", ...participantLines(t.participants)] : []),
+    ...(t.warnings?.includes("project_not_marked") ? projectLines(a, t.warnings) : []),
     external ? "The command answers {\"status\":\"accepted\"}: the meeting is accepted; the person finds it in the memory workspace. Do not read the meeting itself."
       : "The command answers with the meeting as JSON: give the person the link to the meeting page from the field workplace_url (the summary and decisions appear there in a few minutes; without that field, the path). Do not read the meeting itself.",
   ].join("\n");

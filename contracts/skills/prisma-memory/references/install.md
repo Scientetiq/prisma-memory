@@ -5,12 +5,13 @@ agent", or run the `install-skill` prompt. Without their consent install nothing
 
 Is your copy current? Compare the line "Skill version X.Y.Z." of your copy with the version the server's instructions
 name ("Full rules: the prisma-memory skill, version X.Y.Z — …", inside and outside alike) or, when they name none,
-with `version` in the manifest beside the archive. Same or newer: nothing to offer. No copy, an older one, or one
-without the line: offer once.
+with `version` in the manifest beside the archive. Same or newer: nothing to offer. If your program already lists this
+server's skill (`skill://prisma-memory/SKILL.md`, inside and outside alike), read nothing and offer no copy. No copy,
+an older one, or one without the line: offer once.
 
 The offer itself: once, in your first answer — "The memory rules on this computer are outdated. Install them?" (no
 copy: "are not installed"). No version numbers. "No" or no answer: work from the resource and don't ask again in this
-conversation. From outside there is no resource: work from what you read of the archive or of `SKILL.md` beside it
+conversation. From outside without resources: work from what you read of the archive or of `SKILL.md` beside it
 (same address with `prisma-memory/SKILL.md` instead of `prisma-memory.zip`); the reference files are only in the
 archive. In a chat product without a file system don't ask.
 

@@ -552,7 +552,9 @@ export interface ListEntry { path: string; kind: "folder" | "record"; type?: str
   id?: string; class?: "open" | "closed"; hidden?: boolean; created_at?: string | null; space?: string | null;
   owner?: string | null;
   archived?: true;
-  org_review?: OrgReviewViewName }
+  org_review?: OrgReviewViewName;
+  /** In the list of a space: a record placed there from another space — the slug of its home space (`path` is the home path). */
+  home_space?: string | null }
 export interface ListResult { path: string; readme?: string | null; entries: ListEntry[]; next_cursor: string | null;
   hidden_closed?: number }
 export interface Locator { page?: number; page_to?: number; section?: string; anchor?: string; time_from?: number; time_to?: number }

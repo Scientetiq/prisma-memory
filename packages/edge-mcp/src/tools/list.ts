@@ -19,6 +19,8 @@ export interface ListArgs { path?: string; limit?: number; cursor?: string; filt
 export interface Entry {
   path: string; kind: "folder" | "record"; type?: string | null; title: string; summary_line?: string | null; occurred_at?: string | null;
   token_count?: number | null; count?: number | null; origin?: string | null; confirmed?: boolean | null; class?: "open"; org_review?: string;
+  /** In a space's list: a record placed here from another space — the slug of its home space (its path is the home path). */
+  home_space?: string;
 }
 
 /** The first sentence of the root readme where no write tool can be in the connection's tool list. */
@@ -50,6 +52,18 @@ type PageRow = {
   id: string; type: string; space_id: string; title: string | null; summary_line: string | null; occurred_at: Date; at_key: string; method: string;
   confirmed: boolean; org_review_state: string | null; token_count: number;
 };
+
+/**
+ * Record r shows in the space `sid`: its home is there or it is placed there (`placed` — placedIds), as inSpacesSql reads it.
+ * Without placements it is the condition of the index by space alone: an OR with the placements per record makes the
+ * planner scan the whole table for every space.
+ */
+const hereSql = (bind: Bind, sid: string, placed: readonly string[]): string => placed.length
+  ? `(r.space_id = ${bind(sid)}::uuid OR r.id = ANY(${bind(placed)}::uuid[]))` : `r.space_id = ${bind(sid)}::uuid`;
+
+/** The ids of the records placed into the space: a short list, most often empty. */
+const placedIds = async (ctx: EdgeMcpContext, sid: string): Promise<string[]> =>
+  (await ctx.db.query<{ record_id: string }>("SELECT record_id FROM edge_placements WHERE space_id = $1", [sid])).rows.map((r) => r.record_id);
 
 async function pageOfRecords(ctx: EdgeMcpContext, c: Caller, spaceIds: string[], extra: (bind: Bind) => string, limit: number, cursor?: string): Promise<{ page: PageRow[]; next: string | null }> {
   const cur = decodeKeyset(cursor);
@@ -101,23 +115,29 @@ export async function list(ctx: EdgeMcpContext, c: Caller, a: ListArgs): Promise
     const s = resolveSpace(spaces, p.slug);
     if (!s || s.slug !== p.slug) throw notFound();
     if (!p.type) {
+      // the records of the space are those whose home is here and those placed here (hereSql), each counted once
       const counts = new Map<string, number>();
+      const cargs: unknown[] = [], here = hereSql(binder(cargs), s.id, await placedIds(ctx, s.id));
       for (const r of (await ctx.db.query<{ type: string; n: number }>(
-        "SELECT r.type, count(*)::int AS n FROM edge_records r WHERE r.is_current AND r.space_id = $1 GROUP BY r.type", [s.id])).rows) counts.set(r.type, r.n);
+        `SELECT r.type, count(*)::int AS n FROM edge_records r WHERE r.is_current AND ${here} GROUP BY r.type`, cargs)).rows) counts.set(r.type, r.n);
       const months = (await ctx.db.query<{ ym: string; n: number }>(
         // month by UTC, like the /<year>/<month> folders and the record path: the edge DB session zone does not change it
-        `SELECT ${MONTH_UTC_SQL} AS ym, count(*)::int AS n FROM edge_records r WHERE r.is_current AND r.space_id = $1 GROUP BY 1 ORDER BY 1 DESC LIMIT 6`, [s.id])).rows;
+        `SELECT ${MONTH_UTC_SQL} AS ym, count(*)::int AS n FROM edge_records r WHERE r.is_current AND ${here} GROUP BY 1 ORDER BY 1 DESC LIMIT 6`, cargs)).rows;
       entries = RECORD_TYPES.filter((t) => counts.has(t)).map((t) => ({ path: `/spaces/${s.slug}/${t}`, kind: "folder", type: t, title: t, count: counts.get(t)! }));
       // rows: the same functions as at the gateway; the edge has no sentence about the default class: it does not talk of classes
       // (the strip rule of the maintainers' gateway comparison). Types in record_type order (at the gateway, the
       // order of the GROUP BY rows: compared without order, unordered rule)
       readme = [spaceAbout(s, readmeTemplatesOn(ctx)), typeCountsLine(inTypeOrder(counts), EDGE_TEXTS), monthsLine(months, EDGE_TEXTS)].filter(Boolean).join("\n");
     } else {
-      const extra = (bind: Bind): string => `r.space_id = ${bind(s.id)}::uuid AND r.type = ${bind(p.type)}`
+      const placed = await placedIds(ctx, s.id);
+      const extra = (bind: Bind): string => `${hereSql(bind, s.id, placed)} AND r.type = ${bind(p.type)}`
         + (p.year ? ` AND extract(year from r.occurred_at AT TIME ZONE 'UTC') = ${bind(p.year)}` : "")
         + (p.month ? ` AND extract(month from r.occurred_at AT TIME ZONE 'UTC') = ${bind(p.month)}` : "");
       const res = await pageOfRecords(ctx, c, spaceIds, extra, limit, a.cursor);
-      entries = res.page.map((r) => recordEntry(r, s.slug));
+      // a record placed here from another space: its own (home) path and the mark of its home space
+      const homes = await slugsOf(ctx.db, res.page.filter((r) => r.space_id !== s.id).map((r) => r.space_id), spaces);
+      entries = res.page.map((r) => r.space_id === s.id ? recordEntry(r, s.slug)
+        : { ...recordEntry(r, homes.get(r.space_id) ?? "unknown"), home_space: homes.get(r.space_id) ?? "unknown" });
       next = res.next;
     }
   } else if (p.kind === "record") {
@@ -154,6 +174,7 @@ export async function list(ctx: EdgeMcpContext, c: Caller, a: ListArgs): Promise
 
   for (const e of entries) { e.type ??= null; e.summary_line ??= null; e.occurred_at ??= null; e.token_count ??= null; e.count ??= null; e.origin ??= null; e.confirmed ??= null; }
   const result = { path, readme, entries, next_cursor: next };
-  const text = listText({ path, readme, entries: entries.map((e) => ({ path: e.path, kind: e.kind, title: e.title, count: e.count ?? null, summary_line: e.summary_line ?? null })), next_cursor: next }, [], EDGE_TEXTS);
+  const text = listText({ path, readme, entries: entries.map((e) => ({ path: e.path, kind: e.kind, title: e.title, count: e.count ?? null, summary_line: e.summary_line ?? null,
+                                                                    ...(e.home_space ? { home_space: e.home_space } : {}) })), next_cursor: next }, [], EDGE_TEXTS);
   return { result, text, entries: entries.length };
 }

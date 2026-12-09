@@ -24,6 +24,8 @@ import { gateOf } from "./visibility.ts";
 import { isExternal } from "./channel.ts";
 import { deniedSlot, noteDenied, traceDenied } from "./denied-audit.ts";
 import { archivedManageDenied, createOwnedSpace, membersOf, resolveWithArchive, SLUG_RE } from "./spaces.ts";
+import { inviteDays, newProjectMembers } from "./space-people.ts";
+import { PROJECT_MEMBERS_OUTSIDE_MAX } from "./edge-calls/limits.ts";
 import { extendedOpenGate, JOURNAL_TAIL, markEvent, openWriteMode } from "./extended-open.ts";
 import { agentMemberAddGated, confirmationAnswer, humanConfirmationRequired, needsConfirmation } from "./promote-confirmation.ts";
 import { curatorOnlyInWorkplace, enterOrg, isOrgCurator, leaveOrg, orgDelete, promoteOrgText, type EnterOut } from "./org-review.ts";
@@ -159,28 +161,56 @@ export async function spaceCreate(app: App, caller: Caller, a: { name: string; s
 }
 
 /**
- * An open project space by an agent (memory_project_create, contracts/edge/calls.md 9.8): owned by the caller, without
- * other members — the person adds colleagues in the workplace. Inside, an agent's key needs access.agent_project_create =
- * allow (anything else, no row or a typo included, refuses with the section where the person creates it); a person in the
- * workplace always may. A call from outside is decided by the action project_create of edge.c2_actions alone (the route).
+ * An open project space by an agent (memory_project_create, contracts/edge/calls.md 9.8): owned by the caller. Inside, an
+ * agent's key needs access.agent_project_create = allow (anything else, no row or a typo included, refuses with the section
+ * where the person creates it); a person in the workplace always may. A call from outside is decided by the action
+ * project_create of edge.c2_actions alone (the route).
+ * `members` names colleagues of the new, empty project (calls.md 9.2 rule 3): a card — a member, the company directory — an
+ * invitation until the first sign-in, anything else — skipped (newProjectMembers). Inside they follow access.agent_member_add
+ * as memory_space_create's do; from outside the action project_members decides, checked at the route and again here, before
+ * any person is looked up, and the answer is the same whoever exists: members_requested and one fixed sentence.
  * The whole project is open text for the members' agents: an extended key does not create it without the administrator's
  * permission. The common creation code checks the name, the description and the slug, the limit and the slug suffix.
  */
-export async function projectCreate(app: App, caller: Caller, a: { name: string; slug?: string; description?: string }) {
+export async function projectCreate(app: App, caller: Caller, a: { name: string; slug?: string; description?: string; members?: string[] }) {
   const me = requirePerson(caller);
   if (typeof a.name !== "string" || !a.name.trim() || a.name.length > 120) throw invalid(tr(WORKPLACE_REQUEST.name_a_name_of_1));
   if (a.slug && !SLUG_RE.test(a.slug)) throw invalid(tr(WORKPLACE_REQUEST.slug_2_to_63_characters));
+  const members = membersOf(a.members, caller.edgeCall ? PROJECT_MEMBERS_OUTSIDE_MAX : PROJECT_MEMBERS_MAX);
+  if (members.length && caller.edgeCall && !caller.edgeCall.actions.has("project_members"))
+    throw new MemoryError("forbidden", tr(WORKPLACE_REQUEST.edge_action_off), { reason: "action_off" });
   if (!caller.edgeCall && !isHumanSession(caller) && app.settings.get<string>("access.agent_project_create", "workplace") !== "allow") {
+    await noteDenied(app, caller, { tool: "memory_project_create", denied: "human_confirmation_required" });
+    throw humanConfirmationRequired(app, "/projects/new", "Spaces and projects");
+  }
+  // access.agent_member_add = workplace: an agent's key inside creates the project only without members, refused before any
+  // side effect and before the logins are looked up (as memory_space_create); from outside the action decided above
+  if (members.length && !caller.edgeCall && agentMemberAddGated(app, caller)) {
     await noteDenied(app, caller, { tool: "memory_project_create", denied: "human_confirmation_required" });
     throw humanConfirmationRequired(app, "/projects/new", "Spaces and projects");
   }
   if (me.demo) throw new MemoryError("forbidden", tr(WORKPLACE_REQUEST.demo_cannot_create));
   const mark = await extendedOpenGate(app, caller, { attempt: "space_meta", space: { id: null, slug: a.slug ?? null } });
+  const named = await newProjectMembers(app, caller, members, { everyone: caller.edgeCall !== undefined });
   const out = await createOwnedSpace(app, caller, { kind: "project", name: a.name.trim(), ...(a.slug ? { slug: a.slug } : {}), description: a.description?.trim() || null,
-                                                    defaultClass: "open", members: [], via: "mcp", tool: "memory_project_create", auditDetails: markEvent(mark) });
-  const result = { slug: out.slug, path: `/spaces/${out.slug}`, name: out.name, kind: "project" as const, class: "open" as const };
-  return { result, text: `Created project space ${result.path} (open class). It has no other members: the person adds colleagues in the workplace${mark ? JOURNAL_TAIL : ""}` };
+                                                    defaultClass: "open", members: named.cards, via: "mcp", tool: "memory_project_create", auditDetails: markEvent(mark),
+                                                    ...(members.length ? { invites: { days: inviteDays(app), people: named.invites } } : {}) });
+  const base = { slug: out.slug, path: `/spaces/${out.slug}`, name: out.name, kind: "project" as const, class: "open" as const };
+  const head = `Created project space ${base.path} (open class).`, tail = mark ? JOURNAL_TAIL : "";
+  if (!members.length) return { result: base, text: `${head} It has no other members: the person adds colleagues in the workplace${tail}` };
+  // from outside nothing tells who exists: the count of the addresses named and one fixed sentence
+  if (caller.edgeCall)
+    return { result: { ...base, members_requested: members.length }, text: `${head} ${PROJECT_MEMBERS_OUTSIDE_TEXT}${tail}` };
+  const added = out.members_added, invited = out.members_invited;
+  const unknown = [...named.skipped, ...out.members_unknown, ...named.invites.map((i) => i.login).filter((l) => !invited.includes(l))];
+  return { result: { ...base, members_requested: members.length, members_added: added, members_invited: invited, members_unknown: unknown },
+           text: `${head} Members added: ${added.length}; invited until their first sign-in: ${invited.length}; not added: ${unknown.length}${tail}` };
 }
+
+/** The one sentence of an answer from outside with members (calls.md 9.2 rule 3): the same whoever exists. */
+export const PROJECT_MEMBERS_OUTSIDE_TEXT = "The owner sees on the project's page in the workplace which of the colleagues named joined it";
+/** The most colleagues memory_project_create names inside (the inner input schema; from outside PROJECT_MEMBERS_OUTSIDE_MAX). */
+export const PROJECT_MEMBERS_MAX = 100;
 
 /**
  * A space under the owner's control (role owner): a team or a project. Not the owner — the same as no such space.

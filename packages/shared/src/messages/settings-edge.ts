@@ -333,8 +333,8 @@ export const M = defineMessages("shared.settings-edge", {
     ru: "Запись снаружи: агенты, подключённые снаружи, могут сохранять, загружать, закрывать, удалять и исправлять записи в пределах действий из edge.c2_actions. Включает администратор личной сессией и только когда выполнены все условия готовности записи снаружи",
   },
   c2_actions: {
-    en: "Actions allowed to agents connected from outside: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create (at most 10). Empty — nothing is written from outside. Changed by an administrator with a personal session",
-    ru: "Действия, разрешённые агентам, подключённым снаружи: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create (не больше 10). Пусто — снаружи ничего не записывается. Меняет администратор личной сессией",
+    en: "Actions allowed to agents connected from outside: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members (at most 11). Empty — nothing is written from outside. Changed by an administrator with a personal session",
+    ru: "Действия, разрешённые агентам, подключённым снаружи: note, text_file, document, close_own, delete_own, correct_own, suggest_correction, bulk, meeting, project_create, project_members (не больше 11). Пусто — снаружи ничего не записывается. Меняет администратор личной сессией",
   },
   c2_pause: {
     en: "Pause thresholds of writing from outside, per person: deletes_per_hour, deletes_per_day, changes_per_hour, changes_per_day (1–100000 each). A call that would cross one is not run, and the person's access from outside is paused until an administrator resumes it",
@@ -367,5 +367,9 @@ export const M = defineMessages("shared.settings-edge", {
   search_semantic: {
     en: "Search by meaning for agents connected from outside. The query of such an agent goes, sealed, to the internal server, is written to its journal as any search is and is sent as text of the open class to the embeddings model and, when one is set up, to the reranker with the passages of the open records it orders; the external server gets back record ids and scores only. Off — search from outside runs by words. Writing from outside is not needed for it",
     ru: "Поиск по смыслу для агентов, подключённых снаружи. Запрос такого агента уходит запечатанным на внутренний сервер, записывается в его журнал, как любой поиск, и отправляется как текст открытого класса модели эмбеддингов и, если он настроен, реранкеру вместе с фрагментами открытых записей, которые он упорядочивает; внешний сервер получает обратно только номера записей и оценки. Выключено — поиск снаружи идёт по словам. Запись снаружи для этого не нужна",
+  },
+  meeting_statuses: {
+    en: "Participant statuses for agents connected from outside: an uploaded meeting, or a check with check_only, tells whether each named participant is a person of the memory (resolved), is only in the directory (in_directory) or was not found (not_found). Up to 300 participants a person a day. Off — an agent outside gets the names as written. Changed by an administrator with a personal session",
+    ru: "Статусы участников для агентов, подключённых снаружи: загруженная встреча или проверка с check_only говорит про каждого названного участника, человек ли это памяти (resolved), есть ли он только в каталоге (in_directory) или не найден (not_found). До 300 участников на человека в день. Выключено — агент снаружи получает имена как написаны. Меняет администратор личной сессией",
   },
 });

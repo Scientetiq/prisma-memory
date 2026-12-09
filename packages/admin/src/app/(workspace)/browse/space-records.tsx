@@ -112,7 +112,7 @@ export function SpaceListing({ res, recent, path, name, hrefOf, empty, notFound,
                 );
                 return (
                   <RecordRow key={e.path} id={id} href={id ? `/records/${id}` : hrefOf(e.path)} type={e.type} cls={e.class} title={e.title} summary={e.summary_line} date={e.occurred_at}
-                    note={<>{e.origin === "model" && e.confirmed === false ? <Badge tone="muted" title={M.generatedAutomaticallyPleaseCheck}>{M.generatedAutomatically}</Badge> : null}{rowActions && id ? rowActions(e, id) : null}</>} />
+                    note={<>{e.home_space ? <Badge tone="muted" title={M.placedHereFromTitle}>{M.placedHereFrom(e.home_space)}</Badge> : null}{e.origin === "model" && e.confirmed === false ? <Badge tone="muted" title={M.generatedAutomaticallyPleaseCheck}>{M.generatedAutomatically}</Badge> : null}{rowActions && id ? rowActions(e, id) : null}</>} />
                 );
               })}
             </ul>

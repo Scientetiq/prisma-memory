@@ -30,6 +30,11 @@ export const NEVER_FROM_OUTSIDE: ReadonlySet<string> = new Set([
 export interface EdgeC2Tool {
   name: string;
   actions: string[];
+  /**
+   * Arguments that need more actions (calls.md 2.2): a call that gives the argument a value (a non-empty list, any other value
+   * but null) needs every action named for it, besides one of `actions`.
+   */
+  argumentActions?: Record<string, string[]>;
   /** The argument that travels as the body of the call (calls.md 5), with its encoding on the edge. */
   body?: { field: string; argument: string; encoding: "base64" | "utf8" };
   input?: { set?: Record<string, unknown>; drop?: string[] };
@@ -37,7 +42,8 @@ export interface EdgeC2Tool {
 }
 
 interface EdgeToolsFile {
-  tools: Record<string, { class?: string; actions?: string[]; body?: EdgeC2Tool["body"]; input?: EdgeC2Tool["input"]; derive?: EdgeC2Tool["derive"] }>;
+  tools: Record<string, { class?: string; actions?: string[]; argument_actions?: Record<string, string[]>; body?: EdgeC2Tool["body"]; input?: EdgeC2Tool["input"];
+                          derive?: EdgeC2Tool["derive"] }>;
   actions: { names: string[] };
 }
 
@@ -57,7 +63,7 @@ export function edgeC2Tool(name: string): EdgeC2Tool | null {
   const t = Object.prototype.hasOwnProperty.call(edgeTools().tools, name) ? edgeTools().tools[name] : undefined;
   if (!t || t.class !== "C2" || !Array.isArray(t.actions) || !t.actions.length) return null;
   if (!mcpContract().tools.some((x) => x.name === name)) return null;
-  return { name, actions: [...t.actions], ...(t.body ? { body: t.body } : {}), ...(t.input ? { input: t.input } : {}), ...(t.derive ? { derive: t.derive } : {}) };
+  return { name, actions: [...t.actions], ...(t.argument_actions ? { argumentActions: structuredClone(t.argument_actions) } : {}), ...(t.body ? { body: t.body } : {}), ...(t.input ? { input: t.input } : {}), ...(t.derive ? { derive: t.derive } : {}) };
 }
 
 /**

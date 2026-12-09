@@ -2093,7 +2093,8 @@ UPDATE edge_meta SET schema_version = greatest(schema_version, 4), updated_at = 
 -- the sign-in links of section [5]; this section stands before it in the file and raises the version above it. An edge or
 -- bridge build of an earlier version on this database, or of this version on an earlier one, answers edge_off. The bridge
 -- writes the expected version from the same constant (EDGE_SCHEMA_VERSION, @memory/wire/common). Rollback: 6 → 5
--- (rollback/edge/e01-replica.4.down.sql) together with rollback/edge/e03-calls.4.down.sql, before the rollback of [5].
+-- (rollback/edge/e01-replica.4.down.sql) together with rollback/edge/e03-calls.4.down.sql, after the rollback of version 7
+-- (the end of [5]) and before the rollback of [5].
 UPDATE edge_meta SET schema_version = greatest(schema_version, 6), updated_at = now() WHERE schema_version < 6;
 
 -- The pause of an account after unusual volume from outside (contracts/edge/calls.md 13.2 step 2): the people export
@@ -2583,3 +2584,11 @@ GRANT EXECUTE ON FUNCTION edge_call_gate_link(bytea) TO edge_mcp;
 -- Edge schema version: 5 — sign-in links. An edge build of the earlier version on this database (and a build with links on an
 -- earlier database) answers edge_off: an old build would serve the former root routes, a new one would find no link table.
 UPDATE edge_meta SET schema_version = greatest(schema_version, 5), updated_at = now() WHERE schema_version < 5;
+
+-- Edge schema version: 7 — no table changes: the answers and settings of calls from outside that an edge of version 6
+-- does not take (contracts/edge/calls.md 9.8, "Mixed versions of a meeting's answer": a meeting's id and path, the
+-- participants' status and the mode checked; the action project_members of edge.c2_actions). An edge or bridge build of
+-- version 6 on this database, or of this version on a database of 6, answers edge_off, so the two servers serve calls only
+-- at one version. The bridge writes the expected version from the same constant (EDGE_SCHEMA_VERSION, @memory/wire/common).
+-- Rollback: 7 → 6 (rollback/edge/e01-replica.7.down.sql), before the rollback of [4].
+UPDATE edge_meta SET schema_version = greatest(schema_version, 7), updated_at = now() WHERE schema_version < 7;

@@ -1,10 +1,12 @@
 // The calls lane of edge-mcp (contracts/edge/calls.md 9): a write call that passed the gate of a C2 call and its quota is
 // sealed here, put into the queue and waited for; memory_status asks the inner record; a body tool without its body gets a
 // one-time upload link, and the PUT of that link (upload.ts) is carried the same way.
-//   - back-pressure (9.5): 64 waiters in the process, 2 body calls per person (decided under the person's lock in one
-//     transaction, store.ts admitBody; a new body call of a connection at the limit gives up its oldest unused link), 256 MiB
-//     of sealed bodies (the whole bodies in calls.chunks and the reservations of the bodies being written now) — busy,
-//     before anything is sealed or inserted (event calls_busy {reason});
+//   - back-pressure (9.5): 64 waiters in the process; 2 bodies in flight per person (an inline body or a claimed upload
+//     link being written, a body queued or taken — store.ts admitInline and claim); 256 MiB of sealed bodies (the whole
+//     bodies in calls.chunks and the reservations of the bodies being written now) — busy, before anything is inserted
+//     (event calls_busy {reason}). Upload links waiting for their body: 16 per connection and 32 per person (store.ts
+//     admitLink) — at a cap upload_links_limit with the cap and the seconds until the first pending link expires. No
+//     request ever withdraws another link;
 //   - health (9.5): 3 calls in a row nobody took within 10 s — unhealthy for 30 s; an answer that did not open — 2 minutes:
 //     write calls answer unreachable at once, except one probing call every 10 s. A taken call clears the first, only a good
 //     answer clears the second. An answer that opened but is off its schema is a defect of one tool inside, not of the lane:
@@ -36,7 +38,10 @@ import { invalid, notFound, type ToolErrorBody } from "@memory/mcp-core";
 import {
   CallWireError, forgetCall, openCallAnswer, sealCall, startCallBody, type CallAnswer, type PendingCall, type SealedCallBodyHead,
 } from "@memory/wire/calls-edge";
-import { CALL_CHUNK_BYTES, CALL_WITHDRAW_SEC, CALLS_MAX_BODY_CALLS_PER_PERSON, CALLS_MAX_QUEUED_BODY_BYTES } from "@memory/wire/common";
+import {
+  CALL_CHUNK_BYTES, CALL_WITHDRAW_SEC, CALLS_MAX_BODY_CALLS_PER_PERSON, CALLS_MAX_PENDING_LINKS_PER_CONNECTION, CALLS_MAX_PENDING_LINKS_PER_PERSON,
+  CALLS_MAX_QUEUED_BODY_BYTES,
+} from "@memory/wire/common";
 import type { EdgeClient, RequestLink } from "@memory/edge-core";
 import type { Caller, CallsLane, LaneToolResult } from "../context.ts";
 import { quotaRefusal } from "../quota.ts";
@@ -44,7 +49,7 @@ import { refusal, toolError, type EdgeRefusalCode } from "../text.ts";
 import { EDGE_C2_TOOLS, EDGE_ERROR_TEXTS, type EdgeC2ToolSpec } from "../tools.gen.ts";
 import { validateInput } from "../validate.ts";
 import type { CallKeyPick, CallKeys } from "./keys.ts";
-import { CallStore } from "./store.ts";
+import { CallStore, type LinkAdmitted } from "./store.ts";
 import { serveUpload, type UploadGate } from "./upload.ts";
 import {
   fallback, readSearchAnswer, SEARCH_IN_FLIGHT, SEARCH_IN_FLIGHT_PER_CONNECTION, SEARCH_SEND_FLOOR_MS, SEARCH_TAKE_MS, SEARCH_TOTAL_MS,
@@ -55,8 +60,10 @@ import { realTimer, type CallWaiter, type CallWaiters, type Timer } from "./wait
 
 /** Not taken within this many ms — withdrawn (9.4). */
 export const WITHDRAW_MS = CALL_WITHDRAW_SEC * 1000;
-/** Body calls per person, sealed body bytes in calls.chunks (9.5). */
+/** Bodies in flight per person, upload links waiting for their body per connection and per person, sealed body bytes in calls.chunks (9.5). */
 export const MAX_BODY_CALLS_PER_PERSON = CALLS_MAX_BODY_CALLS_PER_PERSON;
+export const MAX_PENDING_LINKS_PER_CONNECTION = CALLS_MAX_PENDING_LINKS_PER_CONNECTION;
+export const MAX_PENDING_LINKS_PER_PERSON = CALLS_MAX_PENDING_LINKS_PER_PERSON;
 export const MAX_QUEUED_BODY_BYTES = CALLS_MAX_QUEUED_BODY_BYTES;
 /** The largest body by the format: 200 chunks of 256 KiB (calls.md 5). */
 export const MAX_BODY_BYTES = 50 * MIB;
@@ -80,8 +87,11 @@ const CALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** Sealed size of the records of a body of n plaintext bytes (16 bytes of tag per record, the trailer at most 1 024). */
 const CHUNK = CALL_CHUNK_BYTES;
 export const sealedSizeOf = (n: number): number => Math.max(1, Math.ceil(n / CHUNK)) * 16 + n + 1024;
-/** Links whose keys the process keeps (each also holds a body slot of its person). */
-export const MAX_LINKS = 256;
+/**
+ * Links whose keys the process keeps: room for 32 people at their cap of pending links. Each holds the answer key of its
+ * envelope and a few ids (about a kilobyte); its sealed envelope is in calls.queue, not here.
+ */
+export const MAX_LINKS = 1024;
 
 /** The upload ticket: "edge_upl_" and 32 random bytes in base64url. */
 export const TICKET_RE = /^edge_upl_[A-Za-z0-9_-]{43}$/;
@@ -224,7 +234,7 @@ const refused = (body: ToolErrorBody): LaneToolResult => toolError(body) as unkn
  * fill the placeholders ({limit} of too_large).
  */
 export function laneRefusal(code: string, retryAfterSec?: number, vars: Readonly<Record<string, string | number>> = {}): ToolErrorBody {
-  if (Object.hasOwn(EDGE_ERROR_TEXTS, code) && !["call_accepted", "call_answer_lost", "status_unavailable"].includes(code)) {
+  if (Object.hasOwn(EDGE_ERROR_TEXTS, code) && !["call_accepted", "call_answer_lost", "status_unavailable", "upload_busy"].includes(code)) {
     return refusal(code as EdgeRefusalCode, retryAfterSec, vars);
   }
   return { ...refusal("unreachable", retryAfterSec), code };
@@ -387,15 +397,28 @@ export class EdgeCallsLane implements CallsLane {
     }
   }
 
-  /** A body call admitted for the person (row, and for a link its ticket), or "person" — the limit. */
-  private async admit(c: Caller, id: string, blob: Parameters<CallStore["admitBody"]>[0]["blob"],
-                      ticket?: { hash: Buffer; maxBytes: number; ttlSec: number }): Promise<{ ok: true; expiresAt: Date | null } | { ok: false }> {
-    const a = await this.personTurn(c.personId, () => this.store.admitBody({
-      id, connectionId: c.connectionId, personId: c.personId, blob, max: MAX_BODY_CALLS_PER_PERSON, replaceLinkOf: c.connectionId,
-      ...(ticket ? { ticket } : {}),
+  /** An inline body admitted for the person (its row), or false — the person's bodies in flight are at the cap. */
+  private admitInline(c: Caller, id: string, blob: Parameters<CallStore["admitInline"]>[0]["blob"]): Promise<boolean> {
+    return this.personTurn(c.personId, () => this.store.admitInline({ id, connectionId: c.connectionId, personId: c.personId, blob, max: MAX_BODY_CALLS_PER_PERSON }));
+  }
+
+  /** An upload link admitted (its row and ticket), or the cap of pending links of the connection or of the person. */
+  private admitLink(c: Caller, id: string, blob: Parameters<CallStore["admitLink"]>[0]["blob"],
+                    ticket: { hash: Buffer; maxBytes: number; ttlSec: number }): Promise<LinkAdmitted> {
+    return this.personTurn(c.personId, () => this.store.admitLink({
+      id, connectionId: c.connectionId, personId: c.personId, blob, ticket,
+      perConnection: MAX_PENDING_LINKS_PER_CONNECTION, perPerson: MAX_PENDING_LINKS_PER_PERSON,
     }));
-    for (const w of a.withdrawn) this.forgetLink(w);
-    return a.ok ? { ok: true, expiresAt: a.expiresAt } : { ok: false };
+  }
+
+  /**
+   * upload_links_limit: the cap of pending links (details.limit) and the seconds until the first pending link of that scope
+   * expires (retry_after, also in details). Nothing was written; no link was withdrawn.
+   */
+  private linksLimit(a: Extract<LinkAdmitted, { ok: false }>): LaneToolResult {
+    this.d.events.emit("info", "calls_busy", { reason: `upload_links_${a.scope}` });
+    const body = laneRefusal("upload_links_limit", a.retryAfterSec, { limit: a.limit, seconds: a.retryAfterSec });
+    return refused({ ...body, details: { limit: a.limit, retry_after: a.retryAfterSec } });
   }
 
   /**
@@ -538,12 +561,14 @@ export class EdgeCallsLane implements CallsLane {
     if (spec.body) {
       const raw = args[spec.body.argument];
       delete args[spec.body.argument];
-      if (raw === undefined) return this.link(c, spec, args);
-      if (spec.body.encoding === "base64") {
+      // a meeting's check of its participants (check_only) carries no transcript: no link, a call with no body
+      const bodyless = spec.name === "memory_meeting_upload" && args.check_only === true;
+      if (raw === undefined && !bodyless) return this.link(c, spec, args);
+      if (raw !== undefined && spec.body.encoding === "base64") {
         const b64 = String(raw);
         if (b64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) throw invalid(`${spec.body.argument}: must be base64`);
         body = Buffer.from(b64, "base64");
-      } else body = Buffer.from(String(raw), "utf8");
+      } else if (raw !== undefined) body = Buffer.from(String(raw), "utf8");
     }
     const id = uuidv7(this.d.now(), (n) => this.random(n));
     try {
@@ -580,8 +605,7 @@ export class EdgeCallsLane implements CallsLane {
       let written = false;
       try {
         if (body) {
-          const a = await this.admit(c, id, sealed.blob);
-          if (!a.ok) {
+          if (!(await this.admitInline(c, id, sealed.blob))) {
             forgetCall(sealed.pending);
             waiter.done();
             return this.busy("person");
@@ -682,10 +706,10 @@ export class EdgeCallsLane implements CallsLane {
     const maxBytes = Math.min(s.bodyMaxMib * MIB, MAX_BODY_BYTES);
     let expiresAt: Date | null;
     try {
-      const a = await this.admit(c, id, sealed.blob, { hash, maxBytes, ttlSec: s.uploadLinkSec });
+      const a = await this.admitLink(c, id, sealed.blob, { hash, maxBytes, ttlSec: s.uploadLinkSec });
       if (!a.ok) {
         forgetCall(sealed.pending);
-        return this.busy("person");
+        return this.linksLimit(a);
       }
       expiresAt = a.expiresAt;
     } catch {
@@ -701,7 +725,7 @@ export class EdgeCallsLane implements CallsLane {
     const command = `curl --fail-with-body -T <file> '${url}'`;
     const expires = (expiresAt ?? new Date(this.d.now() + s.uploadLinkSec * 1000)).toISOString();
     return {
-      content: text(`Upload the file with one PUT to the link (it works once, until ${expires}, at most ${maxBytes} bytes): ${command}. The answer of the PUT is the answer of the call; memory_status with call_id ${id} tells the state.`),
+      content: text(`Upload the file with one PUT to the link (it works once, until ${expires}, at most ${maxBytes} bytes): ${command}. The answer of the PUT is the answer of the call; memory_status with call_id ${id} tells the state. Up to ${MAX_PENDING_LINKS_PER_CONNECTION} links of this connection may wait for their files at a time; upload the files one after another.`),
       structuredContent: { mode: "upload", upload: { url, method: "PUT", expires_at: expires, max_bytes: maxBytes }, command, call: { id, state: "awaiting_body" } },
     };
   }

@@ -264,7 +264,7 @@
     },
     "c2_actions": {
       "type": "array",
-      "maxItems": 10,
+      "maxItems": 11,
       "uniqueItems": true,
       "x-stage": "4",
       "items": {
@@ -277,6 +277,7 @@
           "delete_own",
           "close_own",
           "project_create",
+          "project_members",
           "bulk",
           "meeting"
         ]

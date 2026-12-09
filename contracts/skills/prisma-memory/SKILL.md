@@ -2,10 +2,10 @@
 name: prisma-memory
 description: Rules for Prisma Memory (memory_* MCP tools). Save decisions and agreements, recall what was decided and why, upload meetings and documents. Read before the first memory_* call.
 metadata:
-  version: "2.2.0"
+  version: "2.3.0"
 ---
 
-Skill version 2.2.0. A tool missing from your list: with `memory_manage` or `memory_manage_destructive` listed, it is their action, same rules; with neither, this connection lacks it — say so, never call it.
+Skill version 2.3.0. A tool missing from your list: with `memory_manage` or `memory_manage_destructive` listed, it is their action, same rules; with neither, this connection lacks it — say so, never call it.
 
 ## The person
 - To the person: their language, plain words, no slugs, codes, class names, disk paths or data markers; a space by its `name`.

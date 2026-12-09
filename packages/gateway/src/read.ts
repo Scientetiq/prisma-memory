@@ -303,6 +303,7 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
 /** Record fields the memory_read text shows: the header and the name (`extended_write` — by the key's presence). */
 export interface ReadTextMeta {
   path: string; type: string; event_kind?: string | null; occurred_at: string; origin: string; confirmed: boolean; class: string; title: string;
+  ingested_at?: string | null;
   extended_write?: unknown;
 }
 /**
@@ -317,7 +318,7 @@ export interface ReadTextNotes { profile: string; derivation: string; correction
  */
 export function readTextArgs(metadata: ReadTextMeta, part: ReadPart, call: { id: string; search_id?: string; max_tokens?: number }, notes: ReadTextNotes): [ReadView, string[]] {
   const view: ReadView = {
-    path: metadata.path, type: metadata.type, event_kind: metadata.event_kind ?? null, occurred_at: metadata.occurred_at, origin: metadata.origin,
+    path: metadata.path, type: metadata.type, event_kind: metadata.event_kind ?? null, occurred_at: metadata.occurred_at, ...(metadata.ingested_at ? { ingested_at: metadata.ingested_at } : {}), origin: metadata.origin,
     confirmed: metadata.confirmed, class: metadata.class, title: metadata.title, extended_write: "extended_write" in metadata, part, call,
   };
   return [view, [notes.profile, notes.derivation, notes.correction, notes.archivedSlug ? `Space ${notes.archivedSlug} is archived and read-only.` : "",

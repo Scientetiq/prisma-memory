@@ -16,6 +16,7 @@
 #   tunnel.sh stop
 #   tunnel.sh launcher     puts a file on the person's desktop that opens the line with a double click (setup makes it
 #                          too, at once)
+#   tunnel.sh starter      writes the starter again from the state (access.sh retarget runs it after the SSH route moved)
 #   tunnel.sh remove [--sudo root|nopasswd|password]
 #       stops the line, deletes its key here and, with --sudo, deletes its account on the server
 # Whether the line runs is known from its pid file, believed only for the line's own ssh. Where this computer does not
@@ -222,6 +223,61 @@ make_launcher() {
   echo "launcher: $f"
 }
 
+# the starter: a file of its own that opens the line with ssh alone. It uses the values set by do_setup or by the
+# subcommand starter (the ports, the account, the server's address and SSH port from the state); the host-key pin
+# it trusts is the state folder's known_hosts, the same one this skill uses.
+write_starter() {
+  fw="-L 127.0.0.1:$gl:$dest:$g -L 127.0.0.1:$wl:$dest:$w"
+  [ -z "$a" ] || fw="$fw -L 127.0.0.1:$al:$dest:$a"
+  panel="$wl"; [ -z "$a" ] || panel="$al"
+  umask 077
+  {
+    printf '#!/bin/sh\n'
+    printf '# Opens the private line (an SSH tunnel) from this computer to your Prisma Memory. Made by the installation\n'
+    printf '# helper; it needs only the ssh program and the files in this folder. Its key may forward to these ports on\n'
+    printf '# the server, as an account there that has nothing else to reach.\n'
+    printf "D='%s'\n" "$PM_STATE_DIR"
+    printf 'pidf="$D/run/tunnel.pid"\n'
+    printf 'umask 077\n'
+    printf 'mkdir -p "$D/run"\n'
+    printf '# the pid file counts only when its process is this line (its command line names this key): 0 it runs, 1 it\n'
+    printf '# does not (the file is dropped), 2 this computer does not let us see the process (the file is kept)\n'
+    printf 'mine() { p="$(cat "$pidf" 2>/dev/null)"; case "$p" in ""|*[!0-9]*) rm -f "$pidf"; return 1 ;; esac\n'
+    printf '  if ! k="$(LC_ALL=C kill -0 "$p" 2>&1)"; then case "$k" in *[Nn]o\\ such\\ process*) rm -f "$pidf"; return 1 ;; esac; fi\n'
+    printf '  a="$(ps -ww -o args= -p "$p" 2>/dev/null)"; case "$a" in *"ssh -N -p "*" -i $D/tunnel_ed25519 "*) return 0 ;; esac\n'
+    printf '  if [ -n "$a" ]; then rm -f "$pidf"; return 1; fi; return 2; }\n'
+    printf 'mine; m=$?\n'
+    printf 'if [ "$m" = 0 ]; then echo "%s"; exit 0; fi\n' "$(text tunnel.already) http://127.0.0.1:$wl"
+    printf 'if [ "$m" = 2 ]; then echo "%s"; exit 4; fi\n' "$(text tunnel.unknown) http://127.0.0.1:$wl"
+    printf 'rm -f "$pidf"\n'
+    printf 'for p in %s; do\n' "$gl $wl${a:+ $al}"
+    printf '  if command -v curl >/dev/null 2>&1; then curl -s -o /dev/null -m 3 "http://127.0.0.1:$p/" 2>/dev/null; [ $? -eq 7 ] && continue\n'
+    printf '  elif command -v nc >/dev/null 2>&1; then nc -z 127.0.0.1 "$p" >/dev/null 2>&1 || continue\n'
+    printf '  else continue; fi\n'
+    printf '  echo "%s (127.0.0.1:$p)"; echo "port in use: $p" > "$D/run/tunnel.log"; exit 1\n' "$(text tunnel.busy)"
+    printf 'done\n'
+    printf '# ssh runs in a session of its own, so that the end of the command or the window that started it does not end\n'
+    printf '# the line; the session leader writes its own number (which ssh keeps) to the pid file\n'
+    printf 'detached() {\n'
+    printf '  if command -v setsid >/dev/null 2>&1; then sh -c '"'"'echo $$ > "$0"; exec setsid "$@"'"'"' "$pidf" "$@" & return; fi\n'
+    printf '  if command -v perl >/dev/null 2>&1; then perl -MPOSIX -e '"'"'my $f = shift; defined(my $c = fork) or die; exit 0 if $c; POSIX::setsid(); open(my $o, ">", $f) or die; print $o "$$\\n"; close $o; exec @ARGV or die'"'"' "$pidf" "$@"; return; fi\n'
+    printf '  "$@" & echo $! > "$pidf"\n'
+    printf '}\n'
+    printf 'rm -f "$pidf"\n'
+    printf 'detached nohup ssh -N -p %s -i "$D/tunnel_ed25519" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \\\n' "$PM_SSH_PORT"
+    printf '  -o "UserKnownHostsFile=$D/known_hosts" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes \\\n'
+    printf '  -o ControlPath=none -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=20 \\\n'
+    printf '  %s -l %s -- %s > "$D/run/tunnel.log" 2>&1 < /dev/null\n' "$fw" "$LINE_USER" "$PM_SSH_HOST"
+    printf 'sleep 3\n'
+    printf 'mine; m=$?\n'
+    printf 'if [ "$m" = 0 ]; then echo "%s"; exit 0; fi\n' "$(text tunnel.open) http://127.0.0.1:$wl"
+    printf '# started just now but not visible from here: it counts when its pages answer on this computer\n'
+    printf 'if [ "$m" = 2 ] && curl -s -o /dev/null -m 3 "http://127.0.0.1:%s/" 2>/dev/null; then echo "%s"; exit 0; fi\n' "$wl" "$(text tunnel.open) http://127.0.0.1:$wl"
+    printf 'echo "%s"; tail -n 2 "$D/run/tunnel.log"; [ "$m" = 2 ] || rm -f "$pidf"; exit 1\n' "$(text tunnel.failed)"
+  } > "$starter"
+  chmod 700 "$starter"
+}
+
 do_setup() {
   pm_state_init; pm_ssh_base
   g="$(pm_get gateway_port)"; [ -n "$g" ] || g=8080
@@ -285,55 +341,7 @@ do_setup() {
       pm_die "the line's limits could not be proven on this server (the lines above), so no line is offered; the key stays for another try (tunnel.sh setup again)" ;;
   esac
 
-  fw="-L 127.0.0.1:$gl:$dest:$g -L 127.0.0.1:$wl:$dest:$w"
-  [ -z "$a" ] || fw="$fw -L 127.0.0.1:$al:$dest:$a"
-  panel="$wl"; [ -z "$a" ] || panel="$al"
-  umask 077
-  {
-    printf '#!/bin/sh\n'
-    printf '# Opens the private line (an SSH tunnel) from this computer to your Prisma Memory. Made by the installation\n'
-    printf '# helper; it needs only the ssh program and the files in this folder. Its key may forward to these ports on\n'
-    printf '# the server, as an account there that has nothing else to reach.\n'
-    printf "D='%s'\n" "$PM_STATE_DIR"
-    printf 'pidf="$D/run/tunnel.pid"\n'
-    printf 'umask 077\n'
-    printf 'mkdir -p "$D/run"\n'
-    printf '# the pid file counts only when its process is this line (its command line names this key): 0 it runs, 1 it\n'
-    printf '# does not (the file is dropped), 2 this computer does not let us see the process (the file is kept)\n'
-    printf 'mine() { p="$(cat "$pidf" 2>/dev/null)"; case "$p" in ""|*[!0-9]*) rm -f "$pidf"; return 1 ;; esac\n'
-    printf '  if ! k="$(LC_ALL=C kill -0 "$p" 2>&1)"; then case "$k" in *[Nn]o\\ such\\ process*) rm -f "$pidf"; return 1 ;; esac; fi\n'
-    printf '  a="$(ps -ww -o args= -p "$p" 2>/dev/null)"; case "$a" in *"ssh -N -p "*" -i $D/tunnel_ed25519 "*) return 0 ;; esac\n'
-    printf '  if [ -n "$a" ]; then rm -f "$pidf"; return 1; fi; return 2; }\n'
-    printf 'mine; m=$?\n'
-    printf 'if [ "$m" = 0 ]; then echo "%s"; exit 0; fi\n' "$(text tunnel.already) http://127.0.0.1:$wl"
-    printf 'if [ "$m" = 2 ]; then echo "%s"; exit 4; fi\n' "$(text tunnel.unknown) http://127.0.0.1:$wl"
-    printf 'rm -f "$pidf"\n'
-    printf 'for p in %s; do\n' "$gl $wl${a:+ $al}"
-    printf '  if command -v curl >/dev/null 2>&1; then curl -s -o /dev/null -m 3 "http://127.0.0.1:$p/" 2>/dev/null; [ $? -eq 7 ] && continue\n'
-    printf '  elif command -v nc >/dev/null 2>&1; then nc -z 127.0.0.1 "$p" >/dev/null 2>&1 || continue\n'
-    printf '  else continue; fi\n'
-    printf '  echo "%s (127.0.0.1:$p)"; echo "port in use: $p" > "$D/run/tunnel.log"; exit 1\n' "$(text tunnel.busy)"
-    printf 'done\n'
-    printf '# ssh runs in a session of its own, so that the end of the command or the window that started it does not end\n'
-    printf '# the line; the session leader writes its own number (which ssh keeps) to the pid file\n'
-    printf 'detached() {\n'
-    printf '  if command -v setsid >/dev/null 2>&1; then sh -c '"'"'echo $$ > "$0"; exec setsid "$@"'"'"' "$pidf" "$@" & return; fi\n'
-    printf '  if command -v perl >/dev/null 2>&1; then perl -MPOSIX -e '"'"'my $f = shift; defined(my $c = fork) or die; exit 0 if $c; POSIX::setsid(); open(my $o, ">", $f) or die; print $o "$$\\n"; close $o; exec @ARGV or die'"'"' "$pidf" "$@"; return; fi\n'
-    printf '  "$@" & echo $! > "$pidf"\n'
-    printf '}\n'
-    printf 'rm -f "$pidf"\n'
-    printf 'detached nohup ssh -N -p %s -i "$D/tunnel_ed25519" -o IdentitiesOnly=yes -o IdentityAgent=none -o BatchMode=yes \\\n' "$PM_SSH_PORT"
-    printf '  -o "UserKnownHostsFile=$D/known_hosts" -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes \\\n'
-    printf '  -o ControlPath=none -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=20 \\\n'
-    printf '  %s -l %s -- %s > "$D/run/tunnel.log" 2>&1 < /dev/null\n' "$fw" "$LINE_USER" "$PM_SSH_HOST"
-    printf 'sleep 3\n'
-    printf 'mine; m=$?\n'
-    printf 'if [ "$m" = 0 ]; then echo "%s"; exit 0; fi\n' "$(text tunnel.open) http://127.0.0.1:$wl"
-    printf '# started just now but not visible from here: it counts when its pages answer on this computer\n'
-    printf 'if [ "$m" = 2 ] && curl -s -o /dev/null -m 3 "http://127.0.0.1:%s/" 2>/dev/null; then echo "%s"; exit 0; fi\n' "$wl" "$(text tunnel.open) http://127.0.0.1:$wl"
-    printf 'echo "%s"; tail -n 2 "$D/run/tunnel.log"; [ "$m" = 2 ] || rm -f "$pidf"; exit 1\n' "$(text tunnel.failed)"
-  } > "$starter"
-  chmod 700 "$starter"
+  write_starter
   pm_set tunnel_gateway_local "$gl"; pm_set tunnel_web_local "$wl"; pm_set tunnel_panel_local "$panel"
   pm_journal "the line's key allowed for $LINE_USER (port forwarding to the installation's ports only); starter written"
   make_launcher
@@ -369,6 +377,25 @@ case "$sub" in
       2) echo "tunnel: cannot check whether the line runs: $CANNOT_CHECK; nothing was stopped, the pid file is kept. Run tunnel.sh stop where the agent may run ps (outside its sandbox)"; exit 4 ;;
       *) echo "tunnel: was not running (nothing was signalled)"; rm -f "$pidf" ;;
     esac ;;
+  starter)
+    # the starter again, from the state: after access.sh retarget moved the SSH route (the same host keys, another
+    # address), so that the line goes the way this skill now goes. The ports, the account and the key stay.
+    [ -x "$starter" ] && [ -f "$tkey" ] || pm_die "there is no line on this computer (tunnel.sh setup makes one)"
+    pm_ssh_base
+    g="$(pm_get gateway_port)"; [ -n "$g" ] || g=8080
+    w="$(pm_get web_port)"; [ -n "$w" ] || w=8081
+    a="$(pm_get admin_port)"
+    dest="$(pm_get publish_addr)"; [ -n "$dest" ] || dest=127.0.0.1
+    gl="$(pm_get tunnel_gateway_local)"; wl="$(pm_get tunnel_web_local)"; al=""
+    [ -z "$a" ] || al="$(pm_get tunnel_panel_local)"
+    LINE_USER="$(pm_get line_user)"
+    name_ok "$LINE_USER" || pm_die "the line's account in the state is not a plain account name"
+    for n in "$g" "$w" "$gl" "$wl" ${a:+"$a" "$al"}; do case "$n" in ''|*[!0-9]*) pm_die "a port of the line in the state is not a number; run tunnel.sh setup again" ;; esac; done
+    case "$dest" in *[!0-9.]*) pm_die "the published address in the state is not an IPv4 address" ;; esac
+    case "$PM_STATE_DIR" in *\'*) pm_die "the state folder has a quote in its name" ;; esac
+    write_starter
+    pm_journal "starter written again for $PM_SSH_HOST port $PM_SSH_PORT"
+    echo "tunnel: the starter now goes to $PM_SSH_HOST port $PM_SSH_PORT (a line that is open keeps its route until it is closed and opened again)" ;;
   launcher)
     [ -x "$starter" ] || pm_die "run tunnel.sh setup first"
     make_launcher
@@ -391,5 +418,5 @@ case "$sub" in
     fi
     pm_journal "tunnel removed"
     echo "tunnel: removed (the desktop file, if one was made, can be deleted)" ;;
-  *) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

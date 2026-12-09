@@ -39,6 +39,8 @@ export const spaceRecords: Messages<typeof en.spaceRecords> = {
   whatToDoWithIt: "Qué hacer con el registro",
   generatedAutomaticallyPleaseCheck: "Generado automáticamente: conviene revisarlo",
   generatedAutomatically: "generado automáticamente",
+  placedHereFrom: (value0: unknown): string => `colocado aquí desde ${value0}`,
+  placedHereFromTitle: "El mismo registro que en su espacio de origen, mostrado también aquí; al moverlo a la papelera desaparece de ambos",
   recentRecordsLine: "<tag1/>Registros recientes",
   listCouldNotBeLoadedLine: "No se pudo cargar la lista: {value1}",
   pageNotFoundTheLinkMayLine: "<tag1>Página no encontrada.</tag1> Puede que el enlace ya no sea válido o que no tengas acceso. {value1}",

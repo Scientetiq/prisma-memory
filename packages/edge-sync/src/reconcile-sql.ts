@@ -73,13 +73,21 @@ SELECT p.id::text AS id, p.display_name, p.active,
        es.exported_gen::text AS exported_gen, es.tomb_gen::text AS tomb_gen
   FROM people p LEFT JOIN edge_state es ON es.kind = 'person' AND es.id = p.id`;
 
-/** Spaces: fitness and the directory row fields. */
+/**
+ * Spaces: fitness, the directory row fields and open_project: an open project the copy holds before its first record
+ * (calls.md 15): kind project, the open default class, a member in space_members_effective whose outside access is on.
+ * Not archived and not a demo space is the fitness column; together they are the rule of v_edge_spaces for such a space.
+ */
 export const SQL_CONTROL_SPACES = `
 SELECT s.id::text AS id, s.slug, s.name, s.kind, s.description, s.readme,
        (s.archived_at IS NULL AND s.slug <> 'demo-showcase'
         AND NOT EXISTS (SELECT 1 FROM people sp WHERE sp.id = s.owner_id
                            AND (COALESCE(sp.attrs->>'demo', '') = 'true' OR COALESCE(lower(sp.login) = ANY (tp_showcase_logins()), false)))
         AND NOT EXISTS (SELECT 1 FROM org_units u WHERE u.id = s.org_unit_id AND u.code = 'demo')) AS eligible,
+       (s.kind = 'project' AND s.default_class = 'open'
+        AND EXISTS (SELECT 1 FROM space_members_effective m
+                      JOIN external_access ea ON ea.person_id = m.person_id AND ea.enabled_at IS NOT NULL AND ea.disabled_at IS NULL
+                     WHERE m.space_id = s.id)) AS open_project,
        es.exported_gen::text AS exported_gen, es.tomb_gen::text AS tomb_gen
   FROM spaces s LEFT JOIN edge_state es ON es.kind = 'space' AND es.id = s.id`;
 

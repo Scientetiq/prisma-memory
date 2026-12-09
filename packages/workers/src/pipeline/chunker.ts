@@ -17,7 +17,7 @@
  */
 import { pipelineText } from "./verify.ts";
 const {
-  PY_DIGIT_CLASS, PY_WS_CLASS, pyInt, pyLstrip, pyRstrip, pySplit, pySplitOnce, pySplitlines, pyStrip, pyStripChars, withDefaults,
+  PY_DIGIT_CLASS, PY_WS_CLASS, pyInt, pyLstrip, pyRstrip, pySplit, pySplitOnce, pySplitlines, pyStrip, withDefaults,
 } = pipelineText.pytext;
 import { heuristicTokens, type TokenCounter } from "./tokens.ts";
 
@@ -267,7 +267,6 @@ export function chunkTranscript(
 
 // ---------------------------------------------------------------- markdown
 
-const FRONT = new RegExp(`^---[${PY_WS_CLASS}]*\\n([\\s\\S]*?)\\n---[${PY_WS_CLASS}]*\\n`, "u");
 const PAGE = new RegExp(`^[${PY_WS_CLASS}]*<!--[${PY_WS_CLASS}]*page:[${PY_WS_CLASS}]*([${D}]+)[${PY_WS_CLASS}]*-->[${PY_WS_CLASS}]*$`, "u");
 const HEAD_PREFIX = new RegExp(`^(#{1,6})[${PY_WS_CLASS}]+`, "u");
 const LIST = new RegExp(`^[${PY_WS_CLASS}]*(?:[-*+]|[${D}]+[.)])[${PY_WS_CLASS}]+`, "u");
@@ -288,25 +287,11 @@ export function headingOf(ln: string): { level: number; title: string } | null {
   return title.includes("\n") ? null : { level: (m[1] as string).length, title };
 }
 
-/** Flat YAML header `--- … ---` at the text start: pairs and header length; `null` — no header. */
-export function matchFrontMatter(text: string): { block: string; end: number } | null {
-  const m = FRONT.exec(text);
-  return m ? { block: m[1] as string, end: m[0].length } : null;
-}
-
-/** Strips the YAML header (flat `name: value`), returns [meta, body]. */
-export function splitFrontMatter(md: string): [Record<string, string>, string] {
-  const fm = matchFrontMatter(md);
-  if (!fm) return [{}, md];
-  const entries: Array<[string, string]> = [];
-  for (const line of pySplitlines(fm.block)) {
-    if (line.includes(":") && !line.startsWith(" ")) {
-      const [k, v] = pySplitOnce(line, ":") as [string, string];
-      entries.push([pyStrip(k), pyStripChars(pyStrip(v), "'\"")]);
-    }
-  }
-  return [Object.fromEntries(entries), md.slice(fm.end)];
-}
+/**
+ * Flat YAML header `--- … ---` at the text start (`matchFrontMatter`: pairs and header length; `splitFrontMatter`:
+ * [meta, body]) — the shared reader of the text core: the gateway reads a document's own date with the same one.
+ */
+export const { matchFrontMatter, splitFrontMatter } = pipelineText;
 
 type BlockKind = "heading" | "paragraph" | "table" | "list" | "code";
 

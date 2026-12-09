@@ -139,7 +139,8 @@ way their layout gives, from the state (`pages_reach`, `server_kind`, `edge_serv
 |---|---|---|
 | A closed network, on a server prepared in the full form | `http://<publish_addr>:<web_port>` from inside the network the person named; the Docker guard admits those ports from that network alone (`--admit-from`, or `--admit-source` beside port 443 on one server) | When `admit_from` is empty and `admit_from_anywhere` is not `yes`, the admit step has not run: offer it now (`references/branches.md`, "A team inside a closed network") |
 | A closed network, on a server an IT team runs (or prepared otherwise) | The same address; the firewall is theirs: ports 8080 and 8081 (`gateway_port`, `web_port`) from the company network | Give the person the two ports and the address for IT; nothing for you to run |
-| No closed network (`pages_reach line`), one server or two | No way in this release: the pages are on the server's loopback and the line is this computer's alone; colleagues need a VPN or a closed network | Say it plainly, with what they can do (`references/branches.md`, "A team on a server on the internet"); later, with an HTTPS front, `invite.sh hand --base <its address>` |
+| No closed network, the usual line (`pages_reach line`, no `net_pages_url`), one server or two | No way on this road: the pages are on the server's loopback and the line is this computer's alone; colleagues need a VPN, a closed network, or a private network of the person's devices | Say it plainly, with what they can do (`references/branches.md`, "A team on a server on the internet"); later, with an HTTPS front, `invite.sh hand --base <its address>` |
+| No closed network, the private network of the person's devices (`net_pages_reach tailnet`, `net_pages_url` recorded) | `<net_pages_url>`, the HTTPS address that Serve gives the pages inside that network, from a device of a colleague whom the person added to the network in their account with its provider | Each colleague's sign-in: `sh "$S/invite.sh" hand --login <e-mail> --name "<name>" --base <net_pages_url>`; say that the link opens only from inside that network (`references/tailscale.md`, "Colleagues") |
 
 With two servers nothing changes here: the pages are on the memory's server; the second server serves agents only.
 
@@ -315,6 +316,10 @@ the handover says where the path stopped.
 
 ## 6. The handover
 
+**With `net_offer accepted`, the network branch comes first** (`references/network-access.md`): each half the person
+chose is added, proven from their computer, and recorded, or the person says it waits; then `sh "$S/server.sh"
+ready`. The handover then names it with the rest.
+
 Say these in the chat, briefly, and offer to write them into a note file in their documents folder (no secret in
 it: no company address, no password, no key).
 
@@ -332,8 +337,13 @@ top of the summary, not after it:
      disk loses everything since the installation. What the person does: the steps of `~/prisma-memory/docs/backup.md`
      (below), or their administrator's backup of the server.
    - **The firewall lines this skill added hold until that server restarts.** After a restart the narrowing they give
-     is missing until they are put back (below, "What to keep"). This skill does not save all of the server's
-     firewall rules blindly to make them last.
+     is missing until they are put back, or until the server's administrator made them permanent with the product's
+     own command, once as root (below, "What to keep"). This skill does not save all of the server's firewall rules
+     blindly to make them last.
+   - **What comes back after a restart**, from `sh "$S/server.sh" ready` (and `--server edge ready` with two servers),
+     run now: the link's services and the external part's sign-in processes restart only after a failure, so after a
+     reboot or a restart of Docker they wait for their boot command unless the boot unit runs it (below, "What to
+     keep"). Say what `ready` said, with the command it named.
 
    Then record it:
 
@@ -355,9 +365,16 @@ top of the summary, not after it:
   never leave the memory's server.
 - The sign-in variant (a company directory, or the password for agents), and whether a personal administrator is
   confirmed.
-- The pages: through the private line (or the closed network); never on the internet unless an administrator puts
-  an HTTPS front before them. With colleagues, how they reach the workplace in this layout, from the table in
-  section 2, in one or two sentences; where they cannot, say so here again, with what the person can do.
+- The pages: through the private line (or the closed network, or the private network of the person's devices at
+  `net_pages_url`); never on the internet unless an administrator puts an HTTPS front before them. With colleagues,
+  how they reach the workplace in this layout, from the table in section 2, in one or two sentences; where they
+  cannot, say so here again, with what the person can do.
+- **Where HTTPS of the agents' address ends** (`tls_ends`): `front`, on the external part with the certificate for
+  the name; or `tunnel-provider`: at Cloudflare, the provider of Cloudflare Tunnel, which sees everything agents send
+  and receive. Say it again in that sentence when it is `tunnel-provider`. With the network branch, also how SSH goes
+  now (`net_ssh_route`, with `host_previous` as the way back), what the person closed (`net_public_closed`), where
+  the agents' half stands (`net_tunnel_state`) and that the front's certificate stays theirs to renew, and that the
+  branch is untested with this release (`references/network-access.md`).
 
 **What to keep.**
 - The administrator login and the password they chose: only they have it. Their own e-mail and password for the
@@ -379,9 +396,21 @@ top of the summary, not after it:
   (`edge_id_ed25519`, `edge_known_hosts`). After the full preparation, password sign-in to a server is off: these keys
   and the provider's own console are the ways in. Losing this computer means going through the provider's console.
 - The firewall lines for the external part that this skill added as root (`references/external.md`, section 2) hold
-  until that server restarts. Keeping them across a restart is the server's administrator's step; the product's
-  documents name the usual package for it (`iptables-persistent`). Say this plainly: after a restart, until those
-  lines are back, the narrowing they give is missing. With two servers, name the one that matters most: on the
+  until that server restarts. The product's own command makes the same rules permanent: block `hostrules` of the
+  preparation script, run once as root by the server's administrator with the value the installer printed after
+  its own rules (a line that begins `to apply them and keep them across restarts of Docker and of the host, run once
+  as root` and ends with the command; for one rule of the external part's setup it begins `to apply it and keep it`,
+  ends `run once as root, with deploy/host/prepare-host.sh of the release:`, and the command stands on the next line):
+  `bash ~/prisma-memory/deploy/host/prepare-host.sh --only hostrules --hold front-egress` for the external part on
+  one server, `--hold edge-db=<the memory's server's address>` on the second server, `--hold
+  link-egress=pmle-<id>@<address>:<port>` on the memory's server with two servers (`deploy/host/README.md`, "Host
+  rules of the product's bridges"). It loads them after the Docker guard and before Docker, at every start of either.
+  Its `--check` says the held rules are in force only when the first rule of `FORWARD` is the jump to `DOCKER-USER`
+  and Docker is not on the nftables backend; otherwise they are loaded but not consulted, and the survey says so too
+  (`sh "$S/server.sh" survey`: `host-rules:`, `forward-first:`, `docker-firewall:`). Not yet tried on a real server
+  with this release: say so. Record `ops_rules_persist saved` only on the person's word that it ran and the check
+  said in force. Say this plainly: after a restart, until those lines are back or held, the narrowing they give is
+  missing. With two servers, name the one that matters most: on the
   **second server**, port **5432** (the copy's database, on its private address). Say it for the branch it is:
   - the second server was prepared in the full form, `--server edge admit` ran there, and no full preparation ran
     after that admit: the Docker guard keeps admitting that port from the memory's server alone after a restart too
@@ -394,10 +423,25 @@ top of the summary, not after it:
     database's own access rules (the relay's roles, from the memory's server, with a client certificate and a
     password) stand between them and the copy.
   The one command that puts the host line back: `sh "$S/server.sh" --server edge host-rules edge-db --sudo <kind>`.
-- With two servers, on the **memory's server** the link to the second server keeps working after a restart, a restart
-  of Docker or a later `admit` there: a Docker guard of the full form lets the link's own bridge (`pmle-…`) pass on
-  to the lines below it. The link's three lines (where the link may connect) are the narrowing that is gone after a
-  restart; `sh "$S/server.sh" host-rules link-egress --sudo <kind>` puts them back the same way.
+- **The link's services after a restart.** The core of the memory restarts with Docker. The link's services
+  (`deploy/compose/setup edge-link up`) and, on the server of the external part, its edge-mcp, edge-auth and
+  edge-logpump restart only after a failure: after a reboot or a restart of Docker they stay stopped, and agents get
+  no answer, until their boot command runs. As the installing account: `cd ~/prisma-memory &&
+  deploy/compose/setup edge-link boot` on the memory's server, and the external part's own `setup boot --home
+  ~/prisma-memory-edge` (with the setup of the kit in use) where it runs. Both start only what a restart stopped and
+  only when the core (or the external part's database and front) already runs; they never start what a person
+  stopped with `edge-link down`. To have that done at every start of Docker, the boot unit, once as root (not yet
+  tried on a real server with this release):
+  `bash ~/prisma-memory/deploy/host/prepare-host.sh --only boot --boot-user <installing account> --boot-inner <its home>/prisma-memory/deploy/compose`
+  (and `--boot-edge <its home>/prisma-memory-edge` where the external part runs on the same server).
+  `sh "$S/server.sh" ready` prints these commands with the real values whenever such services exist and the boot unit
+  has no entry for them, running or not, and then ends `ready: NOT ready after a restart`; it ends `ready: ok` only
+  when every line it relies on was read and holds (`ready: NOT confirmed` when some need root to read).
+- With two servers, on the **memory's server** the link's way to the second server passes the Docker guard after a
+  restart, a restart of Docker or a later `admit` there: a Docker guard of the full form lets the link's own bridge
+  (`pmle-…`) pass on to the lines below it. The link's three lines (where the link may connect) are the narrowing
+  that is gone after a restart; `sh "$S/server.sh" host-rules link-egress --sudo <kind>` puts them back the same
+  way, and `--hold link-egress=...` above keeps them.
 - After a lighter preparation (Docker only, swap only, or none) on a server that the internet can reach, say what
   was **not** done, because nobody else will: the server signs in as before (a password that worked still works),
   no firewall was added, automatic security updates were not turned on, and with "Docker only" under root the
@@ -457,6 +501,8 @@ Ask what they want, with three plain choices:
    themselves. When it ends with `NOT complete` (the server could not be reached, or still takes the key), nothing
    was deleted here and their access is not gone: say so, and run it again once the server answers; never tell them
    it is done before it says `revoke: done`.
+   With the network branch, revoking removes this computer's key from the server whichever route SSH takes; the
+   private network itself, and Cloudflare Tunnel, stay the person's, in their accounts.
 3. **Remove everything:** as 2, but `tunnel.sh remove --sudo <kind>` before the revoke. The memory keeps running on
    the servers and agents keep connecting through the external part; nobody reaches the pages until an administrator
    makes a new way in. Make sure that is what they mean.

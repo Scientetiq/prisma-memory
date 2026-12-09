@@ -559,6 +559,13 @@
               "title": {
                 "type": "string"
               },
+              "summary_line": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The record's one-line description, written by the processing of a document; null when there is none. The text answer shows it under a document's title when it neither repeats the title nor the snippet"
+              },
               "snippet": {
                 "type": "string",
                 "description": "The quoted fragment the search matched"
@@ -1597,6 +1604,10 @@
                     "disputed"
                   ],
                   "description": "Only for \"Company knowledge\" records under review, as `org_review` of a memory_search hit; no field — the record is not under review"
+                },
+                "home_space": {
+                  "type": "string",
+                  "description": "Only in the list of a space, on a record placed there from another space (the same file uploaded into this space too): the slug of the record's home space. `path` is its home path; it is one record, listed and counted in both spaces"
                 }
               },
               "required": [
@@ -1696,7 +1707,7 @@
         "argument": "content_base64",
         "encoding": "base64"
       },
-      "note": "text/markdown and text/plain need the action text_file, every other accepted format the action document. In the call itself — a file of up to 3 MiB; larger, or without content_base64 — the answer is a one-time upload link (c2.upload_link). The size limit is the inner one (limits.upload_max_bytes) under edge.calls_body_max_mib",
+      "note": "text/markdown and text/plain need the action text_file, every other accepted format the action document. In the call itself — a file of up to 3 MiB; larger, or without content_base64 — the answer is a one-time upload link (c2.upload_link); up to 16 links of a connection wait at a time, and the files are uploaded one after another. The size limit is the inner one (limits.upload_max_bytes) under edge.calls_body_max_mib",
       "input": {
         "set": {
           "/required": [
@@ -1883,13 +1894,11 @@
         "argument": "text",
         "encoding": "utf8"
       },
-      "note": "A meeting is always of the closed class: its description and its transcript are sealed on the edge at receipt and the answer names no id, path, version or person (calls.md, Meetings)",
+      "note": "A meeting is always of the closed class: its description and its transcript are sealed on the edge at receipt; the answer names the id and path of the caller's own meeting and no version, earlier meeting or person; a participant's status only while edge.meeting_statuses is on (calls.md, Meetings)",
       "derive": {
         "from": "memory_meeting_upload",
         "drop": [
           "/properties/existing",
-          "/properties/id",
-          "/properties/path",
           "/properties/version",
           "/properties/already_known",
           "/properties/supersedes_id",
@@ -1897,7 +1906,6 @@
           "/properties/participants_changed",
           "/properties/workplace_url",
           "/properties/participants_unknown",
-          "/properties/participants/items/properties/status",
           "/properties/participants/items/properties/login",
           "/properties/participants/items/properties/display_name",
           "/properties/participants/items/properties/department",
@@ -1905,7 +1913,12 @@
           "/properties/consent/properties/by",
           "/properties/consent/properties/channel",
           "/properties/consent/properties/client"
-        ]
+        ],
+        "set": {
+          "/properties/participants/items/required": [
+            "input"
+          ]
+        }
       }
     },
     "memory_project_create": {
@@ -1914,9 +1927,24 @@
       "actions": [
         "project_create"
       ],
-      "note": "A project space of the open class owned by the caller, without members; the name, the description and the slug pass the open-data check inside (a finding refuses the call); access.agent_project_create does not apply to a call from outside, the action project_create of edge.c2_actions decides alone",
+      "argument_actions": {
+        "members": [
+          "project_members"
+        ]
+      },
+      "note": "A project space of the open class owned by the caller; the name, the description and the slug pass the open-data check inside (a finding refuses the call); access.agent_project_create and access.agent_member_add do not apply to a call from outside: the action project_create of edge.c2_actions decides, and a non-empty `members` (at most 20 e-mails) needs the action project_members as well. The answer is the same whoever exists: only members_requested, never who joined, was invited or was skipped",
       "derive": {
-        "from": "memory_project_create"
+        "from": "memory_project_create",
+        "drop": [
+          "/properties/members_added",
+          "/properties/members_invited",
+          "/properties/members_unknown"
+        ]
+      },
+      "input": {
+        "set": {
+          "/properties/members/maxItems": 20
+        }
       }
     }
   },
@@ -2081,6 +2109,7 @@
       "delete_own",
       "close_own",
       "project_create",
+      "project_members",
       "bulk",
       "meeting"
     ],
@@ -2093,12 +2122,13 @@
       "delete_own": "memory_delete of a record whose author is the caller (to the trash)",
       "close_own": "memory_close of a record whose author is the caller",
       "project_create": "memory_project_create: a project space of the open class, without members",
+      "project_members": "memory_project_create with members: colleagues of the new project named by their e-mail (at most 20), together with project_create; the answer never says who was found",
       "bulk": "memory_plan and memory_apply with the operations delete and close over the caller's own records",
       "meeting": "memory_meeting_upload: a meeting transcript, always of the closed class, sealed on the edge from the first byte"
     }
   },
   "c2": {
-    "$comment": "Shapes shared by the C2 tools. accepted — the answer when the call outlived edge.calls_wait_sec: it is recorded inside and still running. upload_link — the answer of a body tool called without the body: a one-time link under the same edge address; the body is sealed chunk by chunk as it arrives. saved_closed — see $comment of the file.",
+    "$comment": "Shapes shared by the C2 tools. accepted — the answer when the call outlived edge.calls_wait_sec: it is recorded inside and still running. upload_link — the answer of a body tool called without the body: a one-time link under the same edge address; the body is sealed chunk by chunk as it arrives. Up to 16 links of a connection and 32 of a person wait for their body at a time (calls.md 9.5): a link waiting for its body is not a body in flight. At a cap the request for a link is refused with upload_links_limit (details.limit — the cap reached; retry_after — the seconds until the first waiting link of that connection, or of the person, expires), and no request withdraws another link. A link lives edge.calls_upload_link_sec and is used once; one that expires unused is withdrawn, and memory_status with its call.id answers not_run. The files go one after another: a PUT while another body of the person is being written, or while two bodies of the person are in flight, answers busy and its link stays usable (calls.md 9.6). saved_closed — see $comment of the file.",
     "accepted": {
       "type": "object",
       "additionalProperties": false,
@@ -2213,6 +2243,20 @@
           "description": "The record's page in the workplace, where the person changes its status; absent when the installation has no workplace address"
         }
       }
+    }
+  },
+  "skills": {
+    "$comment": [
+      "The skill over MCP on the edge: the signed skill of the edge kit (skill_dir), served from memory after the start checks — the signature of manifest.json, the digests of the archive and SKILL.md, then every member of the archive against the signed file list (size, SHA-256) and the YAML header generated from the repository's SKILL.md (packages/edge-mcp/src/skill-bundle.gen.ts) against the signed SKILL.md's digest. The kit stays four files; the same values as the gateway's server.skills of contracts/mcp-tools.json.",
+      "Declared only when those checks pass: capabilities tools, resources and extensions[extension] = settings; otherwise tools only and the methods below are unknown (-32601). Something wrong past the signature switches only this off (one log line skill_mcp_off {file, problem}); the skill routes and the tools serve as before."
+    ],
+    "extension": "io.modelcontextprotocol/skills",
+    "settings": {},
+    "list_ttl_ms": 60000,
+    "list_cache_scope": "private",
+    "list": "SEP-2640 (Final): skills/list — one entry skill://prisma-memory/SKILL.md: `frontmatter` — the whole YAML header of the signed SKILL.md as JSON, `resources` — the file list of the signed manifest.json in its order (`uri`, `digest` `sha256:<hex>`, `size`); no nextCursor, a sent cursor — -32602. skills/get {uri} — the same entry with the same ttlMs/cacheScope as skills/list; a uri that is not the skill core — -32602. No HTTP address in an entry. Behind the token gate like the tools, with no database trip, slot, quota or log line, also while the copy is off or stale. resources/directory/read is not declared (no directoryRead).",
+    "resources": {
+      "list": "resources/list — the one resource skill://prisma-memory/SKILL.md, mimeType text/markdown, name and description from its header; resources/templates/list — none; resources/read — only the addresses of the verified files (SKILL.md and references/*.md, as in skills/list), the text verified at start; any other address — -32602. Cache hints of the 2026-07-28 revision as at the gateway: resources/list 60 s, resources/templates/list 300 s, resources/read 0, private."
     }
   }
 }

@@ -121,6 +121,8 @@
     "too_large": { "text": "El archivo es más grande de lo que esta memoria acepta desde fuera ({limit} MiB)." },
     "expired": { "text": "La llamada esperó demasiado y no se ejecutó. No se escribió nada. Repítala." },
     "busy": { "text": "La memoria está ocupada. No se escribió nada. Inténtelo de nuevo en unos segundos." },
+    "upload_busy": { "text": "La memoria está ocupada con otro archivo de esta persona. No se escribió nada y el enlace de subida sigue funcionando. Suba los archivos uno tras otro: envíe este de nuevo en unos segundos." },
+    "upload_links_limit": { "text": "Ya hay {limit} enlaces de subida esperando sus archivos (en esta conexión, o en todas las conexiones de esta persona juntas). No se escribió nada y los enlaces que tiene siguen funcionando. Suba esos archivos uno tras otro, o pida un enlace nuevo dentro de {seconds} segundos, cuando caduque el primero de ellos." },
     "unreachable": { "text": "La memoria no está accesible ahora mismo. No se escribió nada. Inténtelo de nuevo más tarde." },
     "call_accepted": { "text": "La memoria ha recibido la llamada y sigue trabajando en ella. Llame a memory_status con call_id {id} dentro de un minuto. No repita la llamada." },
     "call_answer_lost": { "text": "La respuesta de la memoria se perdió. Es posible que la llamada se haya ejecutado. Llame a memory_status con call_id {id} antes de repetirla." },

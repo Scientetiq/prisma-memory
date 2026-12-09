@@ -1,8 +1,8 @@
 -- Rollback of section [4] of edge/e01-replica.sql: the edge schema version 6 → 5; the pause of an account leaves the
 -- edge (the bodies of the call gate, the original gate and edge_apply_refs of section [1e] and of edge_inventory of
 -- section [1b] come back, the column edge_people.paused goes). Database memory_edge. Run together
--- with rollback/edge/e03-calls.4.down.sql, before the rollbacks of earlier versions (section [5], version 5 → 4). Safe to
--- repeat.
+-- with rollback/edge/e03-calls.4.down.sql, after the rollback of version 7 (rollback/edge/e01-replica.7.down.sql, 7 → 6)
+-- and before the rollbacks of earlier versions (section [5], version 5 → 4). Safe to repeat.
 DO $$ BEGIN
     IF to_regclass('public.edge_meta') IS NULL THEN RETURN; END IF;
     UPDATE edge_meta SET schema_version = 5, updated_at = now() WHERE id AND schema_version = 6;

@@ -15,6 +15,19 @@ Read before `memory_upload` and when a read shows `conversion`. Connected from o
   file yourself. The person decides.
 - A meeting transcript is not a document: `memory_meeting_upload` (`meetings.md`).
 
+## Uploading
+
+- Pass `occurred_at` for anything written before today: the document's own date; search by period uses it. Without
+  it the memory takes a full `date:` or `created:` in the front matter of a Markdown or text file, else a date found
+  in the content after processing, else the day of upload.
+- In an answer the first date is the record's own; "saved YYYY-MM-DD" is when it entered the memory.
+- A file already in memory uploaded into another space answers `already_known` with a `note`: relay it. It is one
+  record, not a copy, now shown in both spaces with its title and author as they were; `memory_list` marks it there
+  with its home space (`home_space`).
+- After uploading a report you may save its 3–7 key decisions or facts with `memory_remember` (`kind: decision` or
+  `fact`, the same space, `occurred_at` the report's date, `derived_from` the document's id). From outside: only once
+  you have the id and the conversion is done (`outside.md`, "Uploads").
+
 ## While it waits
 
 Until the text is ready `memory_read` shows `conversion.status: pending` and `conversion.phase`. Say it in plain

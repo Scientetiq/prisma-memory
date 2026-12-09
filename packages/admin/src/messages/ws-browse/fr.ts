@@ -38,6 +38,8 @@ export const spaceRecords: Messages<typeof en.spaceRecords> = {
   whatToDoWithIt: "Que faire de cette fiche",
   generatedAutomaticallyPleaseCheck: "Générée automatiquement : à vérifier",
   generatedAutomatically: "générée automatiquement",
+  placedHereFrom: (value0: unknown): string => `placée ici depuis ${value0}`,
+  placedHereFromTitle: "La même fiche que dans son espace d’origine, affichée aussi ici ; la mettre à la corbeille la retire des deux",
   recentRecordsLine: "<tag1/>Fiches récentes",
   listCouldNotBeLoadedLine: "Impossible de charger la liste : {value1}",
   pageNotFoundTheLinkMayLine: "<tag1>Page introuvable.</tag1> Le lien est peut-être périmé, ou vous n’y avez pas accès. {value1}",

@@ -50,10 +50,19 @@ export const CALL_MAX_TAKES = 5;
 export const CALL_WITHDRAW_SEC = 10;
 /** edge.calls_wait_sec: range and default. */
 export const CALLS_WAIT_SEC = { min: 5, max: 50, default: 20 } as const;
-/** Back-pressure on the edge: waiting calls per edge-mcp process, body calls per person, sealed bodies queued. */
+/**
+ * Back-pressure on the edge: waiting calls per edge-mcp process; body calls in flight per person (a body being written —
+ * inline or by a claimed upload link — or queued or taken with its body); sealed bodies queued.
+ */
 export const CALLS_MAX_WAITING = 64;
 export const CALLS_MAX_BODY_CALLS_PER_PERSON = 2;
 export const CALLS_MAX_QUEUED_BODY_BYTES = 256 * 1024 * 1024;
+/**
+ * Upload links waiting for their body (a live ticket nobody has claimed), per connection and per person. A pending link
+ * holds no body bytes and no body slot: it becomes a body in flight when its PUT claims the ticket.
+ */
+export const CALLS_MAX_PENDING_LINKS_PER_CONNECTION = 16;
+export const CALLS_MAX_PENDING_LINKS_PER_PERSON = 32;
 /** The executor: calls at once, of them with a body. */
 export const CALLS_EXECUTOR_MAX = 4;
 export const CALLS_EXECUTOR_MAX_BODY = 2;

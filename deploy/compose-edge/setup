@@ -8,6 +8,8 @@
 #   setup upgrade --kit DIR [--home DIR] [--rollback]
 #   setup status [--home DIR]
 #   setup restart [--home DIR]
+#   setup boot [--home DIR]
+#   setup publish --publish ADDR [--port N] [--home DIR] [--allow-database-on-front-address]
 #
 # The kit (format prisma-edge-kit/1) is made on the internal server by `deploy/compose/setup edge-link kit` and carried
 # here by the administrator. Nothing is built or pulled: the images come from the kit only (docker load) and every
@@ -46,6 +48,12 @@
 # placed again and the previous images are started again (the database volume is kept as it is).
 # restart places the keys of the installed kit again and starts edge-pg, the schema step and the processes (after a
 # host restart that lost a volume, or after the edge database volume was removed on purpose to rebuild the copy).
+# boot starts the processes whose containers exist and do not run (edge-mcp, edge-auth and edge-logpump restart only
+# after a failure, so a clean stop of Docker or a reboot leaves them down): no kit, no key, no schema, no setting; quiet
+# when all run, exit 1 when one did not start. prisma-memory-boot.service runs it after every start of Docker
+# (deploy/host/prepare-host.sh of the release, --only boot --boot-edge HOME).
+# publish moves the front to another address or port: the checks of install for the value, .env, then the front alone
+# is recreated and must listen on the new address and port, else the previous ones are back (exit 1).
 # install, upgrade and status print on one server (link mode network) the host rules that keep the front from this
 # host's own addresses (README "Egress log", step 1), and on two hosts the host rule of edge-pg's port.
 # status prints non-secret facts: version, seq, anchors serial, key fingerprints, link, and the state of each service;
@@ -65,7 +73,7 @@ PROJECT=prisma-edge
 SERVE_SUBNET=172.31.250.0/24
 LINK_SUBNET=172.31.252.0/24        # two hosts: edge-pg's own network (compose.link-address.yaml)
 ADDR_PG_IP=172.31.252.10
-STAGE=""; COPY=""; LOCKED=0; CHECKING=0; STARTED_NEW=0; UPGRADING=0
+STAGE=""; COPY=""; LOCKED=0; CHECKING=0; STARTED_NEW=0; UPGRADING=0; PUBLISHING=0
 say() { printf 'setup: %s\n' "$*"; }
 refuse() { printf 'setup: refused: %s\n' "$*" >&2; keep_refused; exit 3; }
 keep_refused() { # a refusal after the kit was copied: the copy is kept (setup never deletes a kit folder) and named
@@ -88,6 +96,8 @@ usage: setup install --kit DIR --sums SHA256 --relay-addr CIDR --front-cert FILE
        setup upgrade --kit DIR [--home DIR] [--rollback]
        setup status [--home DIR]
        setup restart [--home DIR]
+       setup boot [--home DIR]
+       setup publish --publish ADDR [--port N] [--home DIR] [--allow-database-on-front-address]
   --kit DIR             the edge kit made on the internal server (deploy/compose/setup edge-link kit)
   --rollback            upgrade only, to the kit of the version before: the installed version first takes the edge
                         schema back one version (its rollback files), then that kit is installed as by an upgrade
@@ -96,8 +106,9 @@ usage: setup install --kit DIR --sums SHA256 --relay-addr CIDR --front-cert FILE
                         address on the link network (A.B.C.D). Two hosts: the internal server's address as this
                         host sees it, or its network up to a /24 (never an address of this host)
   --front-cert FILE     the TLS certificate (PEM, full chain) of the external name, and --front-key its key
-  --publish ADDR        the IPv4 address the front is published on (default 127.0.0.1)
-  --port N              the published port of the front (default 443)
+  --publish ADDR        the IPv4 address the front is published on (default 127.0.0.1; setup publish: the new one,
+                        0.0.0.0 or an address of this host, loopback included)
+  --port N              the published port of the front (default 443; setup publish: the port in use)
   --upstream-proxy CIDR a company proxy in front of the front (repeat for each, at most 16, prefix /8 or longer):
                         only its connections may name the client, by X-Forwarded-For (default: none believed;
                         --trusted-proxy is the same option)
@@ -116,6 +127,7 @@ on_exit() {
   rc=$?
   if [ -n "$STAGE" ]; then rm -f -- "$STAGE"/*; rmdir -- "$STAGE" 2>/dev/null || true; fi
   if [ "$UPGRADING" = 1 ] && [ "$rc" != 0 ] && [ "$STARTED_NEW" = 1 ]; then upgrade_back || true; fi
+  if [ "$PUBLISHING" = 1 ]; then publish_back || true; fi
   [ "$CHECKING" = 1 ] || return 0
   if [ "$rc" != 3 ]; then
     printf 'setup: refused: a check stopped unexpectedly (status %s; the line above names it)\n' "$rc" >&2
@@ -139,6 +151,12 @@ is_port() { printf '%s\n' "$1" | grep -Eqx '[1-9][0-9]{0,4}' && [ "$1" -le 65535
 ip_int() { # a.b.c.d (checked by is_ipv4: no leading zeros) -> the address as one number
   set -- $(printf '%s' "$1" | tr . ' ')
   echo $(( ($1 << 24) + ($2 << 16) + ($3 << 8) + $4 ))
+}
+net_of() { # a.b.c.d[/p] -> the network it lies in, a.b.c.d/p with the host bits cleared (a /32 unchanged)
+  case "$1" in */*) ;; *) set -- "$1/32" ;; esac
+  p="${1#*/}"; n=$(( ($(ip_int "${1%/*}") >> (32 - p)) << (32 - p) ))
+  [ "$p" != 32 ] || n="$(ip_int "${1%/*}")"
+  printf '%d.%d.%d.%d/%s\n' $(( (n >> 24) & 255 )) $(( (n >> 16) & 255 )) $(( (n >> 8) & 255 )) $(( n & 255 )) "$p"
 }
 nets_overlap() { # cidr cidr -> true when the two IPv4 ranges share an address
   m="${1#*/}"; [ "${2#*/}" -ge "$m" ] || m="${2#*/}"
@@ -616,18 +634,38 @@ record_state() {
   sync_file "$H/state"
 }
 host_rule_lines() { # print-function — two hosts: the guard rule and the warning, at install, upgrade and status
+  # the network the relay address lies in: iptables and prepare-host.sh take it without host bits
+  rnet="$(net_of "$RELAY")"
   "$1" "WARNING: edge-pg's port $LINK_ADDR:$LINK_PORT is published past the host firewall. Only the host rule below narrows it to"
-  "$1" "  the internal server ($RELAY), and the rule does not survive a reboot unless you make it persistent (README \"Two hosts\")."
-  "$1" "  run as root: iptables -I DOCKER-USER -o pm-edge-link -p tcp --dport 5432 ! -s $RELAY -j DROP"
+  "$1" "  the internal server ($rnet) (README \"Two hosts\"). The rule:"
+  "$1" "  iptables -I DOCKER-USER -o pm-edge-link -p tcp --dport 5432 ! -s $rnet -j DROP"
+  "$1" "  to apply it and keep it across restarts of Docker and of the host, run once as root, with deploy/host/prepare-host.sh of the release:"
+  "$1" "  bash deploy/host/prepare-host.sh --only hostrules --hold edge-db=$rnet"
 }
 # one server (link mode network): the front's way to this host's own addresses, and the four rules of README "Egress
 # log", step 1, that close it (the bridge is the fixed pm-edge-public of compose.yaml)
 egress_rule_lines() { # print-function
-  "$1" "WARNING: on one server the front can open connections to this server's own addresses, the memory's published ports included, until these rules are applied (as root); they are lost at reboot unless saved (README \"Egress log\"):"
+  "$1" "WARNING: on one server the front can open connections to this server's own addresses, the memory's published ports included, until these rules are applied (README \"Egress log\"):"
   "$1" "  iptables -I DOCKER-USER -i pm-edge-public ! -o pm-edge-public -m conntrack --ctstate NEW -j DROP"
   "$1" "  iptables -I DOCKER-USER -i pm-edge-public ! -o pm-edge-public -m conntrack --ctstate NEW -m limit --limit 10/min -j LOG --log-prefix \"memory-edge-egress: \""
   "$1" "  iptables -I INPUT -i pm-edge-public -m conntrack --ctstate NEW -j DROP"
   "$1" "  iptables -I INPUT -i pm-edge-public -m conntrack --ctstate NEW -m limit --limit 10/min -j LOG --log-prefix \"memory-edge-egress: \""
+  "$1" "  to apply them and keep them across restarts of Docker and of the host, run once as root, from the release: bash deploy/host/prepare-host.sh --only hostrules --hold front-egress"
+}
+# one line: how the processes come back after a restart of Docker or a reboot
+# the name of the account that runs this, for a printed command; USER when it has no valid name
+account_name() {
+  u="$(id -un 2>/dev/null)" || u=""
+  printf '%s\n' "$u" | grep -Eqx '[A-Za-z0-9_][A-Za-z0-9_.@-]{0,63}' && printf '%s\n' "$u" || echo USER
+}
+boot_lines() { # print-function
+  unit=prisma-memory-boot.service
+  if command -v systemctl >/dev/null 2>&1 && [ "$(systemctl is-enabled "$unit" 2>/dev/null)" = enabled ] \
+    && systemctl cat "$unit" 2>/dev/null | grep -q "^ExecStart=.* edge $H\\( \\|\$\\)"; then
+    "$1" "after a restart: $unit starts the processes of this external server again whenever Docker starts"
+  else
+    "$1" "after a restart: Docker starts edge-pg and the front, and leaves edge-mcp and edge-auth stopped until setup boot runs; to have that done at every start of Docker, run once as root, from the release: bash deploy/host/prepare-host.sh --only boot --boot-user $(account_name) --boot-edge $H"
+  fi
 }
 summary() { # install|upgrade
   say "done: the external server $K_NAME runs version $K_VERSION (kit seq $K_SEQ, anchors serial $K_SERIAL)"
@@ -639,6 +677,7 @@ summary() { # install|upgrade
     egress_rule_lines say
   fi
   say "upstream proxies believed: $UP_MODE${UP_LIST:+ ($UP_LIST)}"
+  boot_lines say
   say "kit signing key: $(ssh-keygen -l -f "$H/state/kit-signing.pub" | cut -d' ' -f2)"
   say "keep the kit folder like a key, or delete it: its secrets are now in $KIT_DIR and in the volumes"
   # two servers: this server cannot call the memory, so the access is opened there, as the last step (after an upgrade
@@ -797,6 +836,7 @@ cmd_status() {
     printf 'Link: %s, edge-pg %s, relay from %s\n' "$LINK_MODE" "$(env_get EDGE_PG_IP)" "$(env_get EDGE_RELAY_CIDR)"
     egress_rule_lines status_line
   fi
+  boot_lines status_line
   STAGE="$(mktemp -d "${TMPDIR:-/tmp}/edge-setup.XXXXXX")" || refuse "cannot create a temporary folder"
   for s in edge-pg edge-mcp edge-auth front edge-logpump; do
     # Capture Compose's status before taking the first line: a pipeline would turn a failed lookup into "not created".
@@ -846,6 +886,170 @@ cmd_upstream() { # change the upstream proxies of an installed external server: 
   fi
   say "upstream proxies: $UP_MODE${UP_LIST:+ ($UP_LIST)}; the front was recreated"
 }
+# boot: after a start of Docker, the processes Docker itself does not bring back. edge-pg and the front restart with
+# Docker (unless-stopped); edge-mcp, edge-auth and edge-logpump restart only after a failure, so a clean stop of Docker
+# or a reboot leaves them down. boot starts those, and only while edge-pg and the front run: a host stopped by a person
+# (docker compose -p prisma-edge stop) stays stopped. Docker may still be starting edge-pg and the front when the boot
+# unit runs: boot waits for them at most BOOT_WAIT seconds, then decides. It builds, loads and changes nothing.
+BOOT_WAIT=180
+cmd_boot() {
+  OPT_HOME=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --home) [ $# -ge 2 ] && [ -n "$2" ] || usage "--home needs a directory"; OPT_HOME="$2"; shift ;;
+      -h|--help) usage ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  pick_home
+  CHECKING=1; check_home status; CHECKING=0
+  lock_home
+  LINK_MODE="$(env_get EDGE_LINK_MODE)"; APP="$KIT_DIR/compose-edge"
+  case "$LINK_MODE" in network|address) ;; *) refuse "$ENVF: EDGE_LINK_MODE is neither network nor address" ;; esac
+  svcs="edge-mcp edge-auth"
+  [ ! -p "$H/run/egress/kernel.fifo" ] || svcs="$svcs edge-logpump"
+  waited=0
+  while :; do
+    out="$(dc ps --services --status running)" || fail "boot: cannot read which processes run (docker compose -p $PROJECT ps)"
+    running=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+    case "$running" in *" edge-pg "*) case "$running" in *" front "*) break ;; esac ;; esac
+    if [ "$waited" -ge "$BOOT_WAIT" ]; then
+      say "boot: edge-pg and the front do not run (stopped by a person, or Docker did not start them within $BOOT_WAIT s); nothing started (setup restart starts them all)"
+      exit 0
+    fi
+    sleep 5; waited=$((waited + 5))
+  done
+  out="$(dc ps --all --services)" || fail "boot: cannot read which processes have containers (docker compose -p $PROJECT ps --all)"
+  made=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+  rc=0
+  for s in $svcs; do
+    case "$running" in *" $s "*) continue ;; esac
+    case "$made" in
+      *" $s "*)
+        if dc start "$s" >/dev/null 2>&1; then say "boot: $s: started"
+        else say "boot: $s: did not start: docker compose -p $PROJECT logs $s"; rc=1; fi ;;
+      *) say "boot: $s: has no container: setup restart makes it"; rc=1 ;;
+    esac
+  done
+  exit "$rc"
+}
+# publish: the front on another address or port. The value is checked as install checks it, and against this host
+# (an address of it, 0.0.0.0, or loopback); the front alone is recreated and must then run and publish the new pair.
+# From the rewrite of .env on, any end other than success (a failure, Ctrl-C, SIGTERM, a dropped session) puts the
+# previous .env back and recreates the front with it (publish_back, from on_exit); what is said then is what happened.
+cmd_publish() {
+  OPT_HOME=""; NEW_PUBLISH=""; NEW_PORT=""; OPT_ACK=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --publish|--port|--home) [ $# -ge 2 ] && [ -n "$2" ] || usage "$1 needs a value" ;;
+    esac
+    case "$1" in
+      --publish) NEW_PUBLISH="$2"; shift ;;
+      --port) NEW_PORT="$2"; shift ;;
+      --home) OPT_HOME="$2"; shift ;;
+      --allow-database-on-front-address) OPT_ACK=acknowledged ;;
+      -h|--help) usage ;;
+      *) usage "unknown argument: $1" ;;
+    esac
+    shift
+  done
+  [ -n "$NEW_PUBLISH" ] || usage "publish needs --publish ADDR"
+  is_ipv4 "$NEW_PUBLISH" || usage "--publish: an IPv4 address"
+  [ -z "$NEW_PORT" ] || is_port "$NEW_PORT" || usage "--port: 1-65535"
+  pick_home
+  CHECKING=1; check_home status
+  lock_home
+  K_VERSION="$(env_get EDGE_VERSION)"; K_NAME="$(env_get EDGE_PUBLIC_HOST)"; PG_IP="$(env_get EDGE_PG_IP)"
+  RELAY="$(env_get EDGE_RELAY_CIDR)"; OLD_PUBLISH="$(env_get EDGE_PUBLISH_ADDR)"; OLD_PORT="$(env_get EDGE_PUBLISH_PORT)"
+  LINK_MODE="$(env_get EDGE_LINK_MODE)"; LINK_NET="$(env_get EDGE_LINK_NETWORK)"; LINK_ADDR="$(env_get EDGE_LINK_ADDR)"; LINK_PORT="$(env_get EDGE_LINK_PORT)"
+  case "$LINK_MODE" in network|address) ;; *) refuse "$ENVF: EDGE_LINK_MODE is neither network nor address" ;; esac
+  is_ipv4 "$OLD_PUBLISH" || refuse "$ENVF: EDGE_PUBLISH_ADDR $OLD_PUBLISH is not an IPv4 address"
+  is_port "$OLD_PORT" || refuse "$ENVF: EDGE_PUBLISH_PORT $OLD_PORT is not a port"
+  upstream_from_env
+  APP="$KIT_DIR/compose-edge"
+  PUBLISH="$NEW_PUBLISH"; PORT="${NEW_PORT:-$OLD_PORT}"
+  if [ "$PUBLISH:$PORT" = "$OLD_PUBLISH:$OLD_PORT" ]; then
+    CHECKING=0
+    # the same pair: nothing to change while the front runs on it (an earlier run may have stopped half way)
+    if front_listens; then say "front: https://$K_NAME on $PUBLISH:$PORT already; nothing changed"; exit 0; fi
+    say "front: .env names $PUBLISH:$PORT already, but the front does not run on it: recreating the front"
+    dc up -d --no-build --pull never --force-recreate --no-deps front && front_listens \
+      || fail "the front did not run on $PUBLISH:$PORT (docker compose -p $PROJECT logs front)"
+    say "front: https://$K_NAME on $PUBLISH:$PORT; only the front was recreated"
+    guard_hint ""
+    exit 0
+  fi
+  # an address the front can listen on: any (0.0.0.0), loopback, or one of this host's
+  case "$PUBLISH" in
+    0.0.0.0|127.*) ;;
+    *) need_tool ip "the address is looked up among this host's addresses"
+       ip -4 -o addr show 2>/dev/null | grep -q " inet $PUBLISH/" \
+         || refuse "$PUBLISH is not an address of this host: the front could not listen on it" ;;
+  esac
+  # two hosts: the front on edge-pg's address (0.0.0.0 is every address, that one too) only when the operator says so
+  # in this run; a front that moves off it no longer carries the acknowledgement
+  ACK_DB_ON_FRONT=""
+  if [ "$LINK_MODE" = address ] && { [ "$PUBLISH" = "$LINK_ADDR" ] || [ "$PUBLISH" = 0.0.0.0 ] || [ "$LINK_ADDR" = 0.0.0.0 ]; }; then
+    [ "$OPT_ACK" = acknowledged ] || refuse "edge-pg is published on $LINK_ADDR, and the front on $PUBLISH would listen on that address too: give edge-pg an address that only the internal server reaches (init --edge-address on the internal server), or pass --allow-database-on-front-address and apply the host rule before anything else"
+    ACK_DB_ON_FRONT=acknowledged
+  fi
+  # the new pair must be free: a listener on the port is refused unless it is the front itself on the address in use
+  need_tool ss "setup checks with it that the new port is free (package iproute2)"
+  listening="$(ss -Hltn 2>/dev/null)" || refuse "ss failed: setup cannot tell whether port $PORT is free"
+  busy="$(printf '%s\n' "$listening" | awk '{ print $4 }' | grep -E "[:.]$PORT\$" || true)"
+  [ "$PORT" != "$OLD_PORT" ] || busy="$(printf '%s\n' "$busy" | grep -vxF "$OLD_PUBLISH:$OLD_PORT" || true)"
+  [ -z "$busy" ] || refuse "port $PORT is already in use on this host ($(printf '%s' "$busy" | tr '\n' ' ')): free it, or choose another port with --port N"
+  CHECKING=0
+  cp "$ENVF" "$H/.env.previous" || fail "cannot keep the previous .env"
+  PUBLISHING=1
+  write_env
+  if dc up -d --no-build --pull never --force-recreate --no-deps front && front_listens; then
+    PUBLISHING=0
+    say "front: https://$K_NAME on $PUBLISH:$PORT (was $OLD_PUBLISH:$OLD_PORT); only the front was recreated"
+    guard_hint "$OLD_PUBLISH:$OLD_PORT"
+    return 0
+  fi
+  printf 'setup: failed: the front did not run on %s:%s (docker compose -p %s logs front)\n' "$PUBLISH" "$PORT" "$PROJECT" >&2
+  exit 1
+}
+# the end of an unfinished publish (from on_exit): the previous .env and a front recreated with it, checked
+publish_back() {
+  trap '' 1 2 15
+  PUBLISHING=0
+  if ! cp "$H/.env.previous" "$ENVF"; then
+    printf 'setup: failed: .env still names %s:%s and could not be put back; copy %s/.env.previous to %s, then run setup restart --home %s\n' "$PUBLISH" "$PORT" "$H" "$ENVF" "$H" >&2
+    return 0
+  fi
+  PUBLISH="$OLD_PUBLISH"; PORT="$OLD_PORT"
+  if dc up -d --no-build --pull never --force-recreate --no-deps front >&2 && front_listens; then
+    printf 'setup: the previous address %s:%s is back: .env names it and the front runs on it\n' "$OLD_PUBLISH" "$OLD_PORT" >&2
+  else
+    printf 'setup: failed: .env names the previous address %s:%s again, but the front does not run on it: run setup restart --home %s, then setup status --home %s (docker compose -p %s logs front)\n' "$OLD_PUBLISH" "$OLD_PORT" "$H" "$H" "$PROJECT" >&2
+  fi
+}
+# after a move: the Docker guard of deploy/host/prepare-host.sh admits connections from outside by exact address and
+# port, so a host prepared with it lets nobody reach the new pair until block firewall runs again with it. $1: the old
+# pair, or empty when unknown.
+guard_hint() {
+  case "$PUBLISH" in
+    127.*) return 0 ;;
+    0.0.0.0)
+      own="$(ip -4 -o addr show 2>/dev/null | awk '{ sub(/\/.*/, "", $4); if ($4 !~ /^127\./) print $4 }' | tr '\n' ' ' | sed 's/ $//')"
+      new="--admit A:$PORT, with A the address agents reach${own:+ (this host has $own)}" ;;
+    *) new="--admit $PUBLISH:$PORT" ;;
+  esac
+  old=""
+  case "${1%:*}" in ""|0.0.0.0|127.*) ;; *) old=" in place of --admit $1" ;; esac
+  say "the Docker guard of deploy/host/prepare-host.sh admits connections from outside by address and port: if this host was prepared with it, run its block firewall again as root with $new$old, and with all the other --admit options it was run with (each run replaces the whole list)"
+}
+front_listens() { # the front runs and publishes PUBLISH:PORT
+  sleep 5
+  id="$(dc ps -aq front | head -n 1)" && [ -n "$id" ] || return 1
+  st="$(docker inspect -f '{{.State.Status}}' "$id" 2>/dev/null)" || return 1
+  [ "${st%% *}" = running ] || return 1
+  dc port front 8443 2>/dev/null | grep -qxF "$PUBLISH:$PORT"
+}
 cmd_restart() {
   OPT_HOME=""
   while [ $# -gt 0 ]; do
@@ -871,6 +1075,8 @@ case "$cmd" in
   status) cmd_status "$@" ;;
   restart) cmd_restart "$@" ;;
   upstream) cmd_upstream "$@" ;;
+  boot) cmd_boot "$@" ;;
+  publish) cmd_publish "$@" ;;
   -h|--help) usage ;;
   *) usage "unknown command: $cmd" ;;
 esac

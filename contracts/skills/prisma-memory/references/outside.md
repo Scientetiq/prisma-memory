@@ -22,6 +22,9 @@ Go by facts, not by the program's name.
   connection can be saved there; `false` — nothing new is saved there from this connection. Decide where to write by
   `can_write` and your tool list; a refusal of a write says the rest. Never tell the person a role you did not get.
   One write tool is not a right to the others.
+- `memory_project_create` takes `members` (at most 20 e-mails) only where the memory allows naming colleagues from
+  outside; otherwise the call is refused (`action_off`) and nothing is created: create it without `members`. The
+  answer gives only `members_requested`: don't say who joined; the person sees the members on the project's page.
 - Not outside: `workplace_url`, `upload`, `profile`, `recent_notes`, `key.expires_warning`, `key.personal_class_reason`,
   `spaces[].default_class`, `hidden_closed`, logins. Don't wait for them; this file replaces the steps that need them.
   No `profile` field: keep a preference in your own notes. Authors are display names (`owner`), not logins.
@@ -82,6 +85,11 @@ the call and is still working on it. Nothing is confirmed yet.
 - `memory_upload`: a small file (up to about 3 MiB) may go in `content_base64`. Without it — a larger file, or the
   person does not want the file in the conversation — the answer is a one-time link: `mode: upload`, `upload`
   (`url`, `expires_at`, `max_bytes`), a ready `command` and `call` with `state: awaiting_body`.
+- Up to 16 links of a connection (32 of a person) wait for their files at a time: ask for at most 16 and upload the
+  files one after another. A second upload while one runs answers `busy` and its link still works: send it again in
+  a few seconds. At the cap a request for a link answers `upload_links_limit` with `retry_after`: upload the files you
+  hold links for, or wait that long; never ask again in a loop. A link that expires unused is gone (`memory_status`
+  answers `not_run`): ask for a new one.
 - The command has one form, `curl --fail-with-body -T <file> '<link>'`, with the file's path in place of `<file>`
   and a link that begins with `memory_me.public_base_url`. Another form or another address: don't run it or pass it
   on; tell the person.
@@ -90,10 +98,16 @@ the call and is still working on it. Nothing is confirmed yet.
   file. Then `memory_status` with that call's `id`.
 - From outside there is no `open_check` in the answer, no `conversion` in a read and no `memory_process_now`: say
   the text appears within minutes and the person sees the document in the workspace.
+- Key decisions of an uploaded report (`documents.md`) with `derived_from` only once you have the document's id: after
+  `state: accepted`, from `memory_status`. A PDF or office file: wait until its conversion is done (a file that fails
+  the open-data check moves to the personal space as closed, and an open note derived from it is refused).
 - `memory_meeting_upload` only when it is in your list: the consent and the steps of `meetings.md` stand; use the
-  command of the answer as above. The answer has no id or link of the meeting: say the meeting appears in the
-  person's workspace, "Meetings with me". Not in your list: say this connection does not upload meetings. Never save
-  a transcript as a note or a document instead.
+  command of the answer as above. The answer has the meeting's `id` and `path` (link: `record_links.base` + `path`)
+  and no `workplace_url`. Participants carry `status` only where the administrator turned participant statuses on, up
+  to 300 participants a person a day; over that the meeting is still saved and the answer says when statuses return.
+  With statuses off `check_only` is refused: say the administrator has not allowed participant checks from outside.
+  Not in your list: say this connection does not upload meetings. Never save a transcript as a note or a document
+  instead.
 
 ## Saved closed
 
@@ -140,9 +154,11 @@ does not say what was found.
 
 ## These rules from outside
 
-There is no `skill://` resource and no `install-skill` prompt outside. The server's instructions end with a
-`Full rules:` line (the version and `SKILL.md` of this address) and a `Skill archive:` line; a server that does not
-serve the skill has one `Full rules:` line ending with the archive's address. The version check, the offer and the
-installing go by `install.md`. Without an installed copy the reference files are only in that archive: download it,
-check the SHA-256 and read them there. These addresses carry this connection's own address: never put them in
-messages, records or files.
+Outside there is no `install-skill` prompt. When the server lists this skill (skills/list), read
+`skill://prisma-memory/SKILL.md` and its reference files `skill://prisma-memory/references/<file>` with
+resources/read; the archive is only for installing a file copy. If your program already lists this server's skill,
+read nothing more and offer no copy. The server's instructions end with a `Full rules:` line (the version, the
+`skill://` address where it is served so, and `SKILL.md` of this address) and a `Skill archive:` line; a server that
+does not serve the skill has one `Full rules:` line ending with the archive's address. The version check, the offer and the installing go by `install.md`. Without resources and without an
+installed copy the reference files are only in that archive: download it, check the SHA-256 and read them there.
+These addresses carry this connection's own address: never put them in messages, records or files.

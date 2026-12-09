@@ -3,7 +3,7 @@
 //   0. enabling: every 5 s (and on pg_notify edge_kill): v_edge_export_settings, the switch and the start mode (under
 //      user units export is not enabled); enabled: the queues of both databases (edge_outbox_set), first the
 //      accumulated revoke lane, then a full sync (all that passes the gate, links, people with "Access from outside",
-//      projection, settings); the first watermark only after a clean reconciler pass over this full sync
+//      the spaces of v_edge_spaces, projection, settings); the first watermark only after a clean reconciler pass over this full sync
 //      (step "edge inventory → revoke extras": only the reconciler reads the edge inventory, the exporter certificate
 //      has no inventory call); disabled or the switch: mark enabled=false (the edge goes edge_off at once), the queues
 //      of publication are off; the mark enabled=false repeats every 5 s until the edge accepts it;
@@ -328,6 +328,12 @@ export class Exporter {
     for (const part of chunks(await this.d.store.externalPeople(), 1000)) {
       this.guard(epoch);
       await this.publishRefs("person", part);
+    }
+    // spaces of the copy that no tree brought: an open project before its first record (calls.md 15); after an
+    // upgrade, a copy turned on again or an empty edge database they are there before the reconciler compares
+    for (const part of chunks(await this.d.store.liveSpaces(), 1000)) {
+      this.guard(epoch);
+      await this.publishRefs("space", part);
     }
     this.guard(epoch);
     await this.projectionOnce(true);

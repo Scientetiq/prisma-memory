@@ -9,7 +9,7 @@ export type MeetingChannel = "service" | "agent" | "script";
 export const MEETING_MAX_PARTICIPANTS = 200;
 
 /** Meeting description fields the ticket stores (the text and segments come as a file). */
-export const MEETING_HEAD_FIELDS = ["meeting_id", "started_at", "initiator", "title", "participants", "entities", "attrs", "format", "consent", "audio_object_key", "duration_sec", "language"] as const;
+export const MEETING_HEAD_FIELDS = ["meeting_id", "started_at", "initiator", "title", "participants", "entities", "attrs", "format", "consent", "audio_object_key", "duration_sec", "language", "project"] as const;
 
 /** Record-owned attrs cannot be supplied by a client. */
 export const RESERVED_ATTRS = new Set(["process_now_at", "extraction", "pipeline_mentions", "confidence", "mentions", "access", "filename", "meeting_id", "participants", "participants_pending", "participants_unresolved", "participants_left", "audio_object_key", "segments", "channel", "transcript_format", "consent", "deferred_reason", "deferred_to_night_at",
@@ -66,6 +66,8 @@ export interface MeetingEnvelope {
   original: { text: string; mime: string; ext: string } | null;
   /** Unmodified consent, checked against settings by acceptMeeting. */
   consent: unknown;
+  /** The slug of a project the uploader marks the meeting with (memory_meeting_upload); null or absent — no mark asked. */
+  project?: string | null;
 }
 
 /** Compatibility name for existing internal callers. */
@@ -144,6 +146,7 @@ export function parseMeetingHead(b: any, o: { initiatorRequired: boolean; agentM
     audioObjectKey: b.audio_object_key ? String(b.audio_object_key) : null,
     durationSec: typeof b.duration_sec === "number" ? b.duration_sec : null,
     language: typeof b.language === "string" ? b.language : null,
+    project: typeof b.project === "string" && b.project.trim() ? b.project.trim() : null,
   };
 }
 

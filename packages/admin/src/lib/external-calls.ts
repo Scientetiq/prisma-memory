@@ -1,11 +1,11 @@
 // Writing from outside in the panel (contracts/edge/calls.md 12–13): the action names of edge.c2_actions
 // (contracts/edge/mcp-tools-edge.json#/actions/names, held equal by test/external-calls.test.ts), the four thresholds of
 // edge.c2_pause, and the current values read from the settings answer; and the switch of search by meaning for agents
-// connected from outside (edge.search_semantic).
+// connected from outside (edge.search_semantic), and the switch of participant statuses of meetings (edge.meeting_statuses).
 import type { SettingsResponse } from "./types";
 
 export const C2_ACTIONS = ["note", "text_file", "document", "correct_own", "suggest_correction", "delete_own", "close_own",
-  "project_create", "bulk", "meeting"] as const;
+  "project_create", "project_members", "bulk", "meeting"] as const;
 export type C2Action = (typeof C2_ACTIONS)[number];
 
 export const C2_PAUSE_FIELDS = ["deletes_per_hour", "deletes_per_day", "changes_per_hour", "changes_per_day"] as const;
@@ -30,6 +30,11 @@ export function c2Current(settings: Pick<SettingsResponse, "items"> | null | und
 
 export function sameActions(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((x) => b.includes(x));
+}
+
+/** Participant statuses of meetings for agents connected from outside (edge.meeting_statuses): on only for the literal true. */
+export function meetingStatusesOn(settings: Pick<SettingsResponse, "items"> | null | undefined): boolean {
+  return settings?.items?.find((i) => i.category === "edge" && i.key === "meeting_statuses")?.value === true;
 }
 
 /** Search by meaning for agents connected from outside (edge.search_semantic): on only for the literal true. */

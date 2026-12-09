@@ -175,7 +175,7 @@ const RANGES_BY_STAGE: Readonly<Record<Stage, Readonly<Record<string, EdgeRange>
   // [4]
   "4": {
     "edge.c2_enabled": { type: "bool" },
-    "edge.c2_actions": { type: "list", max: 10, itemMax: 32, check: (v) => listForm(v, (s) => (C2_ACTION_NAMES as readonly string[]).includes(s), () => tr(SP_EDGE.c2Action)) },
+    "edge.c2_actions": { type: "list", max: 11, itemMax: 32, check: (v) => c2ActionsProblems(v) },
     "edge.c2_pause": { type: "json", what: "integer fields deletes_per_hour, deletes_per_day, changes_per_hour and changes_per_day", check: (v) => c2PauseProblems(v) },
     "edge.calls_wait_sec": { type: "int", min: 5, max: 50 },
     "edge.calls_body_max_mib": { type: "int", min: 1, max: 50 },
@@ -190,6 +190,8 @@ const RANGES_BY_STAGE: Readonly<Record<Stage, Readonly<Record<string, EdgeRange>
     "edge.agents_idle_days": { type: "int", min: 0, max: 365 },
     // search by meaning for agents connected from outside: the query comes in as a sealed call, the answer goes out as ids
     "edge.search_semantic": { type: "bool" },
+    // participant statuses of a meeting for agents connected from outside (memory_meeting_upload, check_only)
+    "edge.meeting_statuses": { type: "bool" },
     "edge.record_link_base": { type: "text", max: RECORD_LINK_BASE_MAX, line: true,
       check: (v) => (v === "" || isRecordLinkBase(v as string) ? [] : [tr(SP_EDGE.recordLinkBaseOrEmpty)]) },
   },
@@ -292,6 +294,17 @@ export async function runCrossChecks(ctx: CrossCheckContext): Promise<SettingPro
   const out: SettingProblem[] = [];
   for (const fn of [...CROSS_CHECKS]) out.push(...(await fn(ctx)));
   return out;
+}
+
+/**
+ * The action list of writing from outside: known names, each once; project_members (members of memory_project_create) only
+ * together with project_create — alone it offers no tool and would only widen the consent screen (calls.md 2.2).
+ */
+function c2ActionsProblems(v: unknown): string[] {
+  const form = listForm(v, (s) => (C2_ACTION_NAMES as readonly string[]).includes(s), () => tr(SP_EDGE.c2Action));
+  if (form.length) return form;
+  const list = v as string[];
+  return list.includes("project_members") && !list.includes("project_create") ? [tr(SP_EDGE.c2MembersWithoutCreate)] : [];
 }
 
 function listForm(v: unknown, ok: (s: string) => boolean, what: () => string): string[] {
@@ -421,7 +434,7 @@ export function timeZoneProblem(tz: unknown): string | null {
 }
 
 /** The actions of writing from outside (contracts/edge/calls.md 2.2; mcp-tools-edge.json#/actions/names — a test pins it). */
-export const C2_ACTION_NAMES = ["note", "text_file", "document", "close_own", "delete_own", "correct_own", "suggest_correction", "bulk", "meeting", "project_create"] as const;
+export const C2_ACTION_NAMES = ["note", "text_file", "document", "close_own", "delete_own", "correct_own", "suggest_correction", "bulk", "meeting", "project_create", "project_members"] as const;
 
 function c2PauseProblems(v: unknown): string[] {
   const o = v as Record<string, unknown>;

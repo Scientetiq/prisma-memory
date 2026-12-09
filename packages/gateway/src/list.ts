@@ -1,10 +1,10 @@
 // memory_list: the path is computed, not stored; virtual folders /entities/<key> and /people/<login> are
 // queries over links with a rights check on every record. Invariant: what the list shows can be read.
 import { binder, invalid, notFound, openCheckShort, parseEntityKey, parsePath, recordPath, RECORD_TYPES, showAnywayPath, visibleSql,
-         type ArchiveFilter, type Bind, type OpenCheckView } from "@memory/shared";
+         type ArchiveFilter, type Bind, type DataClass, type OpenCheckView } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
 import { archivedSpaceIds, readableSpaces, resolveSpace, type RecordRow, type SpaceAccess } from "./access.ts";
-import { hiddenClosedSql, listingSpec } from "./visibility.ts";
+import { hiddenClosedSql, listingSpec, SPACE_SCOPE_SQL } from "./visibility.ts";
 import { isExternal } from "./channel.ts";
 import { entityReadableById, entityUuid as resolveEntityUuid, markViewFor } from "./records.ts";
 import { auditRead } from "./audit.ts";
@@ -34,6 +34,11 @@ export interface Entry {
   open_check?: OpenCheckView;
   /** Folder of an archived space: read-only, outside the default search. */
   archived?: true;
+  /**
+   * In a space's list: a record whose home is another space and that is placed here (the same file uploaded into this space
+   * too) — the slug of its home space. Its path is the home path; it is one record, shown in both lists.
+   */
+  home_space?: string;
 }
 
 // Record visibility is one builder (visibility.ts): V(r) with the author rule from access.author_rule, the class
@@ -127,7 +132,7 @@ async function ownHiddenByType(app: App, caller: Caller, spaceId: string, owner:
  * `extra` — a condition over `r`: values only through `bind` (parameter numbering does not depend on the place). `archive` —
  * the archive mode of the answer: exclude with A for virtual folders by default; for a space path — without it.
  */
-async function pageOfRecords(app: App, caller: Caller, spaces: Map<string, SpaceAccess>, extra: (bind: Bind) => string, limit: number, cursor?: string,
+async function pageOfRecords(app: App, caller: Caller, spaces: Map<string, SpaceAccess>, extra: (bind: Bind, cls: DataClass) => string | Promise<string>, limit: number, cursor?: string,
                              hidden?: { spaceIds: string[]; ownedSpaceIds: string[]; type?: string }, archive: ArchiveFilter | null = null) {
   const cur = decodeKeyset(cursor), rows: PageRow[] = [], spec = listingSpec(app, caller, spaces, null, archive);
   const org = await orgSpace(app);
@@ -136,7 +141,7 @@ async function pageOfRecords(app: App, caller: Caller, spaces: Map<string, Space
     const args: unknown[] = [], bind = binder(args);
     const vis = visibleSql(spec, cls, bind);
     if (vis === null) continue;                                 // gate none: the class is not queried
-    const cond = [vis, extra(bind)];
+    const cond = [vis, await extra(bind, cls)];
     // held "Wrong / not for everyone" ones in org — as an SQL condition: the cursor does not break
     const held = orgShown ? await heldIds(app, caller, cls) : [];
     if (held.length) cond.push(`r.id <> ALL(${bind(held)}::uuid[])`);
@@ -192,6 +197,20 @@ async function countRecords(app: App, caller: Caller, spaces: Map<string, SpaceA
  * rights, not the make-up. The participant role on a non-meeting record (an explicit person entity from a note's access list,
  * records.ts) — "named" too. For an entity that is not a person, the owner condition finds nothing.
  */
+/**
+ * Record r shows in the space `sid`: its home is there, or it is placed there — a record of the "space" scope only, as the
+ * visibility rule reads placements (`placed` — the ids placed into the space in this class base, placedIds). The list of a
+ * space and its type and month counts use it, the per-space counts of memory_me (write.ts spaceRecordCounts) count the same:
+ * a record is counted once in every space it shows in. Without placements it is the condition of the index by space alone:
+ * an OR with the placements per record makes the planner scan the whole table for every space.
+ */
+export const inSpaceSql = (bind: Bind, sid: string, placed: readonly string[]): string => placed.length
+  ? `(r.space_id = ${bind(sid)} OR (r.id = ANY(${bind(placed)}::uuid[]) AND ${SPACE_SCOPE_SQL}))` : `r.space_id = ${bind(sid)}`;
+
+/** The ids of the records placed into the space in one class base: a short list, most often empty. */
+export const placedIds = async (db: { query: (sql: string, args: unknown[]) => Promise<{ rows: Array<{ record_id: string }> }> }, sid: string): Promise<string[]> =>
+  (await db.query("SELECT record_id FROM record_placements WHERE space_id = $1", [sid])).rows.map((r) => r.record_id);
+
 export const namedSql = (e: string): string =>
   `(EXISTS (SELECT 1 FROM record_entities re WHERE re.record_id = r.id AND re.entity_id = ${e} AND (re.role <> 'participant' OR r.type <> 'transcript'))
                    OR (r.owner_id = ${e} AND r.parent_id IS NULL AND r.type <> 'transcript'))`;
@@ -307,8 +326,8 @@ export async function list(app: App, caller: Caller, a: { path?: string; limit?:
         if (vis === null) continue;
         // held ones in org are not counted: what is not in the list is not in the counts either
         const held = s.kind === "org" ? await heldIds(app, caller, cls) : [];
-        const where = `${vis} AND r.space_id = ${bind(s.id)}${held.length ? ` AND r.id <> ALL(${bind(held)}::uuid[])` : ""}`;
         const db = app.db.records(cls, caller.scope);
+        const where = `${vis} AND ${inSpaceSql(bind, s.id, await placedIds(db, s.id))}${held.length ? ` AND r.id <> ALL(${bind(held)}::uuid[])` : ""}`;
         for (const r of (await db.query(`SELECT r.type, count(*)::int AS n FROM records_live r WHERE ${where} GROUP BY r.type`, args)).rows) counts.set(r.type, (counts.get(r.type) ?? 0) + r.n);
         // the month in UTC, as the /<year>/<month> folders below and the record path (MONTH_UTC_SQL is shared with the edge):
         // the base session's time zone does not affect the count; it is UTC in the shipped compose files anyway — the same output
@@ -327,14 +346,18 @@ export async function list(app: App, caller: Caller, a: { path?: string; limit?:
                 monthsLine(months, texts),
                 hiddenClosed ? `Hidden by the closed class: ${hiddenClosed}${ownHidden.size ? " (your records are listed without titles; delete them with memory_delete by id; only a person in the workspace can show them to agents)" : ""}.` : ""].filter(Boolean).join("\n");
     } else {
-      const extra = (bind: Bind): string => `r.space_id = ${bind(s.id)} AND r.type = ${bind(p.type)}::record_type`
+      const extra = async (bind: Bind, cls: DataClass): Promise<string> => `${inSpaceSql(bind, s.id, await placedIds(app.db.records(cls, caller.scope), s.id))} AND r.type = ${bind(p.type)}::record_type`
         + (p.year ? ` AND extract(year from r.occurred_at AT TIME ZONE 'UTC') = ${bind(p.year)}` : "")
         + (p.month ? ` AND extract(month from r.occurred_at AT TIME ZONE 'UTC') = ${bind(p.month)}` : "");
       // the owner's hidden records are not split by year and month: the event time is in the closed base, the locator has only
       // the time the record appeared. On paths with a year and month they are not shown (the space readme keeps the count)
       const hidden = p.year || p.month ? undefined : { spaceIds: [s.id], ownedSpaceIds: s.role === "owner" ? [s.id] : [], type: p.type };
       const res = await pageOfRecords(app, caller, new Map([[s.id, s]]), extra, limit, a.cursor, hidden);
-      entries = res.page.map((r) => recordEntry(r, s.slug, workplaceUrl(app))); next = res.next; noteClosed(res.page);
+      // a record placed here from another space: its own (home) path and the mark of its home space
+      const homes = await slugs(app, res.page.filter((r) => r.space_id !== s.id).map((r) => r.space_id), all);
+      entries = res.page.map((r) => r.space_id === s.id ? recordEntry(r, s.slug, workplaceUrl(app))
+        : { ...recordEntry(r, homes.get(r.space_id) ?? "unknown", workplaceUrl(app)), home_space: homes.get(r.space_id) ?? "unknown" });
+      next = res.next; noteClosed(res.page);
     }
   } else if (p.kind === "record") {
     throw invalid(tr(WORKPLACE_REQUEST.this_is_a_record_path));
@@ -408,7 +431,7 @@ export function listTextArgs(path: string, readme: string | null, entries: reado
     : `closed by the open check (${openCheckShort({ findings: o.findings ?? [], unchecked: o.unchecked })}): title and text are withheld`;
   const view = (e: Entry): ListEntryView => ({
     path: e.path, kind: e.kind, title: e.hidden ? (e.open_check ? hiddenLine(e.open_check) : "closed class: title and text are withheld") : e.title,
-    count: e.count ?? null, summary_line: e.summary_line ?? null,
+    count: e.count ?? null, summary_line: e.summary_line ?? null, ...(e.home_space ? { home_space: e.home_space } : {}),
   });
   return [{ path, readme, entries: entries.map(view), next_cursor: next }, [hiddenClosed ? `Hidden by the closed class: ${hiddenClosed}` : ""]];
 }

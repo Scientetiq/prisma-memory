@@ -157,11 +157,13 @@ export class PgReconcileStore implements ReconcileStore {
                        email: ext ? (r.email as string) : null, paused: ext && r.paused === true });
     }
 
+    // spaces of a published record or placement, and an open project before its first record (calls.md 15): one that
+    // is closed, archived or has lost its last member with outside access is no longer expected and is cleaned
     const wantSpaces = new Set<string>([...[...records.values()].map((r) => r.spaceId), ...[...placements.values()].flat()]);
     const spaces = new Map<string, ExpectedSpace>();
     for (const r of (await this.control.query(Q.SQL_CONTROL_SPACES)).rows) {
       const id = String(r.id), g = gen("space", id, r);
-      if (r.eligible !== true || !wantSpaces.has(id)) continue;
+      if (r.eligible !== true || !(wantSpaces.has(id) || r.open_project === true)) continue;
       spaces.set(id, { ...g, slug: String(r.slug), title: String(r.name), kind: String(r.kind), description: (r.description as string | null) ?? null,
                        readme: (r.readme as string | null) ?? null });
     }

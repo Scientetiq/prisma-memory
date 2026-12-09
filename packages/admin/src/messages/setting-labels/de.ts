@@ -1217,6 +1217,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "edge.search_semantic": {
     "label": "Suche nach Bedeutung für von außen verbundene Agenten"
   },
+  "edge.meeting_statuses": {
+    "label": "Teilnehmerstatus von Besprechungen für von außen verbundene Agenten"
+  },
   "edge.global_binds_per_min": {
     "label": "Passwortprüfungen im Verzeichnis pro Minute"
   },

@@ -3,11 +3,12 @@ import type pg from "pg";
 import { binder, invalid, log, MemoryError, isNoSpeakerLabel, smtpConfig, visibleSql, nightWindowOf, logText } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
 import { loadReadable, readableSpaces, type SpaceAccess } from "./access.ts";
-import { audit, auditShownClosed } from "./audit.ts";
+import { auditShownClosed } from "./audit.ts";
 import { byIdSpec } from "./visibility.ts";
 import { applyParticipants, leaveMeeting, leftMarks, MEETING_MAX_PARTICIPANTS, meetingParticipants, meetingTransferPending, notifyParticipants, withMeetingLock, type ParticipantsChange } from "./meetings.ts";
 import { manyInMemory, publicParticipant, type PendingParticipant, type PersonHit, type Resolution } from "./participants.ts";
 import { requireHuman } from "./workplace.ts";
+import { callerProject, writeProjectMark } from "./meetings/project-mark.ts";
 import { queueReason, type StageWait } from "./records.ts";
 import { gateSnapshot } from "./llm-gate-admin.ts";
 import { nightCapped } from "./night-cap.ts";
@@ -384,14 +385,10 @@ export async function setProjectMark(app: App, caller: Caller, id: string, body:
   if (rec.owner_id !== caller.person!.id) throw new MemoryError("forbidden", tr(WORKPLACE_REQUEST.meeting_tag_organizer_only));
   let project: SpaceAccess | null = null;
   if (b.space) {
-    project = [...projectsOf(await readableSpaces(app, caller)).values()].find((s) => s.slug === b.space) ?? null;
+    project = await callerProject(app, caller, b.space as string);
     if (!project) throw invalid(tr(WORKPLACE_REQUEST.this_project_is_not_among));
   }
-  const ids = (await app.db.recordsForWrite(rec.class, caller.scope).query(
-    `UPDATE records SET attrs = CASE WHEN $3::text IS NULL THEN attrs - 'project_mark' ELSE attrs || jsonb_build_object('project_mark', $3::text) END
-      WHERE parent_id IS NULL AND owner_id = $2 AND (id = $1 OR ($4::text IS NOT NULL AND source_kind = $5 AND source_ref = $4)) RETURNING id`,
-    [id, rec.owner_id, project?.id ?? null, rec.source_ref ?? null, rec.source_kind])).rows.map((r) => r.id as string);
-  await audit(app, caller, { event_type: "write", class: rec.class, record_ids: ids, details: { op: "meeting_project_mark", space: project?.slug ?? null, versions: ids.length } });
+  await writeProjectMark(app, caller, { id, owner_id: rec.owner_id, class: rec.class, source_kind: rec.source_kind, source_ref: rec.source_ref ?? null }, project);
   return { id, project_mark: project ? { slug: project.slug, name: project.name } : null };
 }
 

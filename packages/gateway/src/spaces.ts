@@ -250,12 +250,21 @@ export async function neverOpenSlug(q: Pick<pg.PoolClient, "query">, instanceId:
   return (await q.query("SELECT reason FROM never_open_rules WHERE instance_id = $1 AND active AND kind = 'space' AND pattern = $2 LIMIT 1", [instanceId, slug])).rows[0]?.reason ?? null;
 }
 
+/** A colleague found in the company directory without a card: invited until the first sign-in (space-people.ts). */
+export interface DirectoryInvitee { login: string; display_name: string | null; department: string | null }
+
 export interface OwnedSpaceInput extends CreateInput { kind: "team" | "project"; via: "workplace" | "mcp";
   /** The tool named in the space_create event of a creation through MCP (memory_space_create when not given). */
   tool?: "memory_space_create" | "memory_project_create";
   /** Extra for the space_create event: a description by an agent with extended access by permission (extended_open). */
-  auditDetails?: Record<string, unknown> }
-export interface OwnedSpace { id: string; slug: string; name: string; kind: "team" | "project"; default_class: DataClass; members_added: string[]; members_unknown: string[] }
+  auditDetails?: Record<string, unknown>;
+  /**
+   * memory_project_create with members: colleagues of the directory without a card get an invitation with the role member for
+   * `days` days, and every member added or invited gets its own space_member_add or space_invite event besides space_create.
+   */
+  invites?: { days: number; people: DirectoryInvitee[] } }
+export interface OwnedSpace { id: string; slug: string; name: string; kind: "team" | "project"; default_class: DataClass; members_added: string[];
+  members_unknown: string[]; members_invited: string[] }
 
 /**
  * A space the person creates and owns: a project in the workplace (POST /me/spaces) or a closed
@@ -265,7 +274,8 @@ export interface OwnedSpace { id: string; slug: string; name: string; kind: "tea
  * with the insert under the per-person lock; a taken slug — a suffix without a race (insertSpace), and the suffix does not
  * lead into a reserved prefix (dep → dep-2 — no); the final slug with a suffix is checked once more before
  * commit. A refusal — neither a space nor a space_create event.
- * Members — only active people with a card, not demo personas: the rest — in members_unknown.
+ * Members — only active people with a card, not demo personas: the rest — in members_unknown. With `invites`, the directory
+ * colleagues it names are invited in the same transaction (an invitation already waiting for the login is left as it is).
  */
 export async function createOwnedSpace(app: App, caller: Caller, a: OwnedSpaceInput): Promise<OwnedSpace> {
   const me = caller.person;
@@ -311,22 +321,42 @@ export async function createOwnedSpace(app: App, caller: Caller, a: OwnedSpaceIn
     if (slug !== base) await checkSpaceMeta(app, caller, { slug });
     if (a.defaultClass === "open") { const reason = await neverOpenSlug(q, app.instanceId, slug); if (reason) throw neverOpen(reason); }
     await q.query("INSERT INTO space_members (space_id, person_id, role, added_by, source) VALUES ($1,$2,'owner',$2,'manual')", [id, me.id]);
-    const added: string[] = [], unknown: string[] = [];
+    const added: string[] = [], unknown: string[] = [], addedIds: string[] = [];
     for (const login of a.members) {
       const p = (await q.query("SELECT id FROM people WHERE login = $1 AND instance_id = $2 AND active AND COALESCE(attrs->>'demo','') <> 'true'", [login, app.instanceId])).rows[0];
       if (!p) { unknown.push(login); continue; }
       if (p.id !== me.id) await q.query("INSERT INTO space_members (space_id, person_id, role, added_by, source) VALUES ($1,$2,'member',$3,'manual') ON CONFLICT DO NOTHING", [id, p.id, me.id]);
       added.push(login);
+      if (p.id !== me.id) addedIds.push(p.id as string);
     }
-    return { id, slug, added, unknown };
+    const invited: string[] = [];
+    for (const i of a.invites?.people ?? []) {
+      const r = await q.query(
+        `INSERT INTO space_invites (space_id, login, instance_id, role, display_name, department, invited_by, expires_at)
+         VALUES ($1,$2,$3,'member',$4,$5,$6, now() + make_interval(days => $7)) ON CONFLICT (space_id, login) DO NOTHING`,
+        [id, i.login, app.instanceId, i.display_name, i.department, me.id, a.invites!.days]);
+      if (r.rowCount) invited.push(i.login);
+    }
+    return { id, slug, added, unknown, addedIds, invited };
   });
   if ("limited" in out)
     throw invalid(tr(WORKPLACE_REQUEST.you_have_already_created_spaces, { limited: String(out.limited), max }),
                   { limit: { setting: "limits.projects_per_person", max, created: out.limited } });
   // in the log — the creation fact without the name and description
+  const tool = a.via === "mcp" ? { tool: a.tool ?? "memory_space_create" } : {};
   await audit(app, caller, { event_type: "admin", space_id: out.id, details: { op: "space_create", slug: out.slug, kind: a.kind, class: a.defaultClass, via: a.via,
-                                                                               members: out.added.length, ...(a.via === "mcp" ? { tool: a.tool ?? "memory_space_create" } : {}), ...(a.auditDetails ?? {}) } });
-  return { id: out.id, slug: out.slug, name: a.name, kind: a.kind, default_class: a.defaultClass, members_added: out.added, members_unknown: out.unknown };
+                                                                               members: out.added.length, ...(a.invites ? { invited: out.invited.length } : {}),
+                                                                               ...tool, ...(a.auditDetails ?? {}) } });
+  // one event per colleague (memory_project_create with members): who joined by the card, and each invitation without the
+  // invitee's e-mail (they have no card yet), as the workplace writes them; a call from outside carries its origin mark (audit.ts)
+  if (a.invites) {
+    for (const person of out.addedIds)
+      await audit(app, caller, { event_type: "admin", space_id: out.id, details: { op: "space_member_add", person, role: "member", via: a.via, outcome: "added", ...tool } });
+    for (let n = 0; n < out.invited.length; n++)
+      await audit(app, caller, { event_type: "admin", space_id: out.id, details: { op: "space_invite", role: "member", days: a.invites.days, via: a.via, ...tool } });
+  }
+  return { id: out.id, slug: out.slug, name: a.name, kind: a.kind, default_class: a.defaultClass, members_added: out.added, members_unknown: out.unknown,
+           members_invited: out.invited };
 }
 
 /** POST /me/spaces: a project space — only a person in the workplace (not a key, not "on behalf of", not a preview, not demo). */

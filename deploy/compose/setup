@@ -1543,10 +1543,28 @@ EOF
   done
   say "external part: not chosen; the summary says how to choose later"
 }
+# with a link: how its services come back after a restart of Docker or of the host (the core restarts by itself; the
+# link services restart only after a failure), and the one root command when the boot unit is not installed for $D
+# the name of the account that runs this, for a printed command; USER when it has no valid name
+account_name() {
+  u="$(id -un 2>/dev/null)" || u=""
+  printf '%s\n' "$u" | grep -Eqx '[A-Za-z0-9_][A-Za-z0-9_.@-]{0,63}' && printf '%s\n' "$u" || echo USER
+}
+restart_line() {
+  unit=prisma-memory-boot.service
+  if command -v systemctl >/dev/null 2>&1 && [ "$(systemctl is-enabled "$unit" 2>/dev/null)" = enabled ] \
+    && systemctl cat "$unit" 2>/dev/null | grep -q "^ExecStart=.* inner $D\( \|\$\)"; then
+    printf 'Restart: the core restarts with Docker; %s starts the link services again whenever Docker starts\n' "$unit"
+  else
+    printf 'Restart: the core restarts with Docker; the link services stay stopped after a restart of Docker or of the host until deploy/compose/setup edge-link boot runs; to have that done at every start of Docker: %sbash deploy/host/prepare-host.sh --only boot --boot-user %s --boot-inner %s\n' \
+      "${elevate:-}" "$(account_name)" "$D"
+  fi
+}
 # the summary's line on the external part (right after Channel:)
 servers_line() {
   if [ -n "$LINK_MODE" ]; then
     printf 'External part: %s, link set up; agents connect there (deploy/compose/setup edge-link status)\n' "$(servers_words "${SERVERS:-$LINK_MODE}")"
+    restart_line
   elif [ "$SERVERS" = one ]; then
     printf 'External part: one server; agents connect there. Next: deploy/compose/setup edge-link one-server --edge-name NAME --front-cert FILE --front-key FILE --publish ADDR\n'
   elif [ "$SERVERS" = two ]; then

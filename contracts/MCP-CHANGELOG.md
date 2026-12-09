@@ -7,6 +7,31 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.49.0
+
+`memory_project_create` takes `members`, the colleagues' e-mails: a person with an account joins at once, a person of
+the company directory joins at the first sign-in, other addresses are skipped; the answer gives `members_requested`,
+`members_added`, `members_invited` and `members_unknown`. Outside, `members` takes at most 20 addresses and needs the
+action `project_members` besides `project_create`, and the answer gives `members_requested` only.
+`memory_meeting_upload` takes `project`, a project of the uploader to mark the meeting with (the warning
+`project_not_marked` when it is not theirs; the answer of a marked meeting ends with who hands its decisions to the
+project), and `check_only`, which checks the named participants and saves nothing (mode `checked`). Outside, its
+answer gives the meeting's `id` and `path`, and each participant keeps `status` while `edge.meeting_statuses` is on,
+up to 300 participants a person a day (over that the warning `participant_statuses_limit`). `memory_upload`: the
+`occurred_at` text asks for the document's own date and says which date is taken without it (a full `date:` or
+`created:` in the front matter of a Markdown or text file, else a date found in the content after processing, else the
+day of upload); a file uploaded again into another space answers with a `note` naming its home path and space and saying it
+is one record now shown in both. `memory_list` lists records placed into a space with their home path and the new
+entry field `home_space`, and its text line adds "placed here from <slug>". A hit of `memory_search` has
+`summary_line`, the document's one-line description; the texts of `memory_search` and `memory_read` show "saved
+YYYY-MM-DD" after the record's own date when the days differ. Outside, up to 16 upload links of a connection and 32 of
+a person wait for their files at a time; a request for a link over a cap is refused with the new code
+`upload_links_limit` (`details.limit`, `retry_after`), and an upload that meets another file of the person being
+written answers `busy` and keeps its link. `skills/get` carries the `ttlMs` and `cacheScope` of `skills/list`; the
+external part serves the signed skill through resources and the skills extension once every file of its archive is
+verified at start. The memory skill 2.3.0; the skill section of the instructions names it and tells a program that
+lists this server's skill to skip it and offer no copy. New answer fields and inputs: restart agent sessions.
+
 ## 0.48.0
 
 The memory skill 2.2.0: its rules now hold for an agent connected over the external address as well — what a tool

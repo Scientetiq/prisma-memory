@@ -3,7 +3,7 @@
 # (build context ../..); edge-pg.Dockerfile.dockerignore lets only the edge schema and deploy/compose-edge/db/ in.
 #   /opt/memory-edge-schema/   contracts/schema/edge/e*.sql, read-only
 #   /opt/memory-edge-schema/rollback/   the rollback files of this version's schema step (contracts/schema/rollback/edge/
-#                              e*.4.down.sql: version 6 → 5), read by `edge-schema down` (setup upgrade --rollback)
+#                              e*.7.down.sql: version 7 → 6), read by `edge-schema down` (setup upgrade --rollback)
 #   /usr/local/bin/edge-pg-start   the server start (initdb on first start, then postgres with the config below)
 #   /usr/local/bin/edge-schema     the schema step (service edge-schema, no network)
 #   /usr/local/bin/edge-place      the placing step (service edge-place, no network): copies kit files into volumes
@@ -22,7 +22,7 @@ RUN for u in edge-mcp:62001 edge-auth:62002 edge-logpump:62003; do \
       n="${u%%:*}"; i="${u#*:}"; groupadd -g "$i" "$n" && useradd -u "$i" -g "$i" -M -d /nonexistent -s /usr/sbin/nologin "$n"; \
     done
 COPY --chmod=0444 contracts/schema/edge/e[0-9][0-9]-*.sql /opt/memory-edge-schema/
-COPY --chmod=0444 contracts/schema/rollback/edge/e[0-9][0-9]-*.4.down.sql /opt/memory-edge-schema/rollback/
+COPY --chmod=0444 contracts/schema/rollback/edge/e[0-9][0-9]-*.7.down.sql /opt/memory-edge-schema/rollback/
 RUN chmod 0555 /opt/memory-edge-schema
 RUN chmod 0555 /opt/memory-edge-schema/rollback
 COPY --chmod=0555 deploy/compose-edge/db/edge-pg-start deploy/compose-edge/db/edge-schema deploy/compose-edge/db/edge-place /usr/local/bin/

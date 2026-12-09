@@ -1,7 +1,8 @@
 import { asData } from "./markers.ts";
 import type { McpTexts } from "./texts/index.ts";
 
-export interface ListEntryView { path: string; kind: "folder" | "record"; title: string; count?: number | null; summary_line?: string | null }
+/** `home_space` — a record placed into the listed space from another one: the slug of its home space (the line says so). */
+export interface ListEntryView { path: string; kind: "folder" | "record"; title: string; count?: number | null; summary_line?: string | null; home_space?: string | null }
 
 export interface ListView { path: string; readme: string | null; entries: readonly ListEntryView[]; next_cursor: string | null }
 
@@ -25,10 +26,12 @@ export function spaceAbout(s: { readme?: string | null; description?: string | n
   return parts.length ? parts.join("\n") : s.name;
 }
 
-export const listEntryLine = (e: ListEntryView): string =>
-  `${e.kind === "folder" ? "📁" : "•"} ${e.path} — ${e.title}${e.count != null ? ` (${e.count})` : ""}${e.summary_line ? ` — ${e.summary_line}` : ""}`;
+/** One line of a list entry; a placed record ends with the words of `texts` naming its home space. */
+export const listEntryLine = (e: ListEntryView, texts?: McpTexts): string =>
+  `${e.kind === "folder" ? "📁" : "•"} ${e.path} — ${e.title}${e.count != null ? ` (${e.count})` : ""}${e.summary_line ? ` — ${e.summary_line}` : ""}`
+  + (e.home_space && texts ? ` · ${texts.list.placedFrom(e.home_space)}` : "");
 
 export function listText(view: ListView, extras: readonly string[], texts: McpTexts): string {
   const tail = [view.next_cursor ? texts.list.more(view.next_cursor) : "", ...extras].filter(Boolean).join("\n");
-  return `${view.path}\n${asData([view.readme, ...view.entries.map(listEntryLine)].filter(Boolean).join("\n"), { texts })}${tail ? `\n${tail}` : ""}`;
+  return `${view.path}\n${asData([view.readme, ...view.entries.map((e) => listEntryLine(e, texts))].filter(Boolean).join("\n"), { texts })}${tail ? `\n${tail}` : ""}`;
 }

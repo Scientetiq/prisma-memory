@@ -35,6 +35,8 @@ export const spaceRecords = {
   whatToDoWithIt: "What to do with it",
   generatedAutomaticallyPleaseCheck: "Generated automatically — please check",
   generatedAutomatically: "generated automatically",
+  placedHereFrom: (value0: unknown): string => `placed here from ${value0}`,
+  placedHereFromTitle: "The same record as in its home space, shown here too; moving it to the trash removes it from both",
   recentRecordsLine: "<tag1/>Recent records",
   listCouldNotBeLoadedLine: "List could not be loaded: {value1}",
   pageNotFoundTheLinkMayLine: "<tag1>Page not found.</tag1> The link may be outdated, or you may not have access. {value1}",

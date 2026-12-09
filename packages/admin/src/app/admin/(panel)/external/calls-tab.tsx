@@ -1,21 +1,22 @@
 // The "Calls from outside" tab of the external-access page (contracts/edge/calls.md 12–13): the accounts that calls from
-// outside paused, with "Lift the pause", the master switch, the ten actions and the four thresholds of writing from
-// outside, and the switch of search by meaning for agents connected from outside. The gateway decides every rule; this tab shows and sends.
+// outside paused, with "Lift the pause", the master switch, the eleven actions and the four thresholds of writing from
+// outside, the switch of search by meaning for agents connected from outside and the switch of participant statuses of
+// meetings from outside (edge.meeting_statuses). The gateway decides every rule; this tab shows and sends.
 import { ActionForm } from "@/components/action-form";
 import { LocalTime } from "@/components/local-time";
 import { Empty, LoadError, Section, TableWrap } from "@/components/ui";
 import { tryGw, type Result } from "@/lib/api";
-import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current, searchSemanticOn } from "@/lib/external-calls";
+import { C2_ACTIONS, C2_PAUSE_FIELDS, c2Current, meetingStatusesOn, searchSemanticOn } from "@/lib/external-calls";
 import type { SettingsResponse } from "@/lib/types";
 import { PANEL_EXTERNAL_CALLS as T } from "@/messages/panel-external-calls";
-import { resumeAction, saveSearchAction, saveWritingAction } from "./calls-actions";
+import { resumeAction, saveMeetingStatusesAction, saveSearchAction, saveWritingAction } from "./calls-actions";
 
 interface PausedPerson { person_id: string; display_name: string; paused_at: string; reason: string }
 
 const ACTION_LABEL = {
   note: () => T.a_note, text_file: () => T.a_text_file, document: () => T.a_document, correct_own: () => T.a_correct_own,
   suggest_correction: () => T.a_suggest_correction, delete_own: () => T.a_delete_own, close_own: () => T.a_close_own,
-  project_create: () => T.a_project_create, bulk: () => T.a_bulk, meeting: () => T.a_meeting,
+  project_create: () => T.a_project_create, project_members: () => T.a_project_members, bulk: () => T.a_bulk, meeting: () => T.a_meeting,
 } as const;
 const THRESHOLD_LABEL = {
   deletes_per_hour: () => T.t_deletes_per_hour, deletes_per_day: () => T.t_deletes_per_day,
@@ -27,7 +28,7 @@ export async function CallsTab() {
     tryGw<{ items: PausedPerson[] }>("/api/v1/admin/external/paused"),
     tryGw<SettingsResponse>("/api/v1/admin/settings"),
   ]);
-  return (<><PausedSection res={paused} /><WritingSection res={settings} /><SearchSection res={settings} /></>);
+  return (<><PausedSection res={paused} /><WritingSection res={settings} /><SearchSection res={settings} /><MeetingStatusesSection res={settings} /></>);
 }
 
 function PausedSection({ res }: { res: Result<{ items: PausedPerson[] }> }) {
@@ -97,6 +98,20 @@ function SearchSection({ res }: { res: Result<SettingsResponse> }) {
         <ActionForm action={saveSearchAction} submitLabel={T.save} pendingLabel="…">
           <label className="check"><input type="checkbox" name="search_semantic" defaultChecked={searchSemanticOn(res.data)} /> {T.searchMaster}</label>
           <p className="hint">{T.searchNote}</p>
+        </ActionForm>
+      )}
+    </Section>
+  );
+}
+
+/** Participant statuses of meetings from outside (edge.meeting_statuses): a switch of its own, apart from the actions of writing. */
+function MeetingStatusesSection({ res }: { res: Result<SettingsResponse> }) {
+  return (
+    <Section title={T.statusesTitle} id="meeting-statuses" icon="users" hint={T.statusesHint}>
+      {!res.ok ? <LoadError result={res} what={T.statusesWhat} /> : (
+        <ActionForm action={saveMeetingStatusesAction} submitLabel={T.save} pendingLabel="…">
+          <label className="check"><input type="checkbox" name="meeting_statuses" defaultChecked={meetingStatusesOn(res.data)} /> {T.statusesMaster}</label>
+          <p className="hint">{T.statusesNote}</p>
         </ActionForm>
       )}
     </Section>
