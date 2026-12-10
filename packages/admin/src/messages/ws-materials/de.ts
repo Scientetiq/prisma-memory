@@ -33,7 +33,6 @@ export const texts: Messages<typeof en.texts> = {
   iUnderstandTheConsequences: " Ich verstehe die Folgen",
   recordDeletedItDisappearedFromSearchLine: "Eintrag gelöscht: Er ist sofort aus Suche und Lesen verschwunden und liegt im <tag1>Papierkorb</tag1> – dort können Sie ihn wiederherstellen, bis die Aufbewahrungsfrist endet.",
   recordsLine: "<tag1>Einträge: </tag1>{value1}",
-  meetingsWithMeLine: "<tag1/><tag2>{value1} <tag3>„Besprechungen mit mir“</tag3>.</tag2>",
   moreFieldsLine: "Weitere Felder<tag1/>",
   newRecordsInThisSpaceAreLine: "Neue Einträge in diesem Bereich sind standardmäßig geschlossen. {value1}",
   recentLine: "<tag1><tag2/><tag3>Neueste</tag3></tag1>{value1}",

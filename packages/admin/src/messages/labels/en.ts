@@ -88,6 +88,7 @@ export const CHECK_TITLES: Record<string, string> = {
     tls_links: "links without TLS (connection encryption)",
     secrets_source: "service keys: credential sources",
     local_admin_factor: "local administrator’s second factor",
+    workplace_local_factor: "workspace sign-in code of local accounts",
     deploy_profile: "deployment profile",
     proxy_trust: "untrusted proxy: client addresses are lost",
 };

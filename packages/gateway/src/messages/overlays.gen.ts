@@ -30,6 +30,7 @@ import de_local_login from "./de/local-login.ts";
 import de_local_password_change from "./de/local-password-change.ts";
 import de_mail_admin from "./de/mail-admin.ts";
 import de_me_language from "./de/me-language.ts";
+import de_meeting_from_document from "./de/meeting-from-document.ts";
 import de_my_sources from "./de/my-sources.ts";
 import de_oidc_sign_in from "./de/oidc-sign-in.ts";
 import de_open_check from "./de/open-check.ts";
@@ -80,6 +81,7 @@ import es_local_login from "./es/local-login.ts";
 import es_local_password_change from "./es/local-password-change.ts";
 import es_mail_admin from "./es/mail-admin.ts";
 import es_me_language from "./es/me-language.ts";
+import es_meeting_from_document from "./es/meeting-from-document.ts";
 import es_my_sources from "./es/my-sources.ts";
 import es_oidc_sign_in from "./es/oidc-sign-in.ts";
 import es_open_check from "./es/open-check.ts";
@@ -130,6 +132,7 @@ import fr_local_login from "./fr/local-login.ts";
 import fr_local_password_change from "./fr/local-password-change.ts";
 import fr_mail_admin from "./fr/mail-admin.ts";
 import fr_me_language from "./fr/me-language.ts";
+import fr_meeting_from_document from "./fr/meeting-from-document.ts";
 import fr_my_sources from "./fr/my-sources.ts";
 import fr_oidc_sign_in from "./fr/oidc-sign-in.ts";
 import fr_open_check from "./fr/open-check.ts";
@@ -183,6 +186,7 @@ export const OVERLAYS: Overlays = {
   "gateway.local-password-change": { de: de_local_password_change, es: es_local_password_change, fr: fr_local_password_change },
   "gateway.mail-admin": { de: de_mail_admin, es: es_mail_admin, fr: fr_mail_admin },
   "gateway.me-language": { de: de_me_language, es: es_me_language, fr: fr_me_language },
+  "gateway.meeting-from-document": { de: de_meeting_from_document, es: es_meeting_from_document, fr: fr_meeting_from_document },
   "gateway.my-sources": { de: de_my_sources, es: es_my_sources, fr: fr_my_sources },
   "gateway.oidc-sign-in": { de: de_oidc_sign_in, es: es_oidc_sign_in, fr: fr_oidc_sign_in },
   "gateway.open-check": { de: de_open_check, es: es_open_check, fr: fr_open_check },

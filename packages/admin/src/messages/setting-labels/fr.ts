@@ -972,6 +972,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "admin.local_totp_required": {
     "label": "Second facteur obligatoire pour les comptes d’administration locaux"
   },
+  "access.local_totp_required": {
+    "label": "Code de l’application d’authentification obligatoire pour se connecter à l’espace de travail par e-mail et mot de passe"
+  },
   "admin.auditor_key_access": {
     "label": "Accès des auditeurs au journal d’audit avec une clé d’agent"
   },

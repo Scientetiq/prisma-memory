@@ -22,6 +22,6 @@ export const HOME_TEXT: Messages<typeof en.HOME_TEXT> = {
   emptyMine: "Vos documents et vos notes apparaîtront ici.",
   emptyMineSub: "Importez un fichier ou notez une idée : la mémoire le retrouvera quand vous en aurez besoin.",
 
-  transcripts: "Ne déposez pas ici les transcriptions de réunion : c’est la personne qui organise la réunion qui les envoie :",
+  transcripts: "Vous avez déposé l’enregistrement d’une réunion ? L’espace de travail proposera de l’enregistrer comme réunion.",
   saveTo: "Sera enregistré dans :",
 };

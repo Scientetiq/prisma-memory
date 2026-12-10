@@ -1425,6 +1425,34 @@
     "inside_signin_retired": {
       "title": "Connexion des agents à l’intérieur du réseau supprimée par une mise à jour",
       "hint": "Une mise à jour a supprimé la connexion des agents à l’intérieur du réseau (par le fournisseur d’identité de l’entreprise ou par la connexion intégrée de la mémoire). Au démarrage de la passerelle, chaque connexion d’agent établie ainsi a été déconnectée ; count indique combien. Les personnes reconnectent leurs agents sur la page « Connecter un agent », par la partie externe. Les clés des scripts et des services continuent de fonctionner. Rien n’a été supprimé de la base de données"
+    },
+    "local_factor_setup_started": {
+      "title": "Configuration du second facteur commencée",
+      "hint": "op local_factor_setup_started : une personne qui se connecte à l’espace de travail par e-mail et mot de passe a reçu un nouveau secret pour l’application d’authentification ; at : sign_in (la configuration à la connexion, avec son ticket à usage unique) ou own (depuis l’espace de travail, avec le mot de passe). Il ne devient le facteur qu’une fois son premier code confirmé. Aucun code, secret, ticket ni hachage ne figure jamais dans details"
+    },
+    "local_factor_enrolled": {
+      "title": "Second facteur configuré",
+      "hint": "op local_factor_enrolled : le premier code du nouveau secret a été confirmé et le facteur est actif ; at : sign_in ou own. Écrit de façon stricte, avant le facteur et la session. Toutes les autres sessions de la personne par e-mail et mot de passe ont pris fin"
+    },
+    "local_factor_replace_started": {
+      "title": "Remplacement du second facteur commencé",
+      "hint": "op local_factor_replace_started : avec le mot de passe et un code actuel, la personne a reçu un nouveau secret pour une autre application ou un autre téléphone ; le facteur actif fonctionne jusqu’à la confirmation du nouveau"
+    },
+    "local_factor_replaced": {
+      "title": "Second facteur remplacé",
+      "hint": "op local_factor_replaced : le premier code du nouveau secret a été confirmé ; l’ancien secret et les codes de secours ne fonctionnent plus et toutes les sessions de la personne par e-mail et mot de passe ont pris fin"
+    },
+    "local_factor_recovery_renewed": {
+      "title": "Nouveaux codes de secours créés",
+      "hint": "op local_factor_recovery_renewed : avec le mot de passe et un code actuel, la personne a créé dix nouveaux codes de secours ; les anciens ne fonctionnent plus"
+    },
+    "local_factor_disabled": {
+      "title": "Second facteur désactivé par la personne",
+      "hint": "op local_factor_disabled : avec le mot de passe et un code, la personne a désactivé son second facteur (possible seulement tant que access.local_totp_required est désactivé) ; toutes les sessions de la personne par e-mail et mot de passe ont pris fin"
+    },
+    "local_factor_reset": {
+      "title": "Second facteur réinitialisé par un administrateur",
+      "hint": "op local_factor_reset : un administrateur de la mémoire a retiré le second facteur de la personne ; la prochaine connexion par e-mail et mot de passe demande une nouvelle configuration, et toutes les sessions de la personne ont pris fin. factor_was : active, setup_required ou none. Le mot de passe reste le même"
     }
   }
 }

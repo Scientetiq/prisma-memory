@@ -1,0 +1,61 @@
+// German texts of "Make it a meeting" in the workspace. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const AS_MEETING_TEXT: Messages<typeof en.AS_MEETING_TEXT> = {
+  offer: "Das sieht nach der Aufzeichnung einer Besprechung aus. Speichern Sie sie als Besprechung, um eine Zusammenfassung und Aufgaben zu erhalten.",
+  make: "Als Besprechung speichern",
+  dismiss: "Nein, es ist ein Dokument",
+  dismissed: "Verstanden: Das bleibt ein Dokument.",
+  dismissFailed: (message: string): string => `Der Vorschlag wurde nicht ausgeblendet: ${message}`,
+
+  formTitle: "Als Besprechung speichern",
+  when: "Datum und Uhrzeit der Besprechung",
+  whenUpload: "Wir wissen nicht, wann die Besprechung war – das ist der Zeitpunkt des Hochladens. Geben Sie den richtigen an.",
+  whenDay: "Das Datum stammt aus dem Dokument. Geben Sie die Uhrzeit an.",
+  title: "Titel",
+  participants: "Teilnehmende",
+  participantsHint: "Alle, die Sie ankreuzen, sehen diese Besprechung.",
+  noSuggestions: "Unter den Sprechenden haben wir keine Kolleginnen oder Kollegen erkannt. Fügen Sie sie bei Bedarf unten hinzu.",
+  fromSpeaker: "spricht in der Aufzeichnung",
+  fromDocument: "im Dokument genannt",
+  addLabel: "Kollegin oder Kollegen hinzufügen",
+  addHint: "Geben Sie Nachname, Vorname oder E-Mail ein. Alle, die Sie hinzufügen, sehen diese Besprechung.",
+  project: (name: string): string => `Mit dem Projekt „${name}“ markieren`,
+  projectHint: "Die Markierung öffnet die Besprechung nicht für die Mitglieder des Projekts.",
+  consentNoText: "Die Teilnehmenden dieser Besprechung sind mit Aufzeichnung und Speicherung einverstanden",
+  whatHappens: "Was passiert",
+  happensSeen: "Die Besprechung sehen Sie und die Personen, die Sie ankreuzen.",
+  happensKept: "Sie wird in Ihrem persönlichen Bereich gespeichert.",
+  happensDocument: "Das Dokument bleibt, wo es ist. Sie können es später mit der üblichen Aktion löschen.",
+  happensUntimed: "Die Aufzeichnung hat keine Zeitmarken, daher hat die Besprechung keine Links zu Momenten der Aufzeichnung.",
+  submit: "Als Besprechung speichern",
+  saving: "Wird gespeichert …",
+  cancel: "Abbrechen",
+
+  whenMissing: "Geben Sie Datum und Uhrzeit der Besprechung an.",
+  titleTooLong: "Der Titel ist zu lang: höchstens 300 Zeichen.",
+  participantsWrong: "Prüfen Sie die Liste der Teilnehmenden und versuchen Sie es erneut.",
+  consentMissing: "Kreuzen Sie das Kästchen an, um die Einwilligung zu bestätigen.",
+  consentChanged: "Der Einwilligungstext hat sich geändert. Lesen Sie den aktuellen Text und bestätigen Sie ihn erneut.",
+  projectGone: "Dieses Projekt ist für Sie nicht mehr verfügbar. Entfernen Sie die Markierung und versuchen Sie es erneut.",
+  notCurrent: "Es gibt eine neuere Version dieses Dokuments.",
+  openCurrent: "Aktuelle Version öffnen",
+  textNotReady: "Das Dokument wird noch verarbeitet. Versuchen Sie es nach Abschluss der Verarbeitung erneut.",
+  textEmpty: "Das Dokument hat keinen Text, aus dem eine Besprechung werden kann.",
+  tooLarge: "Das Dokument ist zu lang für eine Besprechung.",
+  notOwner: "Nur die Person, die das Dokument hochgeladen hat, kann es als Besprechung speichern.",
+  busy: "Wird noch bearbeitet, versuchen Sie es in einer Minute erneut.",
+  failed: (message: string): string => `Die Besprechung wurde nicht erstellt: ${message}`,
+  notSeen: "Aus diesem Dokument wurde eine Besprechung erstellt, aber Sie sehen sie nicht mehr.",
+
+  made: "Aus diesem Dokument wurde eine Besprechung erstellt.",
+  openMeeting: "Besprechung öffnen",
+  notFinished: "Die Besprechung ist noch nicht erstellt.",
+  finish: "Abschließen",
+
+  fromDocumentLine: "Aus einem Dokument erstellt",
+
+  offerMark: "Sieht nach einer Besprechungsaufzeichnung aus",
+  offerMarkTitle: "Öffnen Sie das Dokument, um es als Besprechung zu speichern",
+};

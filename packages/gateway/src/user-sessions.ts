@@ -28,16 +28,19 @@ export function sessionIdleMs(app: App): number {
 }
 
 export async function createSession(app: App, personId: string, source: SessionSource,
-                                    o: { id?: string; ip?: string | null; userAgent?: string | null; ttlSec?: number; q?: Pick<pg.PoolClient, "query">; authTime?: Date | "now" | null } = {}):
+                                    o: { id?: string; ip?: string | null; userAgent?: string | null; ttlSec?: number; q?: Pick<pg.PoolClient, "query">; authTime?: Date | "now" | null;
+                                         /** The second factor this sign-in proved (local sessions only; the column is written only when given). */
+                                         secondFactor?: "totp" | "recovery" | null } = {}):
   Promise<{ id: string; token: string; expires_at: string; source: SessionSource }> {
   const { plain, hash } = generateSessionToken(), id = o.id ?? newId();
   const ttl = Math.max(60, Math.min(o.ttlSec ?? sessionTtlSec(app), sessionTtlSec(app)));
+  const factor = o.secondFactor ?? null;
   const { rows } = await (o.q ?? app.db.control).query(
-    `INSERT INTO user_sessions (id, token_hash, person_id, instance_id, source, expires_at, ip, user_agent, auth_time)
+    `INSERT INTO user_sessions (id, token_hash, person_id, instance_id, source, expires_at, ip, user_agent, auth_time${factor ? ", second_factor" : ""})
      VALUES ($1, $2, $3, $4, $5, now() + make_interval(secs => $6::int), $7::inet, $8,
-             CASE WHEN $9::text = 'now' THEN now() ELSE $10::timestamptz END) RETURNING expires_at`,
+             CASE WHEN $9::text = 'now' THEN now() ELSE $10::timestamptz END${factor ? ", $11" : ""}) RETURNING expires_at`,
     [id, hash, personId, app.instanceId, source, ttl, o.ip ?? null, o.userAgent?.slice(0, 300) ?? null,
-     o.authTime === "now" ? "now" : null, o.authTime instanceof Date ? o.authTime.toISOString() : null]);
+     o.authTime === "now" ? "now" : null, o.authTime instanceof Date ? o.authTime.toISOString() : null, ...(factor ? [factor] : [])]);
   return { id, token: plain, expires_at: new Date(rows[0].expires_at).toISOString(), source };
 }
 

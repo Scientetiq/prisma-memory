@@ -90,6 +90,12 @@ In that variant `edge.login_groups`, the lockout and PDC keys and `edge.optin_fi
 | `edge.c2_actions` | `[]` | The actions agents connected from outside may take, a list of at most 11 names: `note`, `text_file`, `document`, `correct_own`, `suggest_correction`, `delete_own`, `close_own`, `bulk`, `meeting`, `project_create`, `project_members`. `project_members` (naming colleagues of a new project) takes effect only with `project_create`; a list with it alone is refused at save |
 | `edge.meeting_statuses` | `false` | The answer to a meeting uploaded from outside tells each named participant's status, and `check_only` checks participants without saving; up to 300 participants a person a day. Read by the internal server only |
 
+**The code at the workplace sign-in.** `access.local_totp_required` (`false` by default) asks every account made in
+the panel for a code from an authenticator app at the workplace sign-in by e-mail and password; an account without one
+sets it up at its next sign-in. Saving it on ends the workplace sessions of these accounts that began without a code,
+and switching it off is a personal administrator's change. Accounts of the directory and of single sign-on are not
+affected ([a code at the workplace sign-in](./installation.md#how-people-sign-in)).
+
 **The second factor and the addresses of Claude and ChatGPT.** `edge.mfa_mode` (`required` by default; `optional`,
 `off`) is the second-factor mode of the sign-in from outside; the anchors' floor (`setup edge-link sign-anchors
 --mfa-min`) can raise it and never lower it. Claude and ChatGPT look for sign-in at the root of the public name, so
@@ -382,6 +388,15 @@ So set the languages before the first documents and meetings are uploaded.
 
 One uploaded file is at most `limits.upload_max_bytes`: 20 MiB (20971520 bytes) by default and at most, 1 MiB at
 least. The same limit holds for a file that an agent uploads over MCP with `memory_upload`.
+
+**A document that is the record of a meeting.** After processing, a document whose text reads like a conversation (at
+least eight lines of named speakers, at least two speakers, at least 60 % of its lines) or that the describe stage
+takes for minutes gets a mark, and its page offers its owner **Make it a meeting**. The owner gives the date and time,
+the title and the participants, may mark it with a project, and confirms the consent; the workplace makes a closed
+meeting from the stored text, in the owner's personal space, seen by the owner and the participants, with a summary,
+decisions and tasks like any meeting. The document stays where it is, with a link to the meeting. **No, it is a
+document** hides the offer for that version of the document. Only the owner does this, in the workplace; agents do
+not. Documents processed by an earlier version get the mark once, in the background, after the upgrade.
 
 ## Document formats
 

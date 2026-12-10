@@ -22,6 +22,6 @@ export const HOME_TEXT: Messages<typeof en.HOME_TEXT> = {
   emptyMine: "Hier erscheinen Ihre Dokumente und Notizen.",
   emptyMineSub: "Laden Sie eine Datei hoch oder schreiben Sie einen Gedanken auf – das Gedächtnis findet ihn, wenn Sie ihn brauchen.",
 
-  transcripts: "Laden Sie hier keine Transkripte von Besprechungen hoch – die Besprechungsleitung sendet sie:",
+  transcripts: "Die Aufzeichnung einer Besprechung hochgeladen? Der Arbeitsplatz bietet an, sie als Besprechung zu speichern.",
   saveTo: "Speicherort:",
 };

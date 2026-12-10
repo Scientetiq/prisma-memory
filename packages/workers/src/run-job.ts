@@ -15,6 +15,7 @@ import type { PurgeCtx } from "./jobs/maintenance.ts";
 import { mailTick } from "./jobs/mail.ts";
 import { namedLinksPass } from "./jobs/named.ts";
 import { documentDatesPass } from "./jobs/document-dates.ts";
+import { meetingLikePass } from "./jobs/meeting-like.ts";
 import { orgReviewTick, type OrgReviewPart } from "./jobs/org-review.ts";
 import { morningNoteTick } from "./jobs/morning-note.ts";
 import type { DbCtx } from "./ctx.ts";
@@ -70,6 +71,8 @@ import { exportInstance } from "./jobs/export-instance.ts";
 // 10 minutes; while already processed meetings are recounted, repeat until recompute_done: true. Numbers only.
 // document_dates — the one-time pass of documents' own dates (jobs/document-dates.ts): what the worker does at start and every
 // 10 minutes until done; repeat until done: true. Numbers only.
+// meeting_like — the one-time pass of the meeting-like mark of documents described before it existed (jobs/meeting-like.ts):
+// what the worker does at start and every 10 minutes until done; repeat until done: true. Numbers only.
 // open_recheck_preview [--all | --nfd] — recheck of open records: how many open records
 // match the new names of the NDA list (--all — the whole list; --nfd — all rules over records with NFD letters), by
 // space kinds — read only and numbers. open_recheck [--all | --nfd] — start a run and bring it to the end (a rollout
@@ -88,6 +91,7 @@ const JOBS: Record<string, (ctx: PurgeCtx, args: string[]) => Promise<unknown>> 
   master_ocr_report: (ctx) => masterOcrReport(ctx),
   named_links: (ctx) => namedLinksPass(ctx),
   document_dates: (ctx) => documentDatesPass(ctx),
+  meeting_like: (ctx) => meetingLikePass(ctx),
   dismissed_retention_preview: (ctx, args) => dismissedPreview(ctx, previewAssume(args)),
   dismissed_trash_hold: (ctx, args) => dismissedTrashHold(ctx, args),
   test_leftovers: testLeftoversPass,

@@ -4,6 +4,47 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.0 — 10 December 2026
+
+A code from an authenticator app at the workplace sign-in by e-mail and password, and a document that is the record
+of a meeting becomes a meeting when its owner says so. The internal database gains two tables (`local_totp`,
+`local_factor_grants`) and one column (`user_sessions.second_factor`) in the schema part `19-local-factor.sql`; the
+edge schema does not change. One setting is new, `access.local_totp_required`, off by default. The MCP and REST
+contract moves to 0.51.0, REST only ([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)). Agent sessions need
+no restart.
+
+To move an installation of 0.3.4 to this release, check out the tag `v0.4.0` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)): the upgrade applies the new schema
+part. Where an external server is set up, sign the anchors, build the kit and install it on the external host as for
+any upgrade ([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps
+of 0.3.1 below with the tag `v0.4.0` in place of `v0.3.1`: the upgrade goes straight to this release.
+
+- The file of setting rules gained an entry: where the anchors are signed, after `setup upgrade` and until they are
+  signed again, the panel saves no setting (`policy_mismatch`).
+- **Nothing to switch on.** The code at the workplace sign-in stays a person's own choice until an administrator turns
+  `access.local_totp_required` on. After the upgrade the workers mark, once and in the background, the documents
+  processed before it that read like the record of a meeting, so that their owners see the offer.
+
+### Added
+
+- **A code at the workplace sign-in.** A person who signs in to the workplace with an e-mail and a password (an account
+  made in the panel) can add a code from an authenticator app on the page **Sign-in and password**, section **Code at
+  sign-in**: set it up, move it to a new phone, get new recovery codes, switch it off. With
+  `access.local_totp_required` on, every such account signs in with the code; an account without one sets it up at its
+  next sign-in, straight after the right password, and gets ten recovery codes, shown once. Turning the setting on ends
+  the sessions of these accounts that began without a code; **Readiness** shows how many accounts have no code yet. The
+  panel page of local accounts shows each account's code, and **Reset the code** signs the person out everywhere, ends
+  the old recovery codes and keeps the password. Accounts of the directory and of single sign-on are not affected. The
+  first set-up needs only the right password: an administrator who is not sure that a password is known only to its
+  owner issues a new password link first. The product sends no mail about the code
+  ([how people sign in](docs/installation.md#how-people-sign-in)).
+- **Make it a meeting.** A document whose text reads like a conversation, or that the describe stage takes for
+  minutes, gets the mark "Looks like a meeting record", and its page offers its owner **Make it a meeting**: a form
+  with the date and time, the title, the participants, an optional project mark and the consent. The workplace makes a
+  closed meeting from the stored text in the owner's personal space, with a summary, decisions and tasks like any
+  meeting, seen by the owner and the participants; the document stays where it is, with a link to the meeting. **No,
+  it is a document** hides the offer for that version ([uploads](docs/configuration.md#uploads)).
+
 ## 0.3.4 — 10 December 2026
 
 A colleague's full name comes from the connected company directory, and tasks taken from a meeting read as tasks. No

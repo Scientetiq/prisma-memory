@@ -342,6 +342,7 @@ export function registerLdapLogin(r: Hono<any>, app: App, remoteOf: (c: Context)
       // The entry just read holds the directory's name: applied in the background, without a second lookup.
       if (!linked.created) void startNameRefresh(person.id, "ldap", () => applyDirectoryName(app, person.id, outcome.person, { caller: pre, via: "ldap" }));
       log.info("ldap_login", { account, person: person.id, session: s.id, created: linked.created, matched_by: linked.matchedBy });
+      c.header("Cache-Control", "no-store");
       return c.json({ token: s.token, session: { id: s.id, expires_at: s.expires_at, source: s.source }, person: { id: person.id, login: person.login, created: linked.created } }, 201);
     } catch (e) {
       const extra = { stage, ...(sessionId ? { session_id: sessionId } : {}) };

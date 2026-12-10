@@ -381,6 +381,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "admin.system_key_admin": L("System key access to the admin API"),
   "admin.local_login": L("admin@local sign-in", [{ value: "open", title: "Open (as before)" }, { value: "breakglass", title: "Emergency access only" }, { value: "off", title: "Closed" }]),
   "admin.local_totp_required": L("Second factor required for local administrators"),
+  "access.local_totp_required": L("Code from an authenticator app required at the workspace sign-in by e-mail and password"),
   "admin.auditor_key_access": L("Auditor access to the audit log with an agent key"),
   "admin.service_keys_by_fingerprint": L("Service keys by fingerprint only"),
   "admin.breakglass_max_hours": L("Emergency access, hours"),

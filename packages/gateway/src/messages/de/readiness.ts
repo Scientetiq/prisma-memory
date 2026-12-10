@@ -351,6 +351,13 @@ export default overlay<typeof R>()({
     "Jedes lokale Admin-Konto hat einen zweiten Faktor",
   localAllHaveFactorDetail:
     "Konten: {count}.{systemKey}",
+  workplaceFactorNoAccounts: "Niemand meldet sich mit E-Mail-Adresse und Passwort am Arbeitsplatz an",
+  workplaceFactorAll: "Alle, die sich mit E-Mail-Adresse und Passwort am Arbeitsplatz anmelden, haben einen zweiten Faktor",
+  workplaceFactorAllDetail: "Konten: {count}.",
+  workplaceFactorWithout: "Ohne zweiten Faktor: {count} von {accounts}, die sich mit E-Mail-Adresse und Passwort am Arbeitsplatz anmelden",
+  workplaceFactorWithoutOn: "Ein zweiter Faktor ist vorgeschrieben (access.local_totp_required): Sie richten ihn bei der nächsten Anmeldung ein.",
+  workplaceFactorWithoutOff: "Ein zweiter Faktor ist nicht vorgeschrieben (access.local_totp_required ist aus): Sie melden sich nur mit dem Passwort an.",
+  workplaceFactorUnreadable: "Es konnte nicht gezählt werden, wer einen zweiten Faktor für die Anmeldung mit E-Mail-Adresse und Passwort hat",
   localWithoutFactor:
     "Lokale Admin-Konten ohne zweiten Faktor: {count} von {admins}",
   localWithoutFactorDetail:

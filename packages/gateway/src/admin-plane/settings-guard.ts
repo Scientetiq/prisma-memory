@@ -11,6 +11,7 @@ import type { AdminCaller, App, Caller } from "../context.ts";
 import { actorText, adminAppOf, approvalIdOf, externalWeakened, HUMAN_SESSION_REQUIRED, RECOVERY_ACTOR, requireApproval, secondSignatureOn, wouldRequireApproval } from "./approvals.ts";
 import { adminPlaneConfigured } from "./db.ts";
 import { revokeFactorlessLocalSessions } from "./session.ts";
+import { WORKPLACE_FACTOR_SETTING } from "../workplace-factor.ts";
 import { edgePrepared, externalContourLock } from "./edge-prepared.ts";
 import { humanSessionsHere } from "./human-only.ts";
 import { gateFacts, unconfirmedProfile, type UnconfirmedKey } from "./external-gate.ts";
@@ -376,6 +377,22 @@ export async function breakAdviceOf(s: Settings, changes: readonly SettingChange
   return gateBreakAdvice(future, current, new Set(next.keys()), mode, await edgePasswordSource());
 }
 
+/**
+ * The second factor of the workplace sign-in by e-mail and password: switching the requirement off is a personal
+ * administrator's decision on every writer (the panel, the provisioning file and its dry run, the command line), in every
+ * mode; setup mode lifts nothing here. Switching it on is an ordinary change. In advanced the second signature stays (a
+ * weakening). `a` — the administrator calling (none for provisioning), `s` — the settings the batch is judged against.
+ */
+export function workplaceFactorOffRefusal(a: AdminCaller | undefined, s: Settings, changes: readonly SettingChange[]): GuardResult | null {
+  if (isHumanSession(a)) return null;
+  const off = changes.some((ch) => `${ch.category}.${ch.key}` === WORKPLACE_FACTOR_SETTING
+    && beforeIn(s, WORKPLACE_FACTOR_SETTING) === true && effectiveIn(s, WORKPLACE_FACTOR_SETTING, ch.value) !== true);
+  return off
+    ? { ok: false, status: 403, code: "human_session_required", message: HUMAN_SESSION_REQUIRED.message, keys: [WORKPLACE_FACTOR_SETTING],
+        details: { keys: [WORKPLACE_FACTOR_SETTING] } }
+    : null;
+}
+
 export async function contourCheck(c: Context, app: App, changes: readonly SettingChange[],
                                    o: { settings?: Settings; q?: Pick<App["db"]["control"], "query">; mode?: SecurityMode; recovery?: boolean;
                                         /** Provisioning (no caller): whether setup mode is open for it, read by the caller under the same transaction. */
@@ -416,6 +433,9 @@ export async function contourCheck(c: Context, app: App, changes: readonly Setti
   }
   for (const b of breakAdvice)
     for (const w of gateAdvice(future, b.flag, mode, variant)) if (w.id === `setting_${b.condition}`) addAdvice(advice, { code: w.id, title: w.title, keys: [...(w.keys ?? [])] });
+
+  const factorOff = workplaceFactorOffRefusal(a, s, changes);
+  if (factorOff) return factorOff;
 
   const basic = mode === "basic";
   const prepared = await edgePrepared(o.q ?? app.db.control, app.instanceId, { inTx: !!o.q });

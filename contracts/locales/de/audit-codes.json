@@ -1425,6 +1425,34 @@
     "inside_signin_retired": {
       "title": "Anmeldung von Agenten innerhalb des Netzes durch ein Update entfernt",
       "hint": "Ein Update hat die Anmeldung von Agenten innerhalb des Netzes entfernt (über den Identitätsanbieter des Unternehmens oder die eingebaute Anmeldung des Gedächtnisses). Beim Start des Gateways wurde jede so hergestellte Agentenverbindung getrennt; count gibt an, wie viele. Die Personen verbinden ihre Agenten auf der Seite „Agent verbinden“ über den externen Teil neu. Schlüssel von Skripten und Diensten funktionieren weiter. Aus der Datenbank wurde nichts gelöscht"
+    },
+    "local_factor_setup_started": {
+      "title": "Einrichtung des zweiten Faktors begonnen",
+      "hint": "op local_factor_setup_started: eine Person, die sich am Arbeitsplatz mit E-Mail und Passwort anmeldet, hat ein neues Geheimnis für die Authentifizierungs-App erhalten; at – sign_in (Einrichtung bei der Anmeldung, mit ihrem Einmal-Ticket) oder own (aus dem Arbeitsplatz, mit dem Passwort). Zum Faktor wird es erst, wenn sein erster Code bestätigt ist. Code, Geheimnis, Ticket oder Hash stehen nie in details"
+    },
+    "local_factor_enrolled": {
+      "title": "Zweiter Faktor eingerichtet",
+      "hint": "op local_factor_enrolled: der erste Code des neuen Geheimnisses wurde bestätigt, der Faktor ist aktiv; at – sign_in oder own. Streng geschrieben, vor dem Faktor und der Sitzung. Alle anderen Sitzungen der Person mit E-Mail und Passwort wurden beendet"
+    },
+    "local_factor_replace_started": {
+      "title": "Ersetzen des zweiten Faktors begonnen",
+      "hint": "op local_factor_replace_started: mit dem Passwort und einem aktuellen Code hat die Person ein neues Geheimnis für eine andere App oder ein anderes Telefon erhalten; der aktive Faktor gilt, bis der neue bestätigt ist"
+    },
+    "local_factor_replaced": {
+      "title": "Zweiter Faktor ersetzt",
+      "hint": "op local_factor_replaced: der erste Code des neuen Geheimnisses wurde bestätigt; das alte Geheimnis und die Wiederherstellungscodes gelten nicht mehr, alle Sitzungen der Person mit E-Mail und Passwort wurden beendet"
+    },
+    "local_factor_recovery_renewed": {
+      "title": "Neue Wiederherstellungscodes erstellt",
+      "hint": "op local_factor_recovery_renewed: mit dem Passwort und einem aktuellen Code hat die Person zehn neue Wiederherstellungscodes erstellt; die alten gelten nicht mehr"
+    },
+    "local_factor_disabled": {
+      "title": "Zweiter Faktor von der Person ausgeschaltet",
+      "hint": "op local_factor_disabled: mit dem Passwort und einem Code hat die Person ihren zweiten Faktor ausgeschaltet (nur möglich, solange access.local_totp_required aus ist); alle Sitzungen der Person mit E-Mail und Passwort wurden beendet"
+    },
+    "local_factor_reset": {
+      "title": "Zweiter Faktor von einem Administrator zurückgesetzt",
+      "hint": "op local_factor_reset: ein Administrator des Gedächtnisses hat den zweiten Faktor der Person entfernt; bei der nächsten Anmeldung mit E-Mail und Passwort wird eine neue Einrichtung verlangt, alle Sitzungen der Person wurden beendet. factor_was – active, setup_required oder none. Das Passwort bleibt"
     }
   }
 }

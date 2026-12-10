@@ -1,9 +1,20 @@
-import { hasTimeMarks, instanceLocaleOf, invalid, noSpeakerLabel, normalizeTranscript, renderTranscript, tooLarge, TRANSCRIPT_FORMATS, type TranscriptFormat } from "@memory/shared";
+import { hasTimeMarks, instanceLocaleOf, invalid, MemoryError, noSpeakerLabel, normalizeTranscript, renderTranscript, tooLarge, TRANSCRIPT_FORMATS, type TranscriptFormat } from "@memory/shared";
 import { WORKPLACE_REQUEST } from "../messages/workplace-requests.ts";
+import { MEETING_FROM_DOCUMENT } from "../messages/meeting-from-document.ts";
 import { tr } from "@memory/i18n/context";
 
-/** Service on behalf of a person, personal MCP agent, or personal REST script. */
-export type MeetingChannel = "service" | "agent" | "script";
+/**
+ * Service on behalf of a person, personal MCP agent, personal REST script, or the person in the workplace saving one of
+ * their documents as a meeting (POST /api/v1/records/{id}/as-meeting, meeting-from-document.ts).
+ */
+export type MeetingChannel = "service" | "agent" | "script" | "workplace";
+
+/**
+ * The external id of a meeting made from a document is `document:<document id>`. The prefix is reserved: only the
+ * workplace route that makes such a meeting may use it; every other intake refuses it.
+ */
+export const DOCUMENT_MEETING_PREFIX = "document:";
+export const isDocumentMeetingRef = (ref: unknown): boolean => typeof ref === "string" && ref.trim().toLowerCase().startsWith(DOCUMENT_MEETING_PREFIX);
 
 /** One participant limit for ingest, checks and workplace edits. Removing people is allowed for meetings of any size. */
 export const MEETING_MAX_PARTICIPANTS = 200;
@@ -90,7 +101,7 @@ const ORIGINAL_TYPE: Record<string, { mime: string; ext: string }> = {
  * Parse the existing TranscriptIngest body. Normalize text or render supplied segments when text has no time marks.
  * A service must supply its initiator; personal clients get their owner from the key.
  */
-export function parseMeetingBody(b: any, o: { initiatorRequired: boolean; agentMarks?: boolean }): MeetingEnvelope {
+export function parseMeetingBody(b: any, o: { initiatorRequired: boolean; agentMarks?: boolean; documentRef?: true }): MeetingEnvelope {
   const head = parseMeetingHead(b, o);
   if (typeof b.text !== "string" || !b.text.trim()) throw invalid(tr(WORKPLACE_REQUEST.required_field_text));
   return withMeetingText(head, b.text, b.segments, { agentMarks: o.agentMarks === true });
@@ -106,10 +117,12 @@ export const PARTICIPANTS_RAW_MAX = 1000;
 export const oneLineTitle = (v: unknown): string | null => String(v ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, 300) || null;
 
 /** Enable assistant marks only for transcriber ingest; upload tickets and MCP retain the old parsing rules. */
-export function parseMeetingHead(b: any, o: { initiatorRequired: boolean; agentMarks?: boolean }): MeetingHead {
+export function parseMeetingHead(b: any, o: { initiatorRequired: boolean; agentMarks?: boolean; documentRef?: true }): MeetingHead {
   if (!b || typeof b !== "object" || Array.isArray(b)) throw invalid("The request body must be a JSON object");
   for (const k of ["meeting_id", "started_at", ...(o.initiatorRequired ? ["initiator"] : [])])
     if (typeof b[k] !== "string" || !b[k].trim()) throw invalid(tr(WORKPLACE_REQUEST.required_field, { k }));
+  // `document:` is the reserved prefix of meetings made from a document (documentRef: only that route passes it)
+  if (isDocumentMeetingRef(b.meeting_id) !== (o.documentRef === true)) throw new MemoryError("invalid_argument", tr(MEETING_FROM_DOCUMENT.meeting_id_reserved), { reason: "meeting_id_reserved" });
   if (typeof b.text === "string" && b.text.length > 2_000_000) throw tooLarge(tr(WORKPLACE_REQUEST.meeting_text_too_long));  // Existing contract bound.
   // Normalize logins and whitespace while preserving display-name casing.
   // Bound raw input and stop at the first participant over the unique limit.

@@ -12,53 +12,37 @@
 //     and 30 parallel sign-ins with one valid code give one success. A failure is committed (never thrown): the counter
 //     survives the refusal.
 //   - Nothing here logs or returns a secret, a code or a hash except the enrolment / reset answers that show them once.
-import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
-import { normalizeHumanCode, newTotpSecret, otpauthUri, qrSvg, secretText, TOTP_CODE_INPUT_MAX, totpCodeDigits, totpVerify } from "@memory/shared/factor";
-import { decryptWithKey, encryptWithKey, instanceProductNameOf, log, raiseAlert, settingsKeyring, tx, txOn, type SettingsKeyring, logText } from "@memory/shared";
+import { newTotpSecret, totpCodeDigits, totpVerify } from "@memory/shared/factor";
+import { instanceProductNameOf, log, raiseAlert, tx, txOn, logText } from "@memory/shared";
 import type { App } from "../context.ts";
 import { lockPoolTimeout } from "../control-lock.ts";
 import type { SessionFactor } from "../session.ts";
+import { accountLabel, ADMIN_FACTOR_TABLE, checkFactorRow, FACTOR_LOCK_SEC, FACTOR_MAX_BAD, FACTOR_PENDING_MS, FACTOR_RECOVERY_CHARS, FACTOR_RECOVERY_CODES,
+         factorLockKey, factorRecoveryHash, newRecoveryCodes as newFactorRecoveryCodes, openFactorSecret, otpForm, sealFactorSecret, shownSecret as factorShownSecret,
+         type FactorBinding, type OtpForm } from "../totp-factor.ts";
 import type { ReadinessCheck } from "./readiness.ts";
 import { tr, trInstance } from "@memory/i18n/context";
 import { ALERT } from "../messages/alerts.ts";
 import { R } from "../messages/readiness.ts";
 
+export { otpForm, otpShapeOk, type OtpForm } from "../totp-factor.ts";
+
 /** A pending enrolment is confirmed within this time or not at all. */
-export const LOCAL_TOTP_PENDING_MS = 10 * 60_000;
+export const LOCAL_TOTP_PENDING_MS = FACTOR_PENDING_MS;
 /** Wrong codes in a row that lock the factor, and for how long. */
-export const LOCAL_TOTP_MAX_BAD = 5;
-export const LOCAL_TOTP_LOCK_SEC = 15 * 60;
+export const LOCAL_TOTP_MAX_BAD = FACTOR_MAX_BAD;
+export const LOCAL_TOTP_LOCK_SEC = FACTOR_LOCK_SEC;
 /** Recovery codes per factor and base32 characters per code (80 bits). */
-export const LOCAL_TOTP_RECOVERY_CODES = 10;
-export const LOCAL_TOTP_RECOVERY_CHARS = 16;
+export const LOCAL_TOTP_RECOVERY_CODES = FACTOR_RECOVERY_CODES;
+export const LOCAL_TOTP_RECOVERY_CHARS = FACTOR_RECOVERY_CHARS;
 /** Name shown in the authenticator app: the name of the system (locale.product_name, else the software's name). */
 export const localTotpIssuer = (app: Pick<App, "settings">): string => instanceProductNameOf(app.settings);
 /** At most this many logins are named in the "Readiness" detail. */
 const NAMED_MAX = 5;
 
-const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-
-/** What a sign-in sent as `otp`: nothing, six digits, a recovery code, or something of neither form. */
-export type OtpForm = { kind: "none" } | { kind: "totp"; digits: string } | { kind: "recovery"; code: string } | { kind: "bad" };
-
-/**
- * Form of `otp`. Absent, null and "" — none. A string of at most TOTP_CODE_INPUT_MAX characters: six digits after removing
- * whitespace (totpCodeDigits) — a TOTP code; 16 base32 characters after normalizeHumanCode (case, spaces and dashes ignored,
- * 0/1/8 read as O/I/B) — a recovery code. Anything else (a number, an array, a longer string, another form) — bad.
- */
-export function otpForm(otp: unknown): OtpForm {
-  if (otp === undefined || otp === null || otp === "") return { kind: "none" };
-  if (typeof otp !== "string" || otp.length > TOTP_CODE_INPUT_MAX) return { kind: "bad" };
-  const digits = totpCodeDigits(otp);
-  if (digits) return { kind: "totp", digits };
-  const code = normalizeHumanCode(otp);
-  if (new RegExp(`^[A-Z2-7]{${LOCAL_TOTP_RECOVERY_CHARS}}$`).test(code)) return { kind: "recovery", code };
-  return { kind: "bad" };
-}
-
-/** Is `otp` acceptable as a sign-in field at all (checked before the password, so a malformed one costs no scrypt). */
-export const otpShapeOk = (otp: unknown): boolean => otpForm(otp).kind !== "bad";
+/** The panel's factor is bound to the login (totp-factor.ts). */
+const adminBinding = (login: string): FactorBinding => ({ purpose: "admin", login });
 
 /**
  * Result of the second-factor step of a sign-in. retryAfter — seconds, with `locked` and `busy`. `busy`: the
@@ -103,65 +87,27 @@ export const localTotpRequired = (app: Pick<App, "settings">): boolean => app.se
 
 // ------------------------------------------------------------------------------------------------ secret and codes
 
-const keyrings = new WeakMap<object, SettingsKeyring>();
-/** The settings keyring of this process (files settings-key-<n>, or app-v1 from the application secret), read once. */
-function keyringOf(app: Pick<App, "appSecret">): SettingsKeyring {
-  let k = keyrings.get(app);
-  if (!k) { k = settingsKeyring({ appSecret: app.appSecret }); keyrings.set(app, k); }
-  return k;
-}
-
-interface SecretEnc { kid: string; ct: string; iv: string }
-
-function sealSecret(app: Pick<App, "appSecret">, login: string, secret: Buffer): SecretEnc {
-  const { kid, key } = keyringOf(app).current;
-  return { kid, ...encryptWithKey(key, { login, secret: secret.toString("base64") }) };
-}
-
+// The secret, the recovery codes and the lock key are those of totp-factor.ts, bound to the login.
+const sealSecret = (app: Pick<App, "appSecret">, login: string, secret: Buffer) => sealFactorSecret(app, adminBinding(login), secret);
 /** The secret of a row, or an exception: unknown key, broken ciphertext, a row of another login. */
-function openSecret(app: Pick<App, "appSecret">, login: string, enc: unknown): Buffer {
-  const e = enc as Partial<SecretEnc> | null;
-  if (!e || typeof e.kid !== "string" || typeof e.ct !== "string" || typeof e.iv !== "string") throw new Error("local_totp: malformed secret_enc");
-  const key = keyringOf(app).byKid(e.kid);
-  if (!key) throw new Error("local_totp: unknown key id");
-  const v = decryptWithKey(key, { ct: e.ct, iv: e.iv }) as { login?: unknown; secret?: unknown } | null;
-  if (!v || v.login !== login || typeof v.secret !== "string") throw new Error("local_totp: secret of another login");
-  return Buffer.from(v.secret, "base64");
-}
+const openSecret = (app: Pick<App, "appSecret">, login: string, enc: unknown): Buffer => openFactorSecret(app, adminBinding(login), enc);
 
 /** Hash of a normalized recovery code of a login: lowercase hex SHA-256 (the login is part of it — codes do not travel). */
 export function recoveryHash(login: string, code: string): string {
-  return createHash("sha256").update(`memory-local-recovery\n${login}\n${code}`, "utf8").digest("hex");
-}
-
-/** A new recovery code: 16 base32 characters, each from one random byte (256 is a multiple of 32 — no bias). */
-function newRecoveryCode(): string {
-  const b = randomBytes(LOCAL_TOTP_RECOVERY_CHARS);
-  let s = "";
-  for (const x of b) s += B32[x & 31];
-  b.fill(0);
-  return s.replace(/(.{4})(?=.)/g, "$1-");
+  return factorRecoveryHash(adminBinding(login), code);
 }
 
 /** Ten new codes (shown once) and their hashes (stored). */
-function newRecoveryCodes(login: string): { codes: string[]; hashes: string[] } {
-  const set = new Set<string>();
-  while (set.size < LOCAL_TOTP_RECOVERY_CODES) set.add(newRecoveryCode());
-  const codes = [...set];
-  return { codes, hashes: codes.map((c) => recoveryHash(login, normalizeHumanCode(c))) };
-}
+const newRecoveryCodes = (login: string): { codes: string[]; hashes: string[] } => newFactorRecoveryCodes(adminBinding(login));
 
-/** The account label in the authenticator app: the login (a colon separates the label, so it is replaced). */
-const accountLabel = (login: string): string => login.replace(/:/g, "-") || "admin";
-
+/** The account label in the authenticator app is the login (a colon separates the label, so it is replaced). */
 function shownSecret(app: App, login: string, secret: Buffer): { otpauth_uri: string; secret_text: string; qr_svg: string } {
-  const uri = otpauthUri({ issuer: localTotpIssuer(app), account: accountLabel(login), secret });
-  return { otpauth_uri: uri, secret_text: secretText(secret), qr_svg: qrSvg(uri) };
+  return factorShownSecret(localTotpIssuer(app), accountLabel(login, "admin"), secret);
 }
 
 // ------------------------------------------------------------------------------------------------ sign-in
 
-const localTotpLockKey = (app: App, login: string): string => `local-totp:${app.instanceId}:${login}`;
+const localTotpLockKey = (app: App, login: string): string => factorLockKey(app.instanceId, adminBinding(login));
 
 /** Serialize every factor change (enrolment, confirmation, removal, console reset) and the standalone check on one key. */
 async function withLocalTotpLock<T>(app: App, login: string, run: (q: pg.PoolClient) => Promise<T>): Promise<T> {
@@ -297,35 +243,10 @@ export async function checkLocalSecondFactor(app: App, login: string, otp: unkno
 }
 
 async function checkLockedFactor(app: App, q: pg.PoolClient, login: string, form: OtpForm, nowMs: number): Promise<FactorCheck> {
-  const none = (): FactorCheck => localTotpRequired(app) ? { ok: false, why: "enrollment_required" } : { ok: true, factor: null };
-  const row = (await q.query(
-    `SELECT secret_enc, last_step, bad_codes, (locked_until IS NOT NULL) AS was_locked, (locked_until IS NOT NULL AND locked_until > now()) AS locked,
-            GREATEST(1, ceil(extract(epoch FROM locked_until - now())))::int AS wait
-       FROM admin_totp WHERE login = $1 AND instance_id = $2 AND status = 'active' FOR UPDATE`, [login, app.instanceId])).rows[0] as
-    { secret_enc: unknown; last_step: string | number | null; bad_codes: number; was_locked: boolean; locked: boolean; wait: number | null } | undefined;
-  if (!row) return none();                                   // removed between the two reads
-  if (row.locked) return { ok: false, why: "locked", retryAfter: row.wait ?? LOCAL_TOTP_LOCK_SEC };
-  if (form.kind === "none") return { ok: false, why: "otp_required" };
-  if (form.kind === "totp") {
-    const secret = openSecret(app, login, row.secret_enc);
-    const v = totpVerify(secret, form.digits, nowMs, row.last_step === null ? null : Number(row.last_step));
-    secret.fill(0);
-    if (v.ok) {
-      await q.query("UPDATE admin_totp SET last_step = $2, bad_codes = 0, locked_until = NULL WHERE login = $1", [login, v.step]);
-      return { ok: true, factor: "totp" };
-    }
-  } else if (form.kind === "recovery") {
-    const used = await q.query(
-      `UPDATE admin_totp SET recovery_hashes = array_remove(recovery_hashes, $2), bad_codes = 0, locked_until = NULL
-        WHERE login = $1 AND $2 = ANY (recovery_hashes)`, [login, recoveryHash(login, form.code)]);
-    if (used.rowCount === 1) return { ok: true, factor: "recovery" };
-  }
-  // a wrong code: a new series after a lock that has run out, else one more; the fifth locks (this attempt is bad_code)
-  const n = row.was_locked ? 1 : Number(row.bad_codes) + 1;
-  await q.query(
-    `UPDATE admin_totp SET bad_codes = $2, locked_until = CASE WHEN $2 >= ${LOCAL_TOTP_MAX_BAD} THEN now() + interval '${LOCAL_TOTP_LOCK_SEC} seconds' END
-      WHERE login = $1`, [login, n]);
-  return { ok: false, why: "bad_code" };
+  // the locked check of totp-factor.ts on admin_totp; no active row (removed between the two reads) — as without a factor
+  const r = await checkFactorRow(app, q, ADMIN_FACTOR_TABLE, adminBinding(login), form, nowMs);
+  if (!r) return localTotpRequired(app) ? { ok: false, why: "enrollment_required" } : { ok: true, factor: null };
+  return r;
 }
 
 // ------------------------------------------------------------------------------------------------ enrolment

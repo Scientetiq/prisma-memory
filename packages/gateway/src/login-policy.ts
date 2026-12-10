@@ -4,6 +4,14 @@ import type { App } from "./context.ts";
 
 export const loginPolicyLock = (app: Pick<App, "instanceId">): string => `login-policy:${app.instanceId}`;
 
+/**
+ * The login policy lock a settings save takes (exclusively) for these items: a section of a directory or identity provider,
+ * or the requirement of a second factor of the e-mail-and-password sign-in (access.local_totp_required) — the sign-ins hold
+ * it in shared mode while they issue a session.
+ */
+export const loginPolicyLocksFor = (app: Pick<App, "instanceId">, items: ReadonlyArray<{ category: string; key: string }>): string[] =>
+  items.some((i) => i.category === "ldap" || i.category === "oidc" || (i.category === "access" && i.key === "local_totp_required")) ? [loginPolicyLock(app)] : [];
+
 export const LOGIN_POLICY_CHANGED = "Sign-in settings just changed. Sign in again";
 
 export async function withSettingsTx<T>(app: App, locks: readonly string[], fn: (q: pg.PoolClient, settings: Settings) => Promise<T>): Promise<T> {

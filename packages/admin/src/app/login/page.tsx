@@ -15,7 +15,7 @@ import { inServerAction, readUserSession } from "@/lib/user-session";
 import { plainHttpHint, publicHttpsOrigin, TEXT as WORKPLACE_LOGIN_TEXT, ssoErrorCode, ssoErrorText, ssoFallbackHint, whereToAsk } from "@/lib/workplace-login";
 import { ldapLoginAction } from "./actions";
 import { LdapLoginForm } from "./login-form";
-import { localLoginAction } from "./local-actions";
+import { localFactorConfirmAction, localLoginAction } from "./local-actions";
 import { LocalLoginForm } from "./local-form";
 import { PlainHttpHint } from "./plain-http-hint";
 
@@ -68,7 +68,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         ) : null}
         {ldapOn ? <LdapLoginForm action={ldapLoginAction} hint={hint} next={next} /> : null}
         {ldapOn && localOn ? <div className="login-or">{TEXT.or}</div> : null}
-        {localOn ? <LocalLoginForm action={localLoginAction} next={next} autoFocus={!ldapOn} /> : null}
+        {localOn ? <LocalLoginForm action={localLoginAction} confirmAction={localFactorConfirmAction} next={next} autoFocus={!ldapOn} /> : null}
         {ssoOn ? (
           <>
             {ldapOn || localOn ? <div className="login-or">{TEXT.or}</div> : null}

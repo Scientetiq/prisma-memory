@@ -7,6 +7,28 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.51.0
+
+REST only: the code from an authenticator app at the workplace sign-in by e-mail and password, and a document saved
+as a meeting by its owner. No MCP tool, argument, description or answer changes: agent sessions need no restart.
+
+- `POST /api/v1/auth/local` takes `otp`, a code of the second factor (six digits or a recovery code). It answers
+  `401` with `reason: otp_required` when the code is needed and `reason: bad_code` with `server_time` when it is wrong
+  or used, and `403` with `reason: totp_setup_required`, a `setup_ticket` and `expires_at` when the password is right
+  but a second factor must be set up first. `POST /api/v1/auth/local/factor/start` begins that setup with the ticket,
+  and `POST /api/v1/auth/local/factor/confirm` confirms it with the first code, returns the ten recovery codes once and
+  signs the person in.
+- A person's own factor, in a workplace session of an e-mail-and-password account: `GET /api/v1/me/local-factor`, and
+  `POST` on `/setup`, `/replace`, `/confirm`, `/recovery-codes` and `/disable` under the same path.
+- `GET /api/v1/admin/local-accounts` gives each account `factor` (`state` `active` or `setup_required`, `since`) when
+  there is one to show; `POST /api/v1/admin/local-accounts/{id}/factor/reset` resets it, ends every session of the
+  person and keeps the password.
+- `GET /api/v1/records/{id}/as-meeting` answers the owner of a document that reads like the record of a meeting with
+  the offer and the state of its conversion, and the reader of a meeting made from a document with its source
+  document; `POST` on the same path saves the document as a meeting, and `POST /api/v1/records/{id}/not-a-meeting`
+  dismisses the offer for this version of the document. `GET /api/v1/records/status` takes `with=meeting` for the
+  offer on the rows of the records list. Only a person's workplace session calls them.
+
 ## 0.50.0
 
 REST only: the people import and the name a card takes from the company directory. No MCP tool, field or text served to

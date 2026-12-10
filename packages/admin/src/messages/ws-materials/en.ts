@@ -30,7 +30,6 @@ export const texts = {
   iUnderstandTheConsequences: " I understand the consequences",
   recordDeletedItDisappearedFromSearchLine: "Record deleted: it disappeared from search and reading immediately and is in <tag1>Trash</tag1> — you can restore it there until its retention period ends.",
   recordsLine: "<tag1>records: </tag1>{value1}",
-  meetingsWithMeLine: "<tag1/><tag2>{value1} <tag3>“Meetings with me”</tag3>.</tag2>",
   moreFieldsLine: "More fields<tag1/>",
   newRecordsInThisSpaceAreLine: "New records in this space are closed by default. {value1}",
   recentLine: "<tag1><tag2/><tag3>Recent</tag3></tag1>{value1}",

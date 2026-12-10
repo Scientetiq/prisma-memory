@@ -16,11 +16,14 @@ export async function GET(req: Request): Promise<Response> {
   if (!ids.length) return NextResponse.json({ ok: false, message: STATUS_TEXT.idsRequired }, { status: 400 });
   if (ids.length > MAX_IDS) return NextResponse.json({ ok: false, message: STATUS_TEXT.tooMany(MAX_IDS) }, { status: 400 });
 
-  const res = await meGw<StatusBatch>(session.key, "/api/v1/records/status", { query: { ids: ids.join(","), derived: false }, timeoutMs: 20_000 });
+  // `with=meeting`: the mark "Looks like a meeting record" of the rows (the owner's uploaded documents only — the gateway decides)
+  const meeting = new URL(req.url).searchParams.get("with") === "meeting";
+  const res = await meGw<StatusBatch>(session.key, "/api/v1/records/status", { query: { ids: ids.join(","), derived: false, ...(meeting ? { with: "meeting" } : {}) }, timeoutMs: 20_000 });
   if (!res.ok) return NextResponse.json({ ok: false, message: res.message, retryAfter: res.retryAfter ?? null }, { status: res.status });
   return NextResponse.json({
     ok: true,
-    items: (res.data.items ?? []).map((d) => ({ id: d.id, stages: d.stages ?? [], queue: d.queue ?? null, conversion: d.conversion ?? null, access: d.access ?? null })),
+    items: (res.data.items ?? []).map((d) => ({ id: d.id, stages: d.stages ?? [], queue: d.queue ?? null, conversion: d.conversion ?? null, access: d.access ?? null,
+                                                ...(meeting ? { meeting_offer: d.meeting_offer ?? null } : {}) })),
   });
 }
 

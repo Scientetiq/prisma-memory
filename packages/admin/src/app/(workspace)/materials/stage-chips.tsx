@@ -1,5 +1,7 @@
 "use client";
 import { stageChips as M } from "@/messages/ws-materials";
+import { AS_MEETING_TEXT } from "@/messages/ws-as-meeting";
+import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ActionForm, type FormAction } from "@/components/action-form";
 import { Icon } from "@/components/icons";
@@ -16,9 +18,11 @@ const MAX_IDS = 50;
 export type StagesMap = Record<string, StageLike[]>;
 export type QueuesMap = Record<string, QueueLike | null>;
 export type ConversionsMap = Record<string, Partial<Conversion> | null>;
-interface Live { stages: StagesMap; queues: QueuesMap; conversions: ConversionsMap; now: number | null; error: string | null }
+/** "Make it a meeting": the rows that read like the record of a meeting (status `with=meeting`). */
+export type OffersMap = Record<string, "transcript" | "minutes" | null>;
+interface Live { stages: StagesMap; queues: QueuesMap; conversions: ConversionsMap; offers: OffersMap; now: number | null; error: string | null }
 
-const Ctx = createContext<Live>({ stages: {}, queues: {}, conversions: {}, now: null, error: null });
+const Ctx = createContext<Live>({ stages: {}, queues: {}, conversions: {}, offers: {}, now: null, error: null });
 
 const unfinished = (map: StagesMap): string[] => Object.entries(map).filter(([, s]) => stillProcessing(summarizeStages(s))).map(([id]) => id);
 
@@ -40,11 +44,20 @@ export function mergeConversions(prev: ConversionsMap, items: ReadonlyArray<{ id
   return next;
 }
 
-export function StagesLive({ initial, queues: initialQueues = {}, conversions: initialConversions = {}, now: serverNow = null, children }:
-                           { initial: StagesMap; queues?: QueuesMap; conversions?: ConversionsMap; now?: number | null; children: ReactNode }) {
+/** The offers of the polled rows: the answer of `with=meeting` replaces the row's mark (gone after a dismissal or a conversion). */
+export function mergeOffers(prev: OffersMap, items: ReadonlyArray<{ id: string; meeting_offer?: "transcript" | "minutes" | null }>): OffersMap {
+  const next = { ...prev };
+  for (const it of items) if (it.meeting_offer !== undefined) next[it.id] = it.meeting_offer ?? null;
+  return next;
+}
+
+/** `meeting` — the poll asks the gateway for the "Make it a meeting" offer of the rows too (`with=meeting`). */
+export function StagesLive({ initial, queues: initialQueues = {}, conversions: initialConversions = {}, offers: initialOffers = {}, meeting = false, now: serverNow = null, children }:
+                           { initial: StagesMap; queues?: QueuesMap; conversions?: ConversionsMap; offers?: OffersMap; meeting?: boolean; now?: number | null; children: ReactNode }) {
   const [stages, setStages] = useState<StagesMap>(initial);
   const [queues, setQueues] = useState<QueuesMap>(initialQueues);
   const [conversions, setConversions] = useState<ConversionsMap>(initialConversions);
+  const [offers, setOffers] = useState<OffersMap>(initialOffers);
   const [now, setNow] = useState<number | null>(serverNow);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -55,6 +68,7 @@ export function StagesLive({ initial, queues: initialQueues = {}, conversions: i
     setStages((prev) => ({ ...prev, ...initial }));
     setQueues((prev) => ({ ...prev, ...initialQueues }));
     setConversions((prev) => ({ ...prev, ...initialConversions }));
+    setOffers((prev) => ({ ...prev, ...initialOffers }));
     setNow(serverNow);
     setTick(0);
   }
@@ -65,10 +79,11 @@ export function StagesLive({ initial, queues: initialQueues = {}, conversions: i
     let alive = true;
     const timer = setTimeout(async () => {
       try {
-        const r = await fetch(`/api/records/status?ids=${pending.join(",")}`, { cache: "no-store" });
+        const r = await fetch(`/api/records/status?ids=${pending.join(",")}${meeting ? "&with=meeting" : ""}`, { cache: "no-store" });
         if (r.redirected) { if (alive) { setError(M.sessionEndedRefreshThePage); setTick(MAX_TICKS); } return; }
         const body = (await r.json().catch(() => null)) as { ok?: boolean; message?: string; retryAfter?: number | null;
-                                                             items?: Array<{ id: string; stages?: StageLike[]; queue?: QueueLike | null; conversion?: Partial<Conversion> | null }> } | null;
+                                                             items?: Array<{ id: string; stages?: StageLike[]; queue?: QueueLike | null; conversion?: Partial<Conversion> | null;
+                                                                             meeting_offer?: "transcript" | "minutes" | null }> } | null;
         if (!alive) return;
         if (!r.ok || !body?.ok) {
           setError(body?.message ?? M.errorCode(r.status));
@@ -81,6 +96,7 @@ export function StagesLive({ initial, queues: initialQueues = {}, conversions: i
         setStages((prev) => mergeStages(prev, body.items ?? []));
         setQueues((prev) => mergeQueues(prev, body.items ?? []));
         setConversions((prev) => mergeConversions(prev, body.items ?? []));
+        setOffers((prev) => mergeOffers(prev, body.items ?? []));
         setNow(Date.now());
         setTick((t) => t + 1);
       } catch {
@@ -88,9 +104,20 @@ export function StagesLive({ initial, queues: initialQueues = {}, conversions: i
       }
     }, delay);
     return () => { alive = false; clearTimeout(timer); };
-  }, [stages, tick, delay]);
+  }, [stages, tick, delay, meeting]);
 
-  return <Ctx.Provider value={{ stages, queues, conversions, now, error }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ stages, queues, conversions, offers, now, error }}>{children}</Ctx.Provider>;
+}
+
+/** "Looks like a meeting record": the mark of a row the owner may save as a meeting; it leads to the document's page. */
+export function MeetingOfferMark({ id }: { id: string }) {
+  const live = useContext(Ctx);
+  if (!live.offers[id]) return null;
+  return (
+    <Link href={`/records/${id}`} prefetch={false} className="chip blue meeting-offer-mark" title={AS_MEETING_TEXT.offerMarkTitle}>
+      <Icon name="mic" /> {AS_MEETING_TEXT.offerMark}
+    </Link>
+  );
 }
 
 const offerOf = (live: Live, id: string) => processNowOffer(live.stages[id], { queue: live.queues[id] ?? null, ...(live.now !== null ? { now: live.now } : {}) });

@@ -31,6 +31,6 @@ export const HOME_TEXT: Messages<typeof en.HOME_TEXT> = {
   emptyMine: "Aquí aparecerán tus documentos y notas.",
   emptyMineSub: "Sube un archivo o anota una idea. La memoria encontrará lo que guardes cuando lo necesites.",
 
-  transcripts: "No subas aquí transcripciones de reuniones. Las envía quien organiza la reunión:",
+  transcripts: "¿Has subido el registro de una reunión? El espacio de trabajo te propondrá guardarlo como reunión.",
   saveTo: "Se guardará en:",
 };

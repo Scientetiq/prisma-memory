@@ -6,7 +6,7 @@ import type { App } from "../context.ts";
 import { audit } from "../audit.ts";
 import { closesPasswordForm, endIdentitySessions, requiredClears, secretAnchorProblems, settingsWriteSettled } from "../admin.ts";
 import { reconcileAccess } from "../access.ts";
-import { loginPolicyLock, withSettingsTx } from "../login-policy.ts";
+import { loginPolicyLocksFor, withSettingsTx } from "../login-policy.ts";
 import { contourCheck, equalsPin, externalContourLock, notePreMail, securityModeInTx, settingAuditDetails, settingsSaved, transportPreMail, type SettingChange } from "./settings-guard.ts";
 import { clearAutomationWrites } from "./setup-mode.ts";
 import { trInstance } from "@memory/i18n/context";
@@ -108,8 +108,7 @@ export async function recoverSettings(app: App, items: ReadonlyArray<{ category:
   let changes: SettingChange[] = items.map((it) => ({ category: it.category, key: it.key, value: it.value ?? null }));
   let skipped: string[] = [];
   // lock order as in PUT /settings: the login rules, the contour
-  const locks = [...(items.some((i) => i.category === "ldap" || i.category === "oidc") ? [loginPolicyLock(app)] : []),
-                 externalContourLock(app)];
+  const locks = [...loginPolicyLocksFor(app, items), externalContourLock(app)];
   let refusal: RecoveryRefusal | null = null;
   let before: unknown[] = [];
   let secrets: boolean[] = [];

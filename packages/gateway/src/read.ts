@@ -266,8 +266,10 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
     ...((): Record<string, unknown> => { const c = conversionView(rec.attrs, stages, rec.class); return c ? { conversion: c } : {}; })(),
     // the source outranks the owner: a record promoted into a team space whose source limited it to its own reader list
     access: { restricted_by_source: rec.attrs?.access?.restricted_by_source === true },
-    // a meeting: who, when and by which channel confirmed the participants' consent; the key — only in the log
-    ...(rec.type === "transcript" && rec.attrs?.consent ? { consent: publicConsent(rec.attrs.consent) } : {}),
+    // a meeting: who, when and by which channel confirmed the participants' consent; the key — only in the log. A meeting
+    // the person saved from a document in the workplace (channel workplace) answers without it: the consent of memory_read
+    // knows the channels service, agent and script
+    ...(rec.type === "transcript" && rec.attrs?.consent && rec.attrs.consent.channel !== "workplace" ? { consent: publicConsent(rec.attrs.consent) } : {}),
     // closed by the open check (personal open): the reason — only to the author and only for a closed one;
     // the workplace shows it on the record page. The source is the locator, as for the hidden view, the list and process_now: its
     // mark is reset by a move into open, and attrs are only history (open → close does not bring the reason back)

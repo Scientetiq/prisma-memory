@@ -33,7 +33,6 @@ export const texts: Messages<typeof en.texts> = {
   iUnderstandTheConsequences: " Je comprends les conséquences",
   recordDeletedItDisappearedFromSearchLine: "Fiche supprimée : elle a aussitôt disparu de la recherche et de la lecture, et se trouve dans la <tag1>corbeille</tag1>, où vous pouvez la restaurer jusqu’à la fin de sa durée de conservation.",
   recordsLine: "<tag1>fiches : </tag1>{value1}",
-  meetingsWithMeLine: "<tag1/><tag2>{value1} <tag3>« Mes réunions »</tag3>.</tag2>",
   moreFieldsLine: "Plus de champs<tag1/>",
   newRecordsInThisSpaceAreLine: "Dans cet espace, les nouvelles fiches sont fermées par défaut. {value1}",
   recentLine: "<tag1><tag2/><tag3>Récentes</tag3></tag1>{value1}",

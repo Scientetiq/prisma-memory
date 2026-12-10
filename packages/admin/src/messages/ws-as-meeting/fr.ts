@@ -1,0 +1,61 @@
+// French texts of "Make it a meeting" in the workspace. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const AS_MEETING_TEXT: Messages<typeof en.AS_MEETING_TEXT> = {
+  offer: "Cela ressemble à l’enregistrement d’une réunion. Enregistrez-le comme réunion pour obtenir un résumé et des tâches.",
+  make: "En faire une réunion",
+  dismiss: "Non, c’est un document",
+  dismissed: "Compris : cela reste un document.",
+  dismissFailed: (message: string): string => `La proposition n’a pas été masquée : ${message}`,
+
+  formTitle: "En faire une réunion",
+  when: "Date et heure de la réunion",
+  whenUpload: "Nous ne savons pas quand la réunion a eu lieu : c’est l’heure du dépôt. Indiquez la vraie.",
+  whenDay: "La date vient du document. Indiquez l’heure.",
+  title: "Titre",
+  participants: "Participants",
+  participantsHint: "Toutes les personnes que vous cochez verront cette réunion.",
+  noSuggestions: "Nous n’avons reconnu aucun collègue parmi les intervenants. Ajoutez-les ci-dessous si besoin.",
+  fromSpeaker: "parle dans l’enregistrement",
+  fromDocument: "cité dans le document",
+  addLabel: "Ajouter un collègue",
+  addHint: "Commencez à saisir un nom, un prénom ou une adresse e-mail. Toutes les personnes que vous ajoutez verront cette réunion.",
+  project: (name: string): string => `Marquer avec le projet « ${name} »`,
+  projectHint: "La marque n’ouvre pas la réunion aux membres du projet.",
+  consentNoText: "Les personnes de cette réunion acceptent qu’elle soit enregistrée et conservée",
+  whatHappens: "Ce qui va se passer",
+  happensSeen: "La réunion est visible par vous et par les personnes que vous cochez.",
+  happensKept: "Elle est conservée dans votre espace personnel.",
+  happensDocument: "Le document reste à sa place. Vous pourrez le supprimer plus tard avec son action habituelle.",
+  happensUntimed: "L’enregistrement n’a pas de repères de temps : la réunion n’aura donc pas de liens vers des moments de l’enregistrement.",
+  submit: "En faire une réunion",
+  saving: "Enregistrement…",
+  cancel: "Annuler",
+
+  whenMissing: "Indiquez la date et l’heure de la réunion.",
+  titleTooLong: "Le titre est trop long : 300 caractères au maximum.",
+  participantsWrong: "Vérifiez la liste des participants et réessayez.",
+  consentMissing: "Cochez la case pour confirmer le consentement.",
+  consentChanged: "Le texte du consentement a changé. Lisez le texte actuel et confirmez-le à nouveau.",
+  projectGone: "Ce projet ne vous est plus accessible. Décochez la marque et réessayez.",
+  notCurrent: "Une version plus récente de ce document existe.",
+  openCurrent: "Ouvrir la version actuelle",
+  textNotReady: "Le document est encore en cours de traitement. Réessayez une fois le traitement terminé.",
+  textEmpty: "Le document n’a pas de texte dont on puisse faire une réunion.",
+  tooLarge: "Le document est trop long pour devenir une réunion.",
+  notOwner: "Seule la personne qui a déposé le document peut en faire une réunion.",
+  busy: "Traitement en cours, réessayez dans une minute.",
+  failed: (message: string): string => `La réunion n’a pas été créée : ${message}`,
+  notSeen: "Une réunion a été créée à partir de ce document, mais vous ne la voyez plus.",
+
+  made: "Une réunion a été créée à partir de ce document.",
+  openMeeting: "Ouvrir la réunion",
+  notFinished: "La réunion n’est pas encore créée.",
+  finish: "Terminer",
+
+  fromDocumentLine: "Créée à partir d’un document",
+
+  offerMark: "Ressemble à l’enregistrement d’une réunion",
+  offerMarkTitle: "Ouvrez le document pour l’enregistrer comme réunion",
+};

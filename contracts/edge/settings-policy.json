@@ -172,6 +172,7 @@
     "access.bulk_open": { "class": "policy", "weaken": "any", "audit": "value" },
     "access.session_idle_hours": { "class": "policy", "weaken": "num_increase", "audit": "value" },
     "access.support_contact": { "class": "operational", "weaken": null, "audit": "value" },
+    "access.local_totp_required": { "class": "policy", "weaken": "bool_true_to_false", "audit": "value", "default_off": true },
     "access.instruction_marking": { "class": "policy", "weaken": "enum_order:[off,notice,inline]", "audit": "value" },
     "access.mcp_output_schemas": { "class": "operational", "weaken": null, "audit": "value" },
     "access.mcp_tools_profile": { "class": "operational", "weaken": null, "audit": "value" },

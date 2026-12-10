@@ -27,6 +27,7 @@ memory_control	12-admin-plane.sql	always	-	-	-
 memory_control	14-c2-intake.sql	always	-	-	-
 memory_control	17-basic-tails.sql	always	-	-	-
 memory_control	18-agents-sign-in.sql	always	-	-	-
+memory_control	19-local-factor.sql	always	-	-	-
 memory_open	02-records.sql	fresh	table:records	-	-
 memory_closed	02-records.sql	fresh	table:records	-	-
 memory_audit	03-audit.sql	fresh	table:audit_events	-	-

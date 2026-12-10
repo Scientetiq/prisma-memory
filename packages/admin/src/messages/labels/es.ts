@@ -92,6 +92,7 @@ export const CHECK_TITLES: Messages<typeof en.CHECK_TITLES> = {
     tls_links: "enlaces sin TLS (cifrado de la conexión)",
     secrets_source: "claves de servicio: fuentes de credenciales",
     local_admin_factor: "segundo factor de la administración local",
+    workplace_local_factor: "código de inicio de sesión de las cuentas locales en el espacio de trabajo",
     deploy_profile: "perfil de despliegue",
     proxy_trust: "proxy que no es de confianza: se pierden las direcciones de los clientes",
 };

@@ -10,6 +10,7 @@ import { registerOrgReviewPeople } from "./org-review-people.ts";
 import { registerMeNav } from "./me-nav.ts";
 import { registerCustody } from "./custody.ts";
 import { registerEdgeHold } from "./edge-hold.ts";
+import { meetingStatusFields, registerMeetingFromDocument } from "./meeting-from-document.ts";
 import { registerOpenRecheckRecord } from "./open-recheck-admin.ts";
 import { ME_LISTS } from "./limits.ts";
 // REST /api/v1 for services, buttons and the admin panel (contracts/openapi-ingest.yaml). The same key, the same rights and error
@@ -56,7 +57,8 @@ import { endPersonSessions, endSession, listSessions } from "./user-sessions.ts"
 import { adminRoutes } from "./admin.ts";
 import { alertsRoutes } from "./admin-plane/alerts-routes.ts";
 import { registerLdapLogin } from "./ldap-login.ts";
-import { registerLocalLogin } from "./local-login.ts";
+import { registerLocalFactorSetup, registerLocalLogin } from "./local-login.ts";
+import { registerLocalFactorRoutes } from "./local-factor-routes.ts";
 import { registerLocalSetup } from "./local-accounts-admin.ts";
 import { registerOidcLogin } from "./oidc-login.ts";
 import { registerSkillRoutes } from "./skill-routes.ts";
@@ -491,6 +493,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   // a person's sign-in with a company account: without a key, only from the workplace server
   registerLdapLogin(r, app, remoteOf);
   registerLocalLogin(r, app, remoteOf);
+  registerLocalFactorSetup(r, app, remoteOf);   // the first setup of the second factor at sign-in: ticket → secret → first code
   registerLocalSetup(r, app, remoteOf);
   // sign-in via the identity provider: the sign-in start and the return from it — also only from the workplace server
   registerOidcLogin(r, app, remoteOf);
@@ -578,6 +581,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   registerLoginLinks(r, app);   // the person's own sign-in link (links.md, section 13)
   registerFactorRoutes(r, app);              // second factor in the workplace: only the person sets it up, from inside
   registerLocalPasswordChange(r, app);
+  registerLocalFactorRoutes(r, app);         // the second factor of one's own e-mail-and-password sign-in
   // the list — bucket me_keys_view (a session has its own, a key — me_keys, bucketOf): read by Overview, "Connect an agent"
   // (polled every 15 s) and "Keys and agents"; issuing, changing and revoking keys — me_keys, as before
   r.get("/api/v1/me/keys", limited(app, "me_keys_view"), async (c) => {
@@ -890,6 +894,9 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   });
   // a participant removes themselves from a meeting: from all versions, the organizer sees it and can bring them back
   r.delete("/api/v1/records/:id/participants/me", limited(app, "memory_delete"), async (c) => c.json(await leaveMyMeeting(app, c.get("caller"), recordId(c))));
+  // "Make it a meeting": the offer of a document that reads like a meeting, saving it as a meeting and dismissing the
+  // offer — only the document's owner in the workplace (meeting-from-document.ts)
+  registerMeetingFromDocument(r, app);
 
   // ---------------------------------------------------------------- project spaces
   // Create a project, change name and description, transfer ownership — only a person in the workplace: a person's key — 403 with
@@ -1124,7 +1131,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
    * (the Overview, "My records" and polling their badges show no names). `o.title` — the record's name and time
    * (`?with=title`, only to a person in the workplace).
    */
-  const statusOf = async (caller: Caller, id: string, shown: string[], withDerived = true, o: { title?: boolean; version?: boolean } = {}) => {
+  const statusOf = async (caller: Caller, id: string, shown: string[], withDerived = true, o: { title?: boolean; version?: boolean; meeting?: boolean } = {}) => {
     // own closed record by a key without the closed class: stages, no content. A service without reading did not accept such
     // a record: a service key without the closed class is T1, and T1 does not write into closed (classFor) — 404
     const hidden = await ownHiddenRecord(app, caller, id);
@@ -1158,7 +1165,10 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
              // the badge of "My records" — an uploaded document with earlier versions, a converted new version waiting
              // or refused; only on request (with=version, a workspace session) and only for such a document,
              // so every other answer stays as the contract describes it
-             ...(o.version ? versionStatusFields(rec) : {}) };
+             ...(o.version ? versionStatusFields(rec) : {}),
+             // "Make it a meeting" on the row of "Materials": the offer's kind and the meeting made from the document — only
+             // on request (with=meeting, a workspace session) and only to the document's owner (meeting-from-document.ts)
+             ...(o.meeting ? await meetingStatusFields(app, caller, rec, db) : {}) };
   };
 
   // For tests only: there is no permanent external links API yet.
@@ -1187,13 +1197,14 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
     if (!ids.length) throw invalid(tr(WORKPLACE_REQUEST.ids_a_comma_separated_list));
     if (ids.length > 50) throw invalid(tr(WORKPLACE_REQUEST.ids_accepts_at_most_50));
     const withDerived = derivedParam(c);
-    // `with` — a comma list: `title`, `version`; both only for a person in the workspace
+    // `with` — a comma list: `title`, `version`, `meeting`; all only for a person in the workspace
     const withs = new Set((c.req.query("with") ?? "").split(",").map((s) => s.trim()));
     const withTitle = withs.has("title") && isHumanSession(caller), withVersion = withs.has("version") && isHumanSession(caller);
+    const withMeeting = withs.has("meeting") && isHumanSession(caller);
     const items = [], shown: string[] = [];
     for (const id of ids) {
       if (!isUuidParam(id)) continue;
-      try { items.push(await statusOf(caller, id, shown, withDerived, { title: withTitle, version: withVersion })); } catch (e) { if (!(e instanceof MemoryError)) throw e; }
+      try { items.push(await statusOf(caller, id, shown, withDerived, { title: withTitle, version: withVersion, meeting: withMeeting })); } catch (e) { if (!(e instanceof MemoryError)) throw e; }
     }
     // names of closed derived ones — one event for the whole batch and only when they are given ("My records" polling is limited)
     await auditShownClosed(app, caller, shown, "status_derived");

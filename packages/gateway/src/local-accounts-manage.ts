@@ -2,8 +2,9 @@ import type { Context, Hono, MiddlewareHandler } from "hono";
 import type pg from "pg";
 import { alertCodeTexts, edgePasswordSource, log, raiseAlert, tx } from "@memory/shared";
 import { instanceLocale } from "@memory/i18n/context";
-import { secondSignatureOn } from "./admin-plane/approvals.ts";
+import { secondSignatureOn, wouldRequireApproval } from "./admin-plane/approvals.ts";
 import { BREAKGLASS_ONLY, ROLE_FORBIDDEN } from "./admin-plane/responses.ts";
+import { securityModeInTx } from "./admin-plane/settings-guard.ts";
 import { audit } from "./audit.ts";
 import type { App, Caller } from "./context.ts";
 import { localAccountsMessage } from "./local-accounts-admin.messages.ts";
@@ -13,11 +14,12 @@ import { revokePersonConnections } from "./oauth.ts";
 import { operatorOf } from "./operator.ts";
 import { isUuidParam } from "./paging.ts";
 import { endPersonSessions } from "./user-sessions.ts";
+import { dropGrants, factorState, lockWorkplaceFactor, resetToSetupRequired } from "./workplace-factor.ts";
 
 type RouteEnv = { Variables: { caller: Caller } };
 type AdminAudit = (c: Context<any>, op: string, details?: Record<string, unknown>) => Promise<void>;
 type ResetRefusal = "security_mode_advanced" | "account_disabled" | "person_inactive" | "directory_person";
-type Change = "local_account_reset" | "local_account_disable";
+type Change = "local_account_reset" | "local_account_disable" | "local_factor_reset";
 type AccountListRow = {
   id: string;
   login: string;
@@ -28,6 +30,8 @@ type AccountListRow = {
   disabled_at: Date | null;
   created_at: Date;
   outside: boolean;
+  factor_state: "none" | "setup_required" | "active";
+  factor_since: Date | null;
 } & (
   { link_id: null; link_kind: null; link_expires_at: null } |
   { link_id: string; link_kind: LinkKind; link_expires_at: Date }
@@ -79,9 +83,12 @@ export function registerLocalAccountsManage(r: Hono<any>, app: App, adminAudit: 
        c.password_hash IS NOT NULL AS has_password, c.password_set_at, c.disabled_at, c.created_at,
        l.id AS link_id, l.kind AS link_kind, l.expires_at AS link_expires_at,
        EXISTS (SELECT 1 FROM external_access e WHERE e.person_id = c.person_id AND e.instance_id = c.instance_id
-                  AND e.enabled_at IS NOT NULL AND e.disabled_at IS NULL) AS outside
+                  AND e.enabled_at IS NOT NULL AND e.disabled_at IS NULL) AS outside,
+       CASE WHEN t.status = 'active' THEN 'active' WHEN t.required_at IS NOT NULL THEN 'setup_required' ELSE 'none' END AS factor_state,
+       CASE WHEN t.status = 'active' THEN t.activated_at WHEN t.required_at IS NOT NULL THEN t.required_at END AS factor_since
 FROM local_credentials c
 JOIN people p ON p.id = c.person_id AND p.instance_id = c.instance_id
+LEFT JOIN local_totp t ON t.person_id = c.person_id AND t.instance_id = c.instance_id
 LEFT JOIN LATERAL (
   SELECT id, kind, expires_at FROM auth_links
   WHERE instance_id = c.instance_id AND person_id = c.person_id AND kind IN ('invite', 'reset')
@@ -100,6 +107,9 @@ LIMIT 501`, [instanceId],
       created_at: row.created_at.toISOString(),
       link: row.link_id === null ? null : { id: row.link_id, kind: row.link_kind, expires_at: row.link_expires_at.toISOString() },
       outside: row.outside === true,
+      // the second factor of the workplace sign-in, when there is one to show: set up required (by an administrator's reset)
+      // or active, and since when; no field — no factor (the shape of an account without one stays as before)
+      ...(row.factor_state === "none" ? {} : { factor: { state: row.factor_state, since: row.factor_since?.toISOString() ?? null } }),
     }));
     // the variant of the signed edge anchors and, per account, whether access from outside is on now
     return c.json({ password_source: await edgePasswordSource(), items, truncated: rows.length > 500 });
@@ -115,6 +125,8 @@ LIMIT 501`, [instanceId],
     try {
       const issuedBy = c.get("caller").admin?.personId ?? (await operatorOf(app, c)).person?.id ?? null;
       result = await tx(app.db.control, async (q) => {
+        // the mode again, under its lock held to the end of this transaction: a switch to advanced meanwhile refuses it
+        if ((await securityModeInTx(app, q)) !== "basic") return "security_mode_advanced" as const;
         const account = await lockAccount(q, instanceId, id);
         if (!account) return "not_found" as const;
         if (account.disabled_at) return "account_disabled" as const;
@@ -124,6 +136,8 @@ LIMIT 501`, [instanceId],
         );
         if (directory.rowCount) return "directory_person" as const;
         if (!await clearLocalPassword(q, instanceId, id)) throw new Error();
+        // the second factor stays; a setup ticket or handle made for the old password goes with it
+        await dropGrants(q, app, id);
         const ended_sessions = await endPersonSessions(app, [id], "end_all", q);
         const kind = "reset";
         const link = await issueLink(q, { instanceId, personId: id, kind, issuedBy });
@@ -147,6 +161,42 @@ LIMIT 501`, [instanceId],
     });
     c.header("Cache-Control", "no-store");
     return c.json({ ...result, agent_connections }, 201);
+  });
+
+  // The second factor of the person's workplace sign-in is reset: no secret, no recovery codes, no setup ticket or handle;
+  // the next sign-in asks for a new setup whatever access.local_totp_required says. Every session of the person ends (all
+  // sources). The password is not touched. The same rule as the password reset: a memory administrator, not in a
+  // break-glass window, not in the advanced mode (second signature); the strict audit record goes before the change.
+  r.post("/local-accounts/:id/factor/reset", memoryAdmin, async (c) => {
+    if (c.get("caller").admin?.breakglassWindowId) return c.json(BREAKGLASS_ONLY, 403);
+    if (secondSignatureOn(app)) return conflict(c, "security_mode_advanced");
+    const id = c.req.param("id");
+    if (!isUuidParam(id)) return missing(c);
+    const caller = c.get("caller");
+
+    let result;
+    try {
+      result = await tx(app.db.control, async (q) => {
+        // the mode again, under its lock held to the end of this transaction: a switch to advanced meanwhile refuses it
+        if ((await securityModeInTx(app, q)) !== "basic") return "advanced" as const;
+        const account = await lockAccount(q, instanceId, id);
+        if (!account) return null;
+        await lockWorkplaceFactor(q, app, id);
+        const before = await factorState(q, app, id, { lock: true });
+        await audit(app, caller, { event_type: "admin", details: {
+          op: "local_factor_reset", person: id, login: account.login, factor_was: before.status === "active" ? "active" : before.requiredByReset ? "setup_required" : "none",
+          ...(wouldRequireApproval(c) ? { would_require_approval: true } : {}),
+        } }, { strict: true });
+        await resetToSetupRequired(q, app, id);
+        const ended_sessions = await endPersonSessions(app, [id], "end_all", q);
+        return { person: { id, login: account.login }, factor: { state: "setup_required" as const }, ended_sessions };
+      });
+    } catch {
+      return internal(c, id, "local_factor_reset");
+    }
+    if (result === "advanced") return conflict(c, "security_mode_advanced");
+    if (!result) return missing(c);
+    return c.json(result, 200);
   });
 
   r.post("/local-accounts/:id/disable", memoryAdmin, async (c) => {
@@ -183,6 +233,9 @@ LIMIT 501`, [instanceId],
           "UPDATE user_sessions SET ended_at = now(), ended_reason = 'deactivated' WHERE person_id = $2 AND instance_id = $1 AND source = 'local' AND ended_at IS NULL",
           [instanceId, id],
         );
+        // a setup ticket or a confirmation handle of the sign-in goes with the account: switched on again, it opens nothing
+        await lockWorkplaceFactor(q, app, id);
+        await dropGrants(q, app, id);
         return { person, disabled_at: disabled.disabled_at.toISOString(), revoked_links: links.rowCount ?? 0,
           ended_sessions: sessions.rowCount ?? 0, already: false };
       });

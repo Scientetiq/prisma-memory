@@ -32,7 +32,6 @@ export const texts: Messages<typeof en.texts> = {
   iUnderstandTheConsequences: " Понимаю последствия",
   recordDeletedItDisappearedFromSearchLine: "Запись удалена: из поиска и чтения она исчезла сразу и лежит в <tag1>корзине</tag1> — оттуда её можно восстановить, пока не истёк срок.",
   recordsLine: "<tag1>записей: </tag1>{value1}",
-  meetingsWithMeLine: "<tag1/><tag2>{value1} <tag3>«Встречи со мной»</tag3>.</tag2>",
   moreFieldsLine: "Ещё поля<tag1/>",
   newRecordsInThisSpaceAreLine: "Новые записи в этом пространстве по умолчанию закрытые. {value1}",
   recentLine: "<tag1><tag2/><tag3>Последние</tag3></tag1>{value1}",

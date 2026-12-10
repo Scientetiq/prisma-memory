@@ -1,4 +1,4 @@
-import { estimateTokens, log, type DataClass, logText } from "@memory/shared";
+import { estimateTokens, log, pipelineText, type DataClass, logText } from "@memory/shared";
 import { recordsDb, type Ctx, type DbCtx } from "../ctx.ts";
 import type { StageJob } from "../stages.ts";
 import { buildMessages, defang, eventLocator, loadOutputSchema, loadPromptVersion, parseTranscriptText, renderEvent, renderSummary, QUOTE_CHECK_BUDGET_MS, sourceBlock, splitFrontMatter, splitToFit, verifyEvents, verifyParams,
@@ -207,12 +207,16 @@ export async function describe(ctx: Ctx, job: StageJob): Promise<"done" | "skipp
   if ((await openDerivedRefused(ctx, rec, job.stage, [{ field: "summary", value: String(d.summary_line ?? "") }])).size) d.summary_line = null;
   // a close requested while the text was on the way — the answer is not written (handoff)
   await recheck();
+  // the meeting-like mark: the line detector over the whole text (the model saw only its head) and the kind just found
+  const meetingLike = pipelineText.meetingLikeMark(text, d.doc_type);
   await recordsDb(ctx, job.class).query(
     `UPDATE records SET summary_line = $2, domain_tags = (SELECT ARRAY(SELECT DISTINCT unnest(domain_tags || $3::text[]))),
        attrs = attrs || jsonb_build_object('description', $4::text, 'doc_type', $5::text, 'keywords', $6::jsonb, 'document_date', $7::text, 'described_by', $8::jsonb)
                      || jsonb_build_object('pipeline_mentions', COALESCE(attrs->'pipeline_mentions', '{}'::jsonb) || jsonb_build_object('describe', $9::jsonb))
+                     || jsonb_build_object('meeting_like', $10::jsonb)
      WHERE id = $1`,
-    [rec.id, d.summary_line === null ? null : String(d.summary_line).slice(0, 160), tags, d.description, d.doc_type, JSON.stringify(d.keywords ?? []), d.document_date ?? null, JSON.stringify({ model: out.servedModel, prompt: prompt.version }), JSON.stringify(d.mentions ?? [])]);
+    [rec.id, d.summary_line === null ? null : String(d.summary_line).slice(0, 160), tags, d.description, d.doc_type, JSON.stringify(d.keywords ?? []), d.document_date ?? null, JSON.stringify({ model: out.servedModel, prompt: prompt.version }), JSON.stringify(d.mentions ?? []),
+     JSON.stringify(meetingLike)]);
   // a document whose caller gave no date takes the date found in it (not after the day of upload; a caller's date — never)
   await contentDateAfterDescribe(ctx, job.class, rec, d.document_date);
   return "done";

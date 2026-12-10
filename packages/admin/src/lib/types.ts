@@ -628,7 +628,9 @@ export interface StatusResult { id: string; path: string; type: string; class: s
   title?: string | null; occurred_at?: string;
   open_check?: OpenCheckMark;
   /** Version of a document that has earlier versions (absent for version 1); a converted new version still waiting for the worker. */
-  version?: number; version_pending?: "processing" | "failed" }
+  version?: number; version_pending?: "processing" | "failed";
+  /** `with=meeting`, to the owner of an uploaded document: it looks like the record of a meeting; the meeting made from it. */
+  meeting_offer?: "transcript" | "minutes"; meeting_id?: string }
 export interface StatusBatch { items: StatusResult[] }
 export interface ProcessNowResult { id: string; stages: Stage[]; queue: Queue; priority_raised: boolean }
 /** A converted version waiting for the worker: `processing`, or `failed` with the reason and a text for the author. */

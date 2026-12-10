@@ -286,6 +286,7 @@ export function registerOidcLogin(r: Hono<any>, app: App, remoteOf: (c: Context)
       void startNameRefresh(row.id, "oidc", () => refreshNameByGuid(app, row.id, dp.guid, { caller: pre }));
       if (!authTime) log.info("oidc_no_auth_time", { person: row.id, session: s.id });
       log.info("oidc_login", { account, person: row.id, session: s.id, created: linked.created, matched_by: linked.matchedBy, sub_changed: note.subChanged });
+      c.header("Cache-Control", "no-store");
       return c.json({ token: s.token, session: { id: s.id, expires_at: s.expires_at, source: s.source }, person: { id: row.id, login: row.login, created: linked.created } }, 201);
     } catch (e) {
       return internal(c, ip, stage, e, sessionId ? { session_id: sessionId } : {});

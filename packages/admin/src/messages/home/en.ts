@@ -18,6 +18,6 @@ export const HOME_TEXT = {
   emptyMine: "Your documents and notes will appear here.",
   emptyMineSub: "Upload a file or write down a thought — memory will find it when you need it.",
 
-  transcripts: "Do not upload meeting transcripts here — the organiser sends them:",
+  transcripts: "Uploaded the record of a meeting? The workplace will offer to save it as a meeting.",
   saveTo: "Will be saved in:",
 };

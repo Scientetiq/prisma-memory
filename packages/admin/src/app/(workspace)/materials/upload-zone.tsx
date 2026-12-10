@@ -2,7 +2,7 @@
 import { rich } from "@/i18n/rich";
 import { uploadZone as M } from "@/messages/ws-materials";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Icon } from "@/components/icons";
 import { Notice } from "@/components/ui";
@@ -15,6 +15,7 @@ import { TRASH_TEXT } from "@/lib/trash";
 import { runUploadQueue, uploadSummary, uploadWaitLine, type UploadReply } from "@/lib/upload-queue";
 import { deleteAction, openAction } from "../actions";
 import { SaveTo, type TargetSpace } from "./save-to";
+import { MeetingOfferMark, StagesLive, type StagesMap } from "./stage-chips";
 
 interface Item { name: string; state: "wait" | "send" | "ok" | "err"; msg: string; hint?: string; accepted?: string[]; id?: string; closed?: boolean; kept?: boolean }
 
@@ -32,6 +33,10 @@ export function UploadZone({ space, accepted, maxBytes, converter, exact }:
   const [busy, setBusy] = useState(false);
 
   const [summary, setSummary] = useState<string | null>(null);
+  // the accepted uploads are polled like the rows of "My records" (with=meeting), so a document that reads like the record
+  // of a meeting gets the mark "Looks like a meeting record" here too; the poll replaces the "being processed" seed
+  const okIds = items.filter((it) => it.state === "ok" && it.id && !it.kept).map((it) => it.id!).join(",");
+  const seed = useMemo<StagesMap>(() => Object.fromEntries(okIds ? okIds.split(",").map((id) => [id, [{ stage: "indexed", status: "pending" }]]) : []), [okIds]);
 
   async function send(files: File[]) {
     if (!files.length) return;
@@ -89,12 +94,14 @@ export function UploadZone({ space, accepted, maxBytes, converter, exact }:
 
       {summary ? <p className="upload-summary" role="status">{summary}</p> : null}
       {items.length ? (
+        <StagesLive initial={seed} meeting>
         <ul className="upload-list" aria-live="polite">
           {items.map((it, i) => (
             <li key={i} className={it.state === "err" ? "err" : it.state === "ok" ? "ok" : undefined}>
               <Icon name={it.state === "ok" ? "circle-check" : it.state === "err" ? "circle-alert" : "hourglass"} />
               <span className="nm">{it.name}</span>
               <span className="msg">{it.msg}{it.id ? <> {it.kept ? <a href={showAnywayHref(it.id)}>{CLOSED_CLASS_TEXT.uploadKeptLink}</a> : <a href={`/records/${it.id}`}>{M.open}</a>}</> : null}</span>
+              {it.state === "ok" && it.id && !it.kept ? <MeetingOfferMark id={it.id} /> : null}
               {it.hint ? <span className="msg small">{it.hint}</span> : null}
               {it.accepted?.length ? <span className="msg small">{rich(M.currentlyAcceptedMemoryDoesNotAcceptLine, null, { value1: [...new Set(it.accepted.map(mimeTitle))].join(", "), value2: converter ? "" : M.pdfIsAvailableAfterTheAdministratorConnects })}</span> : null}
               {it.closed && !it.kept ? <span className="msg small">{CLOSED_CLASS_TEXT.closedClassLine}</span> : null}
@@ -118,6 +125,7 @@ export function UploadZone({ space, accepted, maxBytes, converter, exact }:
             </li>
           ))}
         </ul>
+        </StagesLive>
       ) : null}
     </div>
   );

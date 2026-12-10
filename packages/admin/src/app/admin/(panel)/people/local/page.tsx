@@ -14,7 +14,8 @@ import type { Person } from "@/lib/types";
 import { LOCAL_ACCOUNTS_PANEL } from "@/messages/panel-local-accounts";
 import { PANEL_EXTERNAL_MESSAGES } from "@/messages/panel-external";
 import { peoplePage } from "@/messages/panel-people";
-import { addLocalAccountAction, disableLocalAccountAction, resetLocalPasswordAction } from "./actions";
+import { LocalTime } from "@/components/local-time";
+import { addLocalAccountAction, disableLocalAccountAction, resetLocalFactorAction, resetLocalPasswordAction } from "./actions";
 
 interface LocalAccount {
   person: Pick<Person, "id" | "login" | "display_name" | "active">;
@@ -25,6 +26,31 @@ interface LocalAccount {
   link: { id: string; kind: string; expires_at: string } | null;
   /** Whether the person's access from outside is on now; older gateways omit it. */
   outside?: boolean;
+  /** The code from the authenticator app at the workspace sign-in; absent — none. */
+  factor?: { state?: unknown; since?: unknown };
+}
+
+/** The column "Code at sign-in": none / setup required since … / active since …. */
+function CodeState({ factor }: { factor: LocalAccount["factor"] }) {
+  const since = typeof factor?.since === "string" && factor.since ? factor.since : null;
+  const when = () => <LocalTime iso={since} relative={false} />;
+  if (factor?.state === "active") return <>{since ? rich(LOCAL_ACCOUNTS_PANEL.codeActive, { tag0: when }) : LOCAL_ACCOUNTS_PANEL.codeActiveNoDate}</>;
+  if (factor?.state === "setup_required") return <>{since ? rich(LOCAL_ACCOUNTS_PANEL.codeSetup, { tag0: when }) : LOCAL_ACCOUNTS_PANEL.codeSetupNoDate}</>;
+  return <>{LOCAL_ACCOUNTS_PANEL.codeNone}</>;
+}
+
+/** "Reset the code" behind a confirmation that says what happens; only when the person has a code or must set one up. */
+function ResetCodeForm({ account }: { account: LocalAccount }) {
+  if (account.factor?.state !== "active" && account.factor?.state !== "setup_required") return null;
+  return (
+    <ActionForm action={resetLocalFactorAction} submitLabel={LOCAL_ACCOUNTS_PANEL.resetCode} pendingLabel={LOCAL_ACCOUNTS_PANEL.resettingCode} quiet>
+      <input type="hidden" name="person_id" value={account.person.id} />
+      <label className="check">
+        <input type="checkbox" name="confirm" value="yes" required />
+        {LOCAL_ACCOUNTS_PANEL.resetCodeConfirm}
+      </label>
+    </ActionForm>
+  );
 }
 
 interface LocalAccountsList {
@@ -100,6 +126,7 @@ export default async function LocalAccountsPage() {
                   <th scope="col">{LOCAL_ACCOUNTS_PANEL.colEmail}</th>
                   <th scope="col">{LOCAL_ACCOUNTS_PANEL.colName}</th>
                   <th scope="col">{LOCAL_ACCOUNTS_PANEL.colState}</th>
+                  <th scope="col">{LOCAL_ACCOUNTS_PANEL.colCode}</th>
                   <th scope="col">{LOCAL_ACCOUNTS_PANEL.colActions}</th>
                 </tr>
               </thead>
@@ -109,9 +136,11 @@ export default async function LocalAccountsPage() {
                     <td data-label={LOCAL_ACCOUNTS_PANEL.colEmail}>{account.person.login}</td>
                     <td data-label={LOCAL_ACCOUNTS_PANEL.colName}>{account.person.display_name}</td>
                     <td data-label={LOCAL_ACCOUNTS_PANEL.colState}>{accountState(account)}{agents ? <OutsideLine on={account.outside} /> : null}</td>
+                    <td data-label={LOCAL_ACCOUNTS_PANEL.colCode}><CodeState factor={account.factor} /></td>
                     <td className="acts">
                       {account.disabled_at === null ? (
                         <>
+                          <ResetCodeForm account={account} />
                           <ActionForm
                             action={resetLocalPasswordAction}
                             submitLabel={LOCAL_ACCOUNTS_PANEL.reset}

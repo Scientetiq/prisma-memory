@@ -438,6 +438,21 @@ the panel. Two things work differently:
 
 What it does without: spaces whose members follow a directory group, and the search for colleagues in the directory.
 
+**A code at the workplace sign-in.** A person who signs in to the workplace with an e-mail and a password can add a
+code from an authenticator app: the workplace page **Sign-in and password** (`/password`) has the section **Code at
+sign-in**, where the person sets the code up, moves it to a new phone, gets new recovery codes or switches it off. With
+`access.local_totp_required` on (it is off by default), every such account signs in with the code: an account without
+one sets it up at its next sign-in, straight after the right password, and gets ten recovery codes, shown once.
+Turning the setting on ends the workplace sessions of these accounts that began without a code, and **Readiness**
+shows how many of the accounts have no code yet. The panel page `/admin/people/local` shows the state of each
+account's code; **Reset the code** (a memory administrator, in the security mode `basic`, outside emergency access)
+signs the person out everywhere, ends the old recovery codes and keeps the password, and the person sets a new code up
+at the next sign-in. People
+who sign in through the directory or single sign-on are not asked for this code. The first set-up of the code needs
+only the right password, so an administrator who is not sure that a password is still known only to its owner first
+issues a new password link (**Reset password**) and only then turns the setting on or resets the code. The product
+sends no mail about the code: the administrator tells the person.
+
 ## Sign-in through LDAP
 
 The LDAP settings are the keys of category `ldap`. The directory's address and trust are protected settings, so on a

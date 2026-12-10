@@ -9,7 +9,7 @@ import { HttpReject } from "./auth.ts";
 import type { App, Caller, PersonRow } from "./context.ts";
 import { withCommittedOwnerEffects } from "./owner-effects.ts";
 import { underRecordLock, withRecordLocksWait } from "./owner-lock.ts";
-import { workplaceUrl, workplaceUrlForMail } from "./workplace.ts";
+import { isHumanSession, workplaceUrl, workplaceUrlForMail } from "./workplace.ts";
 import { ambiguousError, grantPendingMeetings, personEntities, publicParticipant, resolveParticipants, syncParticipantLinks, type ParticipantResult, type PendingParticipant, type Resolution } from "./participants.ts";
 import { createRecord, DESCENDANTS_SQL, originalKey, queueOf, resolveEntities, sourceHash, stagesOf } from "./records.ts";
 import { withKeyLock } from "./control-lock.ts";
@@ -18,11 +18,12 @@ import { daytimeCapExceeded } from "./intake-lane.ts";
 import { callerProject, writeProjectMark } from "./meetings/project-mark.ts";
 
 // Parsing and channel types are shared by all meeting clients.
-import { MEETING_MAX_PARTICIPANTS, meetingLanguage, type MeetingChannel, type MeetingEnvelope } from "./meetings/envelope.ts";
+import { isDocumentMeetingRef, MEETING_MAX_PARTICIPANTS, meetingLanguage, type MeetingChannel, type MeetingEnvelope } from "./meetings/envelope.ts";
+import { MEETING_FROM_DOCUMENT } from "./messages/meeting-from-document.ts";
 import { serializeMeeting } from "./meetings/serialize.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
-export { MEETING_MAX_PARTICIPANTS, PARTICIPANTS_RAW_MAX, RESERVED_ATTRS, oneLineTitle, parseSegments,
+export { DOCUMENT_MEETING_PREFIX, isDocumentMeetingRef, MEETING_MAX_PARTICIPANTS, PARTICIPANTS_RAW_MAX, RESERVED_ATTRS, oneLineTitle, parseSegments,
   parseMeetingBody, parseMeetingHead, withMeetingText } from "./meetings/envelope.ts";
 export type { MeetingChannel, MeetingEnvelope, MeetingInput, MeetingHead, ParticipantMeta, Segment } from "./meetings/envelope.ts";
 
@@ -55,6 +56,12 @@ export const publicConsent = (c: ConsentRecord): Omit<ConsentRecord, "key_id" | 
 
 export function meetingOwner(caller: Caller, channel: MeetingChannel): PersonRow {
   if (caller.principalType === "system") throw new HttpReject(403, "forbidden", "The system key is for the admin API only");
+  // the workplace channel: the person themselves in a workplace session saves their own document as a meeting
+  // (meeting-from-document.ts); no key of an agent, a script or a service reaches it
+  if (channel === "workplace") {
+    if (!isHumanSession(caller)) throw new HttpReject(403, "forbidden", "Only the person in the workspace can save a document as a meeting");
+    return caller.person!;
+  }
   if (channel === "service") {
     if (caller.principalType !== "service") throw new HttpReject(403, "forbidden", "Only a service key can submit meetings from a service");
     if (!caller.onBehalfOf || !caller.person) throw new HttpReject(403, "forbidden", "X-On-Behalf-Of is required: give the meeting initiator’s login");
@@ -191,8 +198,10 @@ async function otherStillCurrent(app: App, caller: Caller, prevId: string): Prom
 }
 
 export async function acceptMeeting(app: App, caller: Caller, channel: MeetingChannel, m: MeetingEnvelope,
-                                    o: { auditDetails?: Record<string, unknown>; waitSec?: number; automatic?: true } = {}): Promise<MeetingAccepted> {
+                                    o: { auditDetails?: Record<string, unknown>; waitSec?: number; automatic?: true; recordAttrs?: Record<string, unknown> } = {}): Promise<MeetingAccepted> {
   const owner = meetingOwner(caller, channel);
+  // `document:` ids belong to the workplace channel alone (the envelope parser refuses them first; this holds for every path)
+  if (isDocumentMeetingRef(m.meetingRef) !== (channel === "workplace")) throw new MemoryError("invalid_argument", tr(MEETING_FROM_DOCUMENT.meeting_id_reserved), { reason: "meeting_id_reserved" });
   const sourceParticipants = o.automatic && m.participants.length ? m.participants.map(lower) : undefined;
   if (m.initiator && m.initiator !== owner.login) throw invalid(channel === "service" ? tr(WORKPLACE_REQUEST.initiator_does_not_match_x) : tr(WORKPLACE_REQUEST.initiator_does_not_match_the));
   const consentOk = checkConsent(app, m.consent);
@@ -204,7 +213,8 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
   await checkDiskForUpload(app);
   // the project an agent marks its meeting with (memory_meeting_upload `project`): one of the uploader's readable projects,
   // else the meeting is accepted without a mark and the answer warns — a slug that is absent, archived or not theirs alike
-  const asked = channel === "agent" && m.project ? m.project : null;
+  // the workplace channel checks the project before the intake (meeting-from-document.ts) and marks it the same way
+  const asked = (channel === "agent" || channel === "workplace") && m.project ? m.project : null;
   const project = asked ? await callerProject(app, caller, asked) : null;
   const markWarn = asked && !project ? ["project_not_marked"] : [];
   const mark = (id: string, cls: DataClass) => project
@@ -284,7 +294,9 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
                ...(m.segments.length ? { segments: m.segments } : {}), ...(Object.keys(m.attrs).length ? { source: m.attrs } : {}), channel, transcript_format: m.format, consent, ...lane,
                ...(m.participantsMeta?.length ? { participants_meta: m.participantsMeta } : {}),
                ...(cross ? { supersedes_id_other_class: prev!.id } : {}), ...(leftAll.size ? { participants_left: [...leftAll.values()] } : {}),
-               ...(carried ? { organizer_transfer: carried } : {}) },
+               ...(carried ? { organizer_transfer: carried } : {}),
+               // record-owned marks of the caller's own route (a meeting made from a document: its source and `untimed`)
+               ...o.recordAttrs },
       auditDetails: { channel, consent_version: consent.version, ...o.auditDetails },
       original: m.original
         ? { key: storedKey, mime: m.original.mime, bytes: Buffer.byteLength(m.original.text), durationSec: m.durationSec, language: meetingLanguage(m, app.settings) }

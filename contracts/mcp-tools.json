@@ -3,7 +3,7 @@
   "server": {
     "name": "prisma-memory",
     "title": "Prisma Memory",
-    "version": "0.50.0",
+    "version": "0.51.0",
     "endpoint": "/mcp",
     "protocol": {
       "primary": "2026-07-28",
@@ -21,7 +21,7 @@
         "Human confirmations: an agent's word; opening the class — a person in the workplace (REST `POST /records/{id}/open`) or an agent on the person's explicit answer in the conversation — only your own record in your own personal space closed by the open check (`memory_open`, in the audit log `confirmation: agent_relayed`); the target — MRTR (`resultType: input_required`) for memory_open, memory_promote, memory_delete with 2026-07-28 clients.",
         "Long operations: memory_process_now returns stages, the agent polls again; the target — the Tasks extension (io.modelcontextprotocol/tasks) for process_now and open.",
         "Version history: contracts/MCP-CHANGELOG.md (the history starts at 0.35.0, the first public version; the note below is the note of the current version).",
-        "Version 0.50.0: REST only. The people import (`PUT /api/v1/admin/people`) marks every card it writes with `attrs.name_source: people_import`, and a later sign-in does not take the name or the department of such a card from the company directory. No MCP tool, field or text served to agents changes: agent sessions need no restart. The changes of 0.49.0 and before are in contracts/MCP-CHANGELOG.md."
+        "Version 0.51.0: REST only. Routes of the code from an authenticator app at the workplace sign-in by e-mail and password (`/api/v1/auth/local/factor/…`, a person's own `/api/v1/me/local-factor…`, the administrator's `POST /api/v1/admin/local-accounts/{id}/factor/reset`), and of a document saved as a meeting by its owner (`/api/v1/records/{id}/as-meeting`, `/api/v1/records/{id}/not-a-meeting`). No MCP tool, argument, description or answer changes: agent sessions need no restart. The changes of 0.50.0 and before are in contracts/MCP-CHANGELOG.md."
       ]
     },
     "auth": {

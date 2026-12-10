@@ -90,6 +90,7 @@ export const CHECK_TITLES: Messages<typeof en.CHECK_TITLES> = {
     tls_links: "звенья без TLS (шифрование связей)",
     secrets_source: "ключи служб: откуда взяты",
     local_admin_factor: "второй фактор локального администратора",
+    workplace_local_factor: "код при входе в рабочее место у локальных учётных записей",
     deploy_profile: "профиль развёртывания",
     proxy_trust: "прокси без доверия: адреса клиентов потеряны",
 };

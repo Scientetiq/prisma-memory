@@ -72,6 +72,9 @@ import { VERSIONS_TEXT } from "@/lib/versions.messages";
 import { TranscriptJump } from "./transcript-jump";
 import { ORG_DONE, ORG_REVIEW_TEXT } from "@/lib/org-review";
 import { RECORD_ORIGIN } from "@/messages/ws-record-origin";
+import { AS_MEETING_PARAM } from "@/lib/as-meeting";
+import { asMeetingView } from "@/lib/as-meeting-api";
+import { DocumentAsMeeting, MeetingFromDocument } from "./as-meeting-block";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const READ_MAX_TOKENS = 64_000;
@@ -380,7 +383,10 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   // versions of an uploaded document — history with a converted version still waiting; only a
   // root document, not in preview (the key of "view as" reads, it does not upload versions)
   const versionable = m.type === "document" && !m.parent_id && !session.preview;
-  const [people, summaryRead, corr, orgReview, derivationRes, handoverRes, readersRes, decisionsRes, parentRes, newerRes, basisRes, aboutRes, edgeStatus, recheck, versionsRes] = await Promise.all([
+  // "Make it a meeting": the offer and the conversion of the owner's uploaded document; for a meeting — the document it was
+  // made from and whether it has time marks (a person's session only: the preview key gets no answer)
+  const asMeetingAsked = !session.preview && ((isOwner && m.type === "document" && !m.parent_id) || (m.type === "transcript" && !m.parent_id));
+  const [people, summaryRead, corr, orgReview, derivationRes, handoverRes, readersRes, decisionsRes, parentRes, newerRes, basisRes, aboutRes, edgeStatus, recheck, versionsRes, asMeetingRes] = await Promise.all([
     meeting ? meetingParticipants(session.key, m.id) : null,
     summaryRef ? callTool<ReadResult>(session.key, "memory_read", { id: summaryRef.id, max_tokens: 6000 }) : null,
     session.preview ? null : recordCorrections(session.key, m.id),
@@ -396,7 +402,10 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
     edgeStatusOf(session.key, m.id, Boolean(session.preview)),
     m.class === "closed" ? recheckOf(session.key, m.id, Boolean(session.preview)) : null,
     versionable ? recordVersions(session.key, m.id) : null,
+    asMeetingAsked ? asMeetingView(session.key, m.id) : null,
   ]);
+  // an old gateway without the route, or a failure: no offer, the times are shown as before
+  const asMeeting = asMeetingRes?.ok ? asMeetingRes.data : null;
   // an old gateway without the route, or a failure: no block, the page works as before
   const versions = versionsRes?.ok ? versionsRes.data.items : null;
   const versionPending = ownPending(versions, m.id);
@@ -408,6 +417,10 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const parentRow = parentRes?.ok ? parentRes.data.items.find((x) => x.id === m.parent_id) ?? null : null;
   const parent: ParentRef | null = parentRow ? { id: parentRow.id, type: parentRow.type, title: parentRow.title ?? null, occurred_at: parentRow.occurred_at ?? null } : null;
   const meetingParent = parent?.type === "transcript" ? parent : null;
+  // a meeting without time marks (a plain text): no time links and no "00:00" next to its tasks, decisions and quotes — on
+  // its own page, and on the page of its summary or decision
+  const parentAsMeeting = meetingParent && !session.preview ? await asMeetingView(session.key, meetingParent.id) : null;
+  const untimed = isMeeting ? asMeeting?.untimed === true : parentAsMeeting?.ok === true && parentAsMeeting.data.untimed === true;
   const newer: NewerSearch | null = newerQ ? { q: newerQ, items: newerRes?.ok ? newerRes.data.hits.filter((x) => x.id !== m.id).map((x) => ({ id: x.id, title: x.title, type: x.type, event_kind: x.event_kind, occurred_at: x.occurred_at })) : newerQ.length < 3 ? [] : null } : null;
   const readers = readersRes?.ok ? readersRes.data : null;
   const retelling = !!derivationRes?.ok && (derivationRes.data.declared > 0 || derivationRes.data.kind !== null);
@@ -433,10 +446,10 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const marks = [...lines.keys()];
   const firstMark = marks.length ? Math.min(...marks) : null, lastMark = marks.length ? Math.max(...marks) : null;
   const shown = isMeeting ? { marks: new Set(marks), first: firstMark, last: lastMark === null ? null : truncated ? lastMark : Number.POSITIVE_INFINITY } : null;
-  const toMeeting = meetingParent ? (sec: number) => meetingTimeHref(meetingParent.id, sec) : null;
+  const toMeeting = meetingParent && !untimed ? (sec: number) => meetingTimeHref(meetingParent.id, sec) : null;
   const html = renderMarkdown(m.type === "profile" ? profileShown(content) : content, m.type, {
     frontmatter: false, dropTitle: m.title, occurredAt: m.occurred_at, shift: 2, plain: isPlainTextMime(m.original?.mime),
-    ...(m.type === "summary" || m.type === "event" ? { timeLink: toMeeting } : {}),
+    ...(m.type === "summary" || m.type === "event" ? { timeLink: toMeeting, untimed } : {}),
   });
   const ids = renderedIds(html);
   const next = truncated ? data.next_range ?? null : null;
@@ -473,6 +486,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
       {meetingParent && !isMeeting ? (
         <p className="from-meeting"><Link href={`/records/${meetingParent.id}`} prefetch={false}>{rich(M.meetingSource(Boolean(meetingParent.title?.trim()), Boolean(meetingParent.occurred_at)), { tag0: () => <Icon name="mic" /> }, { title: meetingParent.title?.trim() ?? "", day: meetingParent.occurred_at ? dayWords(meetingParent.occurred_at) : "" })}</Link></p>
       ) : null}
+      {isMeeting ? <MeetingFromDocument view={asMeeting} /> : null}
 
       <WhoSeesBlock cls={m.class} readers={readers} me={me.person.login} />
       {readers?.copied_from ? (
@@ -541,7 +555,8 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
             <>
               <Section title={M.summary} id="summary" icon="text">
                 {summaryRead?.ok ? <div className="prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(summaryRead.data.content, "summary", {
-                    frontmatter: false, dropTitle: summaryRef?.title ?? null, occurredAt: m.occurred_at, shift: 2, timeLink: (sec) => meetingTimeHref(m.id, sec, shown) }) }} />
+                    frontmatter: false, dropTitle: summaryRef?.title ?? null, occurredAt: m.occurred_at, shift: 2,
+                    ...(untimed ? { untimed: true } : { timeLink: (sec: number) => meetingTimeHref(m.id, sec, shown) }) }) }} />
                   : summaryRead ? <Notice tone="warn"><strong>{rich(M.theSummaryCouldNotBeOpened, null)}</strong> {toolErrorMessage(summaryRead)}</Notice>
                   : <p className="hint"><Badge tone={pending.tone}>{pending.label}</Badge></p>}
               </Section>
@@ -567,7 +582,12 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
                 <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
               </details>
             </>
-          ) : <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />}
+          ) : (
+            <>
+              {asMeeting?.record === "document" && isOwner ? <DocumentAsMeeting id={m.id} view={asMeeting} formOpen={param(sp, AS_MEETING_PARAM) === "1"} me={me.person.login} /> : null}
+              <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+            </>
+          )}
           {about ? <PublicProfileBlock p={about} /> : null}
           {handoverRes?.ok ? <HandoverBlock id={m.id} form={handoverRes.data} own={isOwner} /> : null}
           {fixes?.kinds.length ? (
@@ -622,9 +642,9 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
             <Section title={M.contents} icon="list">
               <ul className="toc">
                 {toc.map((t, i) => <li key={`${t.anchor}-${i}`} className={t.level >= 3 ? "l3" : t.level === 2 ? "l2" : undefined}>
-                  {isMeeting && typeof t.time_from === "number"
+                  {isMeeting && !untimed && typeof t.time_from === "number"
                     ? <><a href={tocHref(m.id, t, ids)}>{fmtTime(t.time_from)}</a>{lines.has(t.time_from) ? <span className="muted small"> {firstWords(lines.get(t.time_from))}</span> : null}</>
-                    : <><a href={tocHref(m.id, t, ids)}>{t.title}</a>{t.page ? <span className="muted small">{rich(M.p, null, { value0: t.page })}</span> : null}</>}</li>)}
+                    : <><a href={tocHref(m.id, untimed ? { anchor: t.anchor, time_from: null } : t, ids)}>{t.title}</a>{t.page ? <span className="muted small">{rich(M.p, null, { value0: t.page })}</span> : null}</>}</li>)}
               </ul>
             </Section>
           ) : null}

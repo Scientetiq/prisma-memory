@@ -1189,6 +1189,34 @@ export const R = defineMessages("gateway.readiness", {
     en: "Accounts: {count}.{systemKey}",
     ru: "Учётных записей: {count}.{systemKey}",
   },
+  workplaceFactorNoAccounts: {
+    en: "No one signs in to the workspace with an e-mail and a password",
+    ru: "Никто не входит в рабочее место по почте и паролю",
+  },
+  workplaceFactorAll: {
+    en: "Everyone who signs in to the workspace with an e-mail and a password has a second factor",
+    ru: "У всех, кто входит в рабочее место по почте и паролю, есть второй фактор",
+  },
+  workplaceFactorAllDetail: {
+    en: "Accounts: {count}.",
+    ru: "Учётных записей: {count}.",
+  },
+  workplaceFactorWithout: {
+    en: "Without a second factor: {count} of {accounts} who sign in to the workspace with an e-mail and a password",
+    ru: "Без второго фактора: {count} из {accounts}, кто входит в рабочее место по почте и паролю",
+  },
+  workplaceFactorWithoutOn: {
+    en: "A second factor is required (access.local_totp_required): they set one up at their next sign-in.",
+    ru: "Второй фактор обязателен (access.local_totp_required): его подключат при следующем входе.",
+  },
+  workplaceFactorWithoutOff: {
+    en: "A second factor is not required (access.local_totp_required is off): they sign in with the password alone.",
+    ru: "Второй фактор не обязателен (access.local_totp_required выключена): они входят только по паролю.",
+  },
+  workplaceFactorUnreadable: {
+    en: "Could not count who has a second factor for the e-mail-and-password sign-in",
+    ru: "Не удалось посчитать, у кого есть второй фактор для входа по почте и паролю",
+  },
   localWithoutFactor: {
     en: "Local administrator without a second factor: {count} of {admins}",
     ru: "Локальные администраторы без второго фактора: {count} из {admins}",

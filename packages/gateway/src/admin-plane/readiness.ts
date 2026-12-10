@@ -59,6 +59,7 @@ import { conditionalApprovalsWired } from "./approvals.ts";
 import { halvesPath, parseHalvesFile } from "./breakglass.ts";
 import { adminDb, adminPlaneConfigured } from "./db.ts";
 import { localAdminFactorCheck, localFactorCoverage } from "./local-totp.ts";
+import { localAccountsWithoutFactor } from "../workplace-factor.ts";
 import { ALERT_MAIL_FRESH_DAYS, alertTransportFp, gateReport, lastAlertMailDelivered, lastTransportChange, profileChanges, TRANSPORT_UNREAD, type ProfileChange } from "./external-gate.ts";
 import { processTopology, type ListenerTopology } from "./listeners.ts";
 import { setupModeUntil } from "./setup-mode.ts";
@@ -555,6 +556,10 @@ export async function readinessChecks(app: App, caller: Caller | null, o: { over
   out.push(bridgeVmCheck(s.get<unknown>("edge.bridge_url", app.settings.effective("edge.bridge_url")), bridgeAttestedHosts(att.get("bridge_vm")?.keys()), await lastHostFacts(app)),
            edgeProxyCheck((att.get("edge_proxy_dedicated")?.size ?? 0) > 0));
 
+  // the second factor of the workplace sign-in by e-mail and password: how many active accounts have none (information only)
+  out.push(workplaceFactorCheck(await localAccountsWithoutFactor(app.db.control, app.instanceId).catch(() => null),
+                                s.get<unknown>("access.local_totp_required", false) === true));
+
   // modes: in advanced — a standing "fewer than two administrators with keys" check (the dead end of going back); in basic
   // the items only for advanced are greyed
   const advanced = effectiveMode(app.settings) === "advanced";
@@ -637,6 +642,20 @@ const aaguidText = (b: Buffer | null): string | null => {
 export function isLoopbackHost(hostname: string): boolean {
   const h = hostname.trim().toLowerCase().replace(/^\[(.*)\]$/, "$1").replace(/\.$/, "");
   return h === "localhost" || h.endsWith(".localhost") || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+}
+
+/**
+ * "Readiness" item `workplace_local_factor` (pure): how many active accounts that sign in to the workspace by e-mail and
+ * password have no active second factor, and what access.local_totp_required makes of them. Information only: always ok,
+ * no precondition of anything (cov = null — the count could not be read).
+ */
+export function workplaceFactorCheck(cov: { accounts: number; without: number } | null, required: boolean): ReadinessCheck {
+  const id = "workplace_local_factor";
+  if (cov === null) return { id, status: "ok", title: tr(R.workplaceFactorUnreadable) };
+  if (cov.accounts === 0) return { id, status: "ok", title: tr(R.workplaceFactorNoAccounts) };
+  if (cov.without === 0) return { id, status: "ok", title: tr(R.workplaceFactorAll), detail: tr(R.workplaceFactorAllDetail, { count: cov.accounts }) };
+  return { id, status: "ok", title: tr(R.workplaceFactorWithout, { count: cov.without, accounts: cov.accounts }),
+           detail: tr(required ? R.workplaceFactorWithoutOn : R.workplaceFactorWithoutOff) };
 }
 
 /**

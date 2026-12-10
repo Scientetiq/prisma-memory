@@ -15,6 +15,8 @@ import { connectTarget, outsideSignInOn } from "@/lib/external-access";
 import { ExternalNotices, loadExternalNotices } from "@/components/external-notices";
 import { profileOn } from "@/lib/my-profile";
 import { profileMemo, shellUser } from "@/lib/nav-cache";
+import { localFactorMenu } from "@/lib/local-factor-nav";
+import { LOCAL_FACTOR } from "@/messages/local-factor";
 import { isOrgCurator } from "@/lib/org-review-api";
 import { toolErrorMessage } from "@/lib/mcp";
 import { NAV_ICONS as I } from "@/lib/nav-icons";
@@ -59,6 +61,8 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
   const custody = nav?.custody ?? 0;
   // With the panel on its own port: the way into it, only for a person who holds an administrator role (not in a preview).
   const panelLink = me.ok && !session.preview ? await administratorPanelLink(session.key) : null;
+  // "Sign-in and password": only for a person who signs in by e-mail and password (the gateway says `available`)
+  const ownSignIn = me.ok && !session.preview ? await localFactorMenu(session.key) : false;
   const sections: NavSection[] = [
     { items: [
       { href: "/", title: T.overview, icon: I.overview, exact: true },
@@ -85,6 +89,7 @@ export default async function WorkspaceLayout({ children }: { children: ReactNod
       ...(session.preview ? [] : [{ href: "/consents", title: T.consents, icon: I.consents, hint: SECTION_HINTS.consents }]),
       // "My sources": only while the installation takes deliveries from sources
       ...(nav?.sources_enabled ? [{ href: "/sources", title: SOURCES.mySources, icon: I.sources, hint: SOURCES.navHint }] : []),
+      ...(ownSignIn ? [{ href: "/password", title: LOCAL_FACTOR.menu, icon: I.localFactor }] : []),
     ] },
     ...(session.preview ? [] : [{ label: SECTION_GROUPS.service, items: [
       { href: "/plans", title: T.plans, icon: I.plans, count: plans || null, hint: SECTION_HINTS.plans },

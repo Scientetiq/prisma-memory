@@ -1,0 +1,61 @@
+// Spanish texts of "Make it a meeting" in the workspace. Same constants and keys as en.ts.
+import type { Messages } from "../../i18n/core";
+import type * as en from "./en";
+
+export const AS_MEETING_TEXT: Messages<typeof en.AS_MEETING_TEXT> = {
+  offer: "Parece el registro de una reunión. Guárdalo como reunión para obtener un resumen y tareas.",
+  make: "Convertir en reunión",
+  dismiss: "No, es un documento",
+  dismissed: "Entendido: sigue siendo un documento.",
+  dismissFailed: (message: string): string => `La propuesta no se ocultó: ${message}`,
+
+  formTitle: "Convertir en reunión",
+  when: "Fecha y hora de la reunión",
+  whenUpload: "No sabemos cuándo fue la reunión: esta es la hora de la subida. Indica la real.",
+  whenDay: "La fecha se toma del documento. Indica la hora.",
+  title: "Título",
+  participants: "Participantes",
+  participantsHint: "Todas las personas que marques verán esta reunión.",
+  noSuggestions: "No reconocimos a ningún colega entre quienes hablan. Si hace falta, añádelos abajo.",
+  fromSpeaker: "habla en el registro",
+  fromDocument: "aparece en el documento",
+  addLabel: "Añadir a un colega",
+  addHint: "Empieza a escribir un apellido, un nombre o un correo. Todas las personas que añadas verán esta reunión.",
+  project: (name: string): string => `Marcar con el proyecto «${name}»`,
+  projectHint: "La marca no abre la reunión a los miembros del proyecto.",
+  consentNoText: "Las personas de esta reunión aceptan que se grabe y se conserve",
+  whatHappens: "Qué pasará",
+  happensSeen: "La reunión la verás tú y las personas que marques.",
+  happensKept: "Se guarda en tu espacio personal.",
+  happensDocument: "El documento se queda donde está. Puedes eliminarlo más tarde con su acción habitual.",
+  happensUntimed: "El registro no tiene marcas de tiempo, así que la reunión no tendrá enlaces a momentos de la grabación.",
+  submit: "Convertir en reunión",
+  saving: "Guardando…",
+  cancel: "Cancelar",
+
+  whenMissing: "Indica la fecha y la hora de la reunión.",
+  titleTooLong: "El título es demasiado largo: 300 caracteres como máximo.",
+  participantsWrong: "Revisa la lista de participantes y vuelve a intentarlo.",
+  consentMissing: "Marca la casilla para confirmar el consentimiento.",
+  consentChanged: "El texto del consentimiento ha cambiado. Lee el texto actual y vuelve a confirmarlo.",
+  projectGone: "Este proyecto ya no está disponible para ti. Quita la marca y vuelve a intentarlo.",
+  notCurrent: "Existe una versión más reciente de este documento.",
+  openCurrent: "Abrir la versión actual",
+  textNotReady: "El documento todavía se está procesando. Vuelve a intentarlo cuando termine el procesamiento.",
+  textEmpty: "El documento no tiene texto con el que hacer una reunión.",
+  tooLarge: "El documento es demasiado largo para ser una reunión.",
+  notOwner: "Solo la persona que subió el documento puede convertirlo en reunión.",
+  busy: "Seguimos trabajando, vuelve a intentarlo dentro de un minuto.",
+  failed: (message: string): string => `La reunión no se creó: ${message}`,
+  notSeen: "Se creó una reunión a partir de este documento, pero ya no la ves.",
+
+  made: "Se creó una reunión a partir de este documento.",
+  openMeeting: "Abrir la reunión",
+  notFinished: "La reunión todavía no está creada.",
+  finish: "Terminar",
+
+  fromDocumentLine: "Creada a partir de un documento",
+
+  offerMark: "Parece el registro de una reunión",
+  offerMarkTitle: "Abre el documento para guardarlo como reunión",
+};

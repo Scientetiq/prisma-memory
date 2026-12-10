@@ -25,7 +25,7 @@ import type { ListEntry, ListResult, MeSpace, SearchResult, StatusBatch } from "
 import { deleteAction, openAction, processNowAction, rememberAction } from "../actions";
 import { BackLink } from "../browse/space-parts";
 import { SaveTo, type TargetSpace } from "./save-to";
-import { ProcessNowGate, StageChips, StagesLive, type ConversionsMap, type QueuesMap, type StagesMap } from "./stage-chips";
+import { MeetingOfferMark, ProcessNowGate, StageChips, StagesLive, type ConversionsMap, type OffersMap, type QueuesMap, type StagesMap } from "./stage-chips";
 import { AddFold } from "./add-fold";
 import { UploadZone } from "./upload-zone";
 import { VersionBadge } from "../records/[id]/versions-block";
@@ -75,13 +75,15 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
         : [];
 
   const statusIds = rows.filter((r) => !r.hidden && r.id).map((r) => r.id).slice(0, PAGE_SIZE);
-  const batch = statusIds.length ? await meGw<StatusBatch>(session.key, "/api/v1/records/status", { query: { ids: statusIds.join(","), derived: false, with: "version" }, timeoutMs: 20_000 }) : null;
-  const initialStages: StagesMap = {}, initialQueues: QueuesMap = {}, initialConversions: ConversionsMap = {};
+  const batch = statusIds.length ? await meGw<StatusBatch>(session.key, "/api/v1/records/status", { query: { ids: statusIds.join(","), derived: false, with: "version,meeting" }, timeoutMs: 20_000 }) : null;
+  const initialStages: StagesMap = {}, initialQueues: QueuesMap = {}, initialConversions: ConversionsMap = {}, initialOffers: OffersMap = {};
   // a document with earlier versions, or a new version still being processed — a badge on its row (with=version:
   // the gateway gives the version facts only on request, to the workspace session, and only for an uploaded document)
   const versionBadges = new Map<string, NonNullable<ReturnType<typeof versionBadge>>>();
   if (batch?.ok) for (const it of batch.data.items ?? []) {
     initialStages[it.id] = it.stages ?? []; initialQueues[it.id] = it.queue ?? null; initialConversions[it.id] = it.conversion ?? null;
+    // "Looks like a meeting record" (with=meeting: only for the owner of an uploaded document that may be saved as a meeting)
+    initialOffers[it.id] = it.meeting_offer ?? null;
     const b = versionBadge(it);
     if (b) versionBadges.set(it.id, b);
   }
@@ -122,7 +124,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
           <section className="mt-card" id="upload" aria-labelledby="upload-title">
             <div className="mt-card-head"><span className="ichip tone-green"><Icon name="upload" /></span><h2 id="upload-title">{M.uploadAFile2}</h2></div>
             <UploadZone space={target} accepted={limits.accepted} maxBytes={limits.maxBytes} converter={limits.converter} exact={limits.exact} />
-            <p className="mt-aside">{rich(M.meetingsWithMeLine, { tag1: () => <Icon name="mic" />, tag3: (children) => <Link href="/meetings" prefetch={false}>{children}</Link>, tag2: (children) => <span>{children}</span> }, { value1: HOME_TEXT.transcripts })}</p>
+            <p className="mt-aside"><Icon name="mic" /><span>{HOME_TEXT.transcripts}</span></p>
           </section>
           <section className="mt-card" id="note" aria-labelledby="note-title">
             <div className="mt-card-head"><span className="ichip tone-blue"><Icon name="pencil" /></span><h2 id="note-title">{M.writeANote2}</h2></div>
@@ -184,7 +186,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
               </div>
             )
           ) : (
-            <StagesLive key={statusIds.join(",")} initial={initialStages} queues={initialQueues} conversions={initialConversions} now={snapshotAt}>
+            <StagesLive key={statusIds.join(",")} initial={initialStages} queues={initialQueues} conversions={initialConversions} offers={initialOffers} meeting now={snapshotAt}>
               <ul className="mt-list">
                 {rows.map((r) => r.hidden ? (
                   <RecordRow key={r.id || r.path} hiddenTitle={M.closedRecordTitleHidden} type={r.type} date={r.occurred_at}
@@ -193,7 +195,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
                   <RecordRow key={r.id || r.path} recordId={r.id} href={`/records/${r.id}`} type={r.type} eventKind={r.eventKind} title={r.title} snippet={r.snippet}
                     date={r.occurred_at} cls={r.cls}
                     badges={versionBadges.has(r.id) ? <VersionBadge b={versionBadges.get(r.id)!} /> : undefined}
-                    actions={<><StageChips id={r.id} />{!preview ? <ProcessNowGate id={r.id} action={processNowAction} /> : null}</>} />
+                    actions={<><MeetingOfferMark id={r.id} /><StageChips id={r.id} />{!preview ? <ProcessNowGate id={r.id} action={processNowAction} /> : null}</>} />
                 ))}
               </ul>
             </StagesLive>

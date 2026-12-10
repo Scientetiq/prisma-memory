@@ -49,9 +49,10 @@ import type { App } from "../context.ts";
 import { audit } from "../audit.ts";
 import { closesPasswordForm, embeddingsModelProblem, endIdentitySessions, requiredClears, secretAnchorProblems, settingsWriteSettled } from "../admin.ts";
 import { llmSettingsSaved } from "../llm-gate-admin.ts";
-import { loginPolicyLock, withSettingsTx } from "../login-policy.ts";
+import { WORKPLACE_FACTOR_SETTING } from "../workplace-factor.ts";
+import { loginPolicyLocksFor, withSettingsTx } from "../login-policy.ts";
 import { recoverSettings, recoveryKeys, recoveryRuleProblems } from "./recovery.ts";
-import { breakAdviceOf, contourCheck, equalsPin, externalContourLock, externalSideOn, externalSignInKey, mfaFloorRefusal, ownStepsRefusal, securityModeInTx, settingsSaved, type SettingChange } from "./settings-guard.ts";
+import { breakAdviceOf, contourCheck, equalsPin, externalContourLock, externalSideOn, externalSignInKey, mfaFloorRefusal, ownStepsRefusal, securityModeInTx, settingsSaved, workplaceFactorOffRefusal, type SettingChange } from "./settings-guard.ts";
 import { edgePrepared } from "./edge-prepared.ts";
 import { automationWritten, noteAutomationWrites, setupModeUntil } from "./setup-mode.ts";
 import { HUMAN_SESSION_REQUIRED, PROVISION_ACTOR } from "./approvals.ts";
@@ -320,6 +321,10 @@ export async function provisionSettings(app: App, body: unknown, ssh: string | n
         const keys = [...new Set(breaks.map((b) => b.key))];
         return refuse({ status: 403, code: HUMAN_SESSION_REQUIRED.code, message: HUMAN_SESSION_REQUIRED.message, details: { keys, groups: ["1b"] } });
       }
+      // switching the second factor of the workplace sign-in off: the real run refuses it in contourCheck, setup mode open
+      // or not; the dry run says the same
+      const factorOff = guardRefusal(workplaceFactorOffRefusal(undefined, app.settings, plain.map((it) => ({ category: it.category, key: it.key, value: it.value }))));
+      if (factorOff) return refuse(factorOff);
     }
     report.written = toWrite.map(pathOf);
     report.through_recovery = viaRecovery.map(pathOf);
@@ -354,8 +359,10 @@ export async function provisionSettings(app: App, body: unknown, ssh: string | n
   // 2. the other keys: one transaction under the contour lock, the never-changed condition read again inside it
   let refusal: ProvisionRefusal | null = null;
   let changes: SettingChange[] = [];
+  // the e-mail-and-password sessions without a second factor that switching access.local_totp_required on ended
+  let localEnded = 0;
   if (plain.length) {
-    const locks = [...(plain.some((i) => i.category === "ldap" || i.category === "oidc") ? [loginPolicyLock(app)] : []), externalContourLock(app)];
+    const locks = [...loginPolicyLocksFor(app, plain), externalContourLock(app)];
     try {
       await withSettingsTx(app, locks, async (q, settings: Settings) => {
         const mode = await securityModeInTx(app, q);
@@ -387,7 +394,8 @@ export async function provisionSettings(app: App, body: unknown, ssh: string | n
         if (contour && contour.ok === false) { refusal = { status: contour.status, code: contour.code, message: contour.message, details: contour.details ?? { keys: contour.keys } }; changes = []; return; }
         const closesForm = closesPasswordForm(settings, changes);
         await settings.setMany(changes.map((ch) => ({ ...ch, category: ch.category as Category })), { updatedBy: null });
-        await endIdentitySessions({ ...app, db: { ...app.db, control: q } } as unknown as App, changes, { closesPasswordForm: closesForm });
+        const ended = await endIdentitySessions({ ...app, db: { ...app.db, control: q } } as unknown as App, changes, { closesPasswordForm: closesForm });
+        localEnded = ended.local;
       });
     } catch (e) {
       const r = thrownRefusal(e);
@@ -409,7 +417,9 @@ export async function provisionSettings(app: App, body: unknown, ssh: string | n
     await audit(app, null, { event_type: "admin", ip: ssh, details: { op: "provision", via: "cli", keys: report.written,
                                                                        ...(report.through_recovery.length ? { through_recovery: report.through_recovery } : {}),
                                                                        ...(report.kept.length ? { kept: report.kept.map((k) => k.key) } : {}),
-                                                                       ...(report.setup_mode ? { setup_mode: true, setup_mode_keys: report.setup_mode } : {}) } });
+                                                                       ...(report.setup_mode ? { setup_mode: true, setup_mode_keys: report.setup_mode } : {}),
+                                                                       // as the panel's save: the count when the file wrote the factor requirement
+                                                                       ...(changes.some((ch) => pathOf(ch) === WORKPLACE_FACTOR_SETTING) ? { local_sessions_ended: localEnded } : {}) } });
   if (changes.length) await settingsSaved(app, changes, PROVISION_ACTOR);
   const failed = refusal as ProvisionRefusal | null;
   if (failed) return { ok: false, refusal: { ...failed, details: { ...(failed.details ?? {}), written: report.written } } };

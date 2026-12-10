@@ -926,7 +926,7 @@ export const ADMIN_REQUEST = defineMessages("gateway.admin-requests", {
   },
   human_session_required_local: {
     en: "Only a personal administrator makes this change: a panel login linked to a person, signed in with its own code and confirmed on the server (memory-admin personal-admin confirm). The system key, a tool session, emergency access, a recovery code and admin@local do not qualify",
-    ru: "Это изменение делает только личный администратор: вход панели, связанный с человеком, вошедший со своим кодом и подтверждённый на сервере (memory-admin personal-admin confirm). Системный ключ, сеанс инструмента, аварийный доступ, резервный код и admin@local не подходят",
+    ru: "Это изменение делает только личный администратор: вход панели, связанный с человеком, вошедший со своим кодом и подтверждённый на сервере (memory-admin personal-admin confirm). Системный ключ, сеанс инструмента, аварийный доступ, код восстановления и admin@local не подходят",
   },
   admin_oidc_issuer_required: {
     en: "oidc.issuer: the issuer address of the identity provider is required",

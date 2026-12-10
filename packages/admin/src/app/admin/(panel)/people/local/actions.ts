@@ -118,6 +118,30 @@ export async function resetLocalPasswordAction(_prev: ActionState, formData: For
   return failed(status, data);
 }
 
+/**
+ * "Reset the code": the person's code from the authenticator app is removed and set up again at the next sign-in; every
+ * session of the person ends; the password stays. Behind a ticked confirmation. The refusals of the route in words: no
+ * right (not a memory administrator, or emergency access) and the advanced security mode.
+ */
+export async function resetLocalFactorAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const denied = await denyAuditor();
+  if (denied) return denied;
+  const id = textField(formData, "person_id");
+  if (!PERSON_ID.test(id)) return failState(M.noAccount);
+  if (formData.get("confirm") !== "yes") return failState(M.resetCodeConfirmFirst);
+
+  const { status, data } = await post(`${ROUTE}/${id}/factor/reset`);
+  if (status === 200) {
+    const ended = (data as { ended_sessions?: unknown }).ended_sessions;
+    refresh();
+    return okState(M.resetCodeDone(typeof ended === "number" ? ended : 0));
+  }
+  if (status === 403) return failState(M.resetCodeForbidden);
+  if (status === 409 && data.code === "security_mode_advanced") return failState(M.advanced);
+  if (status === 404) return failState(M.noAccount);
+  return failed(status, data);
+}
+
 export async function disableLocalAccountAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const denied = await denyAuditor();
   if (denied) return denied;

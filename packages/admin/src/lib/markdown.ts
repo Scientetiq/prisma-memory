@@ -155,7 +155,18 @@ export interface RenderOptions {
   occurredAt?: string | null;
   plain?: boolean;
   shift?: number;
+  /**
+   * A meeting without time marks (made from a plain document): its summary and decisions carry no moments of a recording,
+   * so the time marks the pipeline writes ("[00:00](#t-0)", "–00:05", the "(00:00)" after a quote) are not printed at all.
+   */
+  untimed?: boolean;
 }
+
+/** A time mark of the summary: " [mm:ss](#t-N)" or " [mm:ss]", with the end of a topic span "–mm:ss". */
+const UNTIMED_MARK = /[ \t]*\[(?:\d{1,2}:)?\d{1,3}:\d{2}\](?:\(#t-\d{1,6}\))?(?:–(?:\d{1,2}:)?\d{1,3}:\d{2})?/g;
+/** The time after the quote of a decision or task: "> quote (mm:ss)". */
+const UNTIMED_QUOTE = /[ \t]*\((?:\d{1,2}:)?\d{1,3}:\d{2}\)[ \t]*$/;
+const untimedLine = (l: string): string => /^\s*>/.test(l) ? l.replace(UNTIMED_QUOTE, "") : l.replace(UNTIMED_MARK, "");
 
 const ACTIONS_SECTION = "actions and agreements";
 const TASK = /^\[([ xX])\][ \t]+/;
@@ -165,7 +176,7 @@ const FENCE_OPEN = /^\s*(```|~~~)/;
 const ACTION_DUE = /, due date: (.+?)(?:\s+\[[^\]]*\](?:\([^)]*\))?)?\s*$/u;
 
 export function renderMarkdown(src: string, type = "document", o: RenderOptions = {}): string {
-  const lines = src.replace(/\r\n?/g, "\n").split("\n");
+  const lines = src.replace(/\r\n?/g, "\n").split("\n").map((l) => (o.untimed ? untimedLine(l) : l));
   const out: string[] = [];
   const seen = new Map<string, number>(), used = new Set<string>();
   let i = 0, para: string[] = [], list: { tag: "ul" | "ol"; items: string[] } | null = null;

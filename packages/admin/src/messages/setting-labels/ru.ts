@@ -798,6 +798,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "admin.local_totp_required": {
     "label": "Второй фактор обязателен для локальных администраторов"
   },
+  "access.local_totp_required": {
+    "label": "Код из приложения обязателен при входе в рабочее место по почте и паролю"
+  },
   "admin.auditor_key_access": {
     "label": "Аудитор читает журнал ключом агента"
   },

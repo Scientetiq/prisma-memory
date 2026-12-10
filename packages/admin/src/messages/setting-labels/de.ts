@@ -972,6 +972,9 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "admin.local_totp_required": {
     "label": "Zweiter Faktor für lokale Admin-Konten erforderlich"
   },
+  "access.local_totp_required": {
+    "label": "Code aus der Authenticator-App bei der Anmeldung am Arbeitsplatz mit E-Mail und Passwort erforderlich"
+  },
   "admin.auditor_key_access": {
     "label": "Zugriff des Sicherheitsaudits auf das Audit-Protokoll mit einem Agentenschlüssel"
   },

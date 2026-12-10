@@ -1359,6 +1359,34 @@
     "inside_signin_retired": {
       "title": "Una actualización eliminó el inicio de sesión de agentes dentro de la red",
       "hint": "Una actualización eliminó el inicio de sesión de agentes dentro de la red (mediante el proveedor de identidad de la empresa o el inicio de sesión integrado de la memoria). Al arrancar la pasarela se desconectó cada conexión de agente hecha así; count indica cuántas. Las personas vuelven a conectar sus agentes en la página «Conectar un agente», a través de la parte externa. Las claves de scripts y servicios siguen funcionando. No se eliminó nada de la base de datos"
+    },
+    "local_factor_setup_started": {
+      "title": "Iniciada la configuración del segundo factor",
+      "hint": "op local_factor_setup_started: una persona que entra en el espacio de trabajo con correo y contraseña recibió un nuevo secreto para la aplicación de autenticación; at: sign_in (la configuración al iniciar sesión, con su ticket de un solo uso) u own (desde el espacio de trabajo, con la contraseña). Solo se convierte en el factor cuando se confirma su primer código. Ningún código, secreto, ticket ni hash aparece nunca en details"
+    },
+    "local_factor_enrolled": {
+      "title": "Segundo factor configurado",
+      "hint": "op local_factor_enrolled: se confirmó el primer código del nuevo secreto y el factor está activo; at: sign_in u own. Se escribe de forma estricta, antes que el factor y la sesión. Terminaron todas las demás sesiones de la persona con correo y contraseña"
+    },
+    "local_factor_replace_started": {
+      "title": "Iniciada la sustitución del segundo factor",
+      "hint": "op local_factor_replace_started: con la contraseña y un código actual, la persona recibió un nuevo secreto para otra aplicación u otro teléfono; el factor activo funciona hasta que se confirme el nuevo"
+    },
+    "local_factor_replaced": {
+      "title": "Segundo factor sustituido",
+      "hint": "op local_factor_replaced: se confirmó el primer código del nuevo secreto; el secreto anterior y los códigos de recuperación dejaron de funcionar y terminaron todas las sesiones de la persona con correo y contraseña"
+    },
+    "local_factor_recovery_renewed": {
+      "title": "Creados nuevos códigos de recuperación",
+      "hint": "op local_factor_recovery_renewed: con la contraseña y un código actual, la persona creó diez nuevos códigos de recuperación; los anteriores dejaron de funcionar"
+    },
+    "local_factor_disabled": {
+      "title": "La persona desactivó su segundo factor",
+      "hint": "op local_factor_disabled: con la contraseña y un código, la persona desactivó su segundo factor (solo se permite mientras access.local_totp_required está desactivada); terminaron todas las sesiones de la persona con correo y contraseña"
+    },
+    "local_factor_reset": {
+      "title": "Un administrador restableció el segundo factor",
+      "hint": "op local_factor_reset: un administrador de la memoria quitó el segundo factor de la persona; el próximo inicio de sesión con correo y contraseña pide configurarlo de nuevo, y terminaron todas las sesiones de la persona. factor_was: active, setup_required o none. La contraseña no cambia"
     }
   }
 }

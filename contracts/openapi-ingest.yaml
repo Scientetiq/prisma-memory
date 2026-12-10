@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prisma Memory · Gateway REST API
-  version: 0.50.0
+  version: 0.51.0
   summary: 'Complete REST contract of the gateway: ingest, records, self-service, admin API, first start'
   description: |
     The same gateway that serves MCP on `/mcp` serves REST on `/api/v1/…`. The document describes **all** routes
@@ -792,7 +792,9 @@ paths:
         or the id, kind and expires_at of the live one-time link. truncated is true when there are more. A stored password
         record and a link value are never returned. `password_source` — where the outside password is checked, from the
         signed edge anchors (`directory`, or `agents`: the password for agents); `outside` — whether the person's access
-        from outside is on now (their `external_access` row is on).
+        from outside is on now (their `external_access` row is on). `factor` — present only when there is something to
+        show about the second factor of the person's workplace sign-in: `state` `active` (since its activation) or
+        `setup_required` (an administrator reset it; since the reset); no field — no factor.
       security: [{ ApiKey: [] }]
       responses:
         '200':
@@ -814,6 +816,12 @@ paths:
                         has_password: { type: boolean }
                         link: { type: [object, 'null'] }
                         outside: { type: boolean, description: 'Access from outside is on now' }
+                        factor:
+                          type: object
+                          required: [state, since]
+                          properties:
+                            state: { type: string, enum: [active, setup_required] }
+                            since: { type: [string, 'null'], format: date-time }
                   truncated: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -901,6 +909,49 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '503':
           description: '`internal` — a step failed and everything is rolled back: the password, the sessions and the earlier link stay as they were'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /api/v1/admin/local-accounts/{id}/factor/reset:
+    post:
+      tags: [admin]
+      operationId: resetLocalAccountFactor
+      x-admin-listener: true
+      summary: Reset the second factor of a local account's workplace sign-in
+      description: |
+        The same rule as the password reset: a memory administrator, not in an emergency access window, not in security
+        mode advanced (409 `security_mode_advanced`). Removes the secret, the recovery codes and any setup ticket or handle
+        of the person's second factor and marks it "set up required": the next sign-in by e-mail and password asks for a new
+        setup whatever access.local_totp_required says. Ends every session of the person, of every source. The password is
+        not touched. The strict journal event admin with details.op local_factor_reset is written before the change.
+        404 for a person without a local account.
+      security: [{ ApiKey: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The factor is reset
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [person, factor, ended_sessions]
+                properties:
+                  person: { type: object, required: [id, login] }
+                  factor: { type: object, required: [state], properties: { state: { type: string, enum: [setup_required] } } }
+                  ended_sessions: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: A person without a local account
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '409':
+          description: '`security_mode_advanced`; nothing is written'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503':
+          description: '`internal` — the journal is unavailable or a step failed; everything is rolled back'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   /api/v1/admin/local-accounts/{id}/disable:
@@ -1610,6 +1661,22 @@ paths:
         twenty from one address within 15 minutes give 429 with Retry-After. In the journal: a success is the event admin
         with details.op login and source local, written before the session is issued; a refusal is auth_failure with
         details.reason local_login and the real kind in details.result; a limit is rate_limited.
+
+        Second factor. After the right password, a person with an active factor (an authenticator app) also sends `otp`: six
+        digits, or one of the ten recovery codes (case, spaces and dashes ignored). The code is checked in the transaction
+        that writes the session, under the lock of the factor; the strict journal event of the sign-in (with
+        details.second_factor) is written before the code is spent, and the session records which proof it got
+        (`totp` or `recovery`). No `otp` — 401 `otp_required` (no event, nothing counted). A wrong, malformed or already used
+        code — 401 `bad_code` with `server_time`; it is counted on the factor and against the name and the address like a
+        wrong password, and the fifth in a row locks the factor for 15 minutes: 429 `factor_locked` with `retry_after`, also
+        for a right code, until the lock runs out. A recovery code works once. A wrong password never reaches the factor,
+        and `otp` is judged only after the right password: with a wrong one the answer is the one 401 whatever `otp` is
+        (not a string or longer than allowed included); with the right one such an `otp` is a wrong code.
+        When access.local_totp_required is on, or an administrator reset the person's factor, and no factor is active, the
+        right password gives no session: 403 `totp_setup_required` with a one-time `setup_ticket` (10 minutes) and its
+        `expires_at`, for POST /api/v1/auth/local/factor/start. Answers with a ticket carry Cache-Control: no-store.
+        Refusals of the code are auth_failure with details.result `bad_code`, `factor_locked` or `setup_required`. Without
+        an active factor and without the requirement `otp` is ignored and the sign-in is as before.
       security: []
       parameters:
         - { name: X-Memory-Client-Ip, in: header, required: false, schema: { type: string }, description: "Address of the person's browser" }
@@ -1626,9 +1693,10 @@ paths:
               properties:
                 login: { type: string, maxLength: 200 }
                 password: { type: string, maxLength: 1024 }
+                otp: { type: [string, 'null'], maxLength: 64, description: 'A code of the second factor: six digits or a recovery code' }
       responses:
         '201':
-          description: Signed in — a workplace session
+          description: Signed in — a workplace session (Cache-Control — no-store)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/LdapLoginOk' }
@@ -1636,17 +1704,136 @@ paths:
           description: The name or the password is missing or longer than allowed
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401':
-          description: Wrong name or password (one answer for every reason)
+          description: '`unauthorized` — wrong name or password (one answer for every reason); with `reason` `otp_required` — the code of the second factor is needed; with `reason` `bad_code` and `server_time` — the code is wrong or already used'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '403':
+          description: '`forbidden` — the request does not come from the workplace server; with `reason` `totp_setup_required` — the right password, but a second factor must be set up first: `setup_ticket` and `expires_at` (Cache-Control: no-store)'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message]
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden] }
+                  message: { type: string }
+                  reason: { type: string, enum: [totp_setup_required] }
+                  setup_ticket: { type: string, description: 'One-time ticket for POST /api/v1/auth/local/factor/start, valid 10 minutes' }
+                  expires_at: { type: string, format: date-time }
+        '404':
+          description: The instance has no local account that is not disabled
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: 'Too many failures (Retry-After); with `reason` `factor_locked` and `retry_after` — five wrong codes in a row locked the second factor for 15 minutes'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503':
+          description: '`internal` — the instance is fail-closed or the journal is unavailable; `login_policy_changed` — the account, its second factor or access.local_totp_required changed while the sign-in was running, no session is issued'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /api/v1/auth/local/factor/start:
+    post:
+      tags: [bootstrap]
+      operationId: startLocalFactorSetup
+      summary: Start the setup of the second factor at sign-in
+      description: |
+        Accepted only from the workplace server (access.workplace_peers), otherwise 403; no key. The body carries the
+        `setup_ticket` the sign-in answered with. The ticket is spent; the answer shows a new secret once — the otpauth URI,
+        the secret as text and the QR code of the URI (the issuer is the name of the system with a workplace mark) — with a
+        `confirm_handle` for POST /api/v1/auth/local/factor/confirm and the time both stay valid (10 minutes). A ticket that
+        is malformed, unknown, expired, already spent, or that no longer matches the account (its password changed, it was
+        disabled or reset, the person deactivated) gets one and the same 401 `setup_invalid`. The ticket is checked again
+        under the lock of the person's factor before anything changes: of two starts with one ticket at once, one answers
+        with a secret and the other gets 401 `setup_invalid` and changes nothing. Twenty failures from one
+        address within 15 minutes give 429. No session and no sign-in time is written here. Cache-Control: no-store. The
+        journal gets the event admin with details.op local_factor_setup_started; a refusal is auth_failure with
+        details.reason local_factor_setup.
+      security: []
+      parameters:
+        - { name: X-Memory-Client-Ip, in: header, required: false, schema: { type: string }, description: "Address of the person's browser" }
+        - { name: X-Memory-Client-Peer, in: header, required: false, schema: { type: string }, description: 'Socket address of the browser at the workplace server' }
+        - { name: X-Memory-Client-Forwarded, in: header, required: false, schema: { type: string, maxLength: 1000 }, description: 'The X-Forwarded-For chain as the workplace received it' }
+        - { name: X-Memory-Client-Ua, in: header, required: false, schema: { type: string, maxLength: 300 }, description: "The person's browser" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [setup_ticket]
+              properties:
+                setup_ticket: { type: string, maxLength: 200 }
+      responses:
+        '200':
+          description: The secret, shown once, and the confirmation handle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalFactorSecret' }
+        '400':
+          description: '`invalid_argument` — the ticket is missing or longer than allowed'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401':
+          description: '`unauthorized` with `reason` `setup_invalid`'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '403':
           description: The request does not come from the workplace server
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-        '404':
-          description: The instance has no local account that is not disabled
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: '`internal` — the instance is fail-closed or a step failed; nothing is spent'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /api/v1/auth/local/factor/confirm:
+    post:
+      tags: [bootstrap]
+      operationId: confirmLocalFactorSetup
+      summary: Confirm the second factor with the first code and sign in
+      description: |
+        Accepted only from the workplace server (access.workplace_peers), otherwise 403; no key. The body carries the
+        `confirm_handle` from POST /api/v1/auth/local/factor/start and the first six-digit `code` of the app. A right code
+        makes the factor active, spends the handle and issues the workplace session in the same transaction, under the
+        login policy, with the account checked again (`second_factor` totp, the sign-in time now); the answer is that of a
+        sign-in plus the ten `recovery_codes`, shown once (Cache-Control: no-store). The strict journal events — the
+        sign-in (details.op login, second_factor totp) and details.op local_factor_enrolled with at sign_in — are written
+        before anything is. A wrong code is 401 `bad_code` and counts; the fifth ends the setup: 401 `setup_ended`, the person
+        signs in again for a new ticket. A handle that is malformed, unknown, expired, spent or no longer matches the
+        account gets 401 `setup_invalid`; the handle is checked again under the lock of the person's factor, so one replaced
+        meanwhile (a new sign-in, a setup begun on the person's own page) neither counts against the newer pending setup nor
+        removes it. Twenty refused handles (malformed, unknown, expired, spent) from one address within 15 minutes give
+        429; a wrong code on a live handle counts on its pending setup only (the fifth ends it), not against the address.
+      security: []
+      parameters:
+        - { name: X-Memory-Client-Ip, in: header, required: false, schema: { type: string }, description: "Address of the person's browser" }
+        - { name: X-Memory-Client-Peer, in: header, required: false, schema: { type: string }, description: 'Socket address of the browser at the workplace server' }
+        - { name: X-Memory-Client-Forwarded, in: header, required: false, schema: { type: string, maxLength: 1000 }, description: 'The X-Forwarded-For chain as the workplace received it' }
+        - { name: X-Memory-Client-Ua, in: header, required: false, schema: { type: string, maxLength: 300 }, description: "The person's browser" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm_handle, code]
+              properties:
+                confirm_handle: { type: string, maxLength: 200 }
+                code: { type: string, maxLength: 64 }
+      responses:
+        '201':
+          description: Signed in — a workplace session, with the recovery codes shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalFactorLoginOk' }
+        '400':
+          description: '`invalid_argument` — the handle or the code is missing or longer than allowed'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401':
+          description: '`unauthorized` with `reason` `bad_code` (and `server_time`), `setup_ended` or `setup_invalid`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '403':
+          description: The request does not come from the workplace server
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503':
-          description: '`internal` — the instance is fail-closed or the journal is unavailable; `login_policy_changed` — the account changed while the sign-in was running, no session is issued'
+          description: '`internal` — the instance is fail-closed, the journal is unavailable or a step failed; nothing is written'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   /api/v1/auth/local/setup:
@@ -2099,6 +2286,268 @@ paths:
           description: '`account_changed` — the account changed while the request was running; nothing is stored'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/local-factor:
+    get:
+      tags: [me]
+      operationId: getLocalFactor
+      summary: The second factor of one's own e-mail-and-password sign-in
+      description: |
+        Only for the person's own workplace session (a key or a preview gets 403). `available` false — the person has no
+        live local account with a password; the other fields are then false, 0 and null. No secret, code or hash is returned.
+      responses:
+        '200':
+          description: The state of the factor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalFactorState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenSessionOnly' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/local-factor/setup:
+    post:
+      tags: [me]
+      operationId: setupLocalFactor
+      summary: Set up the second factor of one's own e-mail-and-password sign-in
+      description: |
+        Only for the person's own workplace session. The body carries the password; five wrong passwords within 15 minutes
+        give 429. Without an active factor the answer shows a new secret once (Cache-Control: no-store), pending until its
+        first code is confirmed through POST /api/v1/me/local-factor/confirm within 10 minutes; a pending one is replaced,
+        a setup begun at sign-in included (its ticket and handle stop working). The pending setup belongs to the calling
+        session and to the password it was begun with. With an active factor — 409 `factor_active` (a replacement is
+        POST /api/v1/me/local-factor/replace). On this route and the other writes of /api/v1/me/local-factor: a password
+        changed while the request ran gives 400 `current_password_wrong` (not counted), a calling session ended meanwhile
+        gives 401, and nothing changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, maxLength: 2048 }
+      responses:
+        '200':
+          description: The new secret, shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalFactorSecret' }
+        '400':
+          description: '`current_password_wrong`; `invalid_argument` — a field is missing, empty or longer than allowed'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenSessionOnly' }
+        '404':
+          description: The person has no live local account with a password
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '409':
+          description: '`conflict` with `reason` `factor_active`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/local-factor/replace:
+    post:
+      tags: [me]
+      operationId: replaceLocalFactor
+      summary: Move the second factor to another app or phone
+      description: |
+        Only for the person's own workplace session. The body carries the password and `otp` — a current code or an unused
+        recovery code (it is spent; the strict journal event local_factor_replace_started is written first). The answer
+        shows a new secret once (Cache-Control: no-store); the active factor keeps working until the new one is confirmed
+        through POST /api/v1/me/local-factor/confirm within 10 minutes. The code refusals are those of the sign-in: 401
+        `otp_required` or `bad_code` (counted), 429 `factor_locked`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, otp]
+              properties:
+                password: { type: string, maxLength: 2048 }
+                otp: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: The new secret, shown once
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocalFactorSecret' }
+        '400':
+          description: '`current_password_wrong`; `invalid_argument` — a field is missing, empty or longer than allowed'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401':
+          description: 'Not signed in; or `unauthorized` with `reason` `otp_required` or `bad_code` (and `server_time`)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '403': { $ref: '#/components/responses/ForbiddenSessionOnly' }
+        '404':
+          description: The person has no live local account with a password
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '409':
+          description: '`conflict` with `reason` `factor_not_active`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: 'Too many wrong passwords (Retry-After); with `reason` `factor_locked` and `retry_after` — the factor is locked after five wrong codes'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/local-factor/confirm:
+    post:
+      tags: [me]
+      operationId: confirmLocalFactor
+      summary: Confirm a pending setup or replacement with its first code
+      description: |
+        Only for the person's own workplace session. The body carries the first six-digit `code` of the new secret. A right
+        code makes the factor active (or replaces the active one) and returns ten new recovery codes once
+        (Cache-Control: no-store); the strict journal event local_factor_enrolled or local_factor_replaced is written first.
+        In the same transaction every e-mail-and-password session of the person ends; when the calling session was one, a
+        new session that carries the proof (`second_factor` totp) is issued and returned — the workplace replaces its
+        cookie. A wrong code is 401 `bad_code` and counts; the fifth ends the pending setup: 401 `setup_ended`. Only a
+        setup or replacement begun on this page by the calling session, with the password current now, is confirmed:
+        nothing of the kind (none pending, the time ran out, one begun at sign-in, by another session or before a password
+        change) — 409 `nothing_pending`, nothing counted. The calling session is held alive to the end: when it ended,
+        401 — nothing is activated and no recovery codes are shown.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: The factor is active; the recovery codes, shown once, and the new session when the caller's was local
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recovery_codes, ended_sessions]
+                properties:
+                  recovery_codes: { type: array, items: { type: string }, minItems: 10, maxItems: 10 }
+                  ended_sessions: { type: integer, minimum: 0 }
+                  token: { type: string, description: 'The new `mem_ses_…` session, only when the calling session was an e-mail-and-password one' }
+                  session:
+                    type: object
+                    required: [id, expires_at, source]
+                    properties:
+                      id: { type: string, format: uuid }
+                      expires_at: { type: string, format: date-time }
+                      source: { type: string, enum: [local] }
+        '400':
+          description: '`invalid_argument` — the code is missing, empty or longer than allowed'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401':
+          description: 'Not signed in or the session ended; or `unauthorized` with `reason` `bad_code` (and `server_time`) or `setup_ended`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '403': { $ref: '#/components/responses/ForbiddenSessionOnly' }
+        '404':
+          description: The person has no live local account with a password
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '409':
+          description: '`conflict` with `reason` `nothing_pending`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/local-factor/recovery-codes:
+    post:
+      tags: [me]
+      operationId: renewLocalFactorRecoveryCodes
+      summary: New recovery codes for one's own second factor
+      description: |
+        Only for the person's own workplace session. The body carries the password and a current six-digit code (or an
+        unused recovery code; it is spent). Ten new recovery codes are returned once (Cache-Control: no-store); the old
+        ones stop working. The strict journal event local_factor_recovery_renewed is written first. The code refusals are
+        those of the sign-in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, otp]
+              properties:
+                password: { type: string, maxLength: 2048 }
+                otp: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: The new recovery codes, shown once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recovery_codes]
+                properties:
+                  recovery_codes: { type: array, items: { type: string }, minItems: 10, maxItems: 10 }
+        '400':
+          description: '`current_password_wrong`; `invalid_argument` — a field is missing, empty or longer than allowed'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401':
+          description: 'Not signed in; or `unauthorized` with `reason` `otp_required` or `bad_code` (and `server_time`)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '403': { $ref: '#/components/responses/ForbiddenSessionOnly' }
+        '404':
+          description: The person has no live local account with a password
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '409':
+          description: '`conflict` with `reason` `factor_not_active`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: 'Too many wrong passwords (Retry-After); with `reason` `factor_locked` and `retry_after` — the factor is locked after five wrong codes'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/local-factor/disable:
+    post:
+      tags: [me]
+      operationId: disableLocalFactor
+      summary: Switch off one's own second factor
+      description: |
+        Only for the person's own workplace session, and only while access.local_totp_required is off (read again under the
+        login policy lock): otherwise 409 `factor_required`. The body carries the password and a current code or an unused
+        recovery code. The factor, its recovery codes and any setup step are removed and every e-mail-and-password session
+        of the person ends, the calling one included. The strict journal event local_factor_disabled is written first.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, otp]
+              properties:
+                password: { type: string, maxLength: 2048 }
+                otp: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: The factor is switched off
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, ended_sessions]
+                properties:
+                  ok: { type: boolean }
+                  ended_sessions: { type: integer, minimum: 0 }
+        '400':
+          description: '`current_password_wrong`; `invalid_argument` — a field is missing, empty or longer than allowed'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '401':
+          description: 'Not signed in; or `unauthorized` with `reason` `otp_required` or `bad_code` (and `server_time`)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '403': { $ref: '#/components/responses/ForbiddenSessionOnly' }
+        '404':
+          description: The person has no live local account with a password
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '409':
+          description: '`conflict` with `reason` `factor_required` (access.local_totp_required is on) or `factor_not_active`'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '429':
+          description: 'Too many wrong passwords (Retry-After); with `reason` `factor_locked` and `retry_after` — the factor is locked after five wrong codes'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '503': { $ref: '#/components/responses/FailClosed' }
 
   /api/v1/me/plans:
@@ -4706,6 +5155,8 @@ paths:
         `derived=false` — stages only (the stage icons of Overview, “My records” and their polling): `derived` in the response is empty, derived records are not read, there is no event.
 
         `with=title` — each record also gets `title` and `occurred_at`; only for a person’s session in the workspace (for a key and for preview the parameter is silently ignored — the response is as without it). The page of a decision or summary shows “← Meeting ‘…’” and “From meeting ‘…’ · 5 October” from the meeting’s status, without reading the whole meeting. Showing the titles of closed records is written to the audit log as a `list` event (`details.op: status_title`), without content.
+
+        `with=meeting` — “Make it a meeting” on the rows of “Materials”: for the owner of an uploaded document, `meeting_offer` (`transcript` or `minutes`) while the document has the meeting-like mark, is the current version, has no new version being processed, was not dismissed and was not saved as a meeting; and `meeting_id` once a meeting was made from it, if the owner reads that meeting. Nothing for another reader, a key or a preview. `with` takes a comma list (`title,meeting`).
       parameters:
         - name: ids
           in: query
@@ -4716,8 +5167,8 @@ paths:
         - name: with
           in: query
           required: false
-          description: '`title` — add title and record time (human workspace session only)'
-          schema: { type: string, enum: [title] }
+          description: '`title` — add title and record time; `meeting` — the meeting offer and the meeting made from a document (both human workspace session only); a comma list'
+          schema: { type: string, pattern: '^(title|version|meeting)(,(title|version|meeting))*$' }
       responses:
         '200':
           description: States of accessible records
@@ -5189,6 +5640,181 @@ paths:
         '400': { $ref: '#/components/responses/InvalidArgument' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InProgress' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/records/{id}/as-meeting:
+    get:
+      tags: [records]
+      operationId: getDocumentMeetingOffer
+      summary: “Make it a meeting” — the offer of a document, or the source document of a meeting
+      description: |
+        A person’s workspace session only (otherwise `403`, `ForbiddenHumanOnly`); a record the person does not read — `404`.
+        For an uploaded document (`record: document`) its **owner** (the person who uploaded it; a placement or a new version does not change the owner) gets:
+        `offer` — while the document reads like the record of a meeting (the meeting-like mark the description stage and a one-time pass of older documents write: `transcript` — most of its lines are speaker lines, with or without time marks; `minutes` — the description found minutes), is the current version, has no new version being processed, was not dismissed and was not saved as a meeting; what the form prefills: `started_at` with `started_at_kind` (`day` — the document’s own day, the time is a noon placeholder; `given` — the date the uploader gave; `upload` — the upload time: the form asks the person), `title`, `project` (the document’s project when it lives in one the owner reads now), `speakers` (names the detector found), `suggested_participants` (people the speaker names or the document’s entities resolve to; every one `selected: false` — a participant gains access to the meeting, so the form ticks nobody) and the current consent text;
+        `conversion` — once the document was saved as a meeting: the state and the meeting (`null` when the owner no longer reads it); `dismissed` — the owner dismissed the offer for this version.
+        Another reader of the document gets `offer`, `conversion` and `dismissed` as `null`.
+        For a meeting (`record: meeting`): `from_document` — the source document of a meeting made from one, only if the reader reads it, else `null`; `untimed` — the transcript has no time marks (a plain text), so the meeting page shows no time links. Any other record — `record: other`.
+        The bucket is `memory_read`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The offer and the conversion state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, record]
+                additionalProperties: false
+                properties:
+                  id: { type: string, format: uuid }
+                  record: { type: string, enum: [document, meeting, other] }
+                  offer:
+                    type: [object, 'null']
+                    required: [kind, timed, started_at, started_at_kind, title, project, speakers, suggested_participants, consent]
+                    additionalProperties: false
+                    properties:
+                      kind: { type: string, enum: [transcript, minutes] }
+                      timed: { type: boolean, description: 'Most speaker lines carry a time mark; `false` — the meeting will have no time links' }
+                      started_at: { type: string, format: date-time }
+                      started_at_kind: { type: string, enum: [day, given, upload] }
+                      title: { type: [string, 'null'] }
+                      project: { oneOf: [{ $ref: '#/components/schemas/ProjectRef' }, { type: 'null' }] }
+                      speakers: { type: array, maxItems: 30, items: { type: string, maxLength: 40 } }
+                      suggested_participants:
+                        type: array
+                        maxItems: 50
+                        items:
+                          type: object
+                          required: [login, display_name, from, selected]
+                          additionalProperties: false
+                          properties:
+                            login: { type: string }
+                            display_name: { type: [string, 'null'] }
+                            from: { type: array, items: { type: string, enum: [speaker, document] } }
+                            selected: { type: boolean, const: false }
+                      consent: { $ref: '#/components/schemas/ConsentText' }
+                  conversion:
+                    type: [object, 'null']
+                    required: [state, at, meeting]
+                    additionalProperties: false
+                    properties:
+                      state: { type: string, enum: [started, done], description: '`started` — the meeting is being made (a repeat of the request finishes it)' }
+                      at: { type: string, format: date-time }
+                      meeting:
+                        type: [object, 'null']
+                        required: [id]
+                        additionalProperties: false
+                        properties:
+                          id: { type: string, format: uuid }
+                          workplace_url: { type: string }
+                  dismissed:
+                    type: [object, 'null']
+                    required: [at, version]
+                    additionalProperties: false
+                    properties:
+                      at: { type: string, format: date-time }
+                      version: { type: integer, minimum: 1 }
+                  from_document:
+                    type: [object, 'null']
+                    required: [id]
+                    additionalProperties: false
+                    properties:
+                      id: { type: string, format: uuid }
+                  untimed: { type: boolean, description: 'Only with `record: meeting`: the transcript has no time marks — no time links, no times next to tasks, decisions and quotes' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InProgress' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+    post:
+      tags: [records]
+      operationId: saveDocumentAsMeeting
+      summary: Save a document as a meeting
+      description: |
+        The owner of an uploaded document saves it as a meeting: the product creates the meeting from the document’s stored text through the meeting intake — the same envelope parser with its length limit, the person’s daily upload limit, the consent check — on the person’s behalf; the consent record carries `channel: workplace`. The meeting is closed, lives in the person’s personal space, is seen by the person and the participants of the body, and its summary, tasks and decisions are made as for any meeting (stages `summary` and `events`). Its external id is `document:<document id>`.
+        **Who:** a person’s workspace session only (a key of an agent, a script or a service, “on behalf of”, the panel preview — `403`, `ForbiddenHumanOnly`), the exact owner of the document (another reader — `403` with `reason: not_owner`), who reads it now (otherwise `404`; a document in the trash — `404`).
+        **Refusals** (`400 invalid_argument`, `reason`): `not_a_document` — not an uploaded document; `not_current` — not the current version, or a new version is being processed; `text_not_ready` — conversion or indexing is not done; `text_empty`; `not_meeting_like` — the document has no meeting-like mark and the body has no `force: true` (the form offers only marked documents, but the owner may save a document the detector missed after confirming it); the consent is missing or not the current version (`details.consent` — the current text); `project` — not a project the person reads now; `started_at`, `title`, `participants` — malformed; a text over the intake’s limit — `413`. A dismissed offer is no refusal.
+        **One conversion, known result:** before the intake the document records the state `started` with the confirmed input (consent version, title, time, participants, project); after it — `done` with the meeting. A repeat (a second click, a retry after a failure) answers `200` with the recorded meeting and changes nothing, whatever its body says; after `started` it finishes the conversion with the recorded input — but while no meeting exists yet and the `started` state of another request is younger than two minutes, that conversion may still be running: the repeat answers `409 in_progress` with `retry_after` and does nothing. A refusal of the intake itself (for example a consent text changed between the two steps, the daily limit) leaves no state behind; if the meeting was written before the error, the state becomes `done` with it. Deleting the meeting or restoring the document later does not start a conversion again and does not bring the offer back.
+        **The document stays** where it is, with the mark of the conversion: the meeting is seen by other people than the document may be, and nothing of the meeting depends on the document. The owner deletes the document with the existing action if they wish.
+        **A text without time marks** becomes a meeting whose transcript has no time links (`untimed: true`; the meeting record carries `attrs.untimed`).
+        The audit log gets `write` with `details.op: document_as_meeting` (`document`, `meeting`; `finished: true` when a repeat completed it) and the intake’s own event of the new meeting (`details.channel: workplace`, `from_document`). The bucket is `meetings`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [started_at, consent]
+              additionalProperties: false
+              properties:
+                started_at: { type: string, format: date-time, description: 'When the meeting started (the form prefills it from `offer.started_at`)' }
+                title: { type: [string, 'null'], maxLength: 300, description: 'The meeting title; absent or null — the document’s title' }
+                participants: { type: array, maxItems: 200, items: { type: string, minLength: 1, maxLength: 200 }, description: 'Exactly the people the owner ticked: logins or names, resolved as in the meeting intake. Each resolved participant gains access to the meeting' }
+                project: { type: [string, 'null'], pattern: '^[a-z0-9][a-z0-9-]{1,62}$', description: 'A project the person reads now marks the meeting as a project meeting; the mark gives nobody access' }
+                consent:
+                  type: object
+                  required: [accepted, version]
+                  properties:
+                    accepted: { type: boolean, const: true }
+                    version: { type: string, description: 'The current version (`GET /api/v1/meetings/consent` or `offer.consent`)' }
+                force: { type: boolean, description: '`true` — save a document without the meeting-like mark (the person confirmed it is a meeting)' }
+      responses:
+        '201':
+          description: The meeting was made now
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentAsMeetingResult' }
+        '200':
+          description: The recorded result of an earlier request (nothing changed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DocumentAsMeetingResult' }
+        '400': { $ref: '#/components/responses/InvalidArgument' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/InProgress' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/records/{id}/not-a-meeting:
+    post:
+      tags: [records]
+      operationId: dismissDocumentMeetingOffer
+      summary: Dismiss the “Make it a meeting” offer
+      description: |
+        The owner dismisses the offer for this version of the document. Who — as for `POST /api/v1/records/{id}/as-meeting` (a workspace session, the exact owner who reads the document; not a document — `400` with `reason: not_a_document`). The dismissal is kept apart from the meeting-like mark (who, when, the version): a new description run does not bring the offer back; a new version of the document may qualify again. A repeat answers the first dismissal. The owner can still save the document as a meeting. The audit log gets `write` with `details.op: document_not_a_meeting` (`document`, `version`). The bucket is `meetings`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The dismissal
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, dismissed]
+                additionalProperties: false
+                properties:
+                  id: { type: string, format: uuid }
+                  dismissed:
+                    type: object
+                    required: [at, version]
+                    additionalProperties: false
+                    properties:
+                      at: { type: string, format: date-time }
+                      version: { type: integer, minimum: 1 }
+        '400': { $ref: '#/components/responses/InvalidArgument' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/InProgress' }
         '429': { $ref: '#/components/responses/RateLimited' }
@@ -15012,13 +15638,14 @@ components:
       additionalProperties: false
       description: |
         For transcripts only: the participants’ consent confirmed by the sender — the version of the text,
-        the server time, the meeting owner, the channel (`service` — the transcriber on behalf of a person, `agent`, `script`) and
+        the server time, the meeting owner, the channel (`service` — the transcriber on behalf of a person, `agent`, `script`,
+        `workplace` — the person saved one of their documents as a meeting in the workspace, `POST /api/v1/records/{id}/as-meeting`) and
         the key’s client. The key identifier is in the log
       properties:
         version: { type: string }
         accepted_at: { type: string, format: date-time }
         by: { type: string }
-        channel: { type: string, enum: [service, agent, script] }
+        channel: { type: string, enum: [service, agent, script, workplace] }
         client: { type: [string, 'null'] }
 
     MyMeeting:
@@ -15519,7 +16146,7 @@ components:
       required: [meeting_id, started_at, text, consent]
       additionalProperties: false
       properties:
-        meeting_id: { type: string, minLength: 1, maxLength: 200, description: 'The meeting identifier in the transcriber; the idempotency key together with the owner and the source: (owner, `meeting_id`, service); for a person’s key — their meetings outside the services’ write spaces' }
+        meeting_id: { type: string, minLength: 1, maxLength: 200, description: 'The meeting identifier in the transcriber; the idempotency key together with the owner and the source: (owner, `meeting_id`, service); for a person’s key — their meetings outside the services’ write spaces. An identifier that starts with `document:` (any letter case) is reserved for meetings made from a document in the workspace — `400 invalid_argument` with `reason: meeting_id_reserved`' }
         consent:
           type: object
           required: [accepted, version]
@@ -15603,7 +16230,7 @@ components:
       required: [meeting_id, started_at, consent]
       additionalProperties: false
       properties:
-        meeting_id: { type: string, minLength: 1, maxLength: 200, description: 'Meeting ID; idempotency with key owner; service meetings in their write spaces (test perimeter) not treated as previous versions' }
+        meeting_id: { type: string, minLength: 1, maxLength: 200, description: 'Meeting ID; idempotency with key owner; service meetings in their write spaces (test perimeter) not treated as previous versions; the prefix `document:` is reserved (meetings made from a document) — `400` with `reason: meeting_id_reserved`' }
         consent:
           type: object
           required: [accepted, version]
@@ -15841,6 +16468,31 @@ components:
           $ref: '#/components/schemas/OpenCheckAccepted'
         title: { type: [string, 'null'], description: 'Record title only with `with=title` on `GET /api/v1/records/status` in human session' }
         occurred_at: { type: string, format: date-time, description: 'Event time: only with `with=title`, as with `title`' }
+        meeting_offer: { type: string, enum: [transcript, minutes], description: 'Only with `with=meeting`, only to the owner of an uploaded document: it reads like a meeting (`transcript` — speaker lines; `minutes` — the kind found by the description) and may be saved as one (`POST /api/v1/records/{id}/as-meeting`)' }
+        meeting_id: { type: string, format: uuid, description: 'Only with `with=meeting`, only to the owner: the meeting made from this document, if the owner reads it' }
+
+    DocumentAsMeetingResult:
+      type: object
+      description: |
+        Response of `POST /api/v1/records/{id}/as-meeting`. `201` — the meeting was made by this request: its participants and
+        stages as in the meeting intake. `200` — `already_converted: true`, the meeting an earlier request made (`meeting_id`
+        is `null` when the person no longer reads it); nothing changed.
+      required: [id, meeting_id, already_converted]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid, description: 'The document' }
+        meeting_id: { type: [string, 'null'], format: uuid }
+        already_converted: { type: boolean }
+        meeting_path: { type: string }
+        workplace_url: { type: string, description: 'The meeting page in the workspace, when the workspace address is set' }
+        untimed: { type: boolean, description: 'Only with `201`: the text had no time marks — the transcript has no time links' }
+        stages: { type: array, items: { $ref: '#/components/schemas/Stage' } }
+        participants:
+          type: array
+          items: { $ref: '#/components/schemas/MeetingParticipant' }
+          description: 'Only with `201`: the status of each participant, in the order of the request'
+        participants_unknown: { type: array, items: { type: string } }
+        warnings: { type: array, items: { type: string } }
 
     MeetingDecisions:
       type: object
@@ -16808,6 +17460,51 @@ components:
             id: { type: string, format: uuid }
             login: { type: string, description: 'Lowercased email from directory or the identity provider' }
             created: { type: boolean, description: 'Profile created by this sign-in' }
+    LocalFactorLoginOk:
+      type: object
+      description: A sign-in by e-mail and password that set up the second factor, with its recovery codes shown once
+      required: [token, session, person, recovery_codes]
+      additionalProperties: false
+      properties:
+        token: { type: string, description: '`mem_ses_…` session identifier: the workspace stores it in an httpOnly cookie' }
+        session:
+          type: object
+          required: [id, expires_at, source]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            expires_at: { type: string, format: date-time }
+            source: { type: string, enum: [local] }
+        person:
+          type: object
+          required: [id, login, created]
+          additionalProperties: false
+          properties:
+            id: { type: string, format: uuid }
+            login: { type: string }
+            created: { type: boolean, enum: [false] }
+        recovery_codes: { type: array, items: { type: string }, minItems: 10, maxItems: 10, description: 'Ten one-time recovery codes, shown only here' }
+    LocalFactorSecret:
+      type: object
+      description: A new secret of the second factor, shown once; it becomes the factor only when its first code is confirmed
+      required: [otpauth_uri, secret_text, qr_svg, expires_at]
+      properties:
+        otpauth_uri: { type: string, description: 'otpauth://totp/… for the authenticator app' }
+        secret_text: { type: string, description: 'The secret in base32 groups, to type by hand' }
+        qr_svg: { type: string, description: 'The QR code of the URI, an SVG document' }
+        expires_at: { type: string, format: date-time, description: 'The setup must be confirmed before this time (10 minutes)' }
+        confirm_handle: { type: string, description: 'Only at sign-in: the handle for POST /api/v1/auth/local/factor/confirm' }
+    LocalFactorState:
+      type: object
+      required: [available, enrolled, pending, required, recovery_left, activated_at]
+      additionalProperties: false
+      properties:
+        available: { type: boolean, description: 'The person signs in by e-mail and password (a live local account with a password)' }
+        enrolled: { type: boolean, description: 'A second factor is active' }
+        pending: { type: boolean, description: 'A setup or a replacement waits for its first code' }
+        required: { type: boolean, description: 'access.local_totp_required is on, or an administrator reset the factor' }
+        recovery_left: { type: integer, minimum: 0, maximum: 10 }
+        activated_at: { type: [string, 'null'], format: date-time }
     LdapStep:
       type: object
       required: [step, status, message]

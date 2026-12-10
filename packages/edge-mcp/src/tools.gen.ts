@@ -12,7 +12,7 @@ export interface EdgeToolSpec {
  * apart. The title and the tool texts are the English canonical contract whatever locale.mcp_language says: the edge does not
  * get that setting yet, so on a Russian installation its title differs from the gateway's.
  */
-export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.50.0"} as const;
+export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.51.0"} as const;
 
 /**
  * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and

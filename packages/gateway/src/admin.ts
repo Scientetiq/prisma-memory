@@ -7,7 +7,8 @@ import { fmtDateTime, t } from "@memory/i18n";
 import { currentLocale, instanceLocale, trInstance } from "@memory/i18n/context";
 import { revokePersonConnections } from "./oauth.ts";
 import { futureSettings } from "./future-settings.ts";
-import { loginPolicyLock, withSettingsTx } from "./login-policy.ts";
+import { loginPolicyLocksFor, withSettingsTx } from "./login-policy.ts";
+import { WORKPLACE_FACTOR_SETTING } from "./workplace-factor.ts";
 import { conflict, currentAnchors, deliverableRecipients, effectiveMode, isHumanSession, raiseAlert, testHooksEnabled, type AlertInput } from "@memory/shared";
 import { approvalIdOf, approverOf, HUMAN_SESSION_REQUIRED, requireApproval, secondSignatureOn, setConditionalApprovalsWired, wouldRequireApproval } from "./admin-plane/approvals.ts";
 import { annotate as annotateSettings, check as checkSettings, contourCheck, externalContourLock, notePreMail, ownStepsRefusal, readinessLiftRecheck, SECURITY_MODE_CHANGED, securityModeInTx, settingAuditDetails, settingsSaved,
@@ -652,11 +653,18 @@ export function closesPasswordForm(settings: Pick<Settings, "get" | "meta">, ite
 }
 
 export async function endIdentitySessions(sessionApp: App, items: ReadonlyArray<{ category: string; key: string; value?: unknown }>,
-                                          o: { closesPasswordForm?: boolean } = {}): Promise<{ ldap: number; oidc: number }> {
+                                          o: { closesPasswordForm?: boolean } = {}): Promise<{ ldap: number; oidc: number; local: number }> {
   // closing the directory password form (closesPasswordForm, judged before the write) also ends the sessions it issued
   const ldap = o.closesPasswordForm === true || items.some((i) => i.category === "ldap" && LDAP_IDENTITY_KEYS.has(i.key)) ? await endSourceSessions(sessionApp, "ldap", "config_changed") : 0;
   const oidc = items.some((i) => i.category === "oidc" && OIDC_IDENTITY_KEYS.has(i.key)) ? await endSourceSessions(sessionApp, "oidc", "config_changed") : 0;
-  return { ldap, oidc };
+  // access.local_totp_required saved on: the e-mail-and-password sessions that proved no second factor end in the same
+  // transaction (the writer holds the login policy lock exclusively — loginPolicyLocksFor — so no sign-in issues one in between)
+  const local = items.some((i) => `${i.category}.${i.key}` === WORKPLACE_FACTOR_SETTING && (i.value === true || i.value === "true"))
+    ? ((await sessionApp.db.control.query(
+        `UPDATE user_sessions SET ended_at = now(), ended_reason = 'config_changed'
+          WHERE instance_id = $1 AND source = 'local' AND second_factor IS NULL AND ended_at IS NULL`, [sessionApp.instanceId])).rowCount ?? 0)
+    : 0;
+  return { ldap, oidc, local };
 }
 
 export function settingsWriteSettled(items: ReadonlyArray<{ category?: string }>): void {
@@ -1767,6 +1775,7 @@ export function adminRoutes(app: App): Hono<Env> {
     const ip = c.get("caller").ip;
     const s = await createSession(app, p.id, "test", { ip, userAgent: c.req.header("user-agent") ?? null, ttlSec: TEST_SESSION_TTL_SEC, authTime: "now" });
     await adminAudit(c, "test_session", { session_id: s.id, login, person: p.id, expires_at: s.expires_at });
+    c.header("Cache-Control", "no-store");
     return c.json({ token: s.token, session: { id: s.id, expires_at: s.expires_at, source: s.source }, ip }, 201);
   });
 
@@ -2859,7 +2868,7 @@ export function adminRoutes(app: App): Hono<Env> {
       const sessionApp = { ...app, db: { ...app.db, control: q } } as unknown as App;
       const urls = items.filter((i) => /_url$/.test(i.key)).map((i) => ({ key: `${i.category}.${i.key}`, value: String(i.value ?? "").slice(0, 200) }));
       const ldapTargets = ldapItems.filter((i) => ["servers", "port", "tls_mode", "tls_server_name", "insecure_ack"].includes(i.key)).map((i) => ({ key: `ldap.${i.key}`, value: JSON.stringify(i.value ?? null).slice(0, 300) }));
-      const { ldap: ended, oidc: oidcEnded } = await endIdentitySessions(sessionApp, items, { closesPasswordForm: closesForm });
+      const { ldap: ended, oidc: oidcEnded, local: localEnded } = await endIdentitySessions(sessionApp, items, { closesPasswordForm: closesForm });
       const oidcTargets: Array<Record<string, unknown>> = oidcItems.filter((i) => OIDC_AUDIT_KEYS.has(i.key)).map((i) => ({ key: `oidc.${i.key}`, value: JSON.stringify(i.value ?? null).slice(0, 300) }));
       for (const i of oidcItems) if (i.key === "ca_cert") oidcTargets.push({ key: "oidc.ca_cert", certificates: caCertificates(i.value) });
       const oidcSwitch = oidcAfter && oidcAfter.enabled !== oidcBefore.enabled ? { op: oidcAfter.enabled ? "oidc_enabled" : "oidc_disabled", issuer: oidcAfter.issuer.slice(0, 300), client_id: oidcAfter.client_id.slice(0, 255) } : null;
@@ -2868,6 +2877,7 @@ export function adminRoutes(app: App): Hono<Env> {
       savedAudit = async () => {
         await adminAudit(c, "settings_update", { keys: items.map((i) => `${i.category}.${i.key}`), ...(appended.length ? { also_changed: appended } : {}), ...(clearedRequired.length ? { cleared_required: clearedRequired } : {}), ...(urls.length ? { urls } : {}), ...(ldapTargets.length ? { ldap_targets: ldapTargets } : {}),
                                                  ...(oidcTargets.length ? { oidc_targets: oidcTargets } : {}), ...(smtpTargets.length ? { smtp_targets: smtpTargets } : {}), ...(ocTargets.length ? { open_check_targets: ocTargets } : {}), ...(ended ? { ldap_sessions_ended: ended } : {}), ...(oidcEnded ? { oidc_sessions_ended: oidcEnded } : {}),
+                                                 ...(items.some((i) => `${i.category}.${i.key}` === WORKPLACE_FACTOR_SETTING) ? { local_sessions_ended: localEnded } : {}),
                                                  ...(advice.length ? { advice: advice.map((a) => ({ code: a.code, keys: a.keys })) } : {}) });
         if (oidcSwitch) { const { op, ...details } = oidcSwitch; await adminAudit(c, op, details); }
         for (const ev of changeEvents) { const { op, ...details } = ev;
@@ -2883,7 +2893,7 @@ export function adminRoutes(app: App): Hono<Env> {
                       oauth_connections_revoked: 0,
                       ...(appended.length ? { also_changed: appended } : {}), ...(notOpened.length ? { writing_not_opened: notOpened } : {}), ...(advice.length ? { advice } : {}) });
     };
-    const locks = [...(items.some((i) => i.category === "ldap" || i.category === "oidc") ? [loginPolicyLock(app)] : []), externalContourLock(app)];
+    const locks = [...loginPolicyLocksFor(app, items), externalContourLock(app)];
     const response = await withSettingsTx(app, locks, save);
     settingsWriteSettled(items);
     await llmSettingsSaved(app, items).catch((e) => log.warn("llm_settings_reaction_failed", { error: logText(e, "message").slice(0, 160) }));

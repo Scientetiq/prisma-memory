@@ -28,6 +28,9 @@ import { capitalize, DERIVED_PLAIN, EXTENDED_OPEN_PLAIN, formatDay, HANDOVER_PLA
 import { callResult, MEMBER_ROLE_PLAIN, placeOf } from "@/lib/project-people";
 import { RESTORE_PLAIN } from "@/lib/trash";
 import type { HandoverForm, HandoverResult, MyKeyIssue, MyKeyKind, MyKeyOpenWrite, ProcessNowResult, PromoteResult, ShowAnywayToggles, SpaceCallResult, WriteResult } from "@/lib/types";
+import { asMeetingBody, asMeetingRefusal, type AsMeetingState } from "@/lib/as-meeting";
+import { dismissMeetingOffer, saveAsMeeting } from "@/lib/as-meeting-api";
+import { AS_MEETING_TEXT } from "@/messages/ws-as-meeting";
 import { actionSession, clearPreviewCookies, clearUserSessionCookie, clearWasInCookie, previewExit, readUserSession, sessionEndedState, type UserSession } from "@/lib/user-session";
 
 const fail = (prefix: string, e: McpFail): ActionState | Promise<ActionState> =>
@@ -353,6 +356,54 @@ export async function leaveMeetingAction(_prev: ActionState, formData: FormData)
     return failState(M.couldNotCompleteTheAction(res.message));
   }
   redirect("/meetings?left=1");
+}
+
+/** "No, it is a document": the owner dismisses the offer to make the document a meeting; the banner goes away. */
+export async function dismissMeetingOfferAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await actionSession(); if ("ok" in session) return session;
+  const denied = denyPreview(session); if (denied) return denied;
+  const id = text(formData, "id");
+  if (!isId(id)) return failState(M.recordIdIsMissing);
+  const res = await dismissMeetingOffer(session.key, id);
+  if (!res.ok) return ended(res) ?? failState(AS_MEETING_TEXT.dismissFailed(res.message));
+  refresh();
+  return okState(AS_MEETING_TEXT.dismissed);
+}
+
+/** "Make it a meeting": the form's body (exactly the ticked people, the consent of the offer); success opens the meeting. */
+export async function asMeetingAction(_prev: AsMeetingState, formData: FormData): Promise<AsMeetingState> {
+  const session = await actionSession(); if ("ok" in session) return session;
+  const denied = denyPreview(session); if (denied) return denied;
+  const id = text(formData, "id");
+  if (!isId(id)) return failState(M.recordIdIsMissing);
+  const parsed = asMeetingBody(formData);
+  if (!parsed.ok) return failState(parsed.message, { fieldErrors: { [parsed.field]: parsed.message } });
+  const res = await saveAsMeeting(session.key, id, parsed.body);
+  if (!res.ok) {
+    const gone = ended(res); if (gone) return gone;
+    const r = asMeetingRefusal(res);
+    return failState(r.message, { fieldErrors: { [r.field]: r.message }, ...(r.consent ? { consent: r.consent } : {}), ...(r.stale ? { stale: true } : {}) });
+  }
+  refresh();
+  if (res.data.meeting_id) redirect(`/records/${res.data.meeting_id}`);
+  return okState(AS_MEETING_TEXT.notSeen);
+}
+
+/** "Finish": the conversion did not finish — the same request again; the gateway answers by the recorded state, not the body. */
+export async function finishAsMeetingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const session = await actionSession(); if ("ok" in session) return session;
+  const denied = denyPreview(session); if (denied) return denied;
+  const id = text(formData, "id");
+  if (!isId(id)) return failState(M.recordIdIsMissing);
+  const res = await saveAsMeeting(session.key, id, {});
+  if (!res.ok) {
+    const gone = ended(res); if (gone) return gone;
+    refresh();
+    return failState(res.code === "in_progress" ? AS_MEETING_TEXT.busy : asMeetingRefusal(res).message);
+  }
+  refresh();
+  if (res.data.meeting_id) redirect(`/records/${res.data.meeting_id}`);
+  return okState(AS_MEETING_TEXT.notSeen);
 }
 
 export async function restoreAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
