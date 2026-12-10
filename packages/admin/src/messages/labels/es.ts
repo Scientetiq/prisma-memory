@@ -498,6 +498,7 @@ export const AUDIT_ACTION_TITLES: Messages<typeof en.AUDIT_ACTION_TITLES> = {
     login: "inicio de sesión en el portal",
     person_created: "perfil creado al iniciar sesión por primera vez",
     person_login_changed: "nombre de usuario actualizado (correo del directorio)",
+    person_name_changed: "nombre o departamento tomados del directorio",
     oidc_check: "comprobación del proveedor de identidad",
     smtp_test: "correo de prueba",
     operator_linked: "cuenta de administración vinculada a una persona",

@@ -64,6 +64,7 @@ import { personKeyExpiry } from "./key-expiry.ts";
 import { issueClientKind, issueOpenWrite, jsonObjectBody, keyPatchOpenWrite, rejectUnknownFields } from "./key-kind.ts";
 import { createSession, endPersonSessions, endSourceSessions, TEST_SESSION_TTL_SEC, testSessionsOn } from "./user-sessions.ts";
 import { importedIdentityOwner, registerLdapAdmin, upsertImportedIdentity } from "./ldap-login.ts";
+import { NAME_SOURCE_ATTR, NAME_SOURCE_IMPORT } from "./directory-name.ts";
 import { registerLocalAccountsAdmin } from "./local-accounts-admin.ts";
 import { registerLocalAccountsManage } from "./local-accounts-manage.ts";
 import { providers, registerOidcAdmin } from "./oidc-login.ts";
@@ -963,17 +964,19 @@ export function adminRoutes(app: App): Hono<Env> {
         const repeat = !nowActive && wasActive === false && manager ? await storedManagerRepeat(q, app.instanceId, id, manager, before?.manager_login ?? null) : null;
         const rowManager = repeat ?? manager;
         const fresh = !byLogin && !byEmployee;
+        // The import writes the name: the mark keeps the directory from renaming the card at a later sign-in.
+        const storedAttrs = JSON.stringify({ ...(p.attrs ?? {}), [NAME_SOURCE_ATTR]: NAME_SOURCE_IMPORT });
         const res = fresh
           ? await q.query(
             `INSERT INTO people (id, login, employee_id, display_name, department, manager_login, role, instance_id, active, attrs) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
              ON CONFLICT DO NOTHING RETURNING true AS inserted`,
-            [id, login, employeeId, p.display_name, p.department ?? null, manager || null, p.role ?? null, app.instanceId, nowActive, JSON.stringify(p.attrs ?? {})])
+            [id, login, employeeId, p.display_name, p.department ?? null, manager || null, p.role ?? null, app.instanceId, nowActive, storedAttrs])
           : await q.query(
             `UPDATE people SET display_name = $2, employee_id = COALESCE($3, employee_id), department = $4,
                     manager_login = CASE WHEN $7::boolean THEN $5 ELSE COALESCE($5, manager_login) END, role = $6, active = $7,
                     attrs = ((CASE WHEN $7::boolean THEN attrs - '${CUSTODY_DETACHED_ATTR}' ELSE attrs END) - 'unit_relation') || $8::jsonb
               WHERE id = $1 RETURNING false AS inserted`,
-            [id, p.display_name, employeeId, p.department ?? null, rowManager || null, p.role ?? null, nowActive, JSON.stringify(p.attrs ?? {})]);
+            [id, p.display_name, employeeId, p.department ?? null, rowManager || null, p.role ?? null, nowActive, storedAttrs]);
         if (!res.rowCount) { errors.push({ row, login, message: tr(ADMIN_IMPORT.a_directory_sign_in_created) }); continue; }
         seen.push(id);
         if (nowActive) touched.push(id);

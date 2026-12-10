@@ -4,6 +4,44 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.3.4 — 10 December 2026
+
+A colleague's full name comes from the connected company directory, and tasks taken from a meeting read as tasks. No
+table changes in either database and no new settings. The MCP and REST contract moves to 0.50.0, REST only: the people
+import marks the cards it writes ([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)). Agent sessions need no
+restart.
+
+To move an installation of 0.3.3 to this release, check out the tag `v0.3.4` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps of 0.3.1
+below with the tag `v0.3.4` in place of `v0.3.1`: the upgrade goes straight to this release.
+
+- **The meeting-events prompt after an upgrade.** An installation keeps the prompt versions it saved in
+  `processing.prompts`, so an upgraded installation goes on extracting meeting events with `events-v4`. To move it to
+  `events-v5`, an administrator sets `events` to `events-v5` in `processing.prompts`: new meetings are processed with
+  it, and the night pass extracts the events of stored meetings again, up to `processing.backfill_per_night` stages a
+  night. Setting `events-v4` back returns the former behaviour the same way.
+
+### Added
+
+- People who sign in through the directory, or through the identity provider while the directory is connected, get
+  their full name and a missing department from the directory entry (`ldap.attributes.name`, `.department`); after a
+  sign-in through the identity provider the entry is read in the background, and the sign-in does not wait for it. A
+  card the people import wrote keeps the import's name: the import marks every card it writes with
+  `attrs.name_source: people_import`. Each change is an audit event `person_name_changed` that names the changed
+  fields without their values ([LDAP](docs/installation.md#sign-in-through-ldap)).
+
+### Changed
+
+- Tasks taken from a meeting read as tasks: the title begins with what is to be done and names its result, the owner
+  and the deadline sit in their own fields, and the statement says by what anyone can tell the task is finished. A
+  task is a commitment: a status report or a finished result is kept as a fact, a proposal nobody took up as an open
+  question while it stays open, and one commitment said twice gives one card. This is the prompt version `events-v5`, the default of the
+  events stage for new installations; an installation picks it in `processing.prompts`, and `events-v4` stays
+  available.
+- The colleagues page shows a role only for a colleague who has one.
+
 ## 0.3.3 — 9 December 2026
 
 Agents name the colleagues of a project they create, mark a meeting with a project and check its participants

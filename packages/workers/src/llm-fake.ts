@@ -9,6 +9,7 @@ export const FAKE_MODEL = "fault-fake";
 const FAKE_DATA: Record<string, unknown> = {
   "summary-v2": { headline: FAKE_TEXT_EN, topics: [], decisions: [], actions: [], questions_risks: [], mentions: [], language: "en" },
   "events-v4": { events: [] },
+  "events-v5": { events: [] },
   "describe-v2": { summary_line: FAKE_TEXT_EN, description: `${FAKE_TEXT_EN}: the document was not described`, doc_type: "other", domain_tags: [], keywords: [],
                    mentions: [], language: "en", document_date: null },
 };

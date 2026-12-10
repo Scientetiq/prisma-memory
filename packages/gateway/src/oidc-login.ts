@@ -14,6 +14,7 @@ import { poolBusy } from "./control-lock.ts";
 import { healthState } from "./health.ts";
 import { canonicalGuid, chooseCard, LINK_REFUSAL_TEXT, linkPerson, matchCard, sessionCallerOf, sockAddr } from "./ldap-login.ts";
 import { createSession } from "./user-sessions.ts";
+import { refreshNameByGuid, startNameRefresh } from "./directory-name.ts";
 import { fromWorkplace } from "./workplace.ts";
 import { LOGIN_POLICY_CHANGED, oidcPolicyPrint, underLoginPolicy } from "./login-policy.ts";
 
@@ -281,6 +282,8 @@ export function registerOidcLogin(r: Hono<any>, app: App, remoteOf: (c: Context)
         return await reject(c, ip, 503, "login_policy_changed", LOGIN_POLICY_CHANGED, "config_changed", { login: account, session_id: sessionId });
       }
       const s = issued.value;
+      // The full name as the company writes it lives in the directory: read in the background, never delaying or failing the sign-in.
+      void startNameRefresh(row.id, "oidc", () => refreshNameByGuid(app, row.id, dp.guid, { caller: pre }));
       if (!authTime) log.info("oidc_no_auth_time", { person: row.id, session: s.id });
       log.info("oidc_login", { account, person: row.id, session: s.id, created: linked.created, matched_by: linked.matchedBy, sub_changed: note.subChanged });
       return c.json({ token: s.token, session: { id: s.id, expires_at: s.expires_at, source: s.source }, person: { id: row.id, login: row.login, created: linked.created } }, 201);

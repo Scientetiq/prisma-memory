@@ -496,6 +496,7 @@ export const AUDIT_ACTION_TITLES: Messages<typeof en.AUDIT_ACTION_TITLES> = {
     login: "вход в рабочее место",
     person_created: "карточка создана при первом входе",
     person_login_changed: "логин сменился (почта в каталоге)",
+    person_name_changed: "имя или подразделение взяты из каталога",
     oidc_check: "проверка провайдера единого входа",
     smtp_test: "тестовое письмо",
     operator_linked: "связь администратора с человеком",

@@ -29,14 +29,22 @@ const DEPT = /Department:\s*([^·\n]+)/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isRecordId = (s: string | null | undefined): s is string => Boolean(s && UUID.test(s));
 
+/**
+ * The word a colleague card carries in place of a role it does not have: written by the maintenance job
+ * (PROFILE_FALLBACK_ROLE in packages/workers/src/jobs/maintenance.ts — the panel is built without that package; a test
+ * keeps the two equal). On this page it means "no role".
+ */
+export const PROFILE_FALLBACK_ROLE = "colleague";
+
 export function personRow(r: { id?: string | null; path?: string; title?: string | null; summary_line?: string | null; snippet?: string | null }): PersonRow | null {
   const id = r.id ?? r.path?.split("/").pop() ?? null;
   if (!isRecordId(id)) return null;
   const [name, ...rest] = (r.title ?? "").split(" — ");
-  const role = rest.join(" — ").trim() || null;
+  const titled = rest.join(" — ").trim() || null;
+  const role = titled === PROFILE_FALLBACK_ROLE ? null : titled;
   let department: string | null = null;
   if (r.summary_line) {
-    const head = `${role ?? "colleague"}, `, cut = r.summary_line.lastIndexOf(", ");
+    const head = `${titled ?? PROFILE_FALLBACK_ROLE}, `, cut = r.summary_line.lastIndexOf(", ");
     department = (r.summary_line.startsWith(head) ? r.summary_line.slice(head.length) : cut >= 0 ? r.summary_line.slice(cut + 2) : "").trim() || null;
   } else if (r.snippet) department = DEPT.exec(r.snippet)?.[1]?.trim() || null;
   if (department === "—") department = null;

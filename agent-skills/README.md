@@ -16,7 +16,7 @@ How a program gets the skill ([Add the skill](../docs/install-with-an-agent.md#a
 - **Claude Code**: as a plugin. The file `.claude-plugin/marketplace.json` at the root of the repository lists it, so
   that `claude plugin install prisma-memory-setup --marketplace Scientetiq/prisma-memory` finds it.
 - **Codex, Cursor and other agents with a folder of skills**: the folder
-  `prisma-memory-setup/skills/prisma-memory-install` of a release (tag `v0.3.3`), copied into the program's personal
+  `prisma-memory-setup/skills/prisma-memory-install` of a release (tag `v0.3.4`), copied into the program's personal
   folder of skills: `~/.agents/skills/` for Codex, `~/.cursor/skills/` for Cursor (as these programs' documentation
   said on 8 December 2026; the Cursor path was not tried for this release).
 - **Any other agent with a shell**: told to read that folder's `SKILL.md` and follow it.

@@ -494,6 +494,7 @@ export const AUDIT_ACTION_TITLES: Record<string, string> = {
     login: "signed in to the workspace",
     person_created: "profile created at first sign-in",
     person_login_changed: "login changed (email in directory)",
+    person_name_changed: "name or department taken from the directory",
     oidc_check: "identity provider check",
     smtp_test: "test email",
     operator_linked: "administrator linked to a person",

@@ -2027,10 +2027,13 @@ export function profileCardText(p: ProfileSource): string {
   return [`# ${profileTitle(p)}`, who.filter(Boolean).join(" · "), what.filter(Boolean).join(" · ")].filter(Boolean).join("\n");
 }
 
-export const profileTitle = (p: Pick<ProfileSource, "display_name" | "role">): string => `${p.display_name} — ${filled(p.role) || "colleague"}`;
+/** The word a card carries in place of a role it does not have (English: the card is a text for agents). The colleagues page reads it as "no role". */
+export const PROFILE_FALLBACK_ROLE = "colleague";
+
+export const profileTitle = (p: Pick<ProfileSource, "display_name" | "role">): string => `${p.display_name} — ${filled(p.role) || PROFILE_FALLBACK_ROLE}`;
 
 export const profileSummaryLine = (p: Pick<ProfileSource, "role" | "department">): string =>
-  [filled(p.role) || "colleague", filled(p.department)].filter(Boolean).join(", ");
+  [filled(p.role) || PROFILE_FALLBACK_ROLE, filled(p.department)].filter(Boolean).join(", ");
 
 export async function profilesSync(ctx: Ctx): Promise<{ created: number; updated: number; retired: number; merged: number; fresh: string[] }> {
   const org = (await ctx.db.control.query("SELECT id, slug FROM spaces WHERE kind = 'org' AND instance_id = $1", [ctx.instanceId])).rows[0];

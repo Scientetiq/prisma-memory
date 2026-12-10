@@ -873,7 +873,8 @@ export async function directoryEntryByGuid(cfg: LdapConfig, guid: string, o: Gui
   });
 }
 
-export interface DirectoryAccount { dn: string; sAMAccountName: string | null; upn: string | null; enabled: boolean; memberOf: string[] }
+/** An account read by GUID with the service account; `name` and `department` are the attributes `ldap.attributes.name` and `.department`. */
+export interface DirectoryAccount { dn: string; sAMAccountName: string | null; upn: string | null; enabled: boolean; memberOf: string[]; name?: string | null; department?: string | null }
 
 export const UF_ACCOUNTDISABLE = 0x2;
 
@@ -891,7 +892,8 @@ export function accountExpired(raw: string | null, now = Date.now()): boolean {
 export async function directoryAccountByGuid(cfg: LdapConfig, guid: string, o: { transport?: LdapTransport; target?: LdapTarget; now?: number } = {}): Promise<DirectoryAccount | null> {
   const groupsAttr = cfg.attributes.groups || LDAP_DEFAULT_ATTRIBUTES.groups;
   const e = await directoryEntryByGuid(cfg, guid, {
-    attributes: ["sAMAccountName", "userPrincipalName", "userAccountControl", "accountExpires", groupsAttr], transport: o.transport, target: o.target });
+    attributes: ["sAMAccountName", "userPrincipalName", "userAccountControl", "accountExpires", groupsAttr, cfg.attributes.name, cfg.attributes.department].filter(Boolean),
+    transport: o.transport, target: o.target });
   if (!e) return null;
   const uacRaw = textValue(pick(e.attrs, "userAccountControl"), 20);
   const uac = uacRaw !== null && /^-?\d{1,11}$/.test(uacRaw) ? Number(uacRaw) : null;
@@ -905,6 +907,8 @@ export async function directoryAccountByGuid(cfg: LdapConfig, guid: string, o: {
     upn: textValue(pick(e.attrs, "userPrincipalName"), 256),
     enabled: uac !== null && (uac & UF_ACCOUNTDISABLE) === 0 && !expired,
     memberOf,
+    name: cfg.attributes.name ? textValue(pick(e.attrs, cfg.attributes.name), 200) : null,
+    department: cfg.attributes.department ? textValue(pick(e.attrs, cfg.attributes.department), 200) : null,
   };
 }
 

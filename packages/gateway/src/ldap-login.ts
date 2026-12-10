@@ -20,6 +20,7 @@ import { grantPendingMeetings } from "./participants.ts";
 import { grantSpaceInvites } from "./space-people.ts";
 import { refreshGroupsOnLogin } from "./space-groups.ts";
 import { createSession, SESSION_CLIENT_LABEL } from "./user-sessions.ts";
+import { applyDirectoryName, startNameRefresh } from "./directory-name.ts";
 import { fromWorkplace } from "./workplace.ts";
 import { operatorOf } from "./operator.ts";
 import { ADDRESS_IN_FLIGHT_MAX, FailureWindow, IN_FLIGHT_RETRY_SEC, type WindowLimit, type WindowRefusal } from "./failure-window.ts";
@@ -338,6 +339,8 @@ export function registerLdapLogin(r: Hono<any>, app: App, remoteOf: (c: Context)
         return await reject(503, "login_policy_changed", LOGIN_POLICY_CHANGED, "config_changed", { session_id: sessionId });
       }
       const s = issued.value;
+      // The entry just read holds the directory's name: applied in the background, without a second lookup.
+      if (!linked.created) void startNameRefresh(person.id, "ldap", () => applyDirectoryName(app, person.id, outcome.person, { caller: pre, via: "ldap" }));
       log.info("ldap_login", { account, person: person.id, session: s.id, created: linked.created, matched_by: linked.matchedBy });
       return c.json({ token: s.token, session: { id: s.id, expires_at: s.expires_at, source: s.source }, person: { id: person.id, login: person.login, created: linked.created } }, 201);
     } catch (e) {

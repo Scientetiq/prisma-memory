@@ -7,6 +7,17 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.50.0
+
+REST only: the people import and the name a card takes from the company directory. No MCP tool, field or text served to
+agents changes: agent sessions need no restart.
+
+- `PUT /api/v1/admin/people` stores `attrs.name_source: people_import` on every card it writes. The name and the
+  department of such a card are the import's: a later sign-in does not take them from the directory. On a card a
+  sign-in created and the import never wrote, a sign-in through the directory, or through the identity provider while
+  the directory is connected, takes the full name and an empty department from the directory entry, with the audit
+  event `admin`, `op: person_name_changed` (the changed fields, without their values).
+
 ## 0.49.0
 
 `memory_project_create` takes `members`, the colleagues' e-mails: a person with an account joins at once, a person of

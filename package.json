@@ -1,6 +1,6 @@
 {
   "name": "prisma-memory",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "description": "Prisma Memory for AI agents: MCP and REST gateway, pipeline workers, schema of four databases, admin panel",

@@ -623,7 +623,7 @@ export async function runLlmStage(ctx: Ctx, job: StageJob, slot: LlmSlot, work: 
  * The versions a fresh installation runs its stages with: the seed value of `processing.prompts`. The prompt of the stage
  * `described` is named describe-…, not described-…; `entities` has no model and no prompt file.
  */
-export const DEFAULT_PROMPT_VERSIONS = Object.freeze({ summary: "summary-v2", events: "events-v4", described: "describe-v2", entities: "entities-v1" });
+export const DEFAULT_PROMPT_VERSIONS = Object.freeze({ summary: "summary-v2", events: "events-v5", described: "describe-v2", entities: "entities-v1" });
 
 const promptUsable = new Map<string, boolean>();
 const promptReplaced = new Set<string>();

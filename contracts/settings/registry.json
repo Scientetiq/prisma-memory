@@ -351,7 +351,7 @@
       "required": true,
       "policy": {"class":"immutable","weaken":null,"audit":"fingerprint"},
       "reads": [
-        {"at":"packages/gateway/src/admin.ts:3082","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/admin.ts:3085","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/originals.ts:101","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/originals.ts:197","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"tools/secrets/reencrypt-settings.mjs:66","reader":"sql:value","via":"ROWS_SQL of the re-encryption of secrets (run by the secrets step of an installation): the stored secrets that are not on the target kid yet","note":"the raw stored value of every secret row with value IS NOT NULL — any JSON, a JSON null, \"\", false and {} too; a value that is not a ciphertext {ct, iv} or does not open with the key of its kid is counted as undecryptable and, with --strict, stops the run (exit code 4)","not_modelled":"rows already on the target kid are left out (enc_kid of the row and the --to argument); whether the stored ciphertext opens with the key of its kid"},
@@ -368,8 +368,8 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/admin.ts:856","reader":"Settings.get","fallback":0.2,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:1268","reader":"Settings.get","fallback":0.2,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/admin.ts:857","reader":"Settings.get","fallback":0.2,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:1271","reader":"Settings.get","fallback":0.2,"fallback_from":"literal"}
       ]
     },
     "access.mcp_output_schemas": {
@@ -508,7 +508,7 @@
       "required": false,
       "policy": {"class":"policy","weaken":"bool_false_to_true","audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/admin.ts:700","reader":"Settings.get","fallback":false,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/admin.ts:701","reader":"Settings.get","fallback":false,"fallback_from":"literal"}
       ]
     },
     "access.org_review_community_teams": {
@@ -589,8 +589,8 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/admin.ts:1197","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:1349","reader":"Settings.get","fallback":true,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/admin.ts:1200","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:1352","reader":"Settings.get","fallback":true,"fallback_from":"literal"}
       ]
     },
     "access.origin_allowlist": {
@@ -768,8 +768,8 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/admin-plane/provision-objects.ts:191","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:803","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:1289","reader":"Settings.get","fallback":true,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/admin.ts:804","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:1292","reader":"Settings.get","fallback":true,"fallback_from":"literal"}
       ]
     },
     "access.session_days": {
@@ -849,7 +849,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/ldap-login.ts:252","reader":"Settings.get","fallback":"","fallback_from":"literal","key_from":"SUPPORT_CONTACT_SETTING (packages/shared/src/settings.ts:111)"}
+        {"at":"packages/gateway/src/ldap-login.ts:253","reader":"Settings.get","fallback":"","fallback_from":"literal","key_from":"SUPPORT_CONTACT_SETTING (packages/shared/src/settings.ts:111)"}
       ]
     },
     "access.system_key_networks": {
@@ -882,8 +882,8 @@
       "reads": [
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:101","reader":"Settings.rawValue","via":"anchors draft: the stored value of every anchored key is pinned (no anchors in force yet)","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:106","reader":"Settings.rawValue","via":"anchors draft: an anchored key whose stored value differs from its pin and is accepted","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
-        {"at":"packages/gateway/src/admin.ts:1544","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:1629","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:1547","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:1632","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/gateway/src/auth.ts:387","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
         {"at":"packages/gateway/src/health.ts:146","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
@@ -933,7 +933,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/admin.ts:104","reader":"Settings.get","fallback":"off","fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:105","reader":"Settings.get","fallback":"off","fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/leftovers-purge.ts:77","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/workers/src/jobs/leftovers-purge.ts:82","reader":"sql:coalesce","fallback":"off","fallback_from":"literal","via":"purgeSettings(): v() over the rows of its SELECT (COALESCE(value, default_value))","rule":[{"in":["auto"],"else":"off"}]}
       ]
@@ -948,7 +948,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/admin.ts:105","reader":"Settings.get","fallback":24,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:106","reader":"Settings.get","fallback":24,"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/leftovers-purge.ts:77","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/workers/src/jobs/leftovers-purge.ts:83","reader":"sql:coalesce","fallback":24,"fallback_from":"literal","via":"purgeSettings(): int(v(), 1, 8760, 24)","rule":[{"int_in":[1,8760],"else":24}]}
       ]
@@ -1058,7 +1058,7 @@
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:101","reader":"Settings.rawValue","via":"anchors draft: the stored value of every anchored key is pinned (no anchors in force yet)","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:106","reader":"Settings.rawValue","via":"anchors draft: an anchored key whose stored value differs from its pin and is accepted","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:443","reader":"Settings.get","fallback":"","fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:1186","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/admin.ts:1189","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/edge-calls/filter.ts:44","reader":"Settings.get","fallback":"","fallback_from":"literal"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
         {"at":"packages/gateway/src/mail-admin.ts:44","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
@@ -1132,7 +1132,7 @@
         {"at":"packages/gateway/src/admin-plane/recovery.ts:45","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:270","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/gateway/src/admin-plane/settings-guard.ts:469","reader":"Settings.effective","note":"current = (p) => s.effective(p)"},
-        {"at":"packages/gateway/src/admin.ts:3456","reader":"sql:coalesce","relation":"settings"},
+        {"at":"packages/gateway/src/admin.ts:3459","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
         {"at":"packages/gateway/src/mail-admin.ts:26","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/shared/src/alerts.ts:96","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
@@ -1187,7 +1187,7 @@
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:172","reader":"Settings.effective","fallback_from":"seed","via":"advancedTargets(get)"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394","reader":"Settings.rawValue","via":"flagValues(): values before the return to basic (audit)","note":"the value as stored, without the advanced-mode layer; NULL → the seed default"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394#2","reader":"Settings.meta.defaultValue","via":"flagValues(): the seed default when the stored value is NULL"},
-        {"at":"packages/gateway/src/admin.ts:741","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:742","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
         {"at":"packages/gateway/src/health.ts:386","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"adminStrictMode(get)","note":"fallback undefined; strict(value) of ADMIN_STRICT_FLAGS"}
       ]
     },
@@ -1247,7 +1247,7 @@
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394","reader":"Settings.rawValue","via":"flagValues(): values before the return to basic (audit)","note":"the value as stored, without the advanced-mode layer; NULL → the seed default"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394#2","reader":"Settings.meta.defaultValue","via":"flagValues(): the seed default when the stored value is NULL"},
         {"at":"packages/gateway/src/admin-plane/sso.ts:218","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:3092","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:3095","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
         {"at":"packages/gateway/src/auth.ts:176","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
         {"at":"packages/gateway/src/health.ts:386","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"adminStrictMode(get)","note":"fallback undefined; strict(value) of ADMIN_STRICT_FLAGS"}
       ]
@@ -1430,8 +1430,8 @@
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:172","reader":"Settings.effective","fallback_from":"seed","via":"advancedTargets(get)"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394","reader":"Settings.rawValue","via":"flagValues(): values before the return to basic (audit)","note":"the value as stored, without the advanced-mode layer; NULL → the seed default"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394#2","reader":"Settings.meta.defaultValue","via":"flagValues(): the seed default when the stored value is NULL"},
-        {"at":"packages/gateway/src/admin.ts:1608","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:1627","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:1611","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:1630","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/health.ts:386","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"adminStrictMode(get)","note":"fallback undefined; strict(value) of ADMIN_STRICT_FLAGS"}
       ]
     },
@@ -1496,8 +1496,8 @@
         {"at":"packages/gateway/src/admin-plane/sso-login-watch.ts:41","reader":"Settings.meta.defaultValue","fallback_from":"seed"},
         {"at":"packages/gateway/src/admin-plane/sso-login-watch.ts:54","reader":"sql:value","relation":"settings"},
         {"at":"packages/gateway/src/admin-plane/sso.ts:40#2","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:2738","reader":"Settings.meta.defaultValue","fallback_from":"seed"},
-        {"at":"packages/gateway/src/admin.ts:2854","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:2741","reader":"Settings.meta.defaultValue","fallback_from":"seed"},
+        {"at":"packages/gateway/src/admin.ts:2857","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/shared/src/security-mode.ts:262","reader":"getter","note":"gate conditions (externalGate): Settings.effective by default (external-gate.ts), the future values of a batch in the settings guard (NULL → seed)"},
         {"at":"packages/workers/src/jobs/admin-plane-gc.ts:68","reader":"sql:value","relation":"settings"}
       ]
@@ -1537,7 +1537,7 @@
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:172","reader":"Settings.effective","fallback_from":"seed","via":"advancedTargets(get)"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394","reader":"Settings.rawValue","via":"flagValues(): values before the return to basic (audit)","note":"the value as stored, without the advanced-mode layer; NULL → the seed default"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394#2","reader":"Settings.meta.defaultValue","via":"flagValues(): the seed default when the stored value is NULL"},
-        {"at":"packages/gateway/src/admin.ts:3063","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:3066","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
         {"at":"packages/gateway/src/auth.ts:29","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
         {"at":"packages/gateway/src/health.ts:386","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"adminStrictMode(get)","note":"fallback undefined; strict(value) of ADMIN_STRICT_FLAGS"}
       ]
@@ -2917,7 +2917,7 @@
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:79","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:111","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:138","reader":"sql:coalesce","relation":"settings"},
-        {"at":"packages/gateway/src/admin.ts:2750","reader":"Settings.effective","fallback_from":"seed"},
+        {"at":"packages/gateway/src/admin.ts:2753","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/agent-password.ts:140","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/default-links.ts:131","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/default-links.ts:247","reader":"Settings.effective","fallback_from":"seed"},
@@ -4604,7 +4604,7 @@
       "reads": [
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:101","reader":"Settings.rawValue","via":"anchors draft: the stored value of every anchored key is pinned (no anchors in force yet)","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:106","reader":"Settings.rawValue","via":"anchors draft: an anchored key whose stored value differs from its pin and is accepted","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
-        {"at":"packages/gateway/src/admin.ts:2702","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/admin.ts:2705","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/converter-admin.ts:432","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
         {"at":"packages/gateway/src/health-tls.ts:60","reader":"Settings.get","fallback":null,"fallback_from":"literal","note":"tlsLinks(get): health passes (p) => settings.get(p, null)"},
@@ -7087,7 +7087,7 @@
       "reads": [
         {"at":"packages/gateway/src/health.ts:228","reader":"Settings.get","fallback":{},"fallback_from":"literal"},
         {"at":"packages/gateway/src/llm-gate-admin.ts:101","reader":"readProcessingSetting","fallback":{},"fallback_from":"literal"},
-        {"at":"packages/workers/src/llm-fake.ts:69","reader":"sql:value","fallback":{},"fallback_from":"literal","rule":[{"null":{}}],"note":"rows[0]?.value ?? {}: no row or NULL → {} (no fault ordered)"}
+        {"at":"packages/workers/src/llm-fake.ts:70","reader":"sql:value","fallback":{},"fallback_from":"literal","rule":[{"null":{}}],"note":"rows[0]?.value ?? {}: no row or NULL → {} (no fault ordered)"}
       ]
     },
     "processing.llm_gate": {
@@ -7185,7 +7185,7 @@
       "category": "processing",
       "key": "prompts",
       "type": "object",
-      "seed": {"summary":"summary-v2","events":"events-v4","described":"describe-v2","entities":"entities-v1"},
+      "seed": {"summary":"summary-v2","events":"events-v5","described":"describe-v2","entities":"entities-v1"},
       "seed_at": "contracts/schema/04-seed.sql:348",
       "secret": false,
       "required": false,
@@ -7305,7 +7305,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/admin-plane/provision.ts:202","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
-        {"at":"packages/gateway/src/admin.ts:2807","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/admin.ts:2810","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/health-models.ts:85#2","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/health.ts:318","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/models/connection.ts:217#3","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
@@ -8032,7 +8032,7 @@
     {"at":"packages/gateway/src/admin-plane/settings-guard.ts:373","reader":"Settings.effective","via":"settings guard current() for the gate, the core and the profile checks of a batch","fallback_from":"seed"},
     {"at":"packages/gateway/src/admin-plane/settings-guard.ts:389","reader":"Settings.effective","via":"settings guard current() for the gate, the core and the profile checks of a batch","fallback_from":"seed"},
     {"at":"packages/gateway/src/admin-plane/settings-guard.ts:502","reader":"Settings.effective","via":"settings guard current() for the gate, the core and the profile checks of a batch","fallback_from":"seed"},
-    {"at":"packages/gateway/src/admin.ts:2840","reader":"Settings.get","via":"keys of PUT /settings (audit before-values)","fallback":null,"fallback_from":"literal"},
+    {"at":"packages/gateway/src/admin.ts:2843","reader":"Settings.get","via":"keys of PUT /settings (audit before-values)","fallback":null,"fallback_from":"literal"},
     {"at":"packages/shared/src/settings.ts:481","reader":"Settings.validateBatch","via":"cross checks of a batch (current)","fallback_from":"seed"},
     {"at":"packages/shared/src/settings.ts:492","reader":"Settings.validateBatch","via":"cross checks of PUT /settings (future)","fallback_from":"seed"}
   ],

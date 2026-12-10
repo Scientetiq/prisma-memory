@@ -70,7 +70,7 @@ const providerMetadata = new WeakMap<object, Map<string, { at: number; batchSize
 
 const TRANSCRIPT = "A synthetic planning meeting. The reviewer agreed to publish a draft on Friday. No personal or customer data is present.";
 const DOCUMENT = "Synthetic document. The draft describes a sample process: prepare, review, publish. This document contains no personal data.";
-const SCHEMAS = ["summary-v2", "events-v4", "describe-v2"];
+const SCHEMAS = ["summary-v2", "events-v5", "describe-v2"];
 const FACT_SCHEMA = { type: "object", additionalProperties: false, required: ["value"], properties: { value: { type: "string", minLength: 3, pattern: "^[a-z]+$" } } };
 
 /** Fresh copies for offline planning. Execution rebuilds the chosen case here, so mutating a plan cannot change input. */

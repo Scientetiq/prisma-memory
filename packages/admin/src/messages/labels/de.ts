@@ -497,6 +497,7 @@ export const AUDIT_ACTION_TITLES: Messages<typeof en.AUDIT_ACTION_TITLES> = {
     login: "am Arbeitsplatz angemeldet",
     person_created: "Profil bei der ersten Anmeldung angelegt",
     person_login_changed: "Benutzername geändert (E-Mail im Verzeichnis)",
+    person_name_changed: "Name oder Abteilung aus dem Verzeichnis übernommen",
     oidc_check: "Prüfung des Identitätsanbieters",
     smtp_test: "Test-E-Mail",
     operator_linked: "Admin-Konto mit einer Person verknüpft",

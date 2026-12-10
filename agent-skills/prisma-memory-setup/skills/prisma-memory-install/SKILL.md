@@ -3,7 +3,7 @@ name: prisma-memory-install
 description: Installs Prisma Memory (the self-hosted memory server for AI agents) on Linux from zero to a proven working result, leading a person who is not technical through every stage - one server or two, which servers to get, SSH access, the product's installer, models, the first administrator, the external part that agents on the internet connect to, opening it, and their own agent's connection - and doing everything a command on the server can do for them. Works in any coding agent that has a shell (Claude Code, Codex, Cursor, VS Code and others). Use it whenever someone wants to install, set up, deploy, self-host or try Prisma Memory, asks what server or VPS it needs, got a server from an IT team and wants the memory on it, wants to continue an installation that was interrupted, or wants to take the installer's access away - also when they only say "set up the memory server" or name it in another language. Passwords and keys are typed into a window on the person's own computer and never enter the conversation. Not for using a memory that already works (the memory_* tools have their own rules) and not for upgrading or restoring an installation.
 compatibility: A coding agent with a shell (Claude Code, Codex, Cursor, VS Code or another) on macOS, Linux, or Windows with Git for Windows, and ssh on the person's computer. The server is Ubuntu 22.04/24.04/26.04 or Debian 12/13.
 metadata:
-  version: "0.3.3"
+  version: "0.3.4"
 ---
 
 # Installing Prisma Memory with a person

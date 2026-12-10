@@ -450,6 +450,14 @@ up under `ldap.base_dn` with `ldap.user_filter`, then binds as the person with t
 must be in one of `ldap.login_groups` (a DN or a group name; at most 20); `ldap.nested_groups` also counts nested
 membership, for groups given by DN.
 
+The full name (`ldap.attributes.name`) and an empty department come from the directory. A sign-in creates a person's
+card from the directory entry, and later sign-ins update the full name and fill an empty department from it, on a card
+a sign-in created and the people import never wrote (the import marks the cards it writes with
+`attrs.name_source: people_import`; a card with a role or a manager also keeps its name). With the directory connected,
+a sign-in through OpenID Connect does the same: after it, the gateway reads the person's entry by the stable id with the
+service account, in the background, and the sign-in does not wait for it. Each change is an audit event `admin` with
+`op: person_name_changed`, which names the changed fields without their values.
+
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `ldap.enabled` | `false` | Turns the sign-in on |
