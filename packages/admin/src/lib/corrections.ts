@@ -101,8 +101,8 @@ export const charCount = (s: string): number => [...s].length;
 export const multiline = (s: string): string => s.replace(/\r\n?/g, "\n").trim();
 
 /**
- * Day and month in words on the clock of the installation (as meeting deadlines in meeting-state.ts): a correction made at
- * 01:30 local time is already the next day. Without the year — the common date style (formatWhen).
+ * Day and month in words on the clock of the installation (as meeting deadlines in meeting-state.ts): a correction made
+ * shortly after local midnight is already the next day. Without the year — the common date style (formatWhen).
  */
 export function dayMonth(iso: string): string {
   const d = new Date(iso);

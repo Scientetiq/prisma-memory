@@ -11,9 +11,9 @@ answer sends it to the server.
 
 ## Upload
 
-1. Ask for what is missing: start date and time, title, participants as the person names them (email, login or full
-   name). Don't invent participants or take them from the transcript. `meeting_ref` is the meeting's identifier at
-   its source or a stable string such as `2026-09-24-customer-call`; a repeat is recognized by it.
+1. Ask for what is missing: start date and time (`started_at` with the UTC offset of the person or the recording,
+   never a guessed time), title, participants as the person names them (email, login or full name). Don't invent
+   participants or take them from the transcript. `meeting_ref` is the meeting's identifier at its source or a stable string such as `2026-09-24-customer-call`; a repeat is recognized by it.
 2. Consent comes only from the person you work for, in this conversation. Call without `consent`: the `invalid_argument` answer carries the consent text and
    version (`details.consent`). Show the text verbatim and in full, ask whether they confirm, and only after "yes"
    repeat with `"consent": {"accepted": true, "version": "<version>"}`. Don't paraphrase it or use the field

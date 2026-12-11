@@ -4,6 +4,56 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.1 — 11 December 2026
+
+The page **Connect an agent** opens with the code for agents and is split into two parts: the company's Claude
+account, and other agents. Agents are told how to give the time of an event, and the memory tells them its own time
+and time zone. No table changes in either database and no new settings; the time zone of the installation now also
+travels to the external server. The MCP and REST contract moves to 0.52.0
+([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)): the tools gain new descriptions and answer fields, so
+agent sessions are to be restarted after the upgrade.
+
+To move an installation of 0.4.0 to this release, check out the tag `v0.4.1` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps of 0.3.1
+below with the tag `v0.4.1` in place of `v0.3.1`: the upgrade goes straight to this release.
+
+- The file of setting rules sends `locale.timezone` to the external server too: where the anchors are signed, after
+  `setup upgrade` and until they are signed again, the panel saves no setting (`policy_mismatch`). Agents outside get
+  the memory's time and zone once the new kit is installed there.
+- Restart agent sessions after the upgrade, inside and outside: the tools have new descriptions and answer fields, and
+  a client that keeps the old tool list can reject the new answer fields.
+
+### Changed
+
+- **The code for agents on the page.** While sign-in from outside is open, **Connect an agent** begins with the card of
+  the code for agents, and the code is set up right there in three numbered steps: open an authenticator app, scan the
+  code, type the six digits. The ten recovery codes are shown once in the card and stay on the screen until the person
+  ticks that they are saved. While the code is required and not set up, the ways to connect are shown below as a muted
+  preview; when its state cannot be read, the page says so and offers to try again. A refusal says what to do next: sign
+  in again (and come back to this page), or wait for support's confirmation when the first set-up is not from the
+  office network. The page of the code itself stays for moving it to a new phone and for new recovery codes.
+- **The company's Claude account.** People who sign in to Claude with the company's account get their own part of the
+  page: open Claude, choose Settings and Connectors, find the company's connector, press Connect, sign in, and ask
+  Claude what it sees in the memory. The connector's name is the name of the link in **Company links**; the form there
+  says that this is the name people look for in Claude. A new company link is named after the system unless the
+  administrator types another name. An organisation connector of another agent has a part of its own; every other
+  agent is chosen below, with its own steps.
+- **The line in the app.** A line set up from now on carries the name of the system followed by "(agents)", for
+  example "Prisma Memory (agents)", while `edge.mfa_issuer_label` is empty, so it is told apart from a code the person
+  already uses at the workplace sign-in. Lines already in people's apps keep their names and go on working.
+- **One name in the workplace.** The workplace calls the second factor of the agents' sign-in "the code for agents"
+  everywhere: on the pages, in the sign-in steps and in the file of recovery codes. The panel keeps "second factor".
+- **The time of an event.** The tools tell an agent to send no time for what happens now — the memory stamps the
+  moment of saving — and to send only an earlier moment the person named, with their offset from UTC, never a guessed
+  time of day. `memory_me` gives the memory's current time and its time zone, inside and outside alike, and
+  `memory_remember` answers the event time it stored. The usage skill 2.3.1 says the same. On a record's page the event
+  time is labelled **When it happened**.
+- **The installation skill.** The installation skill 0.4.1 leads the person through setting up the code for agents on
+  the page **Connect an agent**, in the card at its top, and tells them the line in their app is already named for
+  agents.
+
 ## 0.4.0 — 10 December 2026
 
 A code from an authenticator app at the workplace sign-in by e-mail and password, and a document that is the record

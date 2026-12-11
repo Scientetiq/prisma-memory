@@ -94,6 +94,8 @@ export interface McpTexts {
     archived(n: number): string;
     /** The end of the key's access, a mark of the first line (`date` — YYYY-MM-DD). */
     until(date: string): string;
+    /** The line of the memory's current time (`now`, UTC ISO 8601) and its time zone (an IANA name; null — not known). */
+    clock(now: string, timezone: string | null): string;
     /** Heading of the spaces block. */
     readonly spacesHeading: string;
     /** The spaces past the shown ones. */

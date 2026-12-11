@@ -228,6 +228,10 @@ export const addressOf = (addresses: readonly AgentAddress[] | null | undefined,
 export const MAX_SOURCE_NETWORKS = 64;
 /** The longest name of a team link the inside API accepts. */
 export const TEAM_LINK_NAME_MAX = 100;
+/** The value the form "New company link" starts with: the system's name when the inside API would take it as a name
+ *  (1…TEAM_LINK_NAME_MAX characters, not only spaces, no control character), else nothing. */
+export const teamLinkNameDefault = (systemName: string): string =>
+  systemName.trim().length >= 1 && systemName.length <= TEAM_LINK_NAME_MAX && !/[\u0000-\u001f\u007f]/.test(systemName) ? systemName : "";
 const V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/;
 const V6 = /^[0-9A-Fa-f:]+\/(\d{1,3})$/;
 

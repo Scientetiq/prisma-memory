@@ -3,8 +3,8 @@ import { defineMessages } from "./define.ts";
 
 export const SP_FTS = defineMessages("shared.setting-problems-fts", {
   aListOfTextSearchConfiguration: {
-    en: "{ftsConfigsSetting}: a list of text search configuration names is expected, such as [\"english\"] or [\"english\",\"russian\"]",
-    ru: "{ftsConfigsSetting}: ожидается список имён конфигураций полнотекстового поиска, например [\"english\"] или [\"english\",\"russian\"]",
+    en: "{ftsConfigsSetting}: a list of text search configuration names is expected, such as [\"english\"] or [\"english\",\"german\"]",
+    ru: "{ftsConfigsSetting}: ожидается список имён конфигураций полнотекстового поиска, например [\"english\"] или [\"english\",\"german\"]",
   },
   atMostConfigurations: {
     en: "{ftsConfigsSetting}: at most {ftsConfigsMax} configurations",

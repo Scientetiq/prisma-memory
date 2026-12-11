@@ -321,8 +321,8 @@ export const M = defineMessages("shared.settings-edge", {
     ru: "Сколько ждать первого кода при настройке второго фактора, минут (5–60); потом настройку начинают заново. Увеличение — со второй подписью",
   },
   mfa_issuer_label: {
-    en: "Name shown in the authenticator app (1–40 characters, no colon); empty — the name of the system (locale.product_name, else the software’s name)",
-    ru: "Название в приложении для кодов (1–40 знаков, без двоеточия); пусто — название системы (locale.product_name, а если оно пусто — название программы)",
+    en: "Name of the line of the code for agents in the authenticator app (1–40 characters, no colon); used as typed. Empty — the name of the system (locale.product_name, else the software’s name) followed by “(agents)”, for example “Prisma Memory (agents)”; a name too long for the mark is used alone. Only lines set up after a change carry the new name: lines already in people’s apps keep theirs and go on working",
+    ru: "Название строки кода для агентов в приложении для кодов (1–40 знаков, без двоеточия); берётся как написано. Пусто — название системы (locale.product_name, а если оно пусто — название программы) с пометкой «(agents)», например «Prisma Memory (agents)»; если для пометки не хватает места — название без неё. Новое название получают только строки, настроенные после изменения: строки, уже добавленные в приложения, сохраняют своё и продолжают работать",
   },
   recovery_low_threshold: {
     en: "Remind the person when this many recovery codes or fewer are left (0–5; 0 — no reminder)",

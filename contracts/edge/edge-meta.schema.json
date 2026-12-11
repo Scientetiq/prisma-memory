@@ -305,6 +305,12 @@
       "x-stage": "5",
       "description": "The address of the workplace agents outside use for links to records (edge.record_link_base): empty, or one plain https address without a trailing slash, user name, query or fragment. edge-mcp checks it again and gives it in memory_me (record_links.base) and in the instructions of initialize; a value it cannot use is ignored. Empty or absent — no link, agents cite the path"
     },
+    "timezone": {
+      "type": "string",
+      "maxLength": 64,
+      "x-stage": "5",
+      "description": "The time zone of the installation (locale.timezone), an IANA name. edge-mcp checks it and gives it in memory_me (`timezone`); a value it cannot use, or none (an inner server that does not export the key), gives no field"
+    },
     "search_semantic": {
       "type": "boolean",
       "x-stage": "5",
@@ -355,7 +361,8 @@
       "refresh_reuse_grace_sec",
       "search_semantic",
       "spray_slowdown_max_ms",
-      "spray_slowdown_step_ms"
+      "spray_slowdown_step_ms",
+      "timezone"
     ],
     "pattern": "^(?!decoy_guids$|code_|synthetic_|probe_)",
     "$comment": "Forbidden: trap accounts, incorrect-code limits, synthetic sign-in and probe remain inside; never sent to the edge, even if mistakenly marked where edge. The prohibition uses a negated pattern rather than not, so the edge runtime validator also understands it (@memory/wire, json-schema.ts)"

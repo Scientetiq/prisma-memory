@@ -2219,3 +2219,8 @@ ON CONFLICT (category, key) DO NOTHING;
 INSERT INTO edge_meta_keys (category, key, name) VALUES
     ('edge', 'search_semantic', 'search_semantic')
 ON CONFLICT (category, key) DO NOTHING;
+
+-- the time zone of the installation (locale.timezone): edge-mcp gives it to agents outside in memory_me, as inside
+INSERT INTO edge_meta_keys (category, key, name) VALUES
+    ('locale', 'timezone', 'timezone')
+ON CONFLICT (category, key) DO NOTHING;

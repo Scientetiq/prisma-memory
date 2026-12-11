@@ -206,6 +206,7 @@ export const pageText: Messages<typeof en.pageText> = {
   space: "Espacio",
   owner: "Titular",
   when: "Fecha",
+  whenItHappened: "Cuándo ocurrió",
   processing: "Procesamiento",
   location: "Ubicación",
   thisIsNotYourRecordOnly: "Este registro no es tuyo. Solo quien lo creó puede mostrarlo a los agentes. Esa persona o quien tenga la titularidad del espacio pueden eliminarlo.",

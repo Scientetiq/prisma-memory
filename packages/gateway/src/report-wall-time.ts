@@ -14,7 +14,7 @@
 //  4) created through the workplace: the journal write event of this record (record_ids[1]) — by a workplace session
 //     (details.session), source_kind agent, no handover to a project (op handover copies the source record's time). An agent with
 //     a key passes the time with a zone (format date-time), its records had no shift.
-// Not caught: a time typed exactly 3 hours before the write moment (saved as "now"), and records corrected
+// Not caught: a time typed exactly the zone's offset before the write moment (saved as "now"), and records corrected
 // later by a new version (a version has another id and another journal event). No titles: the panel does not see closed content.
 //
 // The section is counted only on request: the panel's "Report" page passes manual_time=true. The panel overview (the same report

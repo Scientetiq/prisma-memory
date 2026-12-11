@@ -1,7 +1,7 @@
 // Service settings: only from the settings table through the view v_authcheck_settings — categories edge and
 // ldap of its instance and five listed keys (admin.webauthn_required, admin.webauthn_min_keys, access.test_sessions,
 // locale.language and locale.product_name — the installation language and the name of the system of the e-mails the
-// service queues; the name is also the authenticator label while edge.mfa_issuer_label is empty).
+// service queues; the name, marked " (agents)", is also the authenticator label while edge.mfa_issuer_label is empty).
 // Re-read every 60 s. Of secrets the view has only the ldap.bind_password ciphertext, opened by the key of its kid
 // from the service secrets dir (decryptSettingWithKey): settings-key-<n> — kid cred-<n> after the secrets move
 // (written by the installer), settings-key — the earlier app-v1. The service has no shared app secret.

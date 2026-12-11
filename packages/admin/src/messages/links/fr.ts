@@ -51,13 +51,11 @@ export const LINK_TEXT: Messages<typeof en.LINK_TEXT> = {
     switchingOff: "Désactivation…",
     noAccess: "L’accès externe n’est pas disponible pour votre compte.",
     adminOff: "Un administrateur a désactivé votre accès externe. Seul un administrateur peut l’autoriser de nouveau. Demandez-lui si vous en avez besoin.",
-    accessOnText: "Vos agents peuvent se connecter depuis l’extérieur du réseau de l’entreprise. Chacun se connecte avec votre e-mail professionnel, le code de l’application de votre téléphone quand le second facteur est activé, et votre mot de passe.",
+    accessOnText: "Vos agents peuvent se connecter depuis l’extérieur du réseau de l’entreprise. Chacun se connecte avec votre e-mail professionnel, le code pour les agents quand il est demandé, et votre mot de passe.",
     accessOnTextLink: "Vos agents peuvent se connecter depuis l’extérieur du réseau de l’entreprise avec votre lien et votre mot de passe professionnel.",
-    accessOnTextAgents: "Vos agents peuvent se connecter depuis l’extérieur du réseau de l’entreprise. Chacun se connecte avec votre identifiant pour les agents, le code de l’application de votre téléphone et le mot de passe pour les agents affiché sur cette page.",
-    factorFirstTitle: "Configurez d’abord le second facteur",
-    factorFirstText: "Le second facteur est un code d’une application de votre téléphone. Sans lui, vous ne pouvez pas vous connecter depuis l’extérieur, et la connexion d’un agent échouerait. Configurez-le d’abord depuis le réseau de l’entreprise ; les étapes de connexion apparaîtront ensuite ici.",
-    factorSuggest: "Pour plus de protection, vous pouvez configurer un second facteur : un code d’une application de votre téléphone. Chaque connexion depuis l’extérieur demandera alors aussi le code.",
-    factorUnknown: "Impossible de vérifier pour l’instant si votre second facteur (un code d’une application sur votre téléphone) est configuré ; les étapes de connexion ne sont donc pas affichées. Actualisez la page dans une minute.",
+    accessOnTextAgents: "Vos agents peuvent se connecter depuis l’extérieur du réseau de l’entreprise. Chacun se connecte avec votre identifiant pour les agents, le code pour les agents de l’application de votre téléphone et le mot de passe pour les agents affiché sur cette page.",
+    factorFirstTitle: "Configurez d’abord le code pour les agents",
+    factorUnknown: "Impossible de vérifier pour l’instant si votre code pour les agents (un code d’une application sur votre téléphone) est configuré ; la connexion est donc fermée pour l’instant. Réessayez dans une minute.",
 };
 
 export const LINK_REISSUE_CONFIRM: Messages<typeof en.LINK_REISSUE_CONFIRM> = {
@@ -101,7 +99,7 @@ export const TEAM_LINK_TEXT: Messages<typeof en.TEAM_LINK_TEXT> = {
     waitingRoot: (titles: string): string => `Les adresses pour ${titles} sont créées automatiquement dès que le second facteur est obligatoire pour tous (Paramètres → Accès externe → Second facteur).`,
     newTitle: "Nouveau lien de l’entreprise",
     newHint: "Un lien par connecteur d’organisation ; pour tous les collègues, au plus un lien par type d’agent.",
-    nameHint: "Par exemple, l’assistant et l’équipe qui l’utilise. Pour un connecteur d’organisation, les collègues voient ce nom dans le portail.",
+    nameHint: "Le champ contient déjà le nom du système : gardez-le ou saisissez-en un autre. Pour un connecteur d’organisation, les collègues cherchent exactement ce nom dans la liste des connecteurs de l’assistant (dans Claude, par exemple) : donnez au connecteur le même nom là-bas, ou saisissez ici le nom qu’il y porte déjà.",
     chooseProgram: "Choisissez un agent",
     networksLabel: "Réseaux sources (facultatif)",
     networksHint: "Un réseau par ligne, par exemple 192.0.2.0/24. Vide signifie toute source. Un fournisseur peut changer ses plages d’adresses sans préavis, et une liste périmée bloque alors le connecteur.",

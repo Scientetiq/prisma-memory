@@ -227,6 +227,16 @@ label.btn input[type="file"] { display: none; }
 .secret-value { width: 100%; font-family: var(--mono); font-size: 13px; background: #fff; border: 1px solid var(--line-int); border-radius: var(--r-s); padding: 8px 10px; word-break: break-all; resize: vertical; }
 .secret-actions { display: flex; align-items: center; gap: 12px; margin: 8px 0 6px; flex-wrap: wrap; }
 .secret-warning { color: var(--amber-ink); font-size: 13px; margin: 0; }
+/* the recovery codes once: amber only on the frame; the heading and the sentences in the colours of the text */
+.factor-codes .factor-codes-outcome { margin: 0 0 6px; font-size: 13.5px; color: var(--text); }
+.factor-codes .factor-codes-title { margin: 0 0 6px; font-size: 16px; line-height: 1.35; font-weight: 600; color: var(--text); }
+.factor-codes .factor-codes-title:focus { outline: none; }
+.factor-codes .factor-codes-title:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+.factor-codes .factor-codes-note { margin: 0 0 6px; max-width: 68ch; font-size: 13.5px; color: var(--text-2); }
+.factor-codes .factor-codes-text { margin: 0 0 10px; max-width: 68ch; font-size: 14px; line-height: 1.55; color: var(--text); }
+.factor-codes .check { display: block; margin-top: 10px; }
+.factor-codes .row-actions { margin-top: 10px; align-items: center; }
+.factor-codes .factor-codes-tick { font-size: 13px; color: var(--text-2); }
 
 .login-card { max-width: 480px; }
 .login-card .brand { padding: 0 0 18px; }

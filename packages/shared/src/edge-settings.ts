@@ -5,6 +5,7 @@ import { RUN_MODES, type RunMode } from "./enums.gen.ts";
 import { edgePasswordSource } from "./anchors.ts";
 import { ALERT_MAIL_RE, C2_PAUSE_FIELDS, DOWNGRADE_DELAY_MAX_H, DOWNGRADE_DELAY_MIN_H, EXTERNAL_GATE_WOULD_BREAK, gateModeOf, gateWouldBreak,
   LDAP_CHANNEL_KEYS, LOGIN_FLAGS, ldapChannelOf, type LdapChannelReason } from "./security-mode.ts";
+import { DEFAULT_PRODUCT, productNameFrom } from "@memory/i18n";
 import { tr } from "@memory/i18n/context";
 import { SP_EDGE } from "./messages/setting-problems-edge.ts";
 export { externalLdapChannel, LDAP_CHANNEL_KEYS, LDAP_CHANNELS, type LdapChannel, type LdapChannelLevel, type LdapChannelReason, type LdapChannelVerdict } from "./security-mode.ts";
@@ -525,13 +526,63 @@ const isLoginName = (s: string): boolean => /^[^\s@]{1,64}@[^\s@]+\.[^\s@]+$/.te
 const isAbsolutePath = (s: string): boolean =>
   s.startsWith("/") && s.length > 1 && !/[\u0000-\u001f]/.test(s) && s.slice(1).split("/").every((p) => p !== "" && p !== "." && p !== "..");
 
-// edge.mfa_issuer_label: empty means the name of the system (locale.product_name, else the software's name); a value of
-// spaces only is refused
+// edge.mfa_issuer_label: empty means the name of the system (locale.product_name, else the software's name) marked
+// " (agents)"; a value of spaces only is refused
 function issuerLabelProblems(s: string): string[] {
   if (s === "") return [];
   if (s.trim() === "") return [tr(SP_EDGE.nonemptyName)];
   if (s.includes(":") || /[\u0000-\u001f]/.test(s)) return [tr(SP_EDGE.noColonsOrControlCharacters)];
   return [];
+}
+
+interface IssuerSettings { get<T>(path: string, fallback: T): T }
+
+/** A value the line of an authenticator app may carry as its issuer: not blank and within the rule of edge.mfa_issuer_label. */
+export const issuerLabelAccepted = (v: string): boolean => v.trim() !== "" && edgeSettingProblems("edge.mfa_issuer_label", v).length === 0;
+
+/** What follows the name of the system in the default issuer, so that the line of the code for agents stands apart in the
+ *  authenticator app from any other line of the same system (an administrator's sign-in, for one). */
+export const AGENT_CODE_ISSUER_MARK = " (agents)";
+
+/**
+ * The issuer of the line of the code for agents while edge.mfa_issuer_label is empty (or refused): the name of the system
+ * (locale.product_name when accepted, else the software's name) followed by " (agents)" — "Prisma Memory (agents)". A
+ * name that does not pass the label's own rule is replaced by the software's name; a name too long to carry the mark
+ * within the label's rule is used alone.
+ */
+export function defaultAgentCodeIssuerOf(s: IssuerSettings): string {
+  const raw = productNameFrom(s.get<unknown>("locale.product_name", ""));
+  const name = issuerLabelAccepted(raw) ? raw : DEFAULT_PRODUCT;
+  const marked = `${name}${AGENT_CODE_ISSUER_MARK}`;
+  return issuerLabelAccepted(marked) ? marked : name;
+}
+
+/**
+ * The issuer of the line an authenticator app shows for the code for agents: an accepted edge.mfa_issuer_label as typed
+ * (trimmed), else the default above. It is written into the otpauth address only when a new line is made (setup or a
+ * new phone); nothing compares or verifies by it, and a line made earlier keeps the issuer it was made with.
+ */
+export function agentCodeIssuerOf(s: IssuerSettings): string {
+  const label = s.get<unknown>("edge.mfa_issuer_label", "");
+  return typeof label === "string" && issuerLabelAccepted(label) ? label.trim() : defaultAgentCodeIssuerOf(s);
+}
+
+/** edge.mfa_fresh_login_min while it is unset — the same as in 04-seed.sql. */
+export const FRESH_LOGIN_MIN_DEFAULT = 10;
+
+/**
+ * How recent the workplace sign-in must be for a set-up of the code for agents, in minutes: edge.mfa_fresh_login_min
+ * within its bounds; unset — the default; out of the bounds or of another type (a string, for one) — the strict side,
+ * the lower bound, and `refused` is called. The sign-in check service enforces this value and the gateway tells the
+ * person the same one.
+ */
+export function freshLoginMinutesOf(s: IssuerSettings, refused?: () => void): number {
+  const v = s.get<unknown>("edge.mfa_fresh_login_min", undefined);
+  if (v === undefined || v === null) return FRESH_LOGIN_MIN_DEFAULT;
+  if (typeof v === "number" && edgeSettingProblems("edge.mfa_fresh_login_min", v).length === 0) return v;
+  refused?.();
+  const r = EDGE_RANGES["edge.mfa_fresh_login_min"];
+  return r && r.type === "int" ? r.min : FRESH_LOGIN_MIN_DEFAULT;
 }
 
 export const EXTERNAL_LOGIN_LDAP_TLS = "external_login_ldap_tls";

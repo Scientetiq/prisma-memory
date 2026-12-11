@@ -40,6 +40,7 @@ export const EN: McpWords = {
     spaces: (n) => `spaces: ${n}`,
     archived: (n) => `archived: ${n}`,
     until: (date) => `access until ${date}`,
+    clock: (now, timezone) => `Memory time: ${now} (UTC)${timezone ? `; time zone: ${timezone}` : ""}.`,
     spacesHeading: "Spaces — slug · role · what goes here:",
     moreSpaces: (n) => `+${n} more: memory_list /spaces`,
     notesTo: (slug, cls) => cls === "open"

@@ -370,3 +370,88 @@
 }
 
 .ag-card .ag-line.ag-warn { color: var(--amber-ink); }
+
+/* the card of the code for agents: the gate (the most prominent element while closed), the calmer offer, the compact state */
+.cn-code { margin-bottom: 20px; padding: 22px 22px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); min-width: 0; }
+.cn-code.gate { border: 2px solid var(--amber-ink); background: var(--amber-soft); padding: 24px 24px 22px; }
+.cn-code.calm { border-color: var(--violet-ink); background: var(--violet-soft); }
+.cn-code.ok { border-color: var(--green-ink); padding: 16px 18px 14px; }
+.cn-code-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.cn-code-head h2 { font-size: 20px; line-height: 1.3; font-weight: 600; letter-spacing: var(--h-track); text-wrap: balance; }
+.cn-code.ok .cn-code-head h2 { font-size: 17px; }
+.cn-code.gate .cn-code-head h2 { font-size: 22px; }
+.cn-code-lead { max-width: 68ch; font-size: 15px; line-height: 1.55; color: var(--text); }
+.cn-code-lead + .cn-code-lead { margin-top: 10px; }
+.cn-code-two b, .cn-code-facts b { color: var(--text); font-weight: 600; }
+.cn-code .factor-start, .cn-code .factor-pending { margin-top: 16px; }
+.cn-code .factor-start .btn { min-height: 48px; padding: 11px 22px; font-size: 15px; border-radius: 8px; }
+/* the set-up step: three numbered steps at the card's measure, then the code to scan, the key and the first code */
+.cn-code .factor-steps { max-width: 68ch; margin: 0; padding-left: 22px; font-size: 15px; line-height: 1.55; color: var(--text); }
+.cn-code .factor-steps > li + li { margin-top: 6px; }
+.cn-code .factor-steps b { font-weight: 600; }
+.cn-code .factor-qr { display: block; margin-top: 16px; border-radius: 8px; background: #fff; }
+.cn-code .factor-key-hint { max-width: 68ch; margin-top: 16px; font-size: 13.5px; color: var(--text-2); }
+.cn-code .factor-key { margin-top: 8px; }
+.cn-code .factor-pending > .form { margin-top: 20px; }
+/* a refusal in the card: one heading line and one paragraph at the card's measure, then its next step */
+.cn-code .cn-refusal { margin-top: 16px; }
+.cn-code .factor-start .form + .cn-refusal { margin-top: 12px; }
+.cn-code .cn-refusal .notice { max-width: 68ch; margin: 0; padding: 12px 14px; font-size: 14px; }
+.cn-refusal-text { margin-top: 6px; line-height: 1.55; color: var(--text); }
+.cn-refusal .result-link { margin-top: 12px; }
+.cn-refusal .result-link .btn { text-decoration: none; }
+.cn-code .factor-codes { margin-top: 4px; }
+.cn-code-facts { font-size: 13.5px; color: var(--text-2); line-height: 1.55; }
+.cn-code-facts.low { color: var(--amber-ink); font-weight: 600; }
+.cn-code-facts + .cn-code-facts, .cn-code .notice { margin-top: 6px; }
+.cn-code-link { margin-top: 8px; font-size: 13.5px; }
+.cn-code-link a { color: var(--blue-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.cn-code-what { margin-top: 8px; font-size: 13.5px; color: var(--text-2); }
+.cn-code-what > summary { padding-block: 6px; font-weight: 500; }
+.cn-code-what p { max-width: 68ch; margin-top: 4px; }
+.cn-code-after { margin-bottom: 12px; }
+/* the two zones: each its own bordered section with a heading and an intro line */
+.sec.cn-zone { padding: 20px 20px 18px; border-width: 1px; }
+.sec.cn-zone-company { border-left: 4px solid var(--violet-ink); }
+.sec.cn-zone-other { border-left: 4px solid var(--line-int); }
+.cn-zone .sec-head { margin-bottom: 4px; }
+.cn-zone .sec-title { font-size: 18px; }
+.cn-zone-intro { max-width: 72ch; margin-bottom: 14px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.cn-zone-steps { margin: 0; padding-left: 24px; max-width: 72ch; font-size: 14.5px; line-height: 1.55; }
+.cn-zone-steps > li { padding-left: 4px; }
+.cn-zone-steps > li + li { margin-top: 8px; }
+.cn-zone-steps > li::marker { font-weight: 700; color: var(--violet-ink); }
+.cn-zone-note { margin-top: 12px; max-width: 72ch; font-size: 13.5px; color: var(--text-2); }
+.cn-zone-note b { color: var(--text); }
+.cn-zone .cn-org { margin-top: 14px; }
+/* a name to look for: strong, copied when pressed */
+.cn-chip-wrap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; vertical-align: baseline; }
+.cn-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 10px; border: 1px solid var(--violet-ink); border-radius: 8px; background: var(--violet-soft); color: var(--violet-ink); font-size: 14.5px; cursor: pointer; }
+.cn-chip b { font-weight: 700; overflow-wrap: anywhere; }
+.cn-chip svg.ic { width: 14px; height: 14px; flex: none; }
+.cn-chip:hover { background: var(--bg); }
+.cn-chip:focus-visible { outline: 2px solid var(--blue-ink); outline-offset: 2px; }
+.cn-chip.done { border-color: var(--green-ink); background: var(--green-soft); color: var(--green-ink); }
+/* the zones while the gate is closed: muted and inert, headings stay readable */
+.cn-preview-cap { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+.cn-preview-cap svg.ic { width: 16px; height: 16px; flex: none; }
+.cn-preview { user-select: none; }
+.cn-preview .sec.cn-zone { border-style: dashed; border-left-width: 1px; background: var(--gray-soft); }
+.cn-preview .cn-zone-intro, .cn-preview .cn-zone-steps, .cn-preview .cn-tile-t b { color: var(--text-2); }
+.cn-preview .cn-zone-steps > li::marker { color: var(--text-2); }
+.cn-preview .cn-zone-steps b { color: var(--text-2); font-weight: 600; }
+.cn-preview .cn-tile { background: var(--bg); border-style: dashed; }
+/* the sentence of a step that says how to sign in: the measure of the step's lead */
+.cn-step-text { max-width: 62ch; line-height: 1.55; }
+@media (forced-colors: active) {
+  .cn-code.gate { border-style: double; border-width: 4px; }
+  .cn-preview .sec.cn-zone { border-style: dashed; }
+}
+@media (max-width: 640px) {
+  .cn-code, .cn-code.gate { padding: 16px 14px 14px; }
+  .cn-code.gate .cn-code-head h2 { font-size: 19px; }
+  .cn-code-head { align-items: flex-start; }
+  .cn-code .factor-start .btn.primary:not(.confirm-dialog .btn) { width: 100%; justify-content: center; }
+  .sec.cn-zone { padding: 16px 14px 14px; }
+  .cn-zone-steps { padding-left: 20px; }
+}

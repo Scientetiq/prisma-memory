@@ -134,6 +134,25 @@ export function connectionExpiryWarning(expiresAt: Date, warnDays: number, nowMs
   return `The connection expires on ${new Date(at).toISOString().slice(0, 10)}; there is no extension. Connect the agent again.`;
 }
 
+/** The longest zone name taken (edge-meta.schema.json). */
+const ZONE_MAX = 64;
+
+/**
+ * The memory's time zone for memory_me, from the snapshot (edge_meta.settings, the export of locale.timezone): an IANA
+ * name this runtime knows. Anything else — none (no field, and the text names no zone): an inner server that does not
+ * export the key, or a value no clock can use.
+ */
+export function memoryZone(settings: Readonly<Record<string, unknown>>): string | null {
+  const v = settings["timezone"];
+  if (typeof v !== "string" || v === "" || v.length > ZONE_MAX) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: v });
+    return v;
+  } catch {
+    return null;
+  }
+}
+
 /** The copy age in words: seconds or minutes. */
 const ageText = (ms: number): string => (ms < 120_000 ? `${Math.round(ms / 1000)} s` : `${Math.round(ms / 60_000)} min`);
 
@@ -175,6 +194,9 @@ export async function me(ctx: EdgeMcpContext, c: Caller): Promise<{ result: Reco
   const warning = connectionExpiryWarning(c.expiresAt, metaInt(ctx.meta.current(), "connection_expiry_warn_days", 3), ctx.now());
   const copyAge = Math.max(0, Math.round(c.ageMs ?? 0));
   const linkBase = linkBaseFor(ctx, c);
+  // the memory's clock, as inside: the time of this process (UTC) and the zone the inner server exports
+  const now = new Date(ctx.now()).toISOString();
+  const zone = memoryZone(ctx.meta.current().settings);
   const result = {
     person: { display_name: person.display_name },
     key: { kind: "connection", tier: "T2", client_label: null, client_kind: CLIENT_KINDS.includes(c.clientKind) ? c.clientKind : "cloud_other" },
@@ -184,11 +206,14 @@ export async function me(ctx: EdgeMcpContext, c: Caller): Promise<{ result: Reco
       counts: { records: counts.get(s.id) ?? 0, unprocessed: 0 },
     })),
     archived_spaces: 0,
+    now,
+    ...(zone !== null ? { timezone: zone } : {}),
     connection: { id: c.connectionId, client_id: c.clientId, expires_at: c.expiresAt.toISOString(), expiry_warning: warning },
     edge: { copy_age_ms: copyAge },
     ...(w.writing ? { writing: w.writing } : {}),
     ...(linkBase !== null ? { record_links: { base: linkBase } } : {}),
   };
+  // the clock line closes the text outside: the lines above keep their places of before
   const text = [
     meText({ display_name: person.display_name, login: "External access", key_marks: ["connection/T2", w.mark], spaces: result.spaces.length, archived_spaces: 0, warning,
              first_minute: firstMinute(result.spaces) }, [], ME_TEXTS),
@@ -196,6 +221,7 @@ export async function me(ctx: EdgeMcpContext, c: Caller): Promise<{ result: Reco
     ...(linkBase !== null ? [recordLinksLine(linkBase)] : []),
     `Connection: until ${result.connection.expires_at.slice(0, 10)}`,
     `Copy for agents outside: updated ${ageText(copyAge)} ago`,
+    ME_TEXTS.me.clock(now, zone),
   ].join("\n");
   return { result, text };
 }

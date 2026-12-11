@@ -150,7 +150,7 @@ export default overlay<typeof M>()({
   mfa_pending_ttl_min:
     "Wie lange beim Einrichten des zweiten Faktors auf den ersten Code gewartet wird, in Minuten (5–60); danach beginnt die Einrichtung von vorn. Eine Erhöhung erfordert eine Gegenzeichnung",
   mfa_issuer_label:
-    "Name, der in der Authenticator-App angezeigt wird (1–40 Zeichen, ohne Doppelpunkt); leer – der Name des Systems (locale.product_name, sonst der Name der Software)",
+    "Name der Zeile des Codes für Agenten in der Authenticator-App (1–40 Zeichen, ohne Doppelpunkt); wird so übernommen, wie er eingegeben ist. Leer – der Name des Systems (locale.product_name, sonst der Name der Software) mit dem Zusatz „(agents)“, zum Beispiel „Prisma Memory (agents)“; ist der Name für den Zusatz zu lang, steht er allein. Den neuen Namen erhalten nur Zeilen, die nach einer Änderung eingerichtet werden: Zeilen, die schon in den Apps sind, behalten ihren und funktionieren weiter",
   recovery_low_threshold:
     "Die Person erinnern, wenn nur noch so viele Wiederherstellungscodes oder weniger übrig sind (0–5; 0 – keine Erinnerung)",
   c2_enabled:

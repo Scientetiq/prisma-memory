@@ -10,9 +10,10 @@ import { OnceSecretForm, OnceSecretHolder, OnceSecretView } from "@/components/o
 import { Badge, Chips, Empty, Field, LoadError, Notice, Section, TableWrap } from "@/components/ui";
 import type { Result } from "@/lib/api";
 import { disabledByText, EXTERNAL_ACCESS_MESSAGES } from "@/lib/external-access";
-import { addressUnavailable, audienceOf, createdAutomatically, frozenAutomatically, kindClientId, kindInfo, rootCostApplies, TEAM_LINK_NAME_MAX, waitingTitles, type ClientKindInfo, type TeamLink, type TeamLinksPage } from "@/lib/links";
+import { addressUnavailable, audienceOf, createdAutomatically, frozenAutomatically, kindClientId, kindInfo, rootCostApplies, TEAM_LINK_NAME_MAX, teamLinkNameDefault, waitingTitles, type ClientKindInfo, type TeamLink, type TeamLinksPage } from "@/lib/links";
 import { TEAM_LINK_STATE, TEAM_LINK_TEXT as M } from "@/messages/links";
 import { PANEL_EXTERNAL_MESSAGES } from "@/messages/panel-external";
+import { productName } from "@/i18n/brand";
 import { rich } from "@/i18n/rich";
 import {
   createTeamLinkCall, freezeTeamLinkAction, reissueTeamLinkCall, removeTeamLinkAction, unfreezeTeamLinkAction, updateTeamLinkAction,
@@ -163,7 +164,7 @@ function CreateForm({ kinds }: { kinds: readonly ClientKindInfo[] }) {
     <OnceSecretForm slot={CREATE_SLOT} call={createTeamLinkCall} submitLabel={M.create} pendingLabel={M.creating}>
       <div className="form-grid">
         <Field label={M.name} hint={M.nameHint}>
-          <input type="text" name="name" required maxLength={TEAM_LINK_NAME_MAX} autoComplete="off" />
+          <input type="text" name="name" required maxLength={TEAM_LINK_NAME_MAX} autoComplete="off" defaultValue={teamLinkNameDefault(productName())} />
         </Field>
         <KindAndAudience kinds={kinds} />
         <NetworksField />

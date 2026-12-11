@@ -206,6 +206,7 @@ export const pageText: Messages<typeof en.pageText> = {
   space: "Bereich",
   owner: "Verantwortlich",
   when: "Wann",
+  whenItHappened: "Wann es geschah",
   processing: "Verarbeitung",
   location: "Ablageort",
   thisIsNotYourRecordOnly: "Dies ist nicht Ihr Eintrag. Nur die Person, die ihn verfasst hat, kann ihn Agenten zeigen; sie oder die verantwortliche Person des Bereichs kann ihn löschen.",

@@ -255,7 +255,7 @@ export async function remember(app: App, caller: Caller, a: RememberArgs) {
   // the "already there" search and the write — in one queue by the record key (withKeyLock in process memory, holds no
   // connections): a parallel repeat waits for the first call, gets already_known with the same id, not a copy. The key is shared
   // with the hand-over to a project (handover.ts) — a parallel "remember" (kind=decision) and hand-over of one text queue up too
-  return withKeyLock(sameRecordKey(caller.person!.id, space.id, type, hash), async () => {
+  const out = await withKeyLock(sameRecordKey(caller.person!.id, space.id, type, hash), async () => {
   // the external agents' address does not look for its own closed one as a repeat — the answer does not tell whether it exists
   const known = (await app.db.control.query(
     "SELECT record_id, class, CASE WHEN class = 'closed' THEN open_check END AS open_check FROM record_locations WHERE owner_id = $1 AND source_hash = $2 AND space_id = $3 AND type = $4 AND NOT deleted AND (class = 'open' OR NOT $5::boolean) ORDER BY created_at LIMIT 1",
@@ -271,7 +271,7 @@ export async function remember(app: App, caller: Caller, a: RememberArgs) {
       // a repeat with derived_from: the gate — against the found record, then add the links
       const again = derivedIn ? await derivedRepeat(app, caller, { id: rec.id, path, cls: known.class as DataClass, space }, derivedIn) : null;
       const result = { id: rec.id, path, type: type as "note" | "event", space: space.slug, class: known.class as DataClass,
-                       origin, already_known: true, stages: await stagesOf(db, rec.id), entities_unresolved: [] as string[], ...(view ? { open_check: view } : {}),
+                       origin, already_known: true, occurred_at: new Date(rec.occurred_at).toISOString(), stages: await stagesOf(db, rec.id), entities_unresolved: [] as string[], ...(view ? { open_check: view } : {}),
                        ...(again ? { derivation: again.derivation, ...(again.notes.length ? { notes: again.notes } : {}) } : {}) };
       return { result, text: `This is already in memory: ${result.path}${repeatMarkTail(view, mark, "closed")}${again ? derivedText(again) : ""}` };
     }
@@ -280,7 +280,7 @@ export async function remember(app: App, caller: Caller, a: RememberArgs) {
   const again = derivedIn ? null : await closedRepeat(app, caller, { hash, type, target: space });
   if (again && caller.edgeCall) {
     const result = { id: again.id, path: again.path, type: type as "note" | "event", space: again.slug, class: "closed" as DataClass, origin, already_known: true,
-                     stages: again.stages, entities_unresolved: [] as string[],
+                     occurred_at: again.occurredAt, stages: again.stages, entities_unresolved: [] as string[],
                      // the shape of the other answers of the tool: a repeat from outside carries no links and no mark
                      ...({} as { notes?: string[]; derivation?: { kind: DerivedKind; declared: number; linked: number }; open_check?: OpenCheckView; extended_write?: true }) };
     const r = redirectedAnswer(app, caller, { id: again.id, path: again.path, class: "closed", intended: again.intended }, result);
@@ -291,7 +291,7 @@ export async function remember(app: App, caller: Caller, a: RememberArgs) {
     const mark = parseOpenCheckFallback(again.openCheck);
     const view = mark ? await markViewFor(app, caller, { id: again.id, spaceId: again.spaceId, ownerId: caller.person!.id, raw: again.openCheck }) : null;
     const result = { id: again.id, path: again.path, type: type as "note" | "event", space: again.slug, class: "closed" as DataClass, origin, already_known: true,
-                     stages: again.stages, entities_unresolved: [] as string[], ...(view ? { open_check: view } : {}),
+                     occurred_at: again.occurredAt, stages: again.stages, entities_unresolved: [] as string[], ...(view ? { open_check: view } : {}),
                      ...({} as { notes?: string[]; derivation?: { kind: DerivedKind; declared: number; linked: number }; extended_write?: true }) };
     return { result, text: `This is already in memory: ${result.path}${repeatMarkTail(view, mark, "closed")}` };
   }
@@ -314,7 +314,8 @@ export async function remember(app: App, caller: Caller, a: RememberArgs) {
   const derivedOut = derivedIn && links
     ? { derivation: { kind: derivedIn.kind, declared: derivedIn.ids.length, linked: links.linked }, notes: links.failed.length ? [LINKS_PARTIAL_NOTE] : [] } : null;
   const view = outsideView(caller, created.openCheck);
-  const result = { id: created.id, path: created.path, type: created.type as "note" | "event", space: created.space, class: created.class, origin, already_known: false, stages: created.stages,
+  const result = { id: created.id, path: created.path, type: created.type as "note" | "event", space: created.space, class: created.class, origin, already_known: false,
+                   occurred_at: draft.occurredAt.toISOString(), stages: created.stages,
                    entities_unresolved: entities.unresolved, ...(view ? { open_check: view } : {}),
                    // a write by an agent with extended access by the administrator's permission: marked and in the log
                    ...(created.extended ? { extended_write: true as const } : {}),
@@ -335,7 +336,12 @@ export async function remember(app: App, caller: Caller, a: RememberArgs) {
     : closedHint(app, caller, created.class, created.id);
   return { result, text: `Saved: ${created.path} · class ${created.class}${hint}${unresolved}${created.extended ? MARKED_TAIL : ""}` };
   });
+  // the event time the agent passed comes back as stored (UTC): a time it read wrongly shows at once; without one — no line
+  return a.occurred_at === undefined ? out : { result: out.result, text: `${out.text}\n${EVENT_TIME_LINE}${out.result.occurred_at}` };
 }
+
+/** The line of memory_remember's text answer with the stored event time, when the agent passed one (followed by the UTC instant). */
+export const EVENT_TIME_LINE = "Event time stored (UTC): ";
 
 /** How long a repeat from outside finds its earlier closed record: as long as the stored answer of a call is kept (calls.md 8.2). */
 export const EDGE_REPEAT_WINDOW = "24 hours";
@@ -352,7 +358,7 @@ export const EDGE_REPEAT_WINDOW = "24 hours";
  *   unseen and the call goes on as new.
  */
 async function closedRepeat(app: App, caller: Caller, a: { hash: Buffer; type: string; target: SpaceAccess })
-  : Promise<{ id: string; path: string; slug: string; spaceId: string; openCheck: unknown; stages: StageView[]; intended: { slug: string } | null } | null> {
+  : Promise<{ id: string; path: string; slug: string; spaceId: string; openCheck: unknown; stages: StageView[]; intended: { slug: string } | null; occurredAt: string } | null> {
   const edge = caller.edgeCall !== undefined;
   if (!edge && (closedRepeatsHidden(caller) || a.target.kind === "personal")) return null;
   const rows = (await app.db.control.query(
@@ -370,7 +376,7 @@ async function closedRepeat(app: App, caller: Caller, a: { hash: Buffer; type: s
     const intended = attrs.intended_space?.id ? { id: attrs.intended_space.id, slug: String(attrs.intended_space.slug ?? "") } : null;
     if ((intended?.id ?? loc.space_id) !== a.target.id) continue;
     return { id: rec.id, path: recordPath(loc.slug, a.type, rec.occurred_at, rec.id), slug: loc.slug, spaceId: loc.space_id, openCheck: loc.open_check,
-             stages: await stagesOf(db, rec.id), intended: intended ? { slug: intended.slug } : null };
+             stages: await stagesOf(db, rec.id), intended: intended ? { slug: intended.slug } : null, occurredAt: new Date(rec.occurred_at).toISOString() };
   }
   return null;
 }
@@ -1156,6 +1162,10 @@ export async function me(app: App, caller: Caller, tools: string[], o: { mcp?: {
     // to the external agents' address — without record_ids
     recent_actions: await recentActions(app, caller.person.id, { noRecordIds: isExternal(caller) }),
     ...(prof ? { profile: prof.profile } : {}),
+    // the memory's clock: the agent has none of its own — times in answers are UTC, a local time the person names is read
+    // in their zone, and when that is unknown, in the memory's (locale.timezone, as the server reads such a time itself)
+    now: new Date().toISOString(),
+    timezone: instanceTz(app.settings),
   };
   // the latest personal notes of the open class — only for the MCP answer (me-first-minute.ts)
   const notes = o.mcp ? await recentNotes(app, caller, spaces, tools) : [];
@@ -1229,6 +1239,8 @@ export interface MeTextResult {
   person: { display_name: string; login: string };
   key: { kind: string; tier: string; client_kind: string | null; on_behalf_of: string | null; open_write_mode: OpenWriteMode; expires_warning: string | null };
   spaces: { length: number };
+  /** The memory's clock (absent in a result of an older shape: no line). */
+  now?: string; timezone?: string;
 }
 
 /** The gateway part of the line for meText: its key and profile lines start with « · » — mcp-core puts the separator. */
@@ -1245,6 +1257,8 @@ export function meTextArgs(result: MeTextResult, archivedSpaces: number, hiddenT
     key_marks: [`${k.kind}/${k.tier} key`, k.client_kind === "script" ? "script key: writes to your personal space are closed" : "", k.on_behalf_of ? `service on behalf of ${k.on_behalf_of}` : "",
                 mePart(openWriteLine(k.open_write_mode))],
     spaces: result.spaces.length, archived_spaces: archivedSpaces, warning: k.expires_warning, ...(firstMinute ? { first_minute: firstMinute } : {}),
+    // the memory's clock: a line of the MCP answer (with the first-minute part); REST keeps its one line
+    ...(firstMinute && result.now ? { clock: { now: result.now, timezone: result.timezone ?? null } } : {}),
   }, [hiddenTotal ? `hidden by the closed class: ${hiddenTotal}` : "", mePart(profileLine)]];
 }
 

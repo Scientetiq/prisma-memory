@@ -16,7 +16,7 @@
       "class": "C1",
       "x-stage": "1b",
       "note": "the person from the projection, the connection, “External access”, the age of the copy",
-      "description": "Who you are in this memory, seen from outside: the person's display name, the spaces this connection reads (`can_write` of each: can this connection save a new record there), the connection and when it ends (`connection.expiry_warning`: connect the agent again), what it can write (`writing`; no field — it does not write) and the address for links to records (`record_links.base`, when set). Call it at the start of the work. No parameters.",
+      "description": "Who you are in this memory, seen from outside: the person's display name, the spaces this connection reads (`can_write` of each: can this connection save a new record there), the connection and when it ends (`connection.expiry_warning`: connect the agent again), what it can write (`writing`; no field — it does not write) and the address for links to records (`record_links.base`, when set); `now` and `timezone` — the memory's time and time zone. Call it at the start of the work. No parameters.",
       "derive": {
         "from": "memory_me",
         "drop": [
@@ -304,6 +304,16 @@
             "type": "integer",
             "minimum": 0,
             "description": "How many archived spaces with records you read (read-only, left out of search by default; not in `spaces`): the list — memory_list /spaces with filters.archived: true"
+          },
+          "now": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The memory's current time, UTC"
+          },
+          "timezone": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The memory's time zone, an IANA name: for a local time when the person's own zone is unknown. No field — not given here"
           },
           "connection": {
             "type": "object",

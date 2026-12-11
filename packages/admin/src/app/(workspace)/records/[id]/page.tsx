@@ -604,7 +604,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
             orgHint={org ? (org.on_review && org.state !== "exempt" ? ORG_REVIEW_TEXT.orgNarrowHint : ORG_REVIEW_TEXT.orgNarrowStayHint) : null} mine={mineHere} back={here$} /> : null}
           <Section title={M.aboutThisRecord} icon="info">
             <div className="kv-list">
-              <div className="kv"><span>{rich(M.when, null)}</span><LocalTime iso={m.occurred_at} minutes /></div>
+              <div className="kv"><span>{rich(M.whenItHappened, null)}</span><LocalTime iso={m.occurred_at} minutes /></div>
               {ingestedDiffers(m.occurred_at, m.ingested_at) ? <div className="kv"><span>{rich(M.addedToMemory, null)}</span><LocalTime iso={m.ingested_at} minutes /></div> : null}
               <div className="kv"><span>{rich(M.space, null)}</span><span><Link href={`/browse?path=${encodeURIComponent(`/spaces/${m.space}`)}`} prefetch={false}>{spaceName(spaces, m.space)}</Link>
                 {readers?.meeting ? <span className="muted">{rich(M.visibleToMeetingParticipants, null)}</span> : null}</span></div>

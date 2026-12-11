@@ -1,6 +1,6 @@
 {
   "name": "prisma-memory-setup",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Installs Prisma Memory on a Linux server with you, step by step. Passwords and keys are typed into a window on your own computer and never enter the conversation.",
   "author": { "name": "Prisma Memory", "email": "prisma-memory@scientetiq.com" },
   "homepage": "https://github.com/Scientetiq/prisma-memory",

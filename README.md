@@ -47,7 +47,7 @@ agent the skill in one of three ways:
    /plugin install prisma-memory-setup@prisma-memory
    ```
 
-   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.0`. The command from a terminal
+   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.1`. The command from a terminal
    is the form `claude plugin install --help` showed on 8 December 2026; that help names neither a tag after `#`
    nor the commands inside Claude Code, so check those in Claude Code itself (`/plugin`).
 
@@ -57,7 +57,7 @@ agent the skill in one of three ways:
    run the same lines in Git Bash:
 
    ```bash
-   git clone --depth 1 --branch v0.4.0 https://github.com/Scientetiq/prisma-memory.git
+   git clone --depth 1 --branch v0.4.1 https://github.com/Scientetiq/prisma-memory.git
    mkdir -p ~/.agents/skills
    cp -R prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install ~/.agents/skills/
    ```
@@ -305,8 +305,9 @@ version: [backup and restore](docs/backup.md).
 
 Agents connect through the external part ([external server](docs/external-server.md)): a public DNS name with a
 certificate and port 443, on the same server (`deploy/compose/setup edge-link one-server`) or on a second one. Once
-it is open, each person sets up a second factor in the workplace, opens the page **Connect an agent**, chooses their
-program and copies the sentence the page shows, with the company address and a client ID in it. They send it to
+it is open, each person opens the page **Connect an agent** in the workplace, sets up the code for agents in the card at
+the top of the page (a code from an authenticator app, required by default), chooses their program and copies the
+sentence the page shows, with the company address and a client ID in it. They send it to
 their agent in its chat; the agent adds the server, a browser window opens, and they sign in: their login, the code
 from the app on their phone, and their password for agents (with a directory, their work password). Under the
 sentence, **Set it up by hand** holds the same as commands for Claude Code and Codex and as an entry for the settings

@@ -42,6 +42,9 @@ export interface MeFirstMinute {
 export interface MeView {
   display_name: string; login: string; key_marks: readonly string[]; spaces: number; archived_spaces: number; warning?: string | null;
   first_minute?: MeFirstMinute;
+  /** The memory's current time (UTC, ISO 8601) and its time zone (an IANA name; null — not known here): one line after the
+   *  warning. Absent — no such line. */
+  clock?: { now: string; timezone: string | null };
 }
 
 /** One line of record words: line breaks and runs of white space as one space, at most `max` characters (then "…"). */
@@ -69,11 +72,13 @@ function firstMinuteLines(f: MeFirstMinute, texts: McpTexts): string[] {
 /**
  * One line joined by « · »: «name (login)», access parts, «spaces: N», «archived: N» (if any) and the caller's parts
  * (`extras`, no leading « · »; empty ones skipped); then the warning. With `first_minute` the line also says
- * when the access ends (after the key marks), and the first-minute lines follow the warning.
+ * when the access ends (after the key marks), and the first-minute lines follow the warning. With `clock` the line of the
+ * memory's time comes right after the warning.
  */
 export function meText(view: MeView, extras: readonly string[], texts: McpTexts): string {
   const f = view.first_minute;
   const line = [`${view.display_name} (${view.login})`, ...view.key_marks, f?.until ? texts.me.until(f.until) : "", texts.me.spaces(view.spaces),
                 view.archived_spaces ? texts.me.archived(view.archived_spaces) : "", ...extras].filter(Boolean).join(" · ");
-  return [`${line}${view.warning ? `\n${view.warning}` : ""}`, ...(f ? firstMinuteLines(f, texts) : [])].join("\n");
+  return [`${line}${view.warning ? `\n${view.warning}` : ""}`, ...(view.clock ? [texts.me.clock(view.clock.now, view.clock.timezone)] : []),
+          ...(f ? firstMinuteLines(f, texts) : [])].join("\n");
 }

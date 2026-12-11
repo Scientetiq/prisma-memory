@@ -51,13 +51,11 @@ export const LINK_TEXT: Messages<typeof en.LINK_TEXT> = {
     switchingOff: "Desactivando…",
     noAccess: "El acceso externo no está disponible para tu cuenta.",
     adminOff: "Un administrador ha desactivado tu acceso externo. Solo un administrador puede volver a permitirlo. Pregúntale si lo necesitas.",
-    accessOnText: "Tus agentes pueden conectarse desde fuera de la red de la empresa. Cada uno inicia sesión con tu correo de trabajo, el código de la app de tu teléfono si el segundo factor está activado, y tu contraseña.",
+    accessOnText: "Tus agentes pueden conectarse desde fuera de la red de la empresa. Cada uno inicia sesión con tu correo de trabajo, el código para agentes si se pide, y tu contraseña.",
     accessOnTextLink: "Tus agentes pueden conectarse desde fuera de la red de la empresa con tu enlace y tu contraseña de trabajo.",
-    accessOnTextAgents: "Tus agentes pueden conectarse desde fuera de la red de la empresa. Cada uno inicia sesión con tu usuario para agentes, el código de la app de tu teléfono y la contraseña para agentes que se muestra en esta página.",
-    factorFirstTitle: "Primero configura el segundo factor",
-    factorFirstText: "El segundo factor es un código de una app de tu teléfono. Sin él no puedes iniciar sesión desde fuera, así que conectar un agente fallaría. Configúralo primero desde dentro de la red de la empresa; después aparecerán aquí los pasos para conectar.",
-    factorSuggest: "Para más protección puedes configurar un segundo factor: un código de una app de tu teléfono. Entonces cada inicio de sesión desde fuera también pedirá el código.",
-    factorUnknown: "Ahora no se ha podido comprobar si tienes configurado el segundo factor (un código de una app de tu teléfono), así que no se muestran los pasos para conectar. Actualiza la página dentro de un minuto.",
+    accessOnTextAgents: "Tus agentes pueden conectarse desde fuera de la red de la empresa. Cada uno inicia sesión con tu usuario para agentes, el código para agentes de la app de tu teléfono y la contraseña para agentes que se muestra en esta página.",
+    factorFirstTitle: "Primero configura el código para agentes",
+    factorUnknown: "Ahora no se ha podido comprobar si tienes configurado el código para agentes (un código de una app de tu teléfono), así que la conexión está cerrada por ahora. Vuelve a intentarlo dentro de un minuto.",
 };
 
 export const LINK_REISSUE_CONFIRM: Messages<typeof en.LINK_REISSUE_CONFIRM> = {
@@ -101,7 +99,7 @@ export const TEAM_LINK_TEXT: Messages<typeof en.TEAM_LINK_TEXT> = {
     waitingRoot: (titles: string): string => `Las direcciones para ${titles} se crean automáticamente en cuanto el segundo factor sea obligatorio para todos (Configuración → Acceso externo → Segundo factor).`,
     newTitle: "Nuevo enlace de la empresa",
     newHint: "Un enlace por cada conector de organización; para todos los colegas, como máximo un enlace por tipo de agente.",
-    nameHint: "Por ejemplo, el asistente y el equipo que lo usa. En un conector de organización, los colegas ven este nombre en el portal.",
+    nameHint: "El campo ya contiene el nombre del sistema: déjalo o escribe otro. En un conector de organización, los colegas buscan exactamente este nombre en la lista de conectores del asistente (por ejemplo, en Claude): dale allí al conector el mismo nombre, o escribe aquí el nombre que ya tiene allí.",
     chooseProgram: "Elige un agente",
     networksLabel: "Redes de origen (opcional)",
     networksHint: "Una red por línea, por ejemplo 192.0.2.0/24. Vacío significa cualquier origen. Un proveedor puede cambiar sus rangos de direcciones sin aviso, y una lista desactualizada deja al conector sin acceso.",

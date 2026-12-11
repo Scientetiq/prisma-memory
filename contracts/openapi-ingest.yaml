@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prisma Memory · Gateway REST API
-  version: 0.51.0
+  version: 0.52.0
   summary: 'Complete REST contract of the gateway: ingest, records, self-service, admin API, first start'
   description: |
     The same gateway that serves MCP on `/mcp` serves REST on `/api/v1/…`. The document describes **all** routes
@@ -623,7 +623,7 @@ paths:
       operationId: enrollMyFactor
       summary: Start second factor setup
       description: |
-        Fresh sign-in (not older than `edge.mfa_fresh_login_min`); first setup — from the office network or with support confirmation (`edge.optin_first_confirm`); no factor yet. Support confirmation is the same as for enabling “External access” (`external_access_confirmations`): confirmed and not older than a day; that enabling access has already used it does not prevent setup. The response is a QR (SVG) and a key as text for manual entry; valid for `edge.mfa_pending_ttl_min`. Refusals: `409` `factor_fresh_login_required`, `already_enrolled`; `409` `factor_first_confirm_required` — not from the office network and no confirmation: the gateway itself submits a request to support (or takes a waiting one not older than a day), and its id is in `details.request_id`; after confirmation the person repeats the setup. `503` `factor_unavailable`. Rate bucket `me_keys`.
+        Fresh sign-in (not older than `edge.mfa_fresh_login_min`); first setup — from the office network or with support confirmation (`edge.optin_first_confirm`); no factor yet. Support confirmation is the same as for enabling “External access” (`external_access_confirmations`): confirmed and not older than a day; that enabling access has already used it does not prevent setup. The response is a QR (SVG) and a key as text for manual entry; valid for `edge.mfa_pending_ttl_min`. Refusals: `409` `factor_fresh_login_required` (`details.login_path` — the workplace sign-in page, `details.fresh_login_min` — how recent the sign-in must be, in minutes), `already_enrolled`; `409` `factor_first_confirm_required` — not from the office network and no confirmation: the gateway itself submits a request to support (or takes a waiting one not older than a day), and its id is in `details.request_id`; after confirmation the person repeats the setup. `503` `factor_unavailable`. Rate bucket `me_keys`.
       security: [{ ApiKey: [] }]
       requestBody:
         required: false
@@ -690,7 +690,7 @@ paths:
       operationId: replaceMyFactor
       summary: Replace phone
       description: |
-        As the setup, but instead of the first-setup condition — a code of the current factor or a recovery code (`proof.code`): it proves more than the office network does; a wrong code consumes the code budget. The previous factor stays in force until the new one is confirmed. Refusals: `409` `factor_fresh_login_required`, `proof_required`; `429` `factor_locked`. Rate bucket `me_keys`.
+        As the setup, but instead of the first-setup condition — a code of the current factor or a recovery code (`proof.code`): it proves more than the office network does; a wrong code consumes the code budget. The previous factor stays in force until the new one is confirmed. Refusals: `409` `factor_fresh_login_required` (`details.login_path`, `details.fresh_login_min` — as for the setup), `proof_required`; `429` `factor_locked`. Rate bucket `me_keys`.
       security: [{ ApiKey: [] }]
       requestBody:
         required: true
@@ -724,7 +724,7 @@ paths:
       operationId: reissueMyRecoveryCodes
       summary: New recovery codes
       description: |
-        Fresh sign-in and a code (`proof.code`). The previous unused codes expire; 10 new ones are returned once. Refusals: `409` `factor_fresh_login_required`, `proof_required`; `429` `factor_locked`. Rate bucket `me_keys`.
+        Fresh sign-in and a code (`proof.code`). The previous unused codes expire; 10 new ones are returned once. Refusals: `409` `factor_fresh_login_required` (`details.login_path`, `details.fresh_login_min` — as for the setup), `proof_required`; `429` `factor_locked`. Rate bucket `me_keys`.
       security: [{ ApiKey: [] }]
       requestBody:
         required: true
@@ -4287,7 +4287,7 @@ paths:
                         - { id: "0199c0bb-0000-7000-8000-000000000102", path: "/spaces/crm-migration/event/2026/10/0199c0bb-0000-7000-8000-000000000102", title: "Prepare a cost estimate", occurred_at: "2026-10-14T09:31:00.000Z", due: "2026-10-16", overdue: true }
                       next_cursor: null
                     directions:
-                      - { key: "Logistics", title: "Logistics", count: 12, href: "/search?space=crm-migration&domain=%D0%BB%D0%BE%D0%B3%D0%B8%D1%81%D1%82%D0%B8%D0%BA%D0%B0&from=2026-07-21&mode=recent" }
+                      - { key: "Logistics", title: "Logistics", count: 12, href: "/search?space=crm-migration&domain=Logistics&from=2026-07-21&mode=recent" }
                     entities:
                       - { key: "ext:crm:deal:42", title: "Warehouse in Example City", count: 5, href: "/search?space=crm-migration&entity=ext%3Acrm%3Adeal%3A42&from=2026-07-21&mode=recent" }
                     week:
@@ -8285,7 +8285,7 @@ paths:
                   value:
                     enabled: true
                     rules:
-                      - { name: phone, kind: pii, reason: "phone number", pattern: "(?<![\\p{L}\\p{N}_+])(?:\\+7|8)…", builtin: true, active: true }
+                      - { name: email_near_name, kind: pii, reason: "e-mail address next to a full name", pattern: "(?<![\\p{L}\\p{N}._%+-])[\\p{L}\\p{N}._%+-]{1,64}@…", builtin: true, active: true }
                       - { name: card, kind: pii, reason: "bank card number", pattern: "(?<!\\d)[2-6]\\d{3}(?:[ \\u00a0-]?\\d{4}){3}(?!\\d)", builtin: true, active: false }
                       - { name: codename, kind: custom, reason: "Code name", pattern: "project\\\\s+Falcon", builtin: false, active: true }
                     disabled_rules: [card]
@@ -8955,8 +8955,10 @@ paths:
       description: |
         Administrator only; every changing call needs a personal administrator session (`403 human_session_required` for a tool session); not in
         emergency access. A code is drawn and hashed in the gateway; the
-        clear link (`https://<mcp host>/t/<code>/mcp`) is answered once with `Cache-Control: no-store`. Refusals:
-        `link_name`, `link_client_kind` (not a client kind of the anchors), `link_networks` (0…64 distinct networks without
+        clear link (`https://<mcp host>/t/<code>/mcp`) is answered once with `Cache-Control: no-store`. A `name` that
+        is absent, null, empty or only spaces takes the system's name (`locale.product_name`, else the software's name);
+        a given name is kept as typed. Refusals:
+        `link_name` (a given name that is not 1…100 characters of one line), `link_client_kind` (not a client kind of the anchors), `link_networks` (0…64 distinct networks without
         host bits, IPv4 /8…/32, IPv6 /16…/128), `external_unavailable`. `staff_visible: true` makes a company link: the
         gateway also seals the code with the current key of the settings keyring and the database keeps the sealed value
         (never the clear code) so that the workplace can show the address to employees; at most one live company link per
@@ -8969,10 +8971,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name, client_kind]
+              required: [client_kind]
               additionalProperties: false
               properties:
-                name: { type: string, minLength: 1, maxLength: 100 }
+                name: { type: [string, 'null'], maxLength: 100, description: "The link's name; absent, null, empty or only spaces — the system's name" }
                 client_kind: { type: string, pattern: '^[a-z][a-z0-9_]{1,31}$' }
                 source_networks: { type: array, maxItems: 64, items: { type: string, maxLength: 64 } }
                 staff_visible: { type: boolean, default: false, description: 'true — a company link every employee sees in the workplace; false — an organisation connector' }
@@ -16979,16 +16981,17 @@ components:
 
     MyFactorState:
       type: object
-      required: [mode, enrolled, label, activated_at, recovery_left, recovery_low, locked_until]
+      required: [mode, enrolled, label, activated_at, recovery_left, recovery_low, locked_until, issuer]
       additionalProperties: false
       properties:
         mode: { type: string, enum: ['off', optional, required], description: 'Effective second factor mode: edge.mfa_mode and lower anchor bound; without a directory (the signed edge anchors say password_source agents) always required, whatever the setting' }
         enrolled: { type: boolean }
-        label: { type: [string, 'null'], maxLength: 40 }
+        label: { type: [string, 'null'], maxLength: 40, description: 'The personal name of the phone given at setup' }
         activated_at: { type: [string, 'null'], format: date-time }
         recovery_left: { type: integer, minimum: 0, maximum: 10 }
         recovery_low: { type: boolean, description: 'At most edge.recovery_low_threshold remaining: obtain new recovery codes' }
         locked_until: { type: [string, 'null'], format: date-time, description: 'Code sign-in locked after incorrect codes until this time' }
+        issuer: { type: string, minLength: 1, maxLength: 40, description: 'The name a new line in the authenticator app gets (the issuer of its otpauth address): edge.mfa_issuer_label as typed; while it is empty, the name of the system (locale.product_name, else the software’s name) followed by “(agents)”, for example “Prisma Memory (agents)” (a name too long to carry the mark is used alone). Not a secret; nothing is checked by it, and a line made earlier keeps the name it was made with' }
 
     MyFactorEnroll:
       type: object
@@ -17344,6 +17347,14 @@ components:
           description: >-
             The person’s work profile (as `memory_me.profile`): only when the work profile is on (`access.profile_enabled`) and only for the key of the person themselves — a personal one, an extended one or a connection; for a workspace session, for the service “on behalf of” and for a service without a person the field is absent. `null` — the profile is not filled in or is hidden from agents by the person
           oneOf: [{ $ref: '#/components/schemas/MeProfile' }, { type: 'null' }]
+        now:
+          type: string
+          format: date-time
+          description: 'The memory’s current time, UTC (as `memory_me.now`). Times in answers are UTC; a time sent to the memory carries a UTC offset'
+        timezone:
+          type: string
+          maxLength: 64
+          description: 'The memory’s time zone, an IANA name (`locale.timezone`, as `memory_me.timezone`): the zone of a local time the person names when theirs is not known. No field — not set'
 
     MyAccess:
       type: object

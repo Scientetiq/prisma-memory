@@ -154,7 +154,7 @@ export default overlay<typeof M>()({
   mfa_pending_ttl_min:
     "Minutos de espera para el primer código al configurar el segundo factor (5–60). Al vencer el plazo, hay que volver a configurar el segundo factor. Aumentar el plazo requiere una segunda firma",
   mfa_issuer_label:
-    "Nombre que se muestra en la aplicación de autenticación (1–40 caracteres, sin dos puntos). Si se deja vacío, se usa el nombre del sistema (locale.product_name o, si no, el nombre del programa)",
+    "Nombre de la línea del código para agentes en la aplicación de autenticación (1–40 caracteres, sin dos puntos); se usa tal como se escribe. Si se deja vacío, se usa el nombre del sistema (locale.product_name o, si no, el nombre del programa) seguido de «(agents)», por ejemplo «Prisma Memory (agents)»; si el nombre es demasiado largo para la marca, se usa solo. Solo las líneas configuradas después de un cambio reciben el nombre nuevo: las que ya están en las aplicaciones conservan el suyo y siguen funcionando",
   recovery_low_threshold:
     "Avisar a la persona cuando le queda este número de códigos de recuperación o menos (0–5). Con 0 no se envía ningún aviso",
   c2_enabled:

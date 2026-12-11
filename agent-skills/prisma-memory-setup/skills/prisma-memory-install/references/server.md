@@ -189,7 +189,7 @@ Say this before they order a server, in their words:
   skill sets up for **this computer only**; a team inside a closed network (an office network or a VPN) can open them
   at the server's address in that network (`references/branches.md`, "A team inside a closed network").
 - **Colleagues need the pages too, before their agents work.** Every person opens the workplace once: the page
-  **Connect an agent** is where they set up their second factor and find their login and password for agents
+  **Connect an agent** is where they set up their code for agents and find their login and password for agents
   (`docs/external-server.md`, "The agents variant"); the external part shows nothing of that. So with `audience` `team` or
   `company`, ask now, before a server is ordered and before the first installer run (the installer takes the closed
   network only then): "Do your colleagues work inside one office network or a VPN, where this server can have an
@@ -199,7 +199,7 @@ Say this before they order a server, in their words:
     (`references/branches.md`). Colleagues then open the pages at that address from inside the network.
   - **No**, or **"I don't know"** (the default: plain HTTP is never put on the internet): `sh "$S/state.sh" set
     pages_reach line`, and say it plainly: "Then only you, at this computer, reach the pages, through the line I set
-    up. Your colleagues cannot open the workplace, so they cannot set up their second factor or see their password for
+    up. Your colleagues cannot open the workplace, so they cannot set up their code for agents or see their password for
     agents, and their agents do not connect, until someone gives them a way to the pages: your organisation's VPN with
     the memory inside it, or an HTTPS front that an administrator puts before the pages. I do neither of these." Name
     the documents (`references/branches.md`, "A team on a server on the internet"). For many people this decides for a

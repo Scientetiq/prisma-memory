@@ -107,8 +107,8 @@ folder from the backup instead ([Backup](backup.md)).
   `deploy/compose/compose.edge-link-agents.yaml`, which `setup` and `setup edge-link` name after the link's mode file
   only for this variant, leaves it only the internal networks `db-auth` and `relay-api`. `up` prints no host rule for
   the directory bridge.
-- **What people do.** Each person sets up the second factor in the workplace and finds the login and the password for
-  agents on the page **Connect an agent**; "make a new one" replaces the password and ends that person's connections
+- **What people do.** Each person sets up the code for agents (the second factor) at the top of the page **Connect an
+  agent** in the workplace and finds the login and the password for agents on the same page; "make a new one" replaces the password and ends that person's connections
   from outside.
 - **Who is admitted.** Every active account, by default. An administrator switches a person off, or the default, in
   the panel, **External access**; while the default is off, the administrator admits each person there.
@@ -434,14 +434,17 @@ The order that works:
    with the defaults a handful of mistyped passwords on a busy morning pauses sign-in through it for everybody. Set
    them to the size of the company first.
 3. **The panel.** An administrator issues the link in **Company links**: the agent (a client kind of the anchors), a
-   name, optionally the vendor's source networks, and "Who uses this address" — one of the two forms below.
+   name (the form starts with the name of the system, `locale.product_name`, and the administrator may type
+   another), optionally the vendor's source networks, and "Who uses this address" — one of the two forms below. A
+   link created without a name of its own carries the name of the system; existing links keep their names.
 4. **What each form needs:**
    - **An organisation connector** — for hosted assistants connected for a whole organisation (Claude Team and
      Enterprise, ChatGPT Business and Enterprise). The address is shown once, to the administrator, with one client ID
      of its kind beside it; the organisation's owner pastes the address, and that client ID where the vendor's form
      asks for one, into the assistant's organisation settings. It is stored nowhere. Every member then presses Connect
-     in the assistant and signs in. The workplace tells employees to look for the connector by its name, so name it as
-     the assistant will show it.
+     in the assistant and signs in. The workplace tells employees to look for the connector by its name: keep the name
+     of the system and give the connector the same name in the assistant's organisation settings, or type here the
+     name the connector already has there.
    - **Every employee, in the workspace** — for agents each person sets up alone (Claude Code, Codex, Cursor, an IDE,
      a personal assistant). The code is also kept inside, sealed with the settings keyring, and the workplace page
      **Connect an agent** shows each employee whose outside access is on what that kind of agent needs, the same for

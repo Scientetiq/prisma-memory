@@ -205,6 +205,7 @@ export const pageText: Messages<typeof en.pageText> = {
   space: "Пространство",
   owner: "Владелец",
   when: "Когда",
+  whenItHappened: "Когда произошло",
   processing: "Обработка",
   location: "Где лежит",
   thisIsNotYourRecordOnly: "Запись не ваша: показать её агентам может только автор, удалить — автор или владелец пространства.",

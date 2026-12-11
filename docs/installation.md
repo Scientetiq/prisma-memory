@@ -553,8 +553,8 @@ the internet.
 
 **What this means for colleagues.** With both ports on `127.0.0.1`, only a person with an SSH tunnel to the server
 reaches the workplace and the panel. Every person must open the workplace at least once before their agent can
-connect: the second factor, required by default, is set up there, and the page **Connect an agent** shows the
-company address and, without a directory, the password for agents. The external part shows none of this. So on a
+connect: the code for agents (the second factor), required by default, is set up at the top of the page **Connect an
+agent**, and the same page shows the company address and, without a directory, the password for agents. The external part shows none of this. So on a
 server on the internet, without a closed network, colleagues cannot use the workplace and their agents cannot connect
 until they have a way to the pages: a VPN that contains the server, with the installation made with
 `--profile internal-http --publish <its address in that network>`; a TLS proxy of your own before the workplace

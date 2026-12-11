@@ -1,4 +1,4 @@
-import { notSetUpText as N, pageText as M } from "@/messages/ws-connect";
+import { agentCodeText, notSetUpText as N, pageText as M } from "@/messages/ws-connect";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { LoadError, Notice, PageHead, Section } from "@/components/ui";
@@ -15,6 +15,7 @@ import { CONNECT_PLAIN } from "@/lib/plain";
 import { PREVIEW_TEXT } from "@/lib/preview";
 import { clientHeaders } from "@/lib/workplace-login";
 import { WS_EXTERNAL_MESSAGES } from "@/messages/ws-external";
+import { FactorCodesHolder, FactorCodesView } from "../external/factor/enroll-form";
 import { connectLead, ConnectNotOpen, outsideConnect } from "./outside";
 
 export function generateMetadata(): Metadata { return { title: M.connectAnAgent }; }
@@ -37,10 +38,15 @@ export default async function ConnectPage({ searchParams }: { searchParams: Prom
   const path = known ? connectPath(known) : null;
   if (path === "on") return outsideConnect({ sessionKey: session.key, res, agent: param(sp, "agent"), readSummary });
   if (path === "off") return <ConnectNotOpen />;
-  // the way is unknown: the read error and no step; the person's own link shown once a moment ago stays on screen
+  // the way is unknown: the read error and no step; the person's own link and the recovery codes shown a moment ago stay
+  // on screen (both holders stand where the open page has them)
   if (path === null) {
     return <><PageHead title={CONNECT_PLAIN.title} lead={connectLead(false)} />
-      <OnceSecretHolder>{!res.ok ? <LoadError result={res} what={WS_EXTERNAL_MESSAGES.externalAccessStatus} /> : null}<OnceSecretView slot={PERSONAL_LINK_SLOT} /></OnceSecretHolder></>;
+      <OnceSecretHolder>
+        <FactorCodesHolder after={agentCodeText.afterSetUp}>
+          {!res.ok ? <LoadError result={res} what={WS_EXTERNAL_MESSAGES.externalAccessStatus} /> : null}<FactorCodesView /><OnceSecretView slot={PERSONAL_LINK_SLOT} />
+        </FactorCodesHolder>
+      </OnceSecretHolder></>;
   }
   return <ConnectNotSetUp admin={await holdsAdministratorRole(session.key)} />;
 }

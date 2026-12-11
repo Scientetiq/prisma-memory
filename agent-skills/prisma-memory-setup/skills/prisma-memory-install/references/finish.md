@@ -131,7 +131,7 @@ the person to open `/admin` there. No line is needed for the pages; `people_line
 below works the same.
 
 **How colleagues reach the workplace.** Each colleague opens the workplace once before their agent can connect (their
-second factor and their password for agents are on its page "Connect an agent"). Tell the person exactly which
+code for agents is set up and their password for agents is shown on its page "Connect an agent"). Tell the person exactly which
 way their layout gives, from the state (`pages_reach`, `server_kind`, `edge_server_kind`, `publish_addr`,
 `web_port`, `admit_from`):
 
@@ -254,14 +254,20 @@ server's commands, for later: `memory-admin personal-admin confirm|end --login` 
 With `sign_in_variant=directory` there is no personal administrator: administrators who sign in through the
 directory make those changes. This skill does not lead the directory (`references/branches.md`).
 
-### The second factor and the password for agents
+### The code for agents and the password for agents
 
 In the workplace (the pages' address, signed in with their own e-mail and password), the page "Connect an agent"
-(`/connect`) leads them: first the second factor for agents (number 5 of the five sign-ins), on the page "Second
-factor" (`/external/factor`), button "Set up second factor", with the authenticator app on their phone (the page
-offers nothing else until it is set up); ask them to rename the new entry right away to "<the installation's name> —
-Agents", so it is not mistaken for the panel's. Record `people_agent_factor` when the page "Connect an agent" shows
-the steps for agents. Then, without a directory, "Your sign-in for agents": their login for outside and their
+(`/connect`) leads them. It opens with the card "First set up the code for agents" (number 5 of the five sign-ins):
+the button "Set up the code for agents" opens three numbered steps right there in the card (open the authenticator
+app on their phone, scan the QR code, type the six digits). Then the card shows the recovery codes once, under
+"Save your recovery codes", and keeps them on the screen until they tick "I have saved the codes" and press "Done";
+ask them to keep the codes somewhere safe, not in the chat. Until the code is set up, the ways to connect below the
+card are a muted preview and nothing in them can be pressed. The new line in their app is already called
+"<the installation's name> (agents)" (while `edge.mfa_issuer_label` is empty, the default), so it is told apart from
+the panel's at a glance; only where that setting was given a value of its own that does not tell the two apart, ask
+them to rename the new entry right away to "<the installation's name> — Agents". Moving the code to a new phone and
+new recovery codes are on the page "Code for agents" (`/external/factor`), linked from the card. Record
+`people_agent_factor` when the page "Connect an agent" shows the steps for agents. Then, without a directory, "Your sign-in for agents": their login for outside and their
 "Password for agents" (number 3), which the page shows to them alone behind the button "Show". That password is not
 their workplace password and opens nothing inside. With a directory they use their directory login and password
 instead. Record `people_agent_signin` when they have it (or, with a directory, when the page shows the steps). All
@@ -379,7 +385,7 @@ top of the summary, not after it:
 **What to keep.**
 - The administrator login and the password they chose: only they have it. Their own e-mail and password for the
   workplace, their password for agents and the phone with their two authenticator entries ("— Admin" and
-  "— Agents").
+  "(agents)").
 - On the memory's server: the installation's data and secrets live in the folder the installer named (`Home:`,
   normally `~/prisma-memory-home` of the installing account). The `secrets` folder inside it must be part of every
   backup. The system key of the administrator API is in `~/prisma-memory-admin/system-key.json`.

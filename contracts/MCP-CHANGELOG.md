@@ -7,6 +7,31 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.52.0
+
+The time of an event; what the page "Connect an agent" tells a person about the code for agents, and the name of a new
+company link. The tools gain optional output fields and new descriptions: restart agent sessions.
+
+- The descriptions of `memory_remember.occurred_at`, `memory_upload.occurred_at` and
+  `memory_meeting_upload.started_at`, and the server instructions, say to send no time for
+  what happens now and only an earlier moment the person named, as ISO 8601 with their UTC offset, never a guessed
+  time of day; for both `occurred_at`, a day alone means its noon. What the memory does with the value does not change.
+- `memory_me` answers `now`, the memory's current time in UTC, and `timezone`, its time zone as an IANA name
+  (`locale.timezone`), with one text line. Through the edge both come the same way; an edge whose inner server does
+  not export the zone gives no `timezone`. REST `GET /api/v1/me` answers the same two fields.
+- `memory_remember` answers `occurred_at`, the event time stored for the record in UTC: the time passed, else the
+  moment of saving, and for a record already in memory its own time. When the agent passed a time, the text has one
+  more line naming the stored one.
+- `GET /api/v1/me/external/factor` answers `issuer`: the name a new line of the code for agents gets in the
+  authenticator app — `edge.mfa_issuer_label` as typed, or while it is empty the name of the system followed by
+  "(agents)". A line set up earlier keeps its name.
+- The refusal `factor_fresh_login_required` of `POST /api/v1/me/external/factor/enroll`, `/replace` and
+  `/recovery-codes` carries `details.fresh_login_min`, how recent the workplace sign-in must be, in minutes, beside
+  `details.login_path`.
+- `POST /api/v1/admin/external/team-links` takes `name` as optional: absent, null, empty or only spaces, the link is
+  named after the system (`locale.product_name`, else the software's name). A given name is kept as typed, and one
+  that is not 1…100 characters of one line is refused with `link_name`. Existing links keep their names.
+
 ## 0.51.0
 
 REST only: the code from an authenticator app at the workplace sign-in by e-mail and password, and a document saved

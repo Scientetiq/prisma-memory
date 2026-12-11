@@ -238,7 +238,7 @@ async function permission(app: App, caller: Caller, row: Candidate, op: PlanOp, 
 async function expandCriteria(app: App, caller: Caller, op: PlanOp, f: Criteria, spaces: Map<string, SpaceAccess>): Promise<{ ids: string[]; safe: Facts }> {
   if (!f.space && !f.author && !f.entity && !f.query) throw problem("needs_narrowing", tr(PLAN_REFUSAL.specify_a_space_entity_author));
   if (op === "purge" && Object.keys(f).some(k => !["space", "types"].includes(k))) throw problem("unsupported_op", tr(PLAN_REFUSAL.trash_can_be_filtered_by));
-  // a day is the whole day in memory's time zone: "until October 5" takes October 5 up to 23:59:59 in that zone, not up to 03:00;
+  // a day is the whole day in memory's time zone: "until October 5" takes October 5 up to 23:59:59 in that zone, not up to midnight UTC;
   // a date-time — only with a zone: the bounds of a bulk action are not guessed
   const bounds: { from?: DateBound; to?: DateBound } = {}, tz = instanceTz(app.settings);
   for (const side of ["from", "to"] as const) {

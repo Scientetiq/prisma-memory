@@ -37,7 +37,7 @@ function FactorBody({ s }: { s: FactorState }) {
       {s.enrolled ? (
         <>
           <Section title={WS_EXTERNAL_MESSAGES.replacePhone2} id="replace" icon="refresh" hint={WS_EXTERNAL_MESSAGES.newPhoneEnterACode}>
-            <FactorSetup kind="replace" />
+            <FactorSetup kind="replace" issuer={s.issuer} />
           </Section>
           <Section title={WS_EXTERNAL_MESSAGES.recoveryCodes} id="codes" icon="key" hint={WS_EXTERNAL_MESSAGES.ifYourPhoneIsUnavailable}>
             <ReissueCodes />
@@ -45,7 +45,7 @@ function FactorBody({ s }: { s: FactorState }) {
         </>
       ) : (
         <Section title={WS_EXTERNAL_MESSAGES.setUp2} id="setup" icon="key" hint={WS_EXTERNAL_MESSAGES.factorApps}>
-          <FactorSetup kind="enroll" />
+          <FactorSetup kind="enroll" issuer={s.issuer} />
         </Section>
       )}
       <Section title={WS_EXTERNAL_MESSAGES.ifYourPhoneIsLost} id="lost" icon="info">

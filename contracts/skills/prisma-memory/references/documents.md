@@ -17,9 +17,10 @@ Read before `memory_upload` and when a read shows `conversion`. Connected from o
 
 ## Uploading
 
-- Pass `occurred_at` for anything written before today: the document's own date; search by period uses it. Without
-  it the memory takes a full `date:` or `created:` in the front matter of a Markdown or text file, else a date found
-  in the content after processing, else the day of upload.
+- Pass `occurred_at` for anything written before today: the date the document carries or the person names, with a
+  UTC offset (a date without a time of day: noon of that day); never today's time or a guessed hour. Search by period
+  uses it. Without it the memory takes a full `date:` or `created:` in the front matter of a Markdown or text file,
+  else a date found in the content after processing, else the day of upload.
 - In an answer the first date is the record's own; "saved YYYY-MM-DD" is when it entered the memory.
 - A file already in memory uploaded into another space answers `already_known` with a `note`: relay it. It is one
   record, not a copy, now shown in both spaces with its title and author as they were; `memory_list` marks it there

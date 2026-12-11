@@ -21,3 +21,20 @@ export function CopyButton({ text, label, children, quiet = false }: { text: str
     </span>
   );
 }
+
+/** A name shown as a strong chip that copies itself when pressed (the connector's name to look for in a list). */
+export function CopyChip({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <span className="cn-chip-wrap">
+      <button type="button" className={`cn-chip${state === "done" ? " done" : ""}`} aria-label={M.copyName(text)} title={M.copyName(text)}
+        onClick={async () => { setState((await copyText(text, ref.current)) ? "done" : "failed"); setTimeout(() => setState("idle"), 2500); }}>
+        <b>{text}</b><Icon name={state === "done" ? "check" : "copy"} />
+      </button>
+      <input ref={ref} type="text" className="vis-hidden" readOnly value={text} tabIndex={-1} aria-hidden="true" />
+      <span className="vis-hidden" role="status">{state === "done" ? M.copied2(text) : ""}</span>
+      {state === "failed" ? <span className="danger-text cn-copy-fail">{rich(M.couldNotCopySelectTheText, null)}</span> : null}
+    </span>
+  );
+}

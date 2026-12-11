@@ -1,6 +1,9 @@
-// "Connect an agent" while sign-in from outside is open in the installation: the organisation's connectors, any other
-// agent through its company address (the sentence for the agent, a settings snippet or the clicks), the live status line,
-// the person's connections, the second factor and, folded, the person's own switch-off. Nothing of the wizard inside the
+// "Connect an agent" while sign-in from outside is open in the installation: the card of the code for agents at the top,
+// then two zones — the company's Claude account (the organisation's Claude connectors) and any other agent through its
+// company address (the sentence for the agent, a settings snippet or the clicks, the live status line); an organisation
+// connector of another kind has its own block between them — then the person's connections and, folded, the person's
+// own switch-off. While the code for agents is required and not set up, the zones are a muted, inert preview built from
+// the summary alone; while its state is unknown, nothing of them is drawn. Nothing of the wizard inside the
 // company network is read or shown here. The company addresses arrive as the answer of one call in this render and go
 // no further than the text shown: no memo, no cache, no client state of their own.
 import type { ReactNode } from "react";
@@ -21,17 +24,19 @@ import type { OAuthConnectionsPage } from "@/lib/connections";
 import { hrefWith } from "@/lib/paging";
 import { SECTION_TITLES } from "@/lib/plain";
 import { LINK_REISSUE_CONFIRM, LINK_TEXT, SWITCH_ON_CONFIRM } from "@/messages/links";
-import { outsideText as T } from "@/messages/ws-connect";
+import { agentCodeText, outsideText as T } from "@/messages/ws-connect";
 import { revokeConnectionAction } from "./actions";
+import { AgentCodeCard } from "./agent-code";
 import { AgentPasswordBlock } from "./agent-password";
 import { ClaudeOAuthForm } from "./claude-form";
-import { CopyButton } from "./copy-button";
+import { CopyButton, CopyChip } from "./copy-button";
 import { ConnectWatch } from "./live-status";
 import { LiveLine } from "./live-line";
 import { Step } from "./step";
 import { disableExternalAction, enableExternalAction, linkCall, revokeAllExternalAction } from "../external/actions";
-import { FACTOR_PATH, factorFirst, factorGateClosed, knownFactor, WS_EXTERNAL_MESSAGES, type FactorState } from "../external/factor/texts";
-import { FactorFirst, FactorSuggest, FactorUnknown, PersonalPrograms } from "../external/parts";
+import { FactorCodesHolder, FactorCodesView } from "../external/factor/enroll-form";
+import { factorFirst, factorGateClosed, knownFactor, WS_EXTERNAL_MESSAGES, type FactorState } from "../external/factor/texts";
+import { PersonalPrograms } from "../external/parts";
 
 /** The first line of the page, by state: what a connected agent reads (and saves, while writing is open). */
 export const connectLead = (writing: boolean): string => (writing ? T.leadWriting : T.lead);
@@ -72,6 +77,9 @@ const notSetUpTitles = (programs: unknown, agents: readonly ExternalAgent[]): st
 const signInLine = (f: FactorState, agents: boolean): string =>
   agents ? T.signInAgents : f.mode === "off" ? T.signInPlain : f.enrolled ? T.signInCode : T.signInNoFactor;
 
+/** The organisation's connectors for Claude: the zone of the company's Claude account. */
+const CLAUDE_KIND = "claude_desktop";
+
 /** The newest active connection of one kind: when it was made, or null. */
 const newestOf = (conns: MeResult<OAuthConnectionsPage> | null, kind: string): string | null => {
   const items = conns?.ok && Array.isArray(conns.data?.items) ? conns.data.items : [];
@@ -110,9 +118,11 @@ export async function outsideConnect({ sessionKey, res, agent, readSummary }: {
     <>
       <PageHead title={SECTION_TITLES.connect} lead={connectLead(writing)} />
       <OnceSecretHolder>
-        {!shown.ok ? <><LoadError result={shown} what={WS_EXTERNAL_MESSAGES.externalAccessStatus} /><OnceSecretView slot={PERSONAL_LINK_SLOT} /></>
-          : <OutsideBody s={shown.data} lost={lost} conns={conns} factor={factor} link={link} agent={agent}
-              addresses={!lost && addresses?.ok && Array.isArray(addresses.data?.items) ? addresses.data.items : null} />}
+        <FactorCodesHolder after={agentCodeText.afterSetUp}>
+          {!shown.ok ? <><LoadError result={shown} what={WS_EXTERNAL_MESSAGES.externalAccessStatus} /><FactorCodesView /><OnceSecretView slot={PERSONAL_LINK_SLOT} /></>
+            : <OutsideBody s={shown.data} lost={lost} conns={conns} factor={factor} link={link} agent={agent}
+                addresses={!lost && addresses?.ok && Array.isArray(addresses.data?.items) ? addresses.data.items : null} />}
+        </FactorCodesHolder>
       </OnceSecretHolder>
     </>
   );
@@ -133,6 +143,7 @@ function OutsideBody({ s, lost, conns, factor, link, agent, addresses }: {
   if (view !== "on" || lost) {
     return (
       <>
+        <FactorCodesView />
         <OnceSecretView slot={PERSONAL_LINK_SLOT} />
         <Section title={LINK_TEXT.accessTitle} id="state" icon="globe" actions={badge}>
           <AccessBody s={s} view={view} personal={false} />
@@ -145,22 +156,20 @@ function OutsideBody({ s, lost, conns, factor, link, agent, addresses }: {
   const programs = Array.isArray(s.programs) ? s.programs : [];
   const linkIssued = !!link?.ok && personalLinkView(link.data?.link) !== "none";
   const agents = agentsOf(s);
-  const showFactor = !(factor && factor.mode === "off" && !factor.enrolled);
   // the variant is the core's answer; in a directory installation (or without the field) nothing of this is drawn
   const agentsSignIn = passwordSource(s) === "agents";
-  // order: the second-factor notices, then what is already connected, then the ways to connect one more agent
+  // order: the card of the code for agents (or the recovery codes in its place), the two zones (a preview while the gate
+  // is closed, nothing while the state is unknown), what is already connected, the person's own link, the access
   return (
     <>
-      {factor === null ? <FactorUnknown />
-        : factorFirst(factor) ? <FactorFirst />
-        : factor.mode === "optional" && !factor.enrolled ? <FactorSuggest /> : null}
-      {connections}
-      {factor !== null && !factorFirst(factor) ? (
+      <FactorCodesView><AgentCodeCard factor={factor} agent={agent} /></FactorCodesView>
+      {factor === null ? null : factorFirst(factor) ? <ZonesPreview agents={agents} /> : (
         <>
           {agentsSignIn ? <AgentSignIn s={s} /> : null}
           <Agents agents={agents} addresses={addresses} chosen={agent} factor={factor} conns={conns} agentsSignIn={agentsSignIn} missing={notSetUpTitles(s.programs, agents)} />
         </>
-      ) : null}
+      )}
+      {connections}
       {personal ? (
         <>
           <Section title={LINK_TEXT.linkTitle} id="link" icon="link">
@@ -171,16 +180,6 @@ function OutsideBody({ s, lost, conns, factor, link, agent, addresses }: {
           </Section>
         </>
       ) : <OnceSecretView slot={PERSONAL_LINK_SLOT} />}
-      {showFactor ? (
-        <Section title={WS_EXTERNAL_MESSAGES.factorTitle} id="factor" icon="shield" hint={WS_EXTERNAL_MESSAGES.aCodeFromAnApp}
-          fold={{ open: !!(factor?.enrolled && factor.recovery_low), state: factor ? <span className="muted">{factor.enrolled ? WS_EXTERNAL_MESSAGES.setUp : WS_EXTERNAL_MESSAGES.notSetUp}</span> : undefined }}>
-          {factor?.enrolled && factor.recovery_low ? <Notice tone="warn">{WS_EXTERNAL_MESSAGES.recoveryLowText}</Notice> : null}
-          <p>
-            {factor ? (factor.enrolled ? WS_EXTERNAL_MESSAGES.secondFactorIsSetUp : WS_EXTERNAL_MESSAGES.secondFactorIsNotSet) : null}
-            <a href={FACTOR_PATH}>{factor?.enrolled ? WS_EXTERNAL_MESSAGES.replacePhoneOrGetNew : WS_EXTERNAL_MESSAGES.setUpSecondFactor2}</a>
-          </p>
-        </Section>
-      ) : null}
       <Section title={LINK_TEXT.accessTitle} id="state" icon="globe" fold={{ open: false, state: badge }}>
         <AccessBody s={s} view={view} personal={personal} />
       </Section>
@@ -199,39 +198,114 @@ function AgentSignIn({ s }: { s: ExternalState }) {
   );
 }
 
-/** Part A, the organisation's connectors (one block per connector name), and Part B, any other agent: the kinds with a
- *  company address, the chosen one with its steps. Nothing at all set up: one plain line. `missing`: the titles of the
- *  known kinds with nothing set up, named in one line under the tiles (or under the plain line, or under Part A). */
+type ZoneKind = "company" | "other";
+const ZONE_ICON: Readonly<Record<ZoneKind, "building" | "plug">> = { company: "building", other: "plug" };
+
+/** One of the zones of the page: its own bordered section with a heading and an intro line. */
+function Zone({ id, kind, title, intro, children }: { id?: string; kind: ZoneKind; title: string; intro?: string; children?: ReactNode }) {
+  const hid = id ? `${id}-title` : undefined;
+  return (
+    <section className={`sec cn-zone cn-zone-${kind}`} id={id} aria-labelledby={hid}>
+      <div className="sec-head"><h2 className="sec-title" id={hid}><Icon name={ZONE_ICON[kind]} />{title}</h2></div>
+      {intro ? <p className="cn-zone-intro">{intro}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+/** The steps of the company's Claude account, one action each. `names`: the connectors to look for, each a copyable
+ *  chip. The way to the list of connectors in Claude is one message, read here and by the steps of the personal Claude. */
+function ClaudeSteps({ names, signIn }: { names: readonly string[]; signIn: string }) {
+  const name: ReactNode = <>{names.map((n, i) => <span key={n}>{i ? " / " : null}<CopyChip text={n} /></span>)}</>;
+  const [open, find, connect] = T.claudeSteps;
+  return (
+    <>
+      <ol className="cn-zone-steps">
+        <li>{open}</li>
+        <li>{T.claudeMenu}</li>
+        <li>{rich(find ?? "", null, { value1: name })}</li>
+        <li>{connect}</li>
+        <li>{T.signInOpens} {signIn}</li>
+        <li>{T.claudeCheck}</li>
+      </ol>
+      <p className="cn-zone-note">{rich(T.claudeMissing, null, { value1: <b>{names.join(" / ")}</b> })}</p>
+    </>
+  );
+}
+
+/** The zones while the gate is closed: muted and inert, built from the summary alone — the company's Claude account
+ *  only when the organisation has a Claude connector (its heading and intro line), then the heading, intro line and
+ *  tiles (icon and title) of the other agents. No step, link, button, copy control, command, address, client id or
+ *  connector name. */
+function ZonesPreview({ agents }: { agents: readonly ExternalAgent[] }) {
+  const claudeOrg = agents.some((a) => a.kind === CLAUDE_KIND && namesOf(a).length > 0);
+  const offered = agents.filter((a) => a.has_address === true);
+  return (
+    <>
+      <p className="cn-preview-cap"><Icon name="lock" />{T.previewCaption}</p>
+      <div className="cn-preview" inert aria-disabled="true">
+        {claudeOrg ? <Zone kind="company" title={T.claudeZoneTitle} intro={T.claudeZoneIntro} /> : null}
+        <Zone kind="other" title={claudeOrg ? T.otherTitle : T.chooseTitle} intro={T.otherIntro}>
+          {offered.length ? (
+            <ul className="cn-tiles" aria-label={T.agent}>
+              {offered.map((a) => (
+                <li key={a.kind}>
+                  <span className="cn-tile">
+                    <span className="ichip tone-gray"><Icon name="bot" /></span>
+                    <span className="cn-tile-t"><b>{a.title}</b></span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : <Empty icon="plug">{T.noneSetUp}</Empty>}
+        </Zone>
+      </div>
+    </>
+  );
+}
+
+/** Zone 1, the company's Claude account (only when the organisation has a Claude connector: the Claude steps); a block
+ *  of its own for an organisation connector of another kind (three plain steps each); zone 2, any other agent: the
+ *  kinds with a company address, the chosen one with its steps. Nothing at all set up: one plain line. `missing`: the
+ *  titles of the known kinds with nothing set up, named in one line under the tiles (or under the plain line, or under
+ *  the blocks above). */
 function Agents({ agents, addresses, chosen, factor, conns, agentsSignIn, missing }: {
   agents: readonly ExternalAgent[]; addresses: readonly AgentAddress[] | null; chosen: string; factor: FactorState; conns: MeResult<OAuthConnectionsPage>;
   agentsSignIn: boolean; missing: readonly string[];
 }) {
-  const org = agents.flatMap((a) => namesOf(a).map((name) => ({ agent: a, name })));
+  const claudeNames = [...new Set(agents.filter((a) => a.kind === CLAUDE_KIND).flatMap(namesOf))];
+  const otherOrg = agents.filter((a) => a.kind !== CLAUDE_KIND).flatMap((a) => namesOf(a).map((name) => ({ agent: a, name })));
+  const company = claudeNames.length > 0 || otherOrg.length > 0;
   const offered = agents.filter((a) => a.has_address === true);
   const notYet = missing.length ? <p className="cn-missing">{T.notSetUp(missing.join(", "))}</p> : null;
-  if (!org.length && !offered.length) return <><Empty icon="plug">{T.noneSetUp}</Empty>{notYet}</>;
+  if (!company && !offered.length) return <><Empty icon="plug">{T.noneSetUp}</Empty>{notYet}</>;
   const pick = offered.find((a) => a.kind === chosen) ?? offered[0] ?? null;
   const signIn = signInLine(factor, agentsSignIn);
   return (
     <>
-      {org.length ? (
-        <Section title={T.orgTitle} id="org" icon="building">
+      {claudeNames.length ? (
+        <Zone id="org" kind="company" title={T.claudeZoneTitle} intro={T.claudeZoneIntro}>
+          <ClaudeSteps names={claudeNames} signIn={signIn} />
+        </Zone>
+      ) : null}
+      {otherOrg.length ? (
+        <Zone id="org-other" kind="company" title={T.orgTitle}>
           <ul className="plain-list cn-org">
-            {org.map(({ agent, name }) => (
+            {otherOrg.map(({ agent, name }) => (
               <li key={`${agent.kind}:${name}`}>
-                <b>{agent.kind === "claude_desktop" ? T.claudeTeam : agent.title}</b>
+                <b>{agent.title}</b>
                 <ol className="cn-org-steps">
-                  <li>{agent.kind === "claude_desktop" ? T.orgOpenClaude : T.orgOpen(agent.title)}</li>
+                  <li>{T.orgOpen(agent.title)}</li>
                   <li>{T.orgFind(name)}</li>
                   <li>{signIn}</li>
                 </ol>
               </li>
             ))}
           </ul>
-        </Section>
+        </Zone>
       ) : null}
       {pick ? (
-        <Section title={org.length ? T.otherTitle : T.chooseTitle} id="agents" icon="plug">
+        <Zone id="agents" kind="other" title={company ? T.otherTitle : T.chooseTitle} intro={T.otherIntro}>
           <ul className="cn-tiles" aria-label={T.agent}>
             {offered.map((a) => {
               const on = a.kind === pick.kind;
@@ -246,15 +320,18 @@ function Agents({ agents, addresses, chosen, factor, conns, agentsSignIn, missin
             })}
           </ul>
           {notYet}
-          <Chosen agent={pick} address={addressOf(addresses, pick.kind)} signIn={signIn} at={newestOf(conns, pick.kind)} watch={conns.ok} />
-        </Section>
+          <Chosen agent={pick} address={addressOf(addresses, pick.kind)} signIn={signIn} at={newestOf(conns, pick.kind)} watch={conns.ok} claudeZone={claudeNames.length > 0} />
+        </Zone>
       ) : notYet}
     </>
   );
 }
 
-/** The steps for the chosen kind. Only its own address enters the page: another kind's address is never looked up. */
-function Chosen({ agent, address, signIn, at, watch }: { agent: ExternalAgent; address: AgentAddress | null; signIn: string; at: string | null; watch: boolean }) {
+/** The steps for the chosen kind. Only its own address enters the page: another kind's address is never looked up.
+ *  `claudeZone`: the company's Claude account is on the page above (the personal Claude then points to it). */
+function Chosen({ agent, address, signIn, at, watch, claudeZone }: {
+  agent: ExternalAgent; address: AgentAddress | null; signIn: string; at: string | null; watch: boolean; claudeZone: boolean;
+}) {
   const g = address ? agentGuide(agent, address.url, address.client_id) : null;
   if (!g) return <p className="muted">{T.guideMissing}</p>;
   const check = (n: number) => (
@@ -263,10 +340,11 @@ function Chosen({ agent, address, signIn, at, watch }: { agent: ExternalAgent; a
       <ConnectWatch key={g.kind} waiting={!at && watch} />
     </Step>
   );
-  return <div className="cn-steps">{steps(g, signIn, check)}</div>;
+  return <div className="cn-steps">{steps(g, signIn, check, claudeZone)}</div>;
 }
 
-function steps(g: AgentGuide, signIn: string, check: (n: number) => ReactNode): ReactNode {
+function steps(g: AgentGuide, signIn: string, check: (n: number) => ReactNode, claudeZone: boolean): ReactNode {
+  const signInText = <p className="cn-step-text">{signIn}</p>;
   if (g.how === "say") {
     const hand = g.hand;
     return <>
@@ -274,7 +352,7 @@ function steps(g: AgentGuide, signIn: string, check: (n: number) => ReactNode): 
         <p className="cn-say">{g.say}</p>
         <CopyButton text={g.say} label={T.sentenceFor(g.title)}>{T.copySentence}</CopyButton>
       </Step>
-      <Step n={2} id="step-signin" title={T.approveTitle} lead={T.approveLead}><p>{signIn}</p></Step>
+      <Step n={2} id="step-signin" title={T.approveTitle} lead={T.approveLead}>{signInText}</Step>
       {check(3)}
       {hand ? (
         <details className="cn-install cn-manual">
@@ -297,15 +375,17 @@ function steps(g: AgentGuide, signIn: string, check: (n: number) => ReactNode): 
         <CopyBlock text={g.snippet} label={T.settingsFor(g.title)} />
         <p className="cn-note">{T.snippetNote}</p>
       </Step>
-      <Step n={2} id="step-signin" title={T.editorSignInTitle} lead={T.editorSignInLead}><p>{signIn}</p></Step>
+      <Step n={2} id="step-signin" title={T.editorSignInTitle} lead={T.editorSignInLead}>{signInText}</Step>
       {check(3)}
     </>;
   }
   if (g.how === "clicks") {
-    const open = g.kind === "chatgpt" ? T.clicksOpenChatgpt : g.kind === "claude_desktop" ? T.clicksOpenClaude : T.clicksOpen(g.title);
-    const claude = g.kind === "claude_desktop";
+    const claude = g.kind === CLAUDE_KIND;
+    const open = g.kind === "chatgpt" ? T.clicksOpenChatgpt : claude ? T.clicksOpenClaude(T.claudeMenu) : T.clicksOpen(g.title);
     return <>
-      <Step n={1} id="step-open" title={T.clicksTitle(g.title)} lead={open} />
+      <Step n={1} id="step-open" title={T.clicksTitle(g.title)} lead={open}>
+        {claude ? <p className="cn-note">{claudeZone ? T.claudeTeamNoteZone : T.claudeTeamNote}</p> : null}
+      </Step>
       <Step n={2} id="step-address" title={T.addressTitle} lead={T.addressLead}>
         <CopyBlock text={g.url} label={T.addressFor(g.title)} wrap />
       </Step>
@@ -313,7 +393,7 @@ function steps(g: AgentGuide, signIn: string, check: (n: number) => ReactNode): 
         <CopyBlock text={g.clientId} label={T.clientIdFor(g.title)} />
         {claude ? <ClaudeOAuthForm clientId={g.clientId} label={T.claudeFormLabel(g.clientId)} caption={T.claudeFormCaption} /> : null}
       </Step>
-      <Step n={4} id="step-signin" title={T.connectTitle} lead={T.connectLead}><p>{signIn}</p></Step>
+      <Step n={4} id="step-signin" title={T.connectTitle} lead={T.connectLead}>{signInText}</Step>
       {check(5)}
     </>;
   }
@@ -321,7 +401,7 @@ function steps(g: AgentGuide, signIn: string, check: (n: number) => ReactNode): 
     <Step n={1} id="step-add" title={T.paragraphTitle(g.title)} lead={T.paragraphLead}>
       <CopyBlock text={g.url} label={T.addressFor(g.title)} wrap />
       <CopyBlock text={g.clientId} label={T.clientIdFor(g.title)} />
-      <p>{signIn}</p>
+      {signInText}
     </Step>
     {check(2)}
   </>;

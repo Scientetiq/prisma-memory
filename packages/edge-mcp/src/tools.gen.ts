@@ -12,7 +12,7 @@ export interface EdgeToolSpec {
  * apart. The title and the tool texts are the English canonical contract whatever locale.mcp_language says: the edge does not
  * get that setting yet, so on a Russian installation its title differs from the gateway's.
  */
-export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.51.0"} as const;
+export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.52.0"} as const;
 
 /**
  * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and
@@ -1432,7 +1432,7 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
   {
     "name": "memory_me",
     "title": "About me in memory",
-    "description": "Who you are in this memory, seen from outside: the person's display name, the spaces this connection reads (`can_write` of each: can this connection save a new record there), the connection and when it ends (`connection.expiry_warning`: connect the agent again), what it can write (`writing`; no field — it does not write) and the address for links to records (`record_links.base`, when set). Call it at the start of the work. No parameters.",
+    "description": "Who you are in this memory, seen from outside: the person's display name, the spaces this connection reads (`can_write` of each: can this connection save a new record there), the connection and when it ends (`connection.expiry_warning`: connect the agent again), what it can write (`writing`; no field — it does not write) and the address for links to records (`record_links.base`, when set); `now` and `timezone` — the memory's time and time zone. Call it at the start of the work. No parameters.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1594,6 +1594,16 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
           "type": "integer",
           "minimum": 0,
           "description": "How many archived spaces with records you read (read-only, left out of search by default; not in `spaces`): the list — memory_list /spaces with filters.archived: true"
+        },
+        "now": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The memory's current time, UTC"
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The memory's time zone, an IANA name: for a local time when the person's own zone is unknown. No field — not given here"
         },
         "connection": {
           "type": "object",
@@ -1786,12 +1796,12 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
           },
           "maxItems": 20,
           "uniqueItems": true,
-          "description": "What the record is about. A record in a project space gets `project:<slug>` by itself; pass it for a record elsewhere, for example in personal. A key that does not exist or that you may not link comes back in `entities_unresolved`"
+          "description": "What the record is about (a project space adds `project:<slug>` itself; elsewhere pass it). Keys that do not exist or you may not link come back in `entities_unresolved`"
         },
         "occurred_at": {
           "type": "string",
           "format": "date-time",
-          "description": "When it happened; default — now"
+          "description": "Omit it for what happens now. Only for an earlier moment the person named: ISO 8601 with their UTC offset; a day alone: its noon. Never guess a time of day"
         },
         "origin": {
           "type": "string",
@@ -1931,6 +1941,11 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
                 "maxLength": 300
               },
               "description": "Server remarks on the record: the links to the sources are not fully written, the links were not added to the found record. Without derived_from there is no field"
+            },
+            "occurred_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "The stored event time, UTC: the one passed, else the moment of saving (a record already in memory: its own). None for the work profile"
             },
             "saved_closed": {
               "type": "object",
@@ -2112,7 +2127,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
         "occurred_at": {
           "type": "string",
           "format": "date-time",
-          "description": "When it was written, not uploaded: pass it for anything older than today. Without it: a full `date:` or `created:` in the front matter of a Markdown or text file, else a date in the content after processing, else the upload day"
+          "description": "When it was written, not uploaded: only a date the document or person gives, with a UTC offset (a day alone: its noon); never now or a guessed time. Without it: a full `date:` or `created:` in Markdown or text front matter, else a date in the content, else the upload day"
         },
         "entities": {
           "type": "array",
@@ -2124,7 +2139,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
           },
           "maxItems": 20,
           "uniqueItems": true,
-          "description": "What the record is about. A record in a project space gets `project:<slug>` by itself; pass it for a record elsewhere, for example in personal. A key that does not exist or that you may not link comes back in `entities_unresolved`"
+          "description": "What the record is about (a project space adds `project:<slug>` itself; elsewhere pass it). Keys that do not exist or you may not link come back in `entities_unresolved`"
         },
         "domains": {
           "type": "array",
@@ -2500,7 +2515,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
         "started_at": {
           "type": "string",
           "format": "date-time",
-          "description": "Start of the meeting"
+          "description": "As the person or recording states it, with a UTC offset; never guessed"
         },
         "participants": {
           "type": "array",
@@ -2557,7 +2572,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
           },
           "maxItems": 20,
           "uniqueItems": true,
-          "description": "What the record is about. A record in a project space gets `project:<slug>` by itself; pass it for a record elsewhere, for example in personal. A key that does not exist or that you may not link comes back in `entities_unresolved`"
+          "description": "What the record is about (a project space adds `project:<slug>` itself; elsewhere pass it). Keys that do not exist or you may not link come back in `entities_unresolved`"
         },
         "project": {
           "type": "string",

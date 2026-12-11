@@ -50,7 +50,7 @@ Or inside Claude Code, in two steps:
 /plugin install prisma-memory-setup@prisma-memory
 ```
 
-To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.0`. The command from a terminal is
+To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.1`. The command from a terminal is
 the form `claude plugin install --help` showed on 8 December 2026; that help names neither a tag after `#` nor the
 commands inside Claude Code, so check those in Claude Code itself (`/plugin`). The install from a terminal
 lists nothing; `claude plugin details prisma-memory-setup@prisma-memory` shows what the plugin contains (one skill;
@@ -67,7 +67,7 @@ In Claude Code the skill can also be started by its name: `/prisma-memory-setup:
 Cursor path was not tried for this release). Take a release and copy the skill's folder there:
 
 ```bash
-git clone --depth 1 --branch v0.4.0 https://github.com/Scientetiq/prisma-memory.git
+git clone --depth 1 --branch v0.4.1 https://github.com/Scientetiq/prisma-memory.git
 mkdir -p ~/.agents/skills
 cp -R prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install ~/.agents/skills/
 ```

@@ -8,8 +8,9 @@
 import { createHash, randomBytes } from "node:crypto";
 import { decryptWithKey, encryptWithKey, type EncryptedValue } from "@memory/shared/crypto";
 import type { Context, Hono } from "hono";
-import { invalid, isHumanSession, log, logText, readEdgeDocument } from "@memory/shared";
+import { instanceProductNameOf, invalid, isHumanSession, log, logText, readEdgeDocument } from "@memory/shared";
 import { tr } from "@memory/i18n/context";
+import { DEFAULT_PRODUCT } from "@memory/i18n";
 import { HUMAN_SESSION_REQUIRED } from "./admin-plane/approvals.ts";
 import { adminDb, AdminPlaneNotConfigured } from "./admin-plane/db.ts";
 import { audit } from "./audit.ts";
@@ -203,6 +204,13 @@ const teamView = (x: TeamRow) => ({
 
 const NAME_MAX = 100;
 const validName = (v: unknown): v is string => typeof v === "string" && v.trim().length >= 1 && v.length <= NAME_MAX && !/[\u0000-\u001f\u007f]/.test(v);
+/** The name of a new team link when the call gives none (absent, null, empty or only spaces): the system's name
+ *  (locale.product_name, else the software's name). A given name is kept as typed; an invalid one is refused. */
+export function newTeamLinkName(app: Pick<App, "settings">, given: unknown): unknown {
+  if (given !== undefined && given !== null && !(typeof given === "string" && given.trim() === "")) return given;
+  const own = instanceProductNameOf(app.settings);
+  return validName(own) ? own : DEFAULT_PRODUCT;
+}
 /** The network pattern of contracts/edge/link.schema.json ($defs.network): the bridge refuses any other text. */
 export const NETWORK_PATTERN = "^([0-9]{1,3}(\\.[0-9]{1,3}){3}/([89]|[12][0-9]|3[0-2])|[0-9a-f:]{2,39}/(1[6-9]|[2-9][0-9]|1[01][0-9]|12[0-8]))$";
 const NETWORK_RE = new RegExp(NETWORK_PATTERN);
@@ -316,7 +324,8 @@ export function registerTeamLinksAdmin(r: Hono<any>, app: App, adminAudit: Admin
     rejectUnknownFields(b, ["name", "client_kind", "source_networks", "staff_visible"]);
     const staff = staffField(b) ?? false;
     const anchors = await linkAnchors();
-    if (!validName(b.name)) return refuse(c, "link_name");
+    const name = newTeamLinkName(app, b.name);
+    if (!validName(name)) return refuse(c, "link_name");
     if (!kindOk(anchors.clientKinds, b.client_kind)) return refuse(c, "link_client_kind");
     const nets = b.source_networks ?? [];
     if (!validNetworks(nets)) return refuse(c, "link_networks");
@@ -328,7 +337,7 @@ export function registerTeamLinksAdmin(r: Hono<any>, app: App, adminAudit: Admin
     let id: string;
     try {
       id = (await p.db.query<{ id: string }>("SELECT login_link_team_create($1, $2, $3, $4::text[], $5, $6, $7, $8::jsonb, $9) AS id",
-                                              [app.instanceId, b.name, b.client_kind, nets, hash, by(c), staff, seal?.sealed ?? null, seal?.kid ?? null])).rows[0]!.id;
+                                              [app.instanceId, name, b.client_kind, nets, hash, by(c), staff, seal?.sealed ?? null, seal?.kid ?? null])).rows[0]!.id;
     } catch (e) {
       const why = teamRefusal(e);
       if (why) return refuse(c, why);

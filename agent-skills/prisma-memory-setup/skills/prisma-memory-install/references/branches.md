@@ -99,7 +99,7 @@ a step of this skill. The data and the settings of an installation are not lost 
 
 The agents' way in is led: every person's agent connects through the external part, at its public name, with the
 company address, the person's own password for agents (or their directory password) and a second factor. But each
-person first opens the workplace once: the page **Connect an agent** is where the second factor is set up and the
+person first opens the workplace once: the page **Connect an agent** is where the code for agents (the second factor) is set up and the
 password for agents is shown (`docs/external-server.md`, "The agents variant"); the external part serves only the
 agents' sign-in and a page to end one's own connections, never the workplace. And the pages are a different matter:
 the installer keeps their ports on the server's loopback address, and plain HTTP must not be published on the

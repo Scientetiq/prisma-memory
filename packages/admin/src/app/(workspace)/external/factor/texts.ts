@@ -6,6 +6,9 @@ export interface FactorState {
   recovery_left: number;
   recovery_low: boolean;
   locked_until: string | null;
+  /** The name a set-up makes for the line in the authenticator app. A line made earlier keeps the name it was made with,
+   *  which may differ from this one. */
+  issuer?: string;
 }
 
 /** A second-factor answer the pages understand: one of the three modes and a yes/no for "set up". Anything else (an empty
@@ -20,18 +23,35 @@ export const factorFirst = (f: FactorState | null): boolean => !!f && f.mode ===
  *  up. Nothing that connects an agent — steps, addresses, the person's own link — passes a closed gate. */
 export const factorGateClosed = (f: unknown): boolean => !knownFactor(f) || factorFirst(f);
 
-export const FACTOR_FRESH_LOGIN_HREF = "/login?fresh=1&next=/external/factor";
+/** The two pages the set-up of the code for agents runs on. */
+export type FactorPage = "connect" | "factor";
 export const FACTOR_PATH = "/external/factor";
+/** The address of each of the two pages. */
+export const FACTOR_PAGE_PATH: Readonly<Record<FactorPage, string>> = Object.freeze({ connect: "/connect", factor: FACTOR_PATH });
+/** The sign-in links these pages produce for a fresh sign-in: one fixed address per page, never taken from an answer, a
+ *  form or the query string, so the pages produce only these two. /login itself accepts any return path that safeNext
+ *  accepts (lib/login-return.ts); this list narrows what the pages produce, not what /login accepts. */
+export const FRESH_LOGIN_HREF: Readonly<Record<FactorPage, string>> = Object.freeze({
+  connect: "/login?fresh=1&next=/connect",
+  factor: "/login?fresh=1&next=/external/factor",
+});
+export const freshLoginHref = (page: unknown): string => (page === "connect" ? FRESH_LOGIN_HREF.connect : FRESH_LOGIN_HREF.factor);
+/** The sign-in link after an ended session: back to the page of the list above. */
+export const endedLoginHref = (page: FactorPage): string => loginHref({ expired: true, next: FACTOR_PAGE_PATH[page] });
 
 export { MODE_TEXT } from "@/messages/ws-external";
 
-export function factorRefusal(r: { status: number; code: string; message: string; details?: unknown }): { message: string; lines: string[]; link?: { href: string; label: string } } {
+/** The minutes of the fresh sign-in window as the gateway reports them; anything else is not shown. */
+const freshMinutes = (details: unknown): number | null => {
+  const m = (details as { fresh_login_min?: unknown } | null | undefined)?.fresh_login_min;
+  return typeof m === "number" && Number.isInteger(m) && m > 0 && m <= 1440 ? m : null;
+};
+
+export function factorRefusal(r: { status: number; code: string; message: string; details?: unknown }, page: FactorPage = "factor"): { message: string; lines: string[]; link?: { href: string; label: string } } {
   switch (r.code) {
-    case "factor_fresh_login_required": {
-      const d = (r.details ?? {}) as { login_path?: unknown };
-      const href = typeof d.login_path === "string" && d.login_path.startsWith("/login?") ? d.login_path : FACTOR_FRESH_LOGIN_HREF;
-      return { message: WS_EXTERNAL_MESSAGES.signInAgainFirst, lines: [WS_EXTERNAL_MESSAGES.freshLoginText], link: { href, label: WS_EXTERNAL_MESSAGES.signInAgain } };
-    }
+    case "factor_fresh_login_required":
+      return { message: WS_EXTERNAL_MESSAGES.signInAgainFirst, lines: [WS_EXTERNAL_MESSAGES.freshLoginText(freshMinutes(r.details))],
+        link: { href: freshLoginHref(page), label: WS_EXTERNAL_MESSAGES.signInAgain } };
     case "factor_first_confirm_required": return { message: WS_EXTERNAL_MESSAGES.officeNetworkOrSupportConfirmation, lines: [WS_EXTERNAL_MESSAGES.firstConfirmText] };
     case "already_enrolled": return { message: WS_EXTERNAL_MESSAGES.secondFactorAlreadySetUp, lines: [WS_EXTERNAL_MESSAGES.toChangeYourPhoneSelect] };
     case "proof_required": return { message: WS_EXTERNAL_MESSAGES.codeNotAccepted, lines: [WS_EXTERNAL_MESSAGES.proofHint] };
@@ -50,6 +70,7 @@ export function codesFileText(codes: readonly string[], when: Date = new Date())
 
 export const qrImageSrc = (svg: string): string => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
+import { loginHref } from "@/lib/login-return";
 import { WS_EXTERNAL_MESSAGES } from "@/messages/ws-external";
 
 export { WS_EXTERNAL_MESSAGES } from "@/messages/ws-external";

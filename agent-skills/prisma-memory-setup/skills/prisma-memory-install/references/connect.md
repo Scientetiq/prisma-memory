@@ -31,8 +31,8 @@ number on the last `external:` line (`links=`) counts them. Read it before you s
 - `links=0` with `sign_in=on`: the product's pass did not make one (an administrator removed it earlier, or the
   memory cannot read the external part's signed anchors, which the tab "Company links" then says). Run the check
   again after a few minutes; when it stays 0, only a personal administrator can issue it, in the panel: page
-  "External access", tab "Company links", button "New company link", the agent of their program, and for who uses
-  it "Every employee, in the workspace". Neither the system key nor a command of this skill can: the product accepts
+  "External access", tab "Company links", button "New company link", the agent of their program, the name the form
+  already holds (the name of the system; it may stay), and for who uses it "Every employee, in the workspace". Neither the system key nor a command of this skill can: the product accepts
   this change only in a personal administrator's session (`references/finish.md`, section 4). It is the person's
   click, not yours; give the names as their screen shows them (`references/talking.md`, "Names on the screen").
 
@@ -43,7 +43,7 @@ in"). `sh "$S/connect-agent.sh" programs` says which of the commands this skill 
 ## 2. What the page shows
 
 In the workplace (the pages' address, signed in with their own e-mail and password), the page "Connect an agent"
-(`/connect`) shows, once their second factor for agents is set up, a tile for each kind of agent that has an address,
+(`/connect`) shows, once their code for agents is set up in the card at its top, a tile for each kind of agent that has an address,
 each with three steps:
 
 1. "Say this to your agent": one sentence, in the language of their screen, with a button "Copy the sentence". In

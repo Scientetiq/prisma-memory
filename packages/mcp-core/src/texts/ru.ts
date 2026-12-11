@@ -40,6 +40,7 @@ export const RU: McpWords = {
     spaces: (n) => `пространств: ${n}`,
     archived: (n) => `в архиве: ${n}`,
     until: (date) => `доступ до ${date}`,
+    clock: (now, timezone) => `Время памяти: ${now} (UTC)${timezone ? `; часовой пояс: ${timezone}` : ""}.`,
     spacesHeading: "Пространства — slug · роль · что сюда писать:",
     moreSpaces: (n) => `ещё ${n}: memory_list /spaces`,
     notesTo: (slug, cls) => cls === "open"

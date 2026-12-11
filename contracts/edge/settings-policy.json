@@ -294,7 +294,7 @@
     "locale.language": { "class": "operational", "weaken": null, "audit": "value" },
     "locale.languages": { "class": "operational", "weaken": null, "audit": "value" },
     "locale.product_name": { "class": "operational", "weaken": null, "audit": "value" },
-    "locale.timezone": { "class": "operational", "weaken": null, "audit": "value" },
+    "locale.timezone": { "class": "operational", "weaken": null, "audit": "value", "where": "both" },
     "locale.legacy_charset": { "class": "operational", "weaken": null, "audit": "value" },
     "observability.otlp_endpoint": { "class": "operational", "weaken": null, "audit": "value" },
     "observability.log_level": { "class": "operational", "weaken": null, "audit": "value" },

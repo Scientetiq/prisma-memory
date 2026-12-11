@@ -13,7 +13,7 @@
     "seed": "contracts/schema/04-seed.sql",
     "policy": "contracts/edge/settings-policy.json",
     "manual": "contracts/settings/fallbacks.manual.json",
-    "edge_ranges": "packages/shared/src/edge-settings.ts:31",
+    "edge_ranges": "packages/shared/src/edge-settings.ts:32",
     "edge_meta_clamp": "packages/wire/src/common/edge-meta.ts:63"
   },
   "readers": {
@@ -2372,7 +2372,7 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:67","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:64","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -2394,7 +2394,7 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:67","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:64","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -2416,7 +2416,7 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:67","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:64","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -2438,7 +2438,7 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:67","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:64","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -2466,7 +2466,7 @@
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2773","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
-        {"at":"packages/edge-mcp/src/tools/me.ts:175","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":3,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
+        {"at":"packages/edge-mcp/src/tools/me.ts:194","reader":"edge:meta","wrapper":"metaInt (packages/edge-core/src/meta.ts:85)","fallback":3,"fallback_from":"literal","rule":[{"integer":"$fallback"}]},
         {"at":"packages/edge-sync/src/export-store.ts:158","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
@@ -2659,7 +2659,7 @@
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
         {"at":"packages/edge-sync/src/reconcile-store.ts:297","reader":"sql:coalesce","relation":"v_edge_inner_settings"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:628","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
-        {"at":"packages/gateway/src/login-links.ts:261","reader":"Settings.get","fallback":[],"fallback_from":"literal"}
+        {"at":"packages/gateway/src/login-links.ts:269","reader":"Settings.get","fallback":[],"fallback_from":"literal"}
       ]
     },
     "edge.export_enabled": {
@@ -3180,14 +3180,15 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:67","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:628","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
-        {"at":"packages/gateway/src/agent-password.ts:147","reader":"Settings.get","fallback":10,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/agent-password.ts:147","reader":"Settings.get","fallback":10,"fallback_from":"literal"},
+        {"at":"packages/shared/src/edge-settings.ts:580","reader":"Settings.get","fallback":null,"fallback_from":"literal"},
+        {"at":"packages/shared/src/edge-settings.ts:580","reader":"authcheck:get","fallback":null,"fallback_from":"literal","via":"factorConfig(core.settings) in memory-authcheck (how recent the sign-in must be for a set-up): AuthcheckSettings.get over the rows of v_authcheck_settings — the raw value, no default_value, no merge, no pins"}
       ]
     },
     "edge.mfa_issuer_label": {
@@ -3203,12 +3204,14 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:74","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:73","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
-        {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"}
+        {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
+        {"at":"packages/shared/src/edge-settings.ts:566","reader":"Settings.get","fallback":"","fallback_from":"literal"},
+        {"at":"packages/shared/src/edge-settings.ts:566","reader":"authcheck:get","fallback":"","fallback_from":"literal","via":"factorConfig(core.settings) in memory-authcheck (the issuer of a new line): AuthcheckSettings.get over the rows of v_authcheck_settings — the raw value, no default_value, no merge, no pins"}
       ]
     },
     "edge.mfa_mode": {
@@ -3247,7 +3250,7 @@
         {"at":"packages/gateway/src/default-links.ts:195","reader":"getter","note":"rootLinksModeProblems(ctx): values before the batch — the cross checks' current() or the settings guard's effective() (NULL → seed)"},
         {"at":"packages/gateway/src/factor-admin.ts:161","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/gateway/src/factor-admin.ts:162","reader":"Settings.get","fallback":"off","fallback_from":"literal"},
-        {"at":"packages/shared/src/edge-settings.ts:601","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
+        {"at":"packages/shared/src/edge-settings.ts:652","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
       ]
     },
     "edge.mfa_pending_ttl_min": {
@@ -3263,7 +3266,7 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:67","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:64","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -3285,7 +3288,7 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:82","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:78","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -3361,7 +3364,7 @@
         {"at":"packages/edge-sync/src/lib/settings.ts:29","reader":"edge-sync:InnerSettings","fallback":null,"fallback_from":"EDGE_DEFAULTS (packages/edge-sync/src/lib/settings.ts:12)","via":"InnerSettings.get(path) — keys asked by edge-sync (int/str/bool calls are listed at their lines)","note":"no row → EDGE_DEFAULTS[path] ?? null; NULL (after the view COALESCE) → EDGE_DEFAULTS; out of EDGE_RANGES → EDGE_DEFAULTS"},
         {"at":"packages/edge-sync/src/lib/settings.ts:54","reader":"sql:coalesce","via":"the rows of edge-sync:InnerSettings"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:628","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
-        {"at":"packages/gateway/src/factor-routes.ts:149","reader":"Settings.get","fallback":[],"fallback_from":"literal"}
+        {"at":"packages/gateway/src/factor-routes.ts:158","reader":"Settings.get","fallback":[],"fallback_from":"literal"}
       ]
     },
     "edge.optin_first_confirm": {
@@ -3506,7 +3509,7 @@
         {"at":"packages/gateway/src/admin-plane/readiness.ts:524","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"computed key","note":"on — differs from off_value, \"off\", false and []"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:628","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
         {"at":"packages/gateway/src/external-access.ts:162","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/login-links.ts:139","reader":"Settings.get","fallback":false,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/login-links.ts:140","reader":"Settings.get","fallback":false,"fallback_from":"literal"}
       ]
     },
     "edge.probe_base_url": {
@@ -3567,7 +3570,7 @@
         {"at":"packages/gateway/src/admin-plane/readiness.ts:524","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"computed key","note":"on — differs from off_value, \"off\", false and []"},
         {"at":"packages/gateway/src/admin-plane/readiness.ts:628","reader":"Settings.effective","fallback_from":"seed","via":"profileWeakerThanSeed(): policy keys with always or open_check.* that have a weaken rule","note":"compared with meta.defaultValue (the seed) by the weaken rule; secrets are skipped"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
-        {"at":"packages/shared/src/edge-settings.ts:574","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
+        {"at":"packages/shared/src/edge-settings.ts:625","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"}
       ]
     },
     "edge.probe_enabled": {
@@ -3812,7 +3815,7 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:67","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:65)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
+        {"at":"packages/authcheck/src/factor/config.ts:64","reader":"authcheck:get","wrapper":"raw (packages/authcheck/src/factor/config.ts:62)","fallback":null,"fallback_from":"wrapper","via":"factorConfig(): raw(path) over NUMBERS","note":"undefined → FACTOR_DEFAULTS field; a number inside EDGE_RANGES → value, otherwise the strict edge of the range (side of NUMBERS)"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
@@ -4475,7 +4478,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/health.ts:239","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/write.ts:514","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"CONVERTER_OFFICE_TEST_HOOK (packages/shared/src/document-formats.ts:52)"}
+        {"at":"packages/gateway/src/write.ts:520","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"CONVERTER_OFFICE_TEST_HOOK (packages/shared/src/document-formats.ts:52)"}
       ]
     },
     "integrations.converter_password": {
@@ -5450,8 +5453,8 @@
         {"at":"packages/gateway/src/export/space-export.ts:263","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
         {"at":"packages/gateway/src/rest.ts:90","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
         {"at":"packages/gateway/src/rest.ts:1103","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/write.ts:548","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/write.ts:691","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/write.ts:554","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/write.ts:697","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
         {"at":"packages/shared/src/converter.ts:156","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"}
       ]
     },
@@ -5528,10 +5531,11 @@
       "reads": [
         {"at":"contracts/schema/09-external-access.sql:830","reader":"sql:value","via":"view v_authcheck_settings (memory-authcheck): categories edge and ldap, admin.webauthn_required, admin.webauthn_min_keys, locale.language, locale.product_name and access.test_sessions; of the secrets only ldap.bind_password","note":"the raw value, no default_value; registry.test.mjs evaluates the condition over the seed and holds it equal to the selector"},
         {"at":"contracts/schema/10-edge-export-control.sql:1130","reader":"sql:coalesce","via":"view v_edge_inner_settings (category edge, non-secret, locale.language and locale.product_name)"},
-        {"at":"packages/authcheck/src/factor/config.ts:58","reader":"authcheck:get","fallback":"","fallback_from":"literal"},
         {"at":"packages/authcheck/src/settings.ts:172","reader":"sql:value","via":"the rows of v_authcheck_settings (raw value)","note":"the rows of authcheck:get / authcheck:rows; NULL stays NULL (no default_value in the view). For the one secret of the view (the LDAP bind password) <set> here means only that the SELECT returns a stored value (any JSON, a JSON null too); authcheck decrypts it, and what the code gets is shown at its authcheck:get place (packages/shared/src/ldap.ts:93)"},
         {"at":"packages/db/src/schema/control.ts:2743","reader":"sql:value","via":"Drizzle mirror of v_authcheck_settings"},
         {"at":"packages/db/src/schema/control.ts:2796","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_inner_settings"},
+        {"at":"packages/shared/src/edge-settings.ts:554","reader":"Settings.get","fallback":"","fallback_from":"literal"},
+        {"at":"packages/shared/src/edge-settings.ts:554","reader":"authcheck:get","fallback":"","fallback_from":"literal","via":"labelOfSystem(s) in memory-authcheck (factorConfig(core.settings), the issuer of a new line): AuthcheckSettings.get over the rows of v_authcheck_settings — the raw value, no default_value, no merge, no pins"},
         {"at":"packages/shared/src/locale.ts:78","reader":"Settings.get","fallback":"","fallback_from":"literal","key_from":"PRODUCT_NAME_SETTING (packages/shared/src/locale.ts:60)"}
       ]
     },
@@ -5543,8 +5547,13 @@
       "seed_at": "contracts/schema/04-seed.sql:73",
       "secret": false,
       "required": false,
-      "policy": {"class":"operational","weaken":null,"audit":"value"},
+      "policy": {"class":"operational","weaken":null,"audit":"value","where":"both"},
+      "edge_meta": {"name":"timezone"},
       "reads": [
+        {"at":"contracts/schema/10-edge-export-control.sql:205","reader":"sql:coalesce","via":"view v_edge_export_settings over edge_meta_keys","note":"non-secret rows; no row — not in the view (the second branch of the view is its own place)"},
+        {"at":"packages/db/src/schema/control.ts:2773","reader":"sql:coalesce","via":"Drizzle mirror of v_edge_export_settings, the branch over edge_meta_keys (the branch of edge.export_enabled on the same line is parsed by the scanner)"},
+        {"at":"packages/edge-mcp/src/tools/me.ts:146","reader":"edge:meta","fallback":null,"fallback_from":"memoryZone(): absent → no field","via":"memoryZone(): edge_meta.settings.timezone (the export of locale.timezone) → memory_me timezone and the clock line of its text","note":"a string of at most 64 characters that Intl takes as a time zone → the zone; anything else → no field and no zone in the text"},
+        {"at":"packages/edge-sync/src/export-store.ts:158","reader":"sql:coalesce","via":"edge_meta.settings (all exported keys)"},
         {"at":"packages/shared/src/zoned-time.ts:24","reader":"Settings.get","fallback":null,"fallback_from":"literal"}
       ]
     },
@@ -7570,8 +7579,8 @@
       "reads": [
         {"at":"contracts/schema/12-admin-plane.sql:470","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:88","reader":"Settings.rawValue","note":"modeOf(value as stored): \"advanced\" → advanced, anything else (no row, NULL) → basic"},
-        {"at":"packages/shared/src/edge-settings.ts:556","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
-        {"at":"packages/shared/src/edge-settings.ts:589","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
+        {"at":"packages/shared/src/edge-settings.ts:607","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
+        {"at":"packages/shared/src/edge-settings.ts:640","reader":"Settings.validateBatch","note":"cross checks: the batch value, otherwise the current value; null → seed"},
         {"at":"packages/shared/src/security-mode.ts:98","reader":"Settings.get","fallback":"basic","fallback_from":"literal","key_from":"SECURITY_MODE_SETTING (packages/shared/src/security-mode.ts:13)"},
         {"at":"packages/shared/src/settings.ts:230","reader":"Settings.securityModeSetting","note":"securityModeSetting(): the row as value ?? default_value, no floor on a row; no row → security_mode() of the database as Settings.load read it (history and the floor of the anchors); Settings.securityMode() takes the floor on top (view.mode of the snapshot)"}
       ]

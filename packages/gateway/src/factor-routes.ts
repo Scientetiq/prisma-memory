@@ -16,6 +16,7 @@ import { codeMessage } from "./code-message.ts";
 import { FACTOR_TEXT } from "./messages/factor.ts";
 import type { Context, Hono } from "hono";
 import { edgePasswordSource, invalid, newId } from "@memory/shared";
+import { agentCodeIssuerOf, freshLoginMinutesOf } from "@memory/shared/edge-settings";
 import { totpCodeDigits } from "@memory/shared/factor";
 import { authcheckFactor, AuthcheckUnavailable, type AuthcheckFactorAnswer, type AuthcheckFactorPath } from "./authcheck-client.ts";
 import { audit } from "./audit.ts";
@@ -52,13 +53,20 @@ const refuse = (c: Context, code: FactorErrorCode, details?: Record<string, unkn
   c.json({ code, message: FACTOR_ERRORS[code].text, ...(details ? { details } : {}) }, FACTOR_ERRORS[code].http as 400 | 409 | 429 | 503);
 const notFound = (c: Context): Response => c.json({ code: "not_found", message: tr(FACTOR_TEXT.profileMissing) }, 404);
 
-/** Service refusal → gateway answer; a code outside the factor section (bad_request, internal) — unavailable. */
-function fromSocket(c: Context, r: AuthcheckFactorAnswer): Response {
+/** How recent the workplace sign-in must be for a setup, in minutes: the one reading of edge.mfa_fresh_login_min that
+ *  the sign-in check service enforces (@memory/shared/edge-settings, freshLoginMinutesOf). */
+export function freshLoginMinutes(app: Pick<App, "settings">): number {
+  return freshLoginMinutesOf(app.settings);
+}
+
+/** Service refusal → gateway answer; a code outside the factor section (bad_request, internal) — unavailable. A refusal for
+ *  an older sign-in says where to sign in again and how recent the sign-in must be (`freshMin`, minutes). */
+function fromSocket(c: Context, r: AuthcheckFactorAnswer, freshMin: number): Response {
   if (r.status === 404) return notFound(c);
   const code = typeof r.body.code === "string" ? r.body.code : "";
   if (Object.hasOwn(FACTOR_ERRORS, code)) {
     const k = code as FactorErrorCode;
-    return k === "factor_fresh_login_required" ? refuse(c, k, { login_path: FACTOR_FRESH_LOGIN_PATH }) : refuse(c, k);
+    return k === "factor_fresh_login_required" ? refuse(c, k, { login_path: FACTOR_FRESH_LOGIN_PATH, fresh_login_min: freshMin }) : refuse(c, k);
   }
   return refuse(c, "factor_unavailable");
 }
@@ -141,6 +149,7 @@ export function registerFactorRoutes(r: Hono<any>, app: App): void {
     app.limiter.check(caller, bucket);
     return { caller, personId: caller.person!.id };
   };
+  const fromService = (c: Context, s: AuthcheckFactorAnswer): Response => fromSocket(c, s, freshLoginMinutes(app));
 
   /** The setting of starting a setup or replacement: sign-in time, browser network, support confirmation. */
   const context = async (c: Context, caller: Caller, personId: string) => {
@@ -160,7 +169,7 @@ export function registerFactorRoutes(r: Hono<any>, app: App): void {
     const { personId } = await human(c, "View the second factor", "me_keys_view");
     const s = await socket(c, "/v1/factor/status", { person_id: personId });
     if (s instanceof Response) return s;
-    if (s.status !== 200) return fromSocket(c, s);
+    if (s.status !== 200) return fromService(c, s);
     const b = s.body;
     if (typeof b.enrolled !== "boolean" || typeof b.recovery_left !== "number") return refuse(c, "factor_unavailable");
     // without a directory (anchors password_source "agents") the code is always required outside, whatever the setting
@@ -168,12 +177,15 @@ export function registerFactorRoutes(r: Hono<any>, app: App): void {
     return c.json({
       mode, enrolled: b.enrolled, label: typeof b.label === "string" ? b.label : null, activated_at: isoOrNull(b.activated_at),
       recovery_left: Math.max(0, Math.min(10, Math.trunc(b.recovery_left))), recovery_low: b.recovery_low === true, locked_until: isoOrNull(b.locked_until),
+      // the issuer a new line in the authenticator app gets (the same rule as the sign-in check service's); a line made
+      // earlier keeps the issuer it was made with
+      issuer: agentCodeIssuerOf(app.settings),
     });
   });
 
   /** The answer to starting a setup or replacement: QR (SVG) instead of the otpauth:// address, key as text, term; no-store. */
   const pending = (c: Context, s: AuthcheckFactorAnswer): Response => {
-    if (s.status !== 200) return fromSocket(c, s);
+    if (s.status !== 200) return fromService(c, s);
     const b = s.body;
     const svg = factorQrSvg(b.otpauth_uri);
     if (!svg || typeof b.pending_id !== "string" || typeof b.secret_text !== "string" || typeof b.expires_at !== "string") return refuse(c, "factor_unavailable");
@@ -212,7 +224,7 @@ export function registerFactorRoutes(r: Hono<any>, app: App): void {
     if (code === null) throw invalid(tr(REQUEST_ANSWER.code_six_digits_from_the));
     const s = await socket(c, "/v1/factor/enroll/confirm", { person_id: personId, pending_id: b.pending_id.toLowerCase(), code });
     if (s instanceof Response) return s;
-    if (s.status !== 200) return fromSocket(c, s);
+    if (s.status !== 200) return fromService(c, s);
     const v = s.body;
     if (v.ok === true && Array.isArray(v.recovery_codes)) return c.json({ recovery_codes: v.recovery_codes }, 200, NO_STORE);
     if (v.ok === false) {
@@ -230,7 +242,7 @@ export function registerFactorRoutes(r: Hono<any>, app: App): void {
     const authTime = await sessionAuthTime(app, caller);
     const s = await socket(c, "/v1/recovery/issue", { person_id: personId, session_auth_time: authTime ?? new Date(0).toISOString(), proof: p });
     if (s instanceof Response) return s;
-    if (s.status !== 200) return fromSocket(c, s);
+    if (s.status !== 200) return fromService(c, s);
     if (!Array.isArray(s.body.recovery_codes)) return refuse(c, "factor_unavailable");
     return c.json({ recovery_codes: s.body.recovery_codes }, 200, NO_STORE);
   });

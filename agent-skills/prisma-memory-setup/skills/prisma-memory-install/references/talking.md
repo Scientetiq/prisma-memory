@@ -204,13 +204,16 @@ words, and come back to it whenever a new one starts:
 | 2. Their own workplace password | The workplace's sign-in, where they use the memory every day | They choose it on the product's page that their one-time link opens | Their e-mail |
 | 3. The password for agents | The sign-in page that opens when an agent connects from outside; it opens nothing inside | The product makes it; the page "Connect an agent" shows it to them alone (with a company directory there is none: the directory password instead) | Code 5 and their login for outside |
 | 4. The panel's code | The second step of the panel's sign-in | Their authenticator app, set up on the panel's page "Two-step sign-in" (`/admin/factor-local`) | Password 1 |
-| 5. The code for agents | The second step of an agent's sign-in from outside | Their authenticator app, set up in the workplace on the page "Second factor" (`/external/factor`), which the page "Connect an agent" leads to | Password 3 |
+| 5. The code for agents | The second step of an agent's sign-in from outside | Their authenticator app, set up in the workplace on the page "Connect an agent" (`/connect`), in the card at the top; the page "Code for agents" (`/external/factor`) is where it is moved to a new phone and where new recovery codes are made | Password 3 |
 
 Two of these are logins of the same e-mail and still two accounts with two passwords: 1 opens the panel, where the
 memory is managed; 2 opens the workplace, where it is used. The two codes come from the same app and are still two
-entries: the app names both after the installation by default, so ask them to rename the entries right after
-scanning, to "<the installation's name> — Admin" and "<the installation's name> — Agents" (the name the pages show at
-the top), so the right code is found at a glance.
+entries. The entry of the code for agents is already called "<the installation's name> (agents)" (while the setting
+`edge.mfa_issuer_label` is empty, the default); the panel's entry carries the installation's name, so ask them to
+rename that one right after scanning, to "<the installation's name> — Admin". Only where `edge.mfa_issuer_label` was
+given a value of its own that does not tell the two apart, ask them to rename both, to
+"<the installation's name> — Admin" and "<the installation's name> — Agents" (the name the pages show at the top), so
+the right code is found at a glance.
 
 Each is marked on its own when it is done, and one "done" from the person never counts for two
 (`references/finish.md`; the keys `people_*`): when they say "done", say which of the five you take it for, and ask
@@ -254,6 +257,12 @@ A button named in the language of the conversation cannot be found on a screen t
 | `/admin/smtp` | "Mail" | `setting-pages`, `smtp` |
 | `/admin/readiness` | "Readiness" | `panel-readiness`, `readiness` |
 | The workplace, `/connect` | "Connect an agent" | `ws-connect`, `connectAnAgent` |
+| `/connect`, the card at the top | "First set up the code for agents" | `ws-connect`, `gateTitle` |
+| `/connect`, the card, the button | "Set up the code for agents" | `ws-external`, `setUpSecondFactor` |
+| `/connect`, the card, the recovery codes | "Save your recovery codes" | `ws-external`, `saveCodesTitle` |
+| `/connect`, the card, the tick | "I have saved the codes" | `ws-external`, `codesSavedLabel` |
+| `/connect`, the card, the button | "Done" | `ws-external`, `done` |
+| `/connect`, the card once set up | "The code for agents is set up" | `ws-external`, `secondFactorSetUp` |
 | `/connect`, the first step | "Say this to your agent" | `ws-connect`, `sayTitle` |
 | `/connect`, the button | "Copy the sentence" | `ws-connect`, `copySentence` |
 | `/connect`, the second step | "Approve and sign in" | `ws-connect`, `approveTitle` |
@@ -261,8 +270,8 @@ A button named in the language of the conversation cannot be found on a screen t
 | `/connect`, without a directory | "Your sign-in for agents" | `ws-connect`, `apTitle` |
 | "Your sign-in for agents", the field | "Password for agents" | `ws-connect`, `apPassword` |
 | "Your sign-in for agents", the button | "Show" | `ws-connect`, `apShow` |
-| `/external/factor` | "Second factor" | `ws-external`, `factorTitle` |
-| `/external/factor`, the button | "Set up second factor" | `ws-external`, `setUpSecondFactor` |
+| `/external/factor` | "Code for agents" | `ws-external`, `factorTitle` |
+| `/external/factor`, the button | "Set up the code for agents" | `ws-external`, `setUpSecondFactor` |
 | The workplace, `/keys` | "Keys and agents" | `ws-keys`, `keysAndAgents` |
 
 ## Honesty that the person needs

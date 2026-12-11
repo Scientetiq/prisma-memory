@@ -202,6 +202,7 @@ export const pageText = {
   space: "Space",
   owner: "Owner",
   when: "When",
+  whenItHappened: "When it happened",
   processing: "Processing",
   location: "Location",
   thisIsNotYourRecordOnly: "This is not your record. Only the author can show it to agents; the author or space owner can delete it.",

@@ -51,13 +51,11 @@ export const LINK_TEXT: Messages<typeof en.LINK_TEXT> = {
     switchingOff: "Wird ausgeschaltet …",
     noAccess: "Für Ihr Konto ist kein externer Zugriff verfügbar.",
     adminOff: "Ein Administrator hat Ihren externen Zugriff ausgeschaltet. Nur ein Administrator kann ihn wieder erlauben. Fragen Sie ihn, wenn Sie ihn brauchen.",
-    accessOnText: "Ihre Agenten können sich von außerhalb des Firmennetzes verbinden. Jeder meldet sich mit Ihrer Arbeits-E-Mail, dem Code aus der App auf Ihrem Telefon, wenn der zweite Faktor aktiv ist, und Ihrem Passwort an.",
+    accessOnText: "Ihre Agenten können sich von außerhalb des Firmennetzes verbinden. Jeder meldet sich mit Ihrer Arbeits-E-Mail, dem Code für Agenten, wenn er abgefragt wird, und Ihrem Passwort an.",
     accessOnTextLink: "Ihre Agenten können sich mit Ihrem Link und Ihrem Arbeitspasswort von außerhalb des Firmennetzes verbinden.",
-    accessOnTextAgents: "Ihre Agenten können sich von außerhalb des Firmennetzes verbinden. Jeder meldet sich mit Ihrem Benutzernamen für Agenten, dem Code aus der App auf Ihrem Telefon und dem Passwort für Agenten an, das auf dieser Seite angezeigt wird.",
-    factorFirstTitle: "Richten Sie zuerst den zweiten Faktor ein",
-    factorFirstText: "Der zweite Faktor ist ein Code aus einer App auf Ihrem Telefon. Ohne ihn können Sie sich nicht von außen anmelden, und das Verbinden eines Agenten würde scheitern. Richten Sie ihn zuerst im Firmennetz ein; danach erscheinen hier die Schritte zum Verbinden.",
-    factorSuggest: "Für zusätzlichen Schutz können Sie einen zweiten Faktor einrichten: einen Code aus einer App auf Ihrem Telefon. Jede Anmeldung von außen fragt dann auch nach dem Code.",
-    factorUnknown: "Gerade ließ sich nicht prüfen, ob Ihr zweiter Faktor (ein Code aus einer App auf Ihrem Telefon) eingerichtet ist, daher werden die Schritte zum Verbinden nicht angezeigt. Laden Sie die Seite in einer Minute neu.",
+    accessOnTextAgents: "Ihre Agenten können sich von außerhalb des Firmennetzes verbinden. Jeder meldet sich mit Ihrem Benutzernamen für Agenten, dem Code für Agenten aus der App auf Ihrem Telefon und dem Passwort für Agenten an, das auf dieser Seite angezeigt wird.",
+    factorFirstTitle: "Richten Sie zuerst den Code für Agenten ein",
+    factorUnknown: "Gerade ließ sich nicht prüfen, ob Ihr Code für Agenten (ein Code aus einer App auf Ihrem Telefon) eingerichtet ist, daher ist das Verbinden vorerst geschlossen. Versuchen Sie es in einer Minute erneut.",
 };
 
 export const LINK_REISSUE_CONFIRM: Messages<typeof en.LINK_REISSUE_CONFIRM> = {
@@ -101,7 +99,7 @@ export const TEAM_LINK_TEXT: Messages<typeof en.TEAM_LINK_TEXT> = {
     waitingRoot: (titles: string): string => `Adressen für ${titles} werden automatisch angelegt, sobald der zweite Faktor für alle verpflichtend ist (Einstellungen → Externer Zugriff → Zweiter Faktor).`,
     newTitle: "Neuer Firmenlink",
     newHint: "Ein Link pro Organisations-Connector; für alle Mitarbeitenden höchstens ein Link pro Art von Agent.",
-    nameHint: "Zum Beispiel der Assistent und das Team, das ihn nutzt. Bei einem Organisations-Connector sehen Mitarbeitende diesen Namen im Arbeitsplatz.",
+    nameHint: "Im Feld steht bereits der Name des Systems: Behalten Sie ihn oder schreiben Sie einen anderen. Bei einem Organisations-Connector suchen Mitarbeitende genau diesen Namen in der Connector-Liste des Assistenten (etwa in Claude): Geben Sie dem Connector dort denselben Namen, oder schreiben Sie hier den Namen, den er dort schon hat.",
     chooseProgram: "Agent wählen",
     networksLabel: "Quellnetze (optional)",
     networksHint: "Ein Netz pro Zeile, zum Beispiel 192.0.2.0/24. Leer bedeutet: jede Quelle. Ein Anbieter kann seine Adressbereiche ohne Ankündigung ändern; eine veraltete Liste sperrt dann den Connector aus.",

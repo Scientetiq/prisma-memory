@@ -287,7 +287,9 @@ date.
 
 Days and hours in searches, plans and e-mails are counted in `locale.timezone`. When it is empty or not valid, an
 older `processing.night_window.tz` is used, and then UTC. The night window follows `locale.timezone` unless it has a
-zone of its own.
+zone of its own. An agent reads the zone and the memory's current time in `memory_me` (`timezone`, `now`), also
+through the external server, which receives `locale.timezone` with the other settings it is sent. Times in answers are
+UTC; a local time an agent sends without a UTC offset is read in this zone.
 
 **Languages of e-mail.** An e-mail or notification addressed to one person (a custody hand-over, changed account links,
 a deletion request on their meeting, the curators' weekly digest) is written in that person's own language when they
@@ -323,8 +325,9 @@ keeps the software's name, Prisma Memory. The name is shown as it is written, in
   the subject read as a link or an address is not used in them and the software's name stands there instead: a
   domain-like part (`atlas.example`, `Atlas.io`), an at sign, a `www.` part, or "mailto" right before the colon of the
   subject (`Acme mailto`). Other dots are fine: `Atlas 2.0` and `Acme Inc.` stand in the subjects;
-- the label of the external second factor in authenticator apps while `edge.mfa_issuer_label` is empty: a new
-  installation seeds it empty, an installation upgraded from 0.1.x keeps its stored label (`"Prisma Memory"` unless it
+- the name of the line of the code for agents in authenticator apps while `edge.mfa_issuer_label` is empty: the name
+  followed by “(agents)” (“Prisma Memory (agents)”); a name too long for the mark is used alone. A new installation
+  seeds the label empty, an installation upgraded from 0.1.x keeps its stored label (`"Prisma Memory"` unless it
   was changed), so set it to `""` to make it follow the name. A name longer than the label allows (40 UTF-16 units,
   which 40 letters outside the basic plane exceed) gives the software's name. Authenticators set up earlier keep the
   label they were set up with.

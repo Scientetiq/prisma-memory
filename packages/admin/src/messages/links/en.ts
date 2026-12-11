@@ -49,13 +49,11 @@ export const LINK_TEXT = {
     switchingOff: "Switching off…",
     noAccess: "External access is not available for your account.",
     adminOff: "An administrator switched off your external access. Only an administrator can allow it again. Ask them if you need it.",
-    accessOnText: "Your agents can connect from outside the company network. Each one signs in with your work e-mail, the code from the app on your phone when the second factor is on, and your password.",
+    accessOnText: "Your agents can connect from outside the company network. Each one signs in with your work e-mail, the code for agents when it is asked, and your password.",
     accessOnTextLink: "Your agents can connect from outside the company network with your link and your work password.",
-    accessOnTextAgents: "Your agents can connect from outside the company network. Each one signs in with your login for agents, the code from the app on your phone, and the password for agents shown on this page.",
-    factorFirstTitle: "First set up the second factor",
-    factorFirstText: "The second factor is a code from an app on your phone. Without it you cannot sign in from outside, so connecting an agent would fail. Set it up first, from inside the company network; the steps to connect then appear here.",
-    factorSuggest: "For extra protection you can set up a second factor: a code from an app on your phone. Every sign-in from outside then also asks for the code.",
-    factorUnknown: "The page could not check just now whether your second factor (a code from an app on your phone) is set up, so the steps to connect are not shown. Refresh the page in a minute.",
+    accessOnTextAgents: "Your agents can connect from outside the company network. Each one signs in with your login for agents, the code for agents from the app on your phone, and the password for agents shown on this page.",
+    factorFirstTitle: "First set up the code for agents",
+    factorUnknown: "The page could not check just now whether your code for agents (a code from an app on your phone) is set up, so connecting is closed for now. Try again in a minute.",
 };
 
 export const LINK_REISSUE_CONFIRM = {
@@ -99,7 +97,7 @@ export const TEAM_LINK_TEXT = {
     waitingRoot: (titles: string): string => `Addresses for ${titles} are made automatically once the second factor is required for everyone (Settings → External access → Second factor).`,
     newTitle: "New company link",
     newHint: "One link per organisation connector; for every employee, at most one link per kind of agent.",
-    nameHint: "For example, the assistant and the team that uses it. For an organisation connector, employees see this name in the workspace.",
+    nameHint: "The field already holds the name of the system: keep it or type another. For an organisation connector this is the name employees look for in the assistant’s list of connectors (in Claude, for example): give the connector there the same name, or type here the name it already has there.",
     chooseProgram: "Choose an agent",
     networksLabel: "Source networks (optional)",
     networksHint: "One network per line, for example 192.0.2.0/24. Empty means any source. A vendor may change its address ranges without notice, and a stale list cuts the connector off.",

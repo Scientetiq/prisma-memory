@@ -18,7 +18,7 @@ export function documentDay(value: unknown): string | null {
 }
 
 /**
- * The day of a front-matter date: `YYYY-MM-DD`, alone or followed by a time (`2026-03-04T10:00`, `2026-03-04 10:00:00+03:00`)
+ * The day of a front-matter date: `YYYY-MM-DD`, alone or followed by a time (`2026-03-04T10:00`, `2026-03-04 10:00:00+02:00`)
  * — the day as written; a year, a month or any other form — null.
  */
 export function frontMatterDay(text: string): string | null {
