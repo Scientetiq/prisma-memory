@@ -410,4 +410,6 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
   edge_action_off: "Esta acción no está permitida para llamadas desde fuera en esta memoria",
   edge_author_only_me: "Desde fuera, criteria.author solo puede ser usted: escriba \"me\" u omítalo",
   edge_call_body_mismatch: "El cuerpo de la llamada no corresponde a la herramienta",
+  meeting_check_off_outside: "La administración de la memoria no ha permitido comprobar a los participantes desde fuera. No se ha comprobado ni guardado nada; la reunión se puede subir igualmente sin check_only.",
+  meeting_check_takes_no_text: "check_only no admite texto: envía la reunión sin check_only para subirla.",
 });

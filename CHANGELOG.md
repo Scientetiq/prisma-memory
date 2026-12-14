@@ -4,6 +4,64 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.2 — 14 December 2026
+
+The audit journal stays readable while the sign-in limiter refuses many attempts, and sign-in requests have a size
+limit of their own. The Meetings page tells how an uploaded document becomes a meeting, the recovery codes left are
+shown as a number, and an agent that calls the memory directly and sends text with a participant check of a meeting is
+refused in the language set for agents. No table changes in either database and no new settings. The MCP and REST
+contract moves to 0.53.0, REST only ([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)): after an upgrade
+from 0.4.1 agent sessions need no restart.
+
+To move an installation of 0.4.1 to this release, check out the tag `v0.4.2` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps of 0.3.1
+below with the tag `v0.4.2` in place of `v0.3.1`: the upgrade goes straight to this release. An installation that
+upgrades from 0.4.0 or earlier crosses the contract change of 0.4.1 and restarts agent sessions as that section says.
+
+### Changed
+
+- **Refusals of the sign-in limiter in the audit journal.** On the sign-in by e-mail and password, the steps that set
+  up its code at sign-in, and the directory sign-in, a refusal by the sign-in limiter (`rate_limited`) gets a row at
+  most once a minute for each route, client address and kind of refusal, whatever name was typed. When refusals came
+  between two rows of the same route, address and kind, the later row says how many (`details.suppressed`) and when
+  the first of them happened (`details.suppressed_since`) if the limiter still holds the count of that key (a count
+  it gives up to make room goes to the overflow count described below); with none, both fields are left out. Until a
+  row carries it, such a count is held only in the memory of the service, with no timed write: it is lost when the
+  service restarts first. A limiter row is never a strict journal event: when the journal does not take it at once, it
+  goes to the audit outbox, which moves it to the journal on a later pass while the failure is temporary and keeps it,
+  without trying again, when the journal rejects it for good; the row is lost when the outbox does not take it either.
+  When a refusal comes for a route, address and kind that the limiter does not hold yet, and it already holds as many
+  as it can, the count of the oldest one whose minute has ended, or the refusal itself while every one is within its
+  minute, goes to one count for its route and kind instead of a row of its own key; its rows are marked
+  `details.overflow` and name neither an account nor an address. Such a row is itself a refusal and may report earlier
+  ones; a row also marked `details.parked` goes out beside a row of the same route and kind and stands only for the
+  refusals it reports. Each refused password and each sign-in goes to the audit journal as an event of its own; only
+  the refusals of the limiter itself are thinned.
+- **Refused sign-ins in the panel.** On the pages of the directory sign-in and of single sign-on, "refused" under
+  "Last 24 hours" counts each refusal row together with the refusals a limiter row reports, when the first of them
+  happened within those 24 hours; a row marked `details.parked` adds only the refusals it reports, and a row dated
+  later than now counts in neither number.
+- **The size of a sign-in request.** Every request under `/api/v1/auth/` but a `GET` or `HEAD` without a body is read
+  before its route runs, at most 64 KiB. One that declares a larger `Content-Length` is answered 413 (`too_large`)
+  without being read, one whose body grows past 64 KiB gets the same answer at the first piece past the limit, and one
+  whose `Content-Length` is not a plain run of digits is answered 400 (`invalid_argument`) without being read. Any
+  other is read whole, and one whose body breaks off or whose length differs from the `Content-Length` it declares is
+  answered 400 as well. The checks of the request channel and of the request rate before the key check come earlier
+  and may answer 404 or 429 first. In the workspace a value longer than the server takes is refused before it is sent
+  to the gateway: the sign-in by e-mail and password answers a too-long name or password as a wrong sign-in, the
+  directory sign-in does the same for a name over 256 characters or a password over 1,024, and the page that sets a
+  password from a link says that the password is too long.
+- **Meetings.** The help text of the page says that an uploaded document can also become a meeting: when the memory
+  recognises it as the transcript or minutes of a meeting, its page offers "Make it a meeting". With no meetings yet,
+  the page says that they also appear when an organiser makes one from an uploaded transcript or minutes.
+- **Recovery codes.** "Recovery codes left" shows the number alone, the same in the panel and in the workspace.
+- **`memory_meeting_upload` with `check_only`.** An agent that calls the memory with its key and sends text with
+  `check_only` is refused in the language set for agents (`locale.mcp_language`). Through the external server the text
+  of such a call does not reach the check, which runs without it; the refusal there when participant checks from
+  outside are not allowed comes in English, as every agent text of that path.
+
 ## 0.4.1 — 11 December 2026
 
 The page **Connect an agent** opens with the code for agents and is split into two parts: the company's Claude

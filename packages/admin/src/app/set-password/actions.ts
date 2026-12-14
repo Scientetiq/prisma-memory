@@ -3,6 +3,7 @@
 import { headers } from "next/headers";
 import { failState, okState, type ActionState } from "@/lib/action-state";
 import { call, GatewayError } from "@/lib/gateway";
+import { PASSWORD_INPUT_MAX } from "@/lib/local-factor";
 import { linkFromHash } from "@/lib/local-link";
 import { clientHeaders, loginFailureDetail } from "@/lib/workplace-login";
 import { LOCAL_SETUP } from "@/messages/local-setup";
@@ -42,6 +43,8 @@ export async function setLocalPasswordAction(_prev: ActionState, formData: FormD
     return failState(LOCAL_SETUP.enterBoth);
   }
   if (password !== repeat) return failState(LOCAL_SETUP.mismatch);
+  // longer than the gateway takes (its rule: at most 2 × the bound in UTF-16 units, then the bound in characters)
+  if (password.length > 2 * PASSWORD_INPUT_MAX || [...password].length > PASSWORD_INPUT_MAX) return failState(LOCAL_SETUP.tooLong);
 
   const extra = clientHeaders(await headers());
   let response;

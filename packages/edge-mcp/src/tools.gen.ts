@@ -8,11 +8,12 @@ export interface EdgeToolSpec {
 }
 
 /**
- * Name and version of the MCP server — the gateway's (contracts/mcp-tools.json server): the skill and clients do not tell them
- * apart. The title and the tool texts are the English canonical contract whatever locale.mcp_language says: the edge does not
- * get that setting yet, so on a Russian installation its title differs from the gateway's.
+ * Name, title and version of the MCP server — the gateway's (contracts/mcp-tools.json server; the ru overlay does not translate
+ * the title): the skill and clients do not tell them apart. The tool texts are the English canonical contract whatever
+ * locale.mcp_language says: the edge does not get that setting yet, so on an installation with `locale.mcp_language = ru` its
+ * tool titles and descriptions are English while the gateway's are Russian.
  */
-export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.52.0"} as const;
+export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.53.0"} as const;
 
 /**
  * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and

@@ -117,7 +117,7 @@ export function parseUploadDefaultBody(raw: unknown): "closed" | "open" | null {
   const invalidValue = () => new MemoryError("invalid_argument", uploadDefaultText("value_invalid"), { details: { field: "value" } });
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw invalidValue();
   const body = raw as Record<string, unknown>;
-  // there is no person parameter: any other field is refused by name (the shared helpers still speak Russian)
+  // there is no person parameter: any other field is refused by name
   const extra = Object.keys(body).filter((k) => k !== "value");
   if (extra.length) throw new MemoryError("invalid_argument", uploadDefaultText("unknown_fields", { fields: extra.join(", ") }), { details: { unknown: extra } });
   if (!("value" in body) || !(body.value === null || body.value === "closed" || body.value === "open")) throw invalidValue();

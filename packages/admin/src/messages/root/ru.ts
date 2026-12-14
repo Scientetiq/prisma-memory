@@ -1,4 +1,4 @@
-// Texts of the root layout in Russian: today's description of the page, byte for byte. Same constants and keys as en.ts.
+// Texts of the root layout in Russian: the description of the page. Same constants and keys as en.ts.
 import { productName } from "../../i18n/brand";
 import type { Messages } from "../../i18n/core";
 import type * as en from "./en";

@@ -242,7 +242,7 @@ export const MEETINGS_PLAIN: Messages<typeof en.MEETINGS_PLAIN> = {
     lead: "Reuniones que organizas o en las que participas. Solo pueden verlas las personas participantes. Nunca se envían a agentes de IA.",
     more: "Saber más",
     moreLines: [
-        "Una reunión aparece aquí cuando quien la organiza la envía a la memoria mediante un servicio de transcripción o su agente.",
+        "Una reunión aparece aquí cuando quien la organiza la envía a la memoria mediante un servicio de transcripción o su agente. Un documento que hayas subido también puede convertirse en reunión si la memoria reconoce en él la transcripción o el acta de una reunión: entonces su página ofrece «Convertir en reunión».",
         "Los resúmenes y las decisiones suelen estar listos en unos minutos. Si hay mucha actividad, pueden tardar más. El procesamiento termina automáticamente.",
         "Cada vez que se abre una reunión, queda constancia en el historial de auditoría, visible en «Mi actividad».",
         "Quien aún no haya iniciado sesión en la memoria verá la reunión al iniciar sesión por primera vez.",
@@ -253,7 +253,7 @@ export const MEETINGS_PLAIN: Messages<typeof en.MEETINGS_PLAIN> = {
     searchSubmit: "Encontrar",
     searchShort: "Introduce al menos 2 caracteres para buscar.",
     filters: { all: "Todas", fresh: "Nuevas", owner: "Organizo", participant: "Participo" },
-    empty: "Aún no hay reuniones en las que participes. Aparecerán cuando quien las organice las envíe a la memoria.",
+    empty: "Aún no hay reuniones en las que participes. Aparecerán cuando quien las organice las envíe a la memoria o las cree a partir de una transcripción o un acta que haya subido.",
     emptyFiltered: "No hay reuniones que coincidan. Revisa lo que escribiste o borra el filtro.",
     emptyFresh: "No hay reuniones nuevas. Ya las has abierto todas.",
     emptyPage: "No hay reuniones en esta página.",

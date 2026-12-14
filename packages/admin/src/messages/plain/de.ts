@@ -268,7 +268,7 @@ export const MEETINGS_PLAIN: Messages<typeof en.MEETINGS_PLAIN> = {
     lead: "Besprechungen, die Sie leiten oder an denen Sie teilnehmen. Nur Teilnehmende der Besprechung sehen sie; sie werden nie an KI-Agenten gesendet.",
     more: "Mehr erfahren",
     moreLines: [
-        "Eine Besprechung erscheint hier, wenn ihre Leitung sie über einen Transkriptionsdienst oder ihren Agenten an das Gedächtnis sendet.",
+        "Eine Besprechung erscheint hier, wenn ihre Leitung sie über einen Transkriptionsdienst oder ihren Agenten an das Gedächtnis sendet. Auch ein von Ihnen hochgeladenes Dokument kann zur Besprechung werden, wenn das Gedächtnis darin das Transkript oder Protokoll einer Besprechung erkennt: Dann bietet die Seite des Dokuments „Als Besprechung speichern“ an.",
         "Zusammenfassungen und Entscheidungen liegen meist nach wenigen Minuten vor, bei hoher Last später. Das Gedächtnis schließt die Verarbeitung automatisch ab.",
         "Jedes Öffnen einer Besprechung wird im Audit-Protokoll festgehalten, sichtbar unter „Meine Aktivitäten“.",
         "Eine Person, die sich noch nicht im Gedächtnis angemeldet hat, sieht die Besprechung bei der ersten Anmeldung.",
@@ -279,7 +279,7 @@ export const MEETINGS_PLAIN: Messages<typeof en.MEETINGS_PLAIN> = {
     searchSubmit: "Finden",
     searchShort: "Geben Sie zum Suchen mindestens 2 Zeichen ein.",
     filters: { all: "Alle", fresh: "Neue", owner: "Ich leite", participant: "Ich nehme teil" },
-    empty: "Noch keine Besprechungen mit Ihnen. Sie erscheinen, sobald eine Besprechungsleitung eine Besprechung an das Gedächtnis sendet.",
+    empty: "Noch keine Besprechungen mit Ihnen. Sie erscheinen, sobald eine Besprechungsleitung eine Besprechung an das Gedächtnis sendet oder sie aus einem hochgeladenen Transkript oder Protokoll macht.",
     emptyFiltered: "Keine passenden Besprechungen. Prüfen Sie die Schreibweise oder setzen Sie den Filter zurück.",
     emptyFresh: "Keine neuen Besprechungen; Sie haben bereits alle geöffnet.",
     emptyPage: "Keine Besprechungen auf dieser Seite.",

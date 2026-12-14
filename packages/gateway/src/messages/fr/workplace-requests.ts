@@ -251,4 +251,6 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
   edge_action_off: "Cette action n’est pas autorisée pour les appels venus de l’extérieur dans cette mémoire",
   edge_author_only_me: "Depuis l’extérieur, criteria.author ne peut être que vous : écrivez \"me\" ou omettez-le",
   edge_call_body_mismatch: "Le corps de l’appel ne correspond pas à l’outil",
+  meeting_check_off_outside: "L’équipe d’administration de la mémoire n’a pas autorisé la vérification des participants depuis l’extérieur. Rien n’a été vérifié ni enregistré ; la réunion peut toujours être importée sans check_only.",
+  meeting_check_takes_no_text: "check_only n’accepte pas de texte : envoyez la réunion sans check_only pour l’importer.",
 });

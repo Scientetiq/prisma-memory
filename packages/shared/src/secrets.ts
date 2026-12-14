@@ -223,8 +223,8 @@ export function fileModeProblems(roles: readonly string[], pgHost: string): stri
   if (short.length) parts.push(`${SHORT}: ${short.join(", ")}`);
   if (broken.length) parts.push(`empty or unreadable: ${broken.join(", ")}`);
   parts.push(...format);
-  // the link switch mark is no secret, but its reader (parseSwitchAt) would refuse a bad one with the old Russian text of
-  // the legacy path (final): named here in English first
+  // the link switch mark is no secret, but its reader (parseSwitchAt) refuses a bad one: this check names it first, with
+  // the other problems
   if (names.includes(LINK_SWITCH_AT)) {
     let text: string | null = null;
     try { text = readCredentialText(LINK_SWITCH_AT); } catch { text = ""; }

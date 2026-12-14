@@ -65,8 +65,8 @@ const NUM_WORD = re`(?:од(?:ин|на|ну)|дв(?:а|е|ести|адцать
   + re`|сем(?:ь|ьсот|ьдесят)|восем(?:ь|ьсот|ьдесят)|девят(?:ь|ьсот)|девяносто|десять|сто|полтор[аы]|(?:один|две|три|четыр|пят|шест|сем|восем|девят)надцать)`;
 const PG = re`(?:[ \t]?-?[ \t]?|\.)`;
 const PSEP = re`(?:[ \t]?-[ \t]?|[ \t]|\.)`;
-const DOGOVOR = re`(?<![\p{L}])(?:договор(?:а|у|ом|е|ы|ов|ам|ами|ах)?|(?:доп(?:\.[ \t]?|олнительн\p{L}{0,3}[ \t]{1,3})?)?соглашени(?:е|я|ю|ем|и|й|ям|ями|ях)|дог\.)(?![\p{L}])(?:[ \t]{0,3}[:(-])?`;
-const KONTRAKT = re`(?<![\p{L}])контракт(?<!смарт[ -]?контракт)(?:а|у|ом|е|ы|ов|ам|ами|ах)?(?![\p{L}])(?:[ \t]{0,3}[:(-])?`;
+const AGREEMENT_WORD = re`(?<![\p{L}])(?:договор(?:а|у|ом|е|ы|ов|ам|ами|ах)?|(?:доп(?:\.[ \t]?|олнительн\p{L}{0,3}[ \t]{1,3})?)?соглашени(?:е|я|ю|ем|и|й|ям|ями|ях)|дог\.)(?![\p{L}])(?:[ \t]{0,3}[:(-])?`;
+const CONTRACT_WORD = re`(?<![\p{L}])контракт(?<!смарт[ -]?контракт)(?:а|у|ом|е|ы|ов|ам|ами|ах)?(?![\p{L}])(?:[ \t]{0,3}[:(-])?`;
 const CW = re`["«„“']?(?!n[oº°]?\.?[ \t]{0,3}\d)\p{L}[\p{L}\p{N}]{0,24}(?![\p{L}\p{N}]|[-/]\d)["»“”']{0,2}`;
 const CWORDS = re`(?=(?<cw>(?:(?:[ \t]{1,3}|\r?\n|-)${CW}(?:(?:[ \t]{1,3}|-)${CW}){0,7})?))\k<cw>`;
 const CSEP = re`[ \t*_\x60|#>]{0,6}(?:\r?\n[ \t*_\x60|#>]{0,6}){0,2}`;
@@ -165,13 +165,13 @@ export const BUILTIN_OPEN_CHECK_RULES: readonly OpenCheckRule[] = [
       + re`(?:(?<mr>[*_\x60"'»]{0,3}[ \t]{0,3}(?:[:=|-][ \t]{0,3})?[*_\x60"'«]{0,3}[ \t]{0,3}${MONEY_QUAL}(?<mn>${NUM_MONEY}))|(?<=(?<mx>[^]))))`
       + re`(?:\k<mx>|(?=(?<mc>(?:[ \t]{0,3}[,(][ \t]{0,3}${HEAD_CUR}\)?)?[*_\x60"' \t]{0,4}(?:[|,;\t]|\r?\n|$))))` },
   { name: "contract_number", kind: "contract", reason: "contract number", validate: "contract",
-    pattern: re`${DOGOVOR}(?:${CSEP}(?:#|номер)[ \t]{0,3}[:.]?[ \t]{0,3}${CTOKEN}|${CWORDS}(?:${CSEP}${CNO}[ \t]{0,3}[:.]?[ \t*_]{0,3}${CTOKEN}`
+    pattern: re`${AGREEMENT_WORD}(?:${CSEP}(?:#|номер)[ \t]{0,3}[:.]?[ \t]{0,3}${CTOKEN}|${CWORDS}(?:${CSEP}${CNO}[ \t]{0,3}[:.]?[ \t*_]{0,3}${CTOKEN}`
       + re`|[ \t]{1,3}(?:от[ \t]{1,3})?${CDATE}[ \t]{0,3}${CNO}[ \t]{0,3}${CTOKEN}`
       + re`|[ \t]{1,3}(?=[\p{L}\p{N}/.-]{0,40}\d)[\p{L}\p{N}/.-]{1,40}[ \t]{1,3}от[ \t]{1,3}${CDATE}`
       + re`|[ \t]{1,3}(?:(?<sn>\d{1,10})(?:/(?<sm>[\p{L}\p{N}-]{1,15})|-(?<sl>\p{L}{1,6})(?:/[\p{L}\p{N}]{1,10})?)|(?<lp>\p{L}{1,5})-\d{1,10}(?:[/-][\p{L}\p{N}]{1,10})?`
       + re`|(?<yr>(?:19|20)\d{2})-(?<yn>\d{1,6})(?![-/.]\d))(?![\p{L}\p{N}])))`
-      + re`|${KONTRAKT}(?:[ \t]{1,3}от[ \t]{1,3}${CDATE})?[ \t]{0,3}${CNO_STRICT}[ \t]{0,3}${CTOKEN}`
-      + re`|${KONTRAKT}[ \t]{1,3}(?:на[ \t]{1,3})?(?!10{18})\d{19}(?![\p{N}])(?!${COIN_UNIT})`
+      + re`|${CONTRACT_WORD}(?:[ \t]{1,3}от[ \t]{1,3}${CDATE})?[ \t]{0,3}${CNO_STRICT}[ \t]{0,3}${CTOKEN}`
+      + re`|${CONTRACT_WORD}[ \t]{1,3}(?:на[ \t]{1,3})?(?!10{18})\d{19}(?![\p{N}])(?!${COIN_UNIT})`
       + re`|(?<![\p{L}])госконтракт\p{L}{0,2}[ \t]{1,3}\d{19}(?![\p{N}])|(?<![\p{L}])дс[ \t]{0,3}${CNO_STRICT}[ \t]{0,3}${CTOKEN}`
       + re`|(?<![\p{L}])(?:гк|госконтракт\p{L}{0,2}|(?:государственн|муниципальн)\p{L}{1,4}[ \t]{1,3}контракт\p{L}{0,2})(?:[ \t]{1,3}от[ \t]{1,3}${CDATE})?[ \t]{0,3}${CNO_STRICT}[ \t]{0,3}${CTOKEN}`
       + re`|(?<![\p{L}])(?:номер|№)[ \t]{0,3}(?:договора|контракта|соглашения)(?:[ \t*_\x60]{0,3}[:|-]){0,2}[ \t*_\x60]{0,4}${CTOKEN}`
@@ -1410,7 +1410,7 @@ function passportThing(l: string): boolean {
 }
 const PASSPORT_OWNER_SURNAME = /(?:ов|ев|ёв|ин|ын|чук|ян|янц)а$|(?:ск|цк)ого$|(?:ов|ев|ёв)ича$|(?:берг|штейн|манн?)а$|^.{4,}(?:щук|чук|юк)а$/u;
 const PASSPORT_MAN_NOUN = new Set("карман туман обман шаман дурман талисман".split(" "));
-const PASSPORT_SKOGO = /(?:ск|цк)ого$/u;
+const PASSPORT_GEN_ADJ = /(?:ск|цк)ого$/u;
 const PASSPORT_NAMES = new Set(("остап арсен хасан нестор аслан алан зураб заур расул юсуф равиль анвар байрам вагиф джамал ильдус арман улугбек "
   + "фархад тигран карен джамшид армен самвел гурген левон мурад ибрагим султан мансур кайрат серик ержан прохор наум макс арам артак ваге "
   + "вазген геворг гагик нарек норайр рубен сурен ваган вардан ованес оганес акоп айк арутюн гайк мгер мкртич гиви гоги леван ираклий нодар "
@@ -1447,8 +1447,8 @@ function passportSurname(n: string): boolean {
   return PASSPORT_SURNAMES.has(s) || (n.endsWith("я") && (PASSPORT_SURNAMES.has(s + "ь") || PASSPORT_SURNAMES.has(s.slice(0, -1) + "ей")))
     || (s.length > 3 && PASSPORT_SURNAMES.has(s.slice(0, -1) + "е" + s.slice(-1)));
 }
-const PASSPORT_SKOGO_ADJ = /(?:еск|ийск|тельск|нтск|ерск|торск)ого$/u;
-const PASSPORT_SKOGO_PLACE = new Set(("московск кировск новосибирск краснодарск красноярск хабаровск омск томск курск брянск смоленск тверск "
+const PASSPORT_GEN_ADJ_COMMON = /(?:еск|ийск|тельск|нтск|ерск|торск)ого$/u;
+const PASSPORT_GEN_ADJ_PLACE = new Set(("московск кировск новосибирск краснодарск красноярск хабаровск омск томск курск брянск смоленск тверск "
   + "рязанск тульск калужск ярославск костромск владимирск нижегородск самарск саратовск волгоградск астраханск ростовск воронежск белгородск "
   + "тамбовск пензенск ульяновск казанск татарск башкирск удмуртск чувашск мордовск пермск свердловск челябинск тюменск курганск оренбургск "
   + "иркутск читинск якутск магаданск камчатск сахалинск амурск мурманск вологодск карельск псковск новгородск калининградск ленинградск "
@@ -1459,7 +1459,7 @@ const PASSPORT_SKOGO_PLACE = new Set(("московск кировск ново�
   + "ставропольск архангельск кольск тобольск симферопольск севастопольск польск ноябрьск "
   + "складск банковск медицинск липецк ижорск касперск хозяйск крестьянск дворянск христианск армейск флотск царск монастырск депутатск "
   + "судейск адвокатск казначейск университетск институтск канцелярск секретарск солдатск генеральск адмиральск").split(" "));
-const passportSkogoAdj = (n: string): boolean => PASSPORT_SKOGO_ADJ.test(n) || PASSPORT_SKOGO_PLACE.has(n.slice(0, -3));
+const passportGenAdj = (n: string): boolean => PASSPORT_GEN_ADJ_COMMON.test(n) || PASSPORT_GEN_ADJ_PLACE.has(n.slice(0, -3));
 const PASSPORT_SHORT_NOT = new Set(("из от при что без уже как или еще нет до то раз ни чем кто это за он где со под но две обе три кем был бы сам там так "
   + "вне во тем им той ней они ту нас мы ним вы них про оно над чей мог тут да ой мне ты вот нам ну уж та те же не ей ему мои всю "
   + "мой мое мою моя чья чье чью нее нем см ср др стр рис гл ст млн тыс руб мин сек год час мес дн шт кв").split(" "));
@@ -1471,7 +1471,7 @@ const passportMaleShort = (b: string): boolean => MALE_SHORT.has(b) && !PASSPORT
 function passportOwner(w: string): boolean {
   if (!PASSPORT_OWNER.test(w)) return false;
   const l = w.toLowerCase();
-  if (PASSPORT_SKOGO.test(l)) return !PASSPORT_KIND.test(w);
+  if (PASSPORT_GEN_ADJ.test(l)) return !PASSPORT_KIND.test(w);
   if (passportName(l)) return !PASSPORT_TITLE_TAIL.has(l);
   const n = l.replace(/ё/g, "е"), s = n.slice(0, -1), e = n.charCodeAt(n.length - 1), e2 = n.charCodeAt(n.length - 2);
   if (e === 0x44f && (e2 === 0x438 || e2 === 0x435)) return false;
@@ -1488,7 +1488,7 @@ function passportFirstKind(w: string): number {
     const r = passportOwners.get(w);
     if (r !== undefined) owner = r;
     else {
-      owner = passportOwner(w) ? (PASSPORT_SKOGO.test(w) ? (passportSkogoAdj(w.toLowerCase().replace(/ё/g, "е")) ? 28 : 12) : 4) : 0;
+      owner = passportOwner(w) ? (PASSPORT_GEN_ADJ.test(w) ? (passportGenAdj(w.toLowerCase().replace(/ё/g, "е")) ? 28 : 12) : 4) : 0;
       if (passportOwners.size > 20000) passportOwners.clear();
       passportOwners.set(w, owner);
     }
@@ -1526,20 +1526,20 @@ function passportPair(w: string, words: string[]): boolean {
   } else if (!passportPairName(words[1])) return false;
   return passportPairSurname(w);
 }
-const skogoOwner = (next: string | undefined, adj: boolean): boolean => next === undefined ? !adj : isUpperCyr(next.charCodeAt(0))
+const genAdjOwner = (next: string | undefined, adj: boolean): boolean => next === undefined ? !adj : isUpperCyr(next.charCodeAt(0))
   && (next.length === 1 || passportName(next.toLowerCase()));
-const PASSPORT_SKOGO_GAP = /[ \t\r\n([*_]+|<br[ \t]*\/?>/iy;
-const PASSPORT_SKOGO_MARK = /^(?:инв|серийн|заводск)/iu;
-function skogoNext(pl: string, a: number): string | undefined {
+const PASSPORT_GEN_ADJ_GAP = /[ \t\r\n([*_]+|<br[ \t]*\/?>/iy;
+const PASSPORT_GEN_ADJ_MARK = /^(?:инв|серийн|заводск)/iu;
+function genAdjNext(pl: string, a: number): string | undefined {
   let k = a;
   while (k < pl.length && (isLetter(pl, k) || pl[k] === "-")) k++;
   const from = k;
-  for (PASSPORT_SKOGO_GAP.lastIndex = k; PASSPORT_SKOGO_GAP.test(pl); PASSPORT_SKOGO_GAP.lastIndex = k) k = PASSPORT_SKOGO_GAP.lastIndex;
+  for (PASSPORT_GEN_ADJ_GAP.lastIndex = k; PASSPORT_GEN_ADJ_GAP.test(pl); PASSPORT_GEN_ADJ_GAP.lastIndex = k) k = PASSPORT_GEN_ADJ_GAP.lastIndex;
   if (k === from) return undefined;
   const s = k;
   while (k < pl.length && isLetter(pl, k)) k++;
   const w = pl.slice(s, k);
-  return w === "" || PASSPORT_SKOGO_MARK.test(w) ? undefined : w;
+  return w === "" || PASSPORT_GEN_ADJ_MARK.test(w) ? undefined : w;
 }
 function passportNameOblique(n: string): boolean {
   for (const [e, base] of NAME_CASES) {
@@ -1556,7 +1556,7 @@ function passportFirst(pl: string, words: string[]): boolean {
   const w = words[0];
   if (w === undefined || a === 0 || a > 3 || pl[a] !== w[0]) return false;
   for (let i = 0, k = passportFirstKind(w); ; k = passportFirstKind(words[i])) {
-    if (k & 1 || (i === 0 && k & 4 && (!(k & 8) || skogoOwner(words.length > 1 ? words[1] : skogoNext(pl, a), (k & 16) !== 0)))) return true;
+    if (k & 1 || (i === 0 && k & 4 && (!(k & 8) || genAdjOwner(words.length > 1 ? words[1] : genAdjNext(pl, a), (k & 16) !== 0)))) return true;
     if (i === 0 && !(k & 4) && words.length > 1 && isUpperCyr(words[1].charCodeAt(0)) && passportPair(w, words)) return true;
     if (!(k & 2) || ++i > 2 || i >= words.length) return false;
   }

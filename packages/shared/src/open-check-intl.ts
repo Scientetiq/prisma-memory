@@ -397,7 +397,7 @@ function phoneIntlOk(m: RegExpExecArray, text: string): boolean {
   if ((num.match(/(?<!\d)\d(?!\d)/g)?.length ?? 0) > 2) return false;                 // 1/2/3/4/5/6/7: a list, not a number
   if (dateLike(num.trim())) return false;
   if (/^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])$/.test(num)) return false;   // 20240115: a date
-  if (/^(?:19|20)\d{2}([./-])(?:0[1-9]|1[0-2])\1(?:0[1-9]|[12]\d|3[01])(?!\d)/.test(num)) return false; // call-2026-09-24-1500: an id with a date
+  if (/^(?:19|20)\d{2}([./-])(?:0[1-9]|1[0-2])\1(?:0[1-9]|[12]\d|3[01])(?!\d)/.test(num)) return false; // call-2026-03-04-1500: an id with a date
   if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(num)) return false;                 // IP address
   if (/^\d{1,2}(?: \d{3})+$/.test(num) || /^\d{1,3}(?:\.\d{3}){2,}$/.test(num)) return false; // 1 000 000, 1.000.000
   return true;

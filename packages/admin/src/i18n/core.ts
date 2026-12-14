@@ -72,8 +72,8 @@ export function pluralOf(lang: string, n: number, forms: PluralOfForms): string 
 }
 
 /**
- * Russian noun form for n: pluralRu(5, [one, few, many]) is the "many" form. The algorithm of the panel's former plural
- * helper, kept as it was (also for fractions: 2.5 takes the "few" form).
+ * Russian noun form for n: pluralRu(5, [one, few, many]) is the "many" form. The remainders of |n| by 100 and by 10
+ * decide, a fraction as it is (2.5 takes the "few" form, 1.5 the "many" form).
  */
 export function pluralRu(n: number, forms: readonly [string, string, string]): string {
   const a = Math.abs(n) % 100, b = a % 10;

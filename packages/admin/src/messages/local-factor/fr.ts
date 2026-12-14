@@ -35,7 +35,7 @@ export const LOCAL_FACTOR: Messages<typeof en.LOCAL_FACTOR> = {
   stateNone: "Non configuré : vous vous connectez avec le mot de passe seul.",
   stateActive: "Actif depuis <tag0/> : chaque connexion demande un code de l’application.",
   stateRequired: "Votre administration l’exige.",
-  recoveryLeft: (left: number): string => `Codes de secours restants : ${left} sur 10.`,
+  recoveryLeft: (left: number): string => `Codes de secours restants : ${left}.`,
   pending: "Une configuration a été commencée et attend son premier code. Pour voir un nouveau code QR, recommencez.",
   setupStart: "Configurer le code",
   startOver: "Recommencer",

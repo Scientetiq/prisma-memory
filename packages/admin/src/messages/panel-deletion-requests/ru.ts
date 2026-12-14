@@ -1,6 +1,6 @@
 import { pluralRu } from "../../i18n/core";
 import { formatCount } from "../../i18n/format";
-// Original Russian messages for this area.
+// Russian messages for this area. Same constants and keys as en.ts.
 import type { Messages } from "../../i18n/core";
 import type * as en from "./en";
 export const PANEL_DELETION_REQUESTS_MESSAGES: Messages<typeof en.PANEL_DELETION_REQUESTS_MESSAGES> = {

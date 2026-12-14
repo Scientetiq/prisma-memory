@@ -19,7 +19,7 @@ export const FACTOR_LOCAL_TEXT: Messages<typeof en.FACTOR_LOCAL_TEXT> = {
   onText: "Cada inicio de sesión de esta cuenta pide el código de la aplicación después de la contraseña.",
   offText: "Ahora basta la contraseña para iniciar sesión. Configura el segundo factor más abajo.",
   pendingText: "Se inició una configuración y no se terminó. Empieza de nuevo para obtener un código QR nuevo: el anterior ya no sirve.",
-  recoveryLeft: (n: number) => `Códigos de recuperación restantes: ${n} de 10.`,
+  recoveryLeft: (n: number) => `Códigos de recuperación restantes: ${n}.`,
   recoveryLow: "Quedan pocos códigos de recuperación. Para obtener un juego nuevo, desactiva el segundo factor y vuelve a configurarlo.",
   requiredSetup: "En este servidor se exige un segundo factor a las cuentas de administración local: configúralo más abajo o se rechazará el próximo inicio de sesión de esta cuenta.",
   requiredText: "En este servidor se exige un segundo factor a las cuentas de administración local (ajuste admin.local_totp_required), por lo que no se puede desactivar aquí.",

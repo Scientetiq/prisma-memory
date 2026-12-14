@@ -17,7 +17,7 @@ import { ME_LISTS } from "./limits.ts";
 // codes as in MCP; services with obo_allowed add X-On-Behalf-Of. Additive routes of the role model are marked.
 import { Hono, type Context } from "hono";
 import type pg from "pg";
-import { streamingBodyLimit } from "./body-limit.ts";
+import { bodyReadFirst, streamingBodyLimit } from "./body-limit.ts";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { archivedDenied, CONSENT_MAX_LEN, generateApiKey, invalid, meetingHandoverBusy, MemoryError, newId, notFound, parseClientKind, recordPath, tooLarge, tx, log, kindFromPrefix, nightWindowOf, logText } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
@@ -57,7 +57,7 @@ import { endPersonSessions, endSession, listSessions } from "./user-sessions.ts"
 import { adminRoutes } from "./admin.ts";
 import { alertsRoutes } from "./admin-plane/alerts-routes.ts";
 import { registerLdapLogin } from "./ldap-login.ts";
-import { registerLocalFactorSetup, registerLocalLogin } from "./local-login.ts";
+import { registerLocalFactorSetup, registerLocalLogin, SIGN_IN_BODY_MAX, SIGN_IN_PREFIX } from "./local-login.ts";
 import { registerLocalFactorRoutes } from "./local-factor-routes.ts";
 import { registerLocalSetup } from "./local-accounts-admin.ts";
 import { registerOidcLogin } from "./oidc-login.ts";
@@ -446,8 +446,8 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   const tooBig = (c: Context) => errorResponse(c, tooLarge(tr(WORKPLACE_REQUEST.request_too_large)), app);
   // the body size is limited before reading into memory (multipart used to be buffered whole before the upload_max_bytes check)
   // the meeting upload link reads the body itself — with its ticket's limit (meetings.upload_max_mb at issue time)
-  r.use("/api/v1/*", (c, next) => c.req.path.startsWith("/api/v1/uploads/") ? next()
-    : streamingBodyLimit(c.req.path === "/api/v1/ingest/documents" ? uploadBodyLimit(app) : 4 * 1_048_576, tooBig)(c, next));
+  r.use("/api/v1/*", (c, next) => c.req.path.startsWith("/api/v1/uploads/") ? next() : c.req.path.startsWith(SIGN_IN_PREFIX) ? bodyReadFirst(SIGN_IN_BODY_MAX, tooBig)(c, next)
+    : streamingBodyLimit(c.req.path === "/api/v1/ingest/documents" ? uploadBodyLimit(app) : 4 * 1_048_576, tooBig)(c, next));   // sign-in: a few short strings, read whole before the route, before the Origin gate and every later gate of the REST application (the global channel and pre-authentication checks stand in front of REST and may answer 404 or 429 first)
   // The Origin gate — not only on /mcp: the access.origin_allowlist list closes both entries.
   // A request without an Origin header is not a browser (services, desktop MCP clients, the panel from the server): it passes.
   r.use("/api/v1/*", async (c, next) => {

@@ -33,7 +33,7 @@ export const LOCAL_FACTOR = {
   stateNone: "Not set up: you sign in with the password alone.",
   stateActive: "Active since <tag0/>: every sign-in asks for a code from the app.",
   stateRequired: "Your administrator requires it.",
-  recoveryLeft: (left: number): string => `Recovery codes left: ${left} of 10.`,
+  recoveryLeft: (left: number): string => `Recovery codes left: ${left}.`,
   pending: "A setup was started and waits for its first code. To see a new QR code, start again.",
   setupStart: "Set up the code",
   startOver: "Start again",

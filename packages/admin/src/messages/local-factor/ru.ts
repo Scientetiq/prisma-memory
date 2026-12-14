@@ -39,7 +39,7 @@ export const LOCAL_FACTOR: Messages<typeof en.LOCAL_FACTOR> = {
   stateNone: "Не настроен: вы входите только по паролю.",
   stateActive: "Действует с <tag0/>: при каждом входе спрашивается код из приложения.",
   stateRequired: "Этого требует администратор.",
-  recoveryLeft: (left: number): string => `Осталось кодов восстановления: ${left} из 10.`,
+  recoveryLeft: (left: number): string => `Осталось кодов восстановления: ${left}.`,
   pending: "Настройка начата и ждёт первого кода. Чтобы увидеть новый QR-код, начните заново.",
   setupStart: "Настроить код",
   startOver: "Начать заново",

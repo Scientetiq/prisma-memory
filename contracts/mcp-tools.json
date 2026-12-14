@@ -3,7 +3,7 @@
   "server": {
     "name": "prisma-memory",
     "title": "Prisma Memory",
-    "version": "0.52.0",
+    "version": "0.53.0",
     "endpoint": "/mcp",
     "protocol": {
       "primary": "2026-07-28",
@@ -21,7 +21,7 @@
         "Human confirmations: an agent's word; opening the class — a person in the workplace (REST `POST /records/{id}/open`) or an agent on the person's explicit answer in the conversation — only your own record in your own personal space closed by the open check (`memory_open`, in the audit log `confirmation: agent_relayed`); the target — MRTR (`resultType: input_required`) for memory_open, memory_promote, memory_delete with 2026-07-28 clients.",
         "Long operations: memory_process_now returns stages, the agent polls again; the target — the Tasks extension (io.modelcontextprotocol/tasks) for process_now and open.",
         "Version history: contracts/MCP-CHANGELOG.md (the history starts at 0.35.0, the first public version; the note below is the note of the current version).",
-        "Version 0.52.0: the time of an event. The descriptions of `memory_remember.occurred_at`, `memory_upload.occurred_at` and `memory_meeting_upload.started_at` and the instructions say to send no time for what happens now and only an earlier moment the person named, with a UTC offset; `memory_me` answers `now` and `timezone`, `memory_remember` answers the stored `occurred_at` (additive). REST: `GET /api/v1/me/external/factor` answers `issuer`; the refusal `factor_fresh_login_required` carries `details.fresh_login_min`; `name` of a new company link is optional. The tools gain optional output fields and new descriptions: restart agent sessions. The changes of 0.51.0 and before are in contracts/MCP-CHANGELOG.md."
+        "Version 0.53.0: REST only. A request under `/api/v1/auth/` carries at most 64 KiB and is read before its route runs; a `GET` or `HEAD` without a body passes unread. A request over the limit is `413 too_large`; a malformed `Content-Length`, a byte count other than the declared one or a body that breaks off is `400 invalid_argument`. No MCP tool, argument, description or answer field changes: agent sessions need no restart. In this file the output of the example \"A manager creates a team space\" of `memory_space_create` names the space `crm-rollout-project`; tool examples are not part of the tool listing agents receive. The changes of 0.52.0 and before are in contracts/MCP-CHANGELOG.md."
       ]
     },
     "auth": {
@@ -5562,8 +5562,8 @@
             ]
           },
           "output": {
-            "slug": "proekt-vnedreniya-crm",
-            "path": "/spaces/proekt-vnedreniya-crm",
+            "slug": "crm-rollout-project",
+            "path": "/spaces/crm-rollout-project",
             "name": "CRM rollout project",
             "class": "closed",
             "members_added": [

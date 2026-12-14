@@ -2,7 +2,7 @@
 
 Binding for every English catalog of the panel and the workspace (`src/messages/**/en.ts`). Terms marked **fixed** are
 labels that people, the agents' skill or the MCP contract quote literally: use them exactly as written. The Russian
-locale keeps today's words. Use the matching keys in the `en.ts` and `ru.ts` files to find each pair.
+locale has its own words for these terms. Use the matching keys in the `en.ts` and `ru.ts` files to find each pair.
 
 ## Terms
 

@@ -45,8 +45,8 @@ const SEPARATORS = new Map<string, string>();
 
 /**
  * A decimal exactly as Number#toFixed(digits) writes it (without digits: as String(n) does), with the decimal separator
- * of the current locale and no digit grouping: 3.5 is "3,5" in Russian, "3.5" in English. The rounding is toFixed's, so
- * a Russian text built with toFixed and a fixed comma stays byte for byte the same.
+ * of the current locale and no digit grouping: 3.5 is "3,5" in Russian, "3.5" in English. The rounding is toFixed's in
+ * every language; only the separator follows the locale.
  */
 export function formatDecimal(n: number, digits?: number): string {
   const tag = intlTag();

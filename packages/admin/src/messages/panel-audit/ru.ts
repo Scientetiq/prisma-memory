@@ -24,7 +24,7 @@ export const auditText: Messages<typeof en.auditText> = {
   from: "С",
   to: "По",
   space: "Пространство",
-  addressForExampleSales: "адрес, например prodazhi",
+  addressForExampleSales: "адрес, например sales",
   record2: "Запись",
   recordID: "номер записи",
   fullRecordID36Characters: "Номер записи целиком (36 знаков)",

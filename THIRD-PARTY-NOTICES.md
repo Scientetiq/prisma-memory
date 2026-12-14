@@ -9,9 +9,9 @@ of the Software as defined in the Prisma Memory License 1.0: each component is u
 
 | Component | Version | Copyright | Licence | Where |
 | --- | --- | --- | --- | --- |
-| Inter typeface, by Rasmus Andersson: two font files (Latin and Cyrillic subsets) for weights 400, 500 and 600 | not stated in the files | 2016 The Inter Project Authors | SIL Open Font License 1.1 | `packages/admin/src/app/fonts.css` |
-| Lucide icons (path data), with portions derived from Feather | not stated in the files | 2026 Lucide Icons and Contributors; 2013-present Cole Bemis for the Feather portions | ISC, and MIT for the Feather portions | `packages/admin/src/components/icons.tsx`, `packages/admin/src/app/icon.svg` |
-| QR Code generator library, by Project Nayuki (abridged port) | 1.8.0 of the TypeScript library | Project Nayuki | MIT | `packages/shared/src/qr-encode.ts` |
+| Inter typeface, by Rasmus Andersson: two font files (Latin and Cyrillic subsets) for weights 400, 500 and 600 | 4.001 (git 66647c0bb) | 2016 The Inter Project Authors | SIL Open Font License 1.1 | `packages/admin/src/app/fonts.css` |
+| Lucide icons (path data), with portions derived from Feather | several releases | 2026 Lucide Icons and Contributors; 2013-present Cole Bemis for the Feather portions | ISC, and MIT for the Feather portions | `packages/admin/src/components/icons.tsx`, `packages/admin/src/app/icon.svg` |
+| QR Code generator library, by Project Nayuki (abridged port; the SVG output follows the library's own SVG routine) | 1.8.0 of the TypeScript library | Project Nayuki | MIT | `packages/shared/src/qr-encode.ts`, `packages/shared/src/qr-svg.ts` |
 | Unicode Character Database (derived tables) | 15.1.0 | 1991-2026 Unicode, Inc. | Unicode License v3 | `packages/shared/src/pipeline-text/unicode-data.ts` |
 | SequenceMatcher from Python's difflib module, ported to TypeScript, and the float_divmod rule | CPython 3.13 | 2001-2024 Python Software Foundation | Python Software Foundation License Version 2 | `packages/shared/src/pipeline-text/difflib.ts`, `packages/shared/src/pipeline-text/pytext.ts` |
 
@@ -170,8 +170,9 @@ SOFTWARE.
 ### QR Code generator library
 
 `packages/shared/src/qr-encode.ts` is an abridged port of version 1.8.0 of the TypeScript QR Code generator library
-by Project Nayuki: byte mode only, without segments and ECI. The file keeps the notice below in its header. The same
-text is in `third_party_licenses/qrcodegen-MIT.txt`.
+by Project Nayuki: byte mode only, without segments and ECI. The file keeps the notice below in its header.
+`packages/shared/src/qr-svg.ts` writes a code as SVG the way the library's own SVG routine does. The same text is in
+`third_party_licenses/qrcodegen-MIT.txt`.
 
 ```text
 QR Code generator library (TypeScript)
@@ -306,23 +307,39 @@ Agreement.
 
 The build on your server installs the packages pinned in `pnpm-lock.yaml` from the public npm registry; this
 repository does not include them. The production set is 144 packages: MIT 117, Apache-2.0 AND MIT 4, ISC 8,
-Apache-2.0 5, BSD-3-Clause 4, MIT-0 2, CC-BY-4.0 1 (`caniuse-lite`), BlueOak-1.0.0 1, 0BSD 1, MIT or CC0-1.0 1. The
-full list, with the licence of each package, is in
+Apache-2.0 5, BSD-3-Clause 4, MIT-0 2, CC-BY-4.0 1 (`caniuse-lite`), BlueOak-1.0.0 1, 0BSD 1, MIT OR CC0-1.0 1
+(`type-fest`, used under MIT). The full list, with the licence of each package, is in
 [third_party_licenses/npm-production-packages.md](third_party_licenses/npm-production-packages.md). Each package keeps
-its own licence text and notices.
+its own licence text and notices. The build stages of the images also install the development tools that the lock file
+pins for them, to build the code; the images that run do not keep them.
+
+The package `next` contains, as published, compiled parts under the Mozilla Public License 2.0 that the product does
+not use: the folder `dist/compiled/@vercel/og` (`@vercel/og` with satori and `resvg.wasm`, the MPL-2.0 text beside
+them, and the Geist font, which states the SIL Open Font License 1.1). The `@next/swc` build binaries contain the
+lightningcss library, which its authors publish under MPL-2.0. `next` also contains, as published, compiled copies of
+`postcss-preset-env` and `string-hash` (`dist/compiled/`), whose package files state CC0-1.0. pnpm installs these
+packages on your server as they are published; Prisma Memory neither changes nor redistributes them.
 
 ## Pulled by the build on your server
 
-We publish no ready images. `deploy/compose/setup` pulls these base images by digest and builds on your server; their
-contents are under their publishers' licences.
+We publish no ready images. `deploy/compose/setup` pulls these base images by digest and builds the images on your
+server. For a server in a closed network, `tools/release/offline-kit.sh` on another machine that reaches the
+registries builds the same images there, pulls the storage image by digest and saves them all in a kit;
+`deploy/compose/setup --offline` on the server loads them from the kit, without pulling or building. For an external
+server, the machine that makes its offline kit (`deploy/compose/setup edge-link`) pulls the base images by digest and
+builds the external server's images there; `deploy/compose-edge/setup` on the external server loads them from the
+kit, without pulling or building. The contents of the images are under their publishers' licences.
 
 | Component | Licence | Where |
 | --- | --- | --- |
-| Node.js 22 on Debian bookworm (`node:22-bookworm-slim`) | Node.js: MIT; Debian packages: their own licences | `deploy/compose/images/app.Dockerfile`, `web.Dockerfile`, `demo-models.Dockerfile` |
-| PostgreSQL 16 with pgvector (`pgvector/pgvector:pg16`) | PostgreSQL License | `deploy/compose/images/db.Dockerfile` |
-| Caddy 2 on Alpine (`caddy:2.11.9-alpine`) | Caddy: Apache-2.0; Alpine packages: their own licences | `deploy/compose/images/proxy.Dockerfile` |
+| Node.js 22 on Debian bookworm (`node:22-bookworm-slim`) | Node.js: MIT; Debian packages: their own licences | `deploy/compose/images/app.Dockerfile`, `web.Dockerfile`, `demo-models.Dockerfile`, `inner.Dockerfile`, `relay.Dockerfile`; `deploy/compose-edge/images/edge.Dockerfile` |
+| PostgreSQL 16 with pgvector (`pgvector/pgvector:pg16`) | PostgreSQL License; Debian packages: their own licences | `deploy/compose/images/db.Dockerfile`; `deploy/compose-edge/images/edge-pg.Dockerfile` |
+| Caddy 2 on Alpine (`caddy:2.11.9-alpine`) | Caddy: Apache-2.0; Alpine packages: their own licences | `deploy/compose/images/proxy.Dockerfile`; `deploy/compose-edge/images/front.Dockerfile` |
 | VersityGW 1.11.0 (`versity/versitygw`) | Apache-2.0 | `deploy/compose/compose.yaml` |
 | pnpm 10, through corepack | MIT | `package.json` |
 
-`deploy/host/prepare-host.sh` installs packages of your operating system (Docker Engine, the firewall and update tools)
-from that system's own repositories, under their own licences.
+`deploy/host/prepare-host.sh` installs, where they are missing, Docker Engine with its command-line tool, containerd
+and the Buildx and Compose plugins from Docker's package repository (`download.docker.com`), and from your operating
+system's own repositories the firewall (`ufw`), automatic updates (`unattended-upgrades`), time synchronisation
+(`systemd-timesyncd`), fail2ban with `python3-systemd`, and the tools that fetch and check Docker's key
+(`ca-certificates`, `curl`, `gnupg`), all under their own licences.

@@ -35,7 +35,7 @@ export const formatWhenFull = (iso: string, tz?: string): string => formatWhen(i
 
 /**
  * A share as a percentage with one decimal in the current locale: 0.123 is "12,3 %" in Russian, "12.3 %" in English.
- * Rounded as toFixed rounds (the former Russian formula, exact halves included); only the separator follows the locale.
+ * Rounded as toFixed rounds, exact halves included; only the separator follows the locale.
  */
 export function formatShare(share: number | null | undefined): string {
   return share === null || share === undefined ? "—" : `${formatDecimal(share * 100, 1)} %`;

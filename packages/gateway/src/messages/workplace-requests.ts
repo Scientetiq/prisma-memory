@@ -1005,4 +1005,14 @@ export const WORKPLACE_REQUEST = defineMessages("gateway.workplace-requests", {
     en: "The body of the call does not match the tool",
     ru: "Тело вызова не соответствует инструменту",
   },
+  /** memory_meeting_upload with check_only from outside while edge.meeting_statuses is off: the agent passes it on. */
+  meeting_check_off_outside: {
+    en: "The administrator has not allowed participant checks from outside. Nothing was checked or saved; the meeting can still be uploaded without check_only.",
+    ru: "Администратор памяти не разрешил проверять участников при подключении извне. Ничего не проверено и не сохранено; встречу можно загрузить без check_only.",
+  },
+  /** memory_meeting_upload: check_only was sent together with the meeting's text. */
+  meeting_check_takes_no_text: {
+    en: "check_only takes no text: send the meeting without check_only to upload it.",
+    ru: "С check_only текст не передают: чтобы загрузить встречу, отправьте её без check_only.",
+  },
 });

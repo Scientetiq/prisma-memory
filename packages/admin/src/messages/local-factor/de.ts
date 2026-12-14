@@ -35,7 +35,7 @@ export const LOCAL_FACTOR: Messages<typeof en.LOCAL_FACTOR> = {
   stateNone: "Nicht eingerichtet: Sie melden sich nur mit dem Passwort an.",
   stateActive: "Aktiv seit <tag0/>: Jede Anmeldung verlangt einen Code aus der App.",
   stateRequired: "Ihre Administration verlangt ihn.",
-  recoveryLeft: (left: number): string => `Verbleibende Wiederherstellungscodes: ${left} von 10.`,
+  recoveryLeft: (left: number): string => `Verbleibende Wiederherstellungscodes: ${left}.`,
   pending: "Eine Einrichtung wurde begonnen und wartet auf ihren ersten Code. Für einen neuen QR-Code beginnen Sie neu.",
   setupStart: "Code einrichten",
   startOver: "Neu beginnen",

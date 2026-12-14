@@ -55,7 +55,7 @@ export function ftsSql(configs: readonly string[], opts: FtsSqlOptions = {}): st
   const col = opts.lexemes ?? "fts";
   if (!/^[a-z_]{1,20}$/.test(col)) throw new Error("full-text query: invalid column name");
   // "russian" alone filters exact terms by the Russian stop words only, so Latin abbreviations that are English stop
-  // words (WHO, CAN, ALL) stay findable. Any other list (also {russian,english}) filters by every applied configuration.
+  // words (WHO, CAN, ALL) stay findable. Any other list (also {german,english}) filters by every applied configuration.
   const keep = cfgs.length === 1 && cfgs[0] === "russian"
     ? "ts_lexize('russian_stem', lexeme) IS DISTINCT FROM '{}'::text[]"
     : cfgs.map((c) => `to_tsvector(${lit(c)}, lexeme) <> ''::tsvector`).join(" AND ");

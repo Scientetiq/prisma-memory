@@ -1,5 +1,5 @@
-// Common texts of the panel in Russian: the words of today's interface, copied from the modules that use them now
-// (product name, month names, "today" and "yesterday"). Same constants and keys as en.ts.
+// Common texts of the panel in Russian: the words several modules share (product name, month names, "today" and
+// "yesterday"). Same constants and keys as en.ts.
 import type { Messages } from "../../i18n/core";
 import type * as en from "./en";
 

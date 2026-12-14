@@ -22,9 +22,9 @@
 //     text_tokens after the answer, bytes is the kind of bytes (C2); null means the call spends no quota;
 //   - the MCP server name, title and version from contracts/mcp-tools.json (server).
 // Texts are English, the canonical contract as is: the edge has no setting locale.mcp_language yet. The overlay
-// contracts/locales/ru/mcp-tools.json is still read and checked (a stale overlay is an error here) but not applied, so on
-// a Russian installation the edge serves English titles, descriptions and server title while the gateway serves Russian
-// ones; a later step takes this over (the setting through edge_meta.settings, both views here, per-language derive).
+// contracts/locales/ru/mcp-tools.json is read and checked (a stale overlay is an error here) but not applied, so on an
+// installation with `locale.mcp_language = ru` the edge serves English tool titles and descriptions while the gateway
+// serves those of the `ru` overlay. The server title is the same on both: the overlay does not translate it.
 // The output can hold no string of tools/edge/forbidden-strings.json: such a string is a generator error.
 // packages/edge-mcp/test/gen.test.ts keeps it equal to the contracts (and --check here).
 // Run: node packages/edge-mcp/scripts/gen-tools.mjs [--check]. With --check it writes nothing and fails on a difference.
@@ -402,9 +402,10 @@ export function genTools(toolsText, edgeText, errorsText, forbidden = []) {
     "}",
     "",
     "/**",
-    " * Name and version of the MCP server — the gateway's (contracts/mcp-tools.json server): the skill and clients do not tell them",
-    " * apart. The title and the tool texts are the English canonical contract whatever locale.mcp_language says: the edge does not",
-    " * get that setting yet, so on a Russian installation its title differs from the gateway's.",
+    " * Name, title and version of the MCP server — the gateway's (contracts/mcp-tools.json server; the ru overlay does not translate",
+    " * the title): the skill and clients do not tell them apart. The tool texts are the English canonical contract whatever",
+    " * locale.mcp_language says: the edge does not get that setting yet, so on an installation with `locale.mcp_language = ru` its",
+    " * tool titles and descriptions are English while the gateway's are Russian.",
     " */",
     `export const EDGE_SERVER = ${JSON.stringify(server)} as const;`,
     "",
@@ -492,7 +493,7 @@ export function withLocale(toolsText, localeText, language = "ru") {
         const prefix = "/" + segs.slice(0, i + 1).join("/"), item = node[Number(part)], id = itemIdentity(item);
         if (!Object.hasOwn(anchors, prefix)) bad(`${pointer} goes through the array item ${prefix} without an anchor`);
         if (id !== anchors[prefix])
-          bad(`${prefix} is anchored to '${anchors[prefix]}' in the overlay, but the item there is ${id === null ? "None" : `'${id}'`}: the array changed order — the Russian overlay contracts/locales/ru/mcp-tools.json is stale against contracts/mcp-tools.json — use the contract and generated files of the release as shipped`);
+          bad(`${prefix} is anchored to '${anchors[prefix]}' in the overlay, but the item there is ${id === null ? "None" : `'${id}'`}: the array changed order — the \`ru\` overlay contracts/locales/ru/mcp-tools.json is stale against contracts/mcp-tools.json — use the contract and generated files of the release as shipped`);
         if (node.filter((x) => itemIdentity(x) === id).length > 1)
           bad(`${prefix}: the identity '${id}' is not unique in its array — the anchor cannot tell the items apart`);
         used.add(prefix);
@@ -503,10 +504,10 @@ export function withLocale(toolsText, localeText, language = "ru") {
     const key = segs[segs.length - 1].replace(/~1/g, "/").replace(/~0/g, "~");
     if (node === null || typeof node !== "object" || Array.isArray(node) || !Object.hasOwn(node, key) || typeof node[key] !== "string")
       bad(`${pointer} does not name a text of mcp-tools.json`);
-    if (!Object.hasOwn(sources, pointer)) bad(`${pointer} has no source fingerprint: the Russian overlay contracts/locales/ru/mcp-tools.json is stale against contracts/mcp-tools.json — use the contract and generated files of the release as shipped`);
+    if (!Object.hasOwn(sources, pointer)) bad(`${pointer} has no source fingerprint: the \`ru\` overlay contracts/locales/ru/mcp-tools.json is stale against contracts/mcp-tools.json — use the contract and generated files of the release as shipped`);
     const now = sourceFingerprint(node[key]);
     if (sources[pointer] !== now)
-      bad(`${pointer} translates another English text (source ${sources[pointer]}, the English text now ${now}): the Russian overlay contracts/locales/ru/mcp-tools.json is stale against contracts/mcp-tools.json — use the contract and generated files of the release as shipped`);
+      bad(`${pointer} translates another English text (source ${sources[pointer]}, the English text now ${now}): the \`ru\` overlay contracts/locales/ru/mcp-tools.json is stale against contracts/mcp-tools.json — use the contract and generated files of the release as shipped`);
     node[key] = text;
   }
   for (const pointer of Object.keys(sources)) if (!Object.hasOwn(texts, pointer)) bad(`${pointer}: source fingerprint without a text`);

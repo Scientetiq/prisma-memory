@@ -1,8 +1,9 @@
 /**
  * Memory pipeline · token counters for the chunker.
  *
- * A counter is a pure sync function `str -> int`. In production it is the embedder's tokenizer, in tests and
- * evaluation `heuristicTokens`, matching the reference `heuristic_tokens` bit for bit.
+ * A counter is a pure sync function `str -> int`. The chunker counts with `heuristicTokens` unless it is given another
+ * counter; the indexing job (`jobs/indexing.ts`) gives none. `heuristicTokens` matches the reference `heuristic_tokens`
+ * bit for bit; `tokenizerCounter` wraps an embedder's tokenizer for a caller that has one.
  */
 import { pipelineText } from "./verify.ts";
 const { pyLen } = pipelineText.pytext;
@@ -11,7 +12,7 @@ const { pyLen } = pipelineText.pytext;
 export type TokenCounter = (text: string) => number;
 
 /**
- * ≈ 4 chars a token; the embedder's tokenizer gives 4.4–5.3 on Russian — a heuristic with a margin.
+ * One token for every 4 chars, rounded up — a heuristic, not the count of an embedder's tokenizer.
  * Characters are code points (as `len()` in Python), not UTF-16 units: an emoji counts as one char.
  */
 export function heuristicTokens(text: string): number {
@@ -22,18 +23,19 @@ export function heuristicTokens(text: string): number {
 export type EncodeIds = (text: string) => ArrayLike<number>;
 
 /**
- * Exact counter over the embedder's tokenizer — like the reference `load_hf_counter`. No tokenizer dependency
- * is added to the package: the worker loads `tokenizer.json` with the library the image has and passes here
- * a synchronous encode function:
+ * Exact counter over the embedder's tokenizer — like the reference `load_hf_counter`. Nothing in the product calls it
+ * today: the package has no tokenizer dependency and loads no `tokenizer.json`, and the indexing job counts with
+ * `heuristicTokens`. A caller that has a tokenizer passes a synchronous encode function:
  *
  *     const tok = loadTokenizerSomehow("/models/embedder/tokenizer.json");
  *     const counter = tokenizerCounter((text) => tok.encode(text, { addSpecialTokens: false }).ids);
  *     chunkTranscript(segments, counter, params);
  *
- * The function is synchronous (the chunker calls it in a loop and awaits no promises), without special tokens,
- * the same `tokenizer.json` as the reference (`MEMORY_TOKENIZER_JSON`). If the library has only an async `encode`,
- * a synchronous wrapper or another tokenizer is needed — the chunker is not rewritten for promises, else it
- * would split from the reference. Empty string — 0 tokens with no tokenizer call, as in the reference.
+ * The function must be synchronous (the chunker calls it in a loop and awaits no promises) and count without special
+ * tokens, with the same `tokenizer.json` as the reference (its tests take the path from `MEMORY_TOKENIZER_JSON`). A
+ * library with only an async `encode` needs a synchronous wrapper or another tokenizer — the chunker is not rewritten
+ * for promises, else it would split from the reference. Empty string — 0 tokens with no tokenizer call, as in the
+ * reference.
  */
 export function tokenizerCounter(encodeIds: EncodeIds): TokenCounter {
   return (text: string): number => (text ? encodeIds(text).length : 0);

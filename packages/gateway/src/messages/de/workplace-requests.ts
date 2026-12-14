@@ -251,4 +251,6 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
   edge_action_off: "Diese Aktion ist für Aufrufe von außen in diesem Gedächtnis nicht erlaubt",
   edge_author_only_me: "Von außen kann criteria.author nur Sie selbst sein: schreiben Sie \"me\" oder lassen Sie es weg",
   edge_call_body_mismatch: "Der Inhalt des Aufrufs passt nicht zum Werkzeug",
+  meeting_check_off_outside: "Die Administration hat die Prüfung von Teilnehmenden von außen nicht erlaubt. Es wurde nichts geprüft und nichts gespeichert; die Besprechung kann weiterhin ohne check_only hochgeladen werden.",
+  meeting_check_takes_no_text: "check_only nimmt keinen Text an: Senden Sie die Besprechung ohne check_only, um sie hochzuladen.",
 });

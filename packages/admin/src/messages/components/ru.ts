@@ -1,4 +1,4 @@
-// Original Russian component texts, with neutral examples.
+// Component texts in Russian.
 import { productName } from "../../i18n/brand";
 import type { Messages } from "../../i18n/core";
 import type * as en from "./en";

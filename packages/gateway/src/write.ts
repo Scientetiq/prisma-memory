@@ -460,8 +460,8 @@ const adviceFor = (caller: Pick<Caller, "channel">): { tool?: boolean } => (isEx
 
 /**
  * When the description of a new document comes: in the day lane — soon, without a hint to
- * memory_process_now (an agent that calls it lifts the document above meetings); otherwise — the earlier text, byte for byte.
- * Both clauses are Russian like the sentences around them: a later string conversion takes them with the rest.
+ * memory_process_now (an agent that calls it gives the document the priority of meetings, above the documents that
+ * entered the day lane at upload); otherwise — in the night lane, or when an agent calls memory_process_now.
  */
 const DESCRIBE_AT_NIGHT = "the description comes in the night lane (or memory_process_now)";
 const DESCRIBE_SOON = "the description comes soon after the upload";

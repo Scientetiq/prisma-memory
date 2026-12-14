@@ -268,7 +268,7 @@ export const MEETINGS_PLAIN: Messages<typeof en.MEETINGS_PLAIN> = {
     lead: "Réunions que vous organisez ou auxquelles vous participez. Seules les personnes qui participent à une réunion peuvent la voir ; elle n’est jamais transmise aux agents IA.",
     more: "En savoir plus",
     moreLines: [
-        "Une réunion apparaît ici lorsque la personne qui l’organise l’envoie à la mémoire par un service de transcription ou par son agent.",
+        "Une réunion apparaît ici lorsque la personne qui l’organise l’envoie à la mémoire par un service de transcription ou par son agent. Un document que vous avez déposé peut aussi devenir une réunion si la mémoire y reconnaît la transcription ou le procès-verbal d’une réunion : sa page propose alors « En faire une réunion ».",
         "Les comptes rendus et les décisions sont en général prêts en quelques minutes, ou plus tard en cas de forte charge. La mémoire termine le traitement automatiquement.",
         "Chaque ouverture d’une réunion est consignée dans le journal d’audit, visible dans « Mon activité ».",
         "Une personne qui ne s’est pas encore connectée à la mémoire verra la réunion à sa première connexion.",
@@ -279,7 +279,7 @@ export const MEETINGS_PLAIN: Messages<typeof en.MEETINGS_PLAIN> = {
     searchSubmit: "Trouver",
     searchShort: "Saisissez au moins 2 caractères pour lancer la recherche.",
     filters: { all: "Toutes", fresh: "Nouvelles", owner: "J’organise", participant: "Je participe" },
-    empty: "Aucune réunion vous concernant pour l’instant. Elles apparaîtront lorsque la personne qui organise une réunion l’enverra à la mémoire.",
+    empty: "Aucune réunion vous concernant pour l’instant. Elles apparaîtront lorsque la personne qui organise une réunion l’enverra à la mémoire ou en fera une à partir d’une transcription ou d’un procès-verbal déposé.",
     emptyFiltered: "Aucune réunion correspondante. Vérifiez l’orthographe ou effacez le filtre.",
     emptyFresh: "Aucune nouvelle réunion ; vous les avez déjà toutes ouvertes.",
     emptyPage: "Aucune réunion sur cette page.",

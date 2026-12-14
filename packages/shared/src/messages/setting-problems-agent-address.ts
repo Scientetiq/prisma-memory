@@ -7,8 +7,8 @@ export const SP_AGENT_ADDRESS = defineMessages("shared.setting-problems-agent-ad
     ru: "address должен быть строкой",
   },
   addressUseHttpsHostWithA: {
-    en: "address: use https://host with a port if needed, without a path, query or username. Example: https://memory-mcp.corp.test; ",
-    ru: "address: используйте https://host, при необходимости с портом, без пути, параметров запроса и имени пользователя. Пример: https://memory-mcp.corp.test; ",
+    en: "address: use https://host with a port if needed, without a path, query or username. Example: https://agents.example.com; ",
+    ru: "address: используйте https://host, при необходимости с портом, без пути, параметров запроса и имени пользователя. Пример: https://agents.example.com; ",
   },
   httpIsForLocalhostOr127: {
     en: "http is for localhost or 127.0.0.1 on a test installation only",

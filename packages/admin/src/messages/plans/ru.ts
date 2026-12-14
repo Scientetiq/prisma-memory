@@ -1,6 +1,6 @@
 import { pluralRu } from "../../i18n/core";
 import type { PlanOp, PlanSummary, PlanApplyResult } from "../../lib/types";
-// Original Russian messages for this area.
+// Russian messages for this area. Same constants and keys as en.ts.
 import type { Messages } from "../../i18n/core";
 import type * as en from "./en";
 export const PLAN_OP_TITLES: Messages<typeof en.PLAN_OP_TITLES> = {

@@ -1,4 +1,4 @@
-// Original Russian messages for this area.
+// Russian messages for this area. Same constants and keys as en.ts.
 import { productName } from "../../i18n/brand";
 import { pluralRu, type Messages } from "../../i18n/core";
 import type * as en from "./en";

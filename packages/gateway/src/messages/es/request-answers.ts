@@ -3,6 +3,7 @@ import type { REQUEST_ANSWER } from "../request-answers.ts";
 
 export default overlay<typeof REQUEST_ANSWER>()({
   the_request_body_is_not: "El cuerpo de la petición no es JSON",
+  the_request_body_did_not: "El cuerpo de la petición no llegó completo, o su longitud declarada no es válida o no coincide con el cuerpo",
   deleted_0_for_live_records:
     "deleted: 0 para registros activos, 1 para registros eliminados por la persona",
   use_as_the_request_body:

@@ -2,7 +2,7 @@
 
 One glossary for every English text of the product: server messages (`packages/*/src/messages/**`), setting
 descriptions, e-mails and the interface. Terms marked **fixed** are labels that people, the agents' skill or the MCP
-contract quote literally: use them exactly as written. The Russian locale keeps today's words.
+contract quote literally: use them exactly as written. The Russian locale has its own words for these terms.
 
 The first table is the interface glossary of the admin package (`packages/admin/src/messages/GLOSSARY.md`), repeated
 here so that server texts name things the way the interface does; change both files in one commit.

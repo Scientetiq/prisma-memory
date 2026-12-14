@@ -19,7 +19,7 @@ export const FACTOR_LOCAL_TEXT: Messages<typeof en.FACTOR_LOCAL_TEXT> = {
   onText: "Chaque connexion de ce compte demande, après le mot de passe, le code de l’application.",
   offText: "La connexion ne demande plus que le mot de passe. Configurez le second facteur ci-dessous.",
   pendingText: "Une configuration a été commencée sans être terminée. Recommencez pour obtenir un nouveau code QR : le précédent ne fonctionne plus.",
-  recoveryLeft: (n: number) => `Codes de secours restants : ${n} sur 10.`,
+  recoveryLeft: (n: number) => `Codes de secours restants : ${n}.`,
   recoveryLow: "Il reste peu de codes de secours. Pour obtenir un nouveau jeu, désactivez le second facteur puis configurez-le de nouveau.",
   requiredSetup: "Un second facteur est obligatoire pour les comptes d’administration locaux de ce serveur : configurez-le ci-dessous, faute de quoi la prochaine connexion de ce compte sera refusée.",
   requiredText: "Un second facteur est obligatoire pour les comptes d’administration locaux de ce serveur (paramètre admin.local_totp_required) : il ne peut donc pas être désactivé ici.",

@@ -23,7 +23,7 @@ import { createSession, SESSION_CLIENT_LABEL } from "./user-sessions.ts";
 import { applyDirectoryName, startNameRefresh } from "./directory-name.ts";
 import { fromWorkplace } from "./workplace.ts";
 import { operatorOf } from "./operator.ts";
-import { ADDRESS_IN_FLIGHT_MAX, FailureWindow, IN_FLIGHT_RETRY_SEC, type WindowLimit, type WindowRefusal } from "./failure-window.ts";
+import { ADDRESS_IN_FLIGHT_MAX, FailureWindow, IN_FLIGHT_RETRY_SEC, signInRefusals, type WindowLimit, type WindowRefusal } from "./failure-window.ts";
 import { ACCOUNT_KEY_PREFIX, AccountFailuresSaver, loadAccountFailures } from "./account-failures.ts";
 import { ldapPolicyPrint, LOGIN_POLICY_CHANGED, underLoginPolicy } from "./login-policy.ts";
 import { candidatesOf, chooseCard, type CardMatch, type CardRow, type ConflictReason, type LinkResult, type MatchedBy, type Refusal } from "./card-choice.ts";
@@ -277,7 +277,9 @@ export function registerLdapLogin(r: Hono<any>, app: App, remoteOf: (c: Context)
     const attempt = await attemptDirectoryLogin(cfg, name, password, { login: loginKeyName, address: ipKey });
     if (attempt.kind === "limited") {
       const slot = attempt.refusal, busy = inFlightRefusal(slot, loginKeyName);
-      await audit(app, null, { event_type: "rate_limited", details: { reason: "ldap_login", login: account, ...busy.audit }, ip });
+      const xs = signInRefusals.take("ldap_login", ip, busy.body.reason ?? "count");
+      for (const x of xs) await audit(app, null, { event_type: "rate_limited",
+        details: { reason: "ldap_login", ...(x.overflow ? {} : { login: account }), ...busy.audit, ...x }, ip: x.overflow ? null : ip });
       c.header("Retry-After", String(slot.wait));
       return c.json({ code: "rate_limited", message: busy.message ?? tr(LDAP_SIGN_IN.too_many_failed_sign_in, { minutes: Math.ceil(slot.wait / 60) }),
                       retry_after: slot.wait, ...busy.body }, 429);

@@ -7,6 +7,20 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.53.0
+
+REST only: the size of a request to the sign-in routes. No MCP tool, argument, description or answer field changes:
+agent sessions need no restart.
+
+- A request under `/api/v1/auth/` carries at most 64 KiB and is read whole before its route runs, before the Origin
+  gate and the key check. A `GET` or `HEAD` without a body passes unread. A declared `Content-Length` over the limit,
+  or a body that grows past it while it is read, is answered `413 too_large`. A `Content-Length` that is not a plain
+  run of digits, a byte count other than the declared one, or a body that breaks off is answered `400
+  invalid_argument`. In both cases the route does not run. Every other route under `/api/v1/*` keeps its limit.
+- In `contracts/mcp-tools.json` the output of the example "A manager creates a team space" of `memory_space_create`
+  names the space `crm-rollout-project`. Tool examples are not part of the tool listing an agent receives, so this
+  changes nothing for agents.
+
 ## 0.52.0
 
 The time of an event; what the page "Connect an agent" tells a person about the code for agents, and the name of a new

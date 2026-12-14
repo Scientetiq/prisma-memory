@@ -9,6 +9,8 @@ import { failState, okState, type ActionResult } from "./action-state";
 export const OTP_INPUT_MAX = 64;
 /** Longest password the forms send (the gateway's own limit is checked there again). */
 export const PASSWORD_INPUT_MAX = 1024;
+/** Longest sign-in name the gateway takes, in characters (LOGIN_MAX of packages/gateway/src/local-login.ts). */
+export const LOGIN_INPUT_MAX = 200;
 
 /** A new secret shown once: the QR code as a picture address, the key as text, and until when the setup waits. */
 export interface FactorPending { qrSrc: string; secretText: string; expiresAt: string }

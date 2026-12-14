@@ -12,10 +12,17 @@ interface LoginOk { token?: unknown; session?: { expires_at?: string | null } }
 
 const refused = (text: string, detail: string | null): ActionState => failState(text, detail ? { lines: [detail] } : {});
 
+// The gateway's bounds of a directory sign-in: a name of at most 256 characters (parseLoginName of
+// packages/shared/src/ldap.ts), a password of at most 1024 (packages/gateway/src/ldap-login.ts).
+const DIRECTORY_LOGIN_MAX = 256;
+const DIRECTORY_PASSWORD_MAX = 1024;
+
 export async function ldapLoginAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const login = String(formData.get("login") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   if (!login || !password) return failState(TEXT.enterYourLoginAndPassword);
+  // longer than the gateway takes: the answer of a wrong sign-in, without a call
+  if (login.length > DIRECTORY_LOGIN_MAX || password.length > DIRECTORY_PASSWORD_MAX) return refused(loginFailureText(401, { code: "unauthorized" }), null);
   const extra = clientHeaders(await headers());
   let res;
   try {

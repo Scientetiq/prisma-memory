@@ -17,7 +17,7 @@ export const FACTOR_LOCAL_TEXT = {
   onText: "Every sign-in of this account asks for the code from the app after the password.",
   offText: "Signing in takes only the password now. Set up the second factor below.",
   pendingText: "A set-up was started and not finished. Start again to get a new QR code: the previous one no longer works.",
-  recoveryLeft: (n: number) => `Recovery codes left: ${n} of 10.`,
+  recoveryLeft: (n: number) => `Recovery codes left: ${n}.`,
   recoveryLow: "Few recovery codes are left. To get a new set, turn the second factor off and set it up again.",
   requiredSetup: "A second factor is required for local administrators on this server: set it up below, or the next sign-in of this account is refused.",
   requiredText: "A second factor is required for local administrators on this server (setting admin.local_totp_required), so it cannot be turned off here.",

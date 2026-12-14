@@ -240,7 +240,7 @@ export const MEETINGS_PLAIN = {
     lead: "Meetings you organise or participate in. Only meeting participants can see them; they are never sent to AI agents.",
     more: "Learn more",
     moreLines: [
-        "A meeting appears here when its organiser sends it to memory through a transcription service or their agent.",
+        "A meeting appears here when its organiser sends it to memory through a transcription service or their agent. A document you uploaded can also become a meeting when memory recognises it as the transcript or minutes of a meeting: its page then offers “Make it a meeting”.",
         "Summaries and decisions are usually ready in a few minutes, or later under heavy load. Memory will finish processing automatically.",
         "Each time a meeting is opened, it is recorded in the audit log, visible in “My actions”.",
         "A colleague who has not signed in to memory yet will see the meeting on first sign-in.",
@@ -251,7 +251,7 @@ export const MEETINGS_PLAIN = {
     searchSubmit: "Find",
     searchShort: "Enter at least 2 characters to search.",
     filters: { all: "All", fresh: "New", owner: "I organise", participant: "I participate" },
-    empty: "No meetings with you yet. They will appear when an organiser sends a meeting to memory.",
+    empty: "No meetings with you yet. They will appear when an organiser sends a meeting to memory or makes one from an uploaded transcript or minutes.",
     emptyFiltered: "No matching meetings. Check the spelling or clear the filter.",
     emptyFresh: "No new meetings; you have already opened them all.",
     emptyPage: "No meetings on this page.",

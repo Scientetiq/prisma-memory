@@ -4,6 +4,7 @@
 // module only says it in words, in the reader's language (area panel-factor-local). A plain module — the page, the
 // actions and the client form all read it.
 import type { Session } from "@/lib/session";
+import { RECOVERY_CODES_MAX } from "@/lib/local-factor";
 import { FACTOR_LOCAL_TEXT as TEXT } from "@/messages/panel-factor-local";
 
 export { TEXT };
@@ -23,7 +24,7 @@ export interface LocalTotpStatus {
 export function parseStatus(d: unknown): LocalTotpStatus | null {
   const o = (d ?? null) as Partial<Record<keyof LocalTotpStatus, unknown>> | null;
   if (!o || typeof o.enrolled !== "boolean" || typeof o.required !== "boolean") return null;
-  const left = typeof o.recovery_left === "number" && Number.isInteger(o.recovery_left) ? Math.min(10, Math.max(0, o.recovery_left)) : 0;
+  const left = typeof o.recovery_left === "number" && Number.isInteger(o.recovery_left) ? Math.min(RECOVERY_CODES_MAX, Math.max(0, o.recovery_left)) : 0;
   return { enrolled: o.enrolled, pending: o.pending === true, required: o.required, recovery_left: left,
            activated_at: typeof o.activated_at === "string" && o.activated_at ? o.activated_at : null };
 }

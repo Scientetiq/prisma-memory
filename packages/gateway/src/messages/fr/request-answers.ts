@@ -4,6 +4,7 @@ import type { REQUEST_ANSWER } from "../request-answers.ts";
 
 export default overlay<typeof REQUEST_ANSWER>()({
   the_request_body_is_not: "Le corps de la requête n’est pas du JSON",
+  the_request_body_did_not: "Le corps de la requête n’est pas arrivé en entier, ou sa longueur déclarée n’est pas valide ou ne correspond pas au corps",
   deleted_0_for_live_records: "deleted : 0 pour les fiches actives, 1 pour les fiches supprimées par la personne",
   use_as_the_request_body: "Utilisez {\"confirm\": true} comme corps de la requête pour une fiche fermée, ou laissez le corps vide",
   ids_1_to_50_distinct: "ids : de 1 à 50 identifiants de notifications distincts",

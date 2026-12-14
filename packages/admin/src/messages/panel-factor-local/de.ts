@@ -18,7 +18,7 @@ export const FACTOR_LOCAL_TEXT: Messages<typeof en.FACTOR_LOCAL_TEXT> = {
   onText: "Bei jeder Anmeldung dieses Kontos wird nach dem Passwort der Code aus der App abgefragt.",
   offText: "Zum Anmelden genügt jetzt das Passwort. Richten Sie unten den zweiten Faktor ein.",
   pendingText: "Eine Einrichtung wurde begonnen und nicht abgeschlossen. Beginnen Sie erneut, um einen neuen QR-Code zu erhalten: Der vorherige funktioniert nicht mehr.",
-  recoveryLeft: (n: number) => `Übrige Wiederherstellungscodes: ${n} von 10.`,
+  recoveryLeft: (n: number) => `Übrige Wiederherstellungscodes: ${n}.`,
   recoveryLow: "Es sind nur noch wenige Wiederherstellungscodes übrig. Für neue Codes schalten Sie den zweiten Faktor aus und richten ihn erneut ein.",
   requiredSetup: "Auf diesem Server ist für lokale Admin-Konten ein zweiter Faktor vorgeschrieben: Richten Sie ihn unten ein, sonst wird die nächste Anmeldung dieses Kontos abgelehnt.",
   requiredText: "Auf diesem Server ist für lokale Admin-Konten ein zweiter Faktor vorgeschrieben (Einstellung admin.local_totp_required), deshalb lässt er sich hier nicht ausschalten.",

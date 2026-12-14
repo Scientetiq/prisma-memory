@@ -54,7 +54,7 @@ function dayOf(tag: string, tz: string, d: Date): string {
 /**
  * An instant as text in the zone tz. English: YYYY-MM-DD · HH:MM · YYYY-MM-DD HH:MM · YYYY-MM-DD HH:MM (<tz>). Every
  * other language writes the day in its own numeric form (Russian DD.MM.YYYY, French DD/MM/YYYY): <day> · HH:MM ·
- * <day> HH:MM · <day>, HH:MM (<tz>) — for Russian exactly the shapes of the existing Russian texts. An invalid date or
+ * <day> HH:MM · <day>, HH:MM (<tz>) — for Russian exactly the shapes the `ru` texts use. An invalid date or
  * zone throws RangeError (callers keep their own fallback text).
  */
 export function fmtDateTime(locale: Locale, tz: string, at: Date | string | number, style: DateTimeStyle): string {

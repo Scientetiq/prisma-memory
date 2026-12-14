@@ -4,7 +4,7 @@ import type { SP_AGENT_ADDRESS } from "../setting-problems-agent-address.ts";
 export default overlay<typeof SP_AGENT_ADDRESS>()({
   addressMustBeAString: "address debe ser una cadena de texto",
   addressUseHttpsHostWithA:
-    "address: usar https://host con puerto si hace falta, sin ruta, consulta ni nombre de usuario. Ejemplo: https://memory-mcp.corp.test; ",
+    "address: usar https://host con puerto si hace falta, sin ruta, consulta ni nombre de usuario. Ejemplo: https://agents.example.com; ",
   httpIsForLocalhostOr127:
     "http es solo para localhost o 127.0.0.1 en una instalación de prueba",
   enterTheAddressAsLowercaseHostname:

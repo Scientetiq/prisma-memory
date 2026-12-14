@@ -237,25 +237,23 @@ async function edgeStatuses(app: App, caller: Caller, n: number, items: () => Ar
   return { participants: list.map((p) => ({ input: String(p.input), status: String(p.status) })), warnings: [], lines: [] };
 }
 
-/** The refusal of check_only from outside while edge.meeting_statuses is off: a sentence the agent passes on. */
-export const MEETING_CHECK_OFF_TEXT = "The administrator has not allowed participant checks from outside. Nothing was checked or saved; the meeting can still be uploaded without check_only.";
-
 /**
  * memory_meeting_upload with check_only: the participants as an upload would see them — nothing is written, no link is
  * issued, no transcript or consent is needed. Inside — what an upload without text answers (statuses, logins, names; an
  * existing meeting with this meeting_ref; an ambiguous name is an error). From outside — only with edge.meeting_statuses on
- * (else refused with MEETING_CHECK_OFF_TEXT), within the person's budget of the day: input and status, an ambiguous name
- * not_found. The call itself is one item of the daily count of calls from outside, as every call is.
+ * (else refused with a sentence the agent passes on: the administrator has not allowed participant checks from outside),
+ * within the person's budget of the day: input and status, an ambiguous name not_found. The call itself is one item of
+ * the daily count of calls from outside, as every call is.
  */
 async function checkMeeting(app: App, caller: Caller, a: any, body: Record<string, unknown>): Promise<{ result: Record<string, unknown>; text: string }> {
-  if (a.text !== undefined) throw invalid("check_only takes no text: send the meeting without check_only to upload it.");
+  if (a.text !== undefined) throw invalid(tr(WORKPLACE_REQUEST.meeting_check_takes_no_text));
   const owner = meetingOwner(caller, "agent");
   const head = parseMeetingHead(body, { initiatorRequired: false });
   if (head.initiator && head.initiator !== owner.login) throw invalid(tr(WORKPLACE_REQUEST.initiator_does_not_match_the_2));
   if (caller.tier === "T1") throw classDenied("A meeting is of the closed class: a T1 channel does not accept it");
   const consent = { version: consentText(app).version };
   if (caller.edgeCall) {
-    if (!statusesOutside(app)) throw new MemoryError("forbidden", MEETING_CHECK_OFF_TEXT, { details: { reason: "meeting_statuses_off" } });
+    if (!statusesOutside(app)) throw new MemoryError("forbidden", tr(WORKPLACE_REQUEST.meeting_check_off_outside), { details: { reason: "meeting_statuses_off" } });
     const st = await edgeStatuses(app, caller, head.participants.length, async () => (await meetingParticipants(app, caller, head.participants)).items.map(publicParticipant));
     const participants = st.participants ?? head.participants.map((input) => ({ input }));
     const result = serializeMeeting("MeetingToolResult", { mode: "checked", meeting_ref: a.meeting_ref, participants, consent, ...(st.warnings.length ? { warnings: st.warnings } : {}) }, "base");

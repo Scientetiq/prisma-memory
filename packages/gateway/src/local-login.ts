@@ -5,7 +5,7 @@ import { TOTP_CODE_INPUT_MAX } from "@memory/shared/factor";
 import { audit } from "./audit.ts";
 import { personCols, workplaceClientAddress } from "./auth.ts";
 import type { App, PersonRow } from "./context.ts";
-import { ADDRESS_IN_FLIGHT_MAX, FailureWindow, IN_FLIGHT_RETRY_SEC } from "./failure-window.ts";
+import { ADDRESS_IN_FLIGHT_MAX, FailureWindow, IN_FLIGHT_RETRY_SEC, signInRefusals } from "./failure-window.ts";
 import { healthState } from "./health.ts";
 import { sessionCallerOf, sockAddr } from "./ldap-login.ts";
 import { findForSignIn, LocalAccountsBusy, PASSWORD_MAX, verifyLocalPassword } from "./local-accounts.ts";
@@ -21,7 +21,10 @@ import { confirmPending, dropGrants, factorState, findGrant, grantShapeOk, holdG
 export const LOCAL_LOGIN_PATH = "/api/v1/auth/local";
 export const LOCAL_FACTOR_START_PATH = "/api/v1/auth/local/factor/start";
 export const LOCAL_FACTOR_CONFIRM_PATH = "/api/v1/auth/local/factor/confirm";
-export const LOCAL_ADDRESS_IN_FLIGHT = 4;
+/** The body limit of every route under SIGN_IN_PREFIX: sign-in, its set-up steps, setting a password by link, OIDC, sign-out. */
+export const SIGN_IN_BODY_MAX = 64 * 1024;
+export const SIGN_IN_PREFIX = "/api/v1/auth/";
+export const LOCAL_ADDRESS_IN_FLIGHT = 4, LOCAL_LOGIN_NAME_MAX = 10, LOCAL_LOGIN_ADDRESS_MAX = 20;   // in flight; failures per name, per address
 export const localLoginFailures = new FailureWindow(15 * 60_000);
 /** Failed setup steps (a dead ticket or handle, a wrong first code) per address in the window. */
 export const LOCAL_SETUP_ADDRESS_MAX = 20;
@@ -91,15 +94,19 @@ export function registerLocalLogin(r: Hono<any>, app: App, remoteOf: (c: Context
     const details = { reason: "local_login", login: name };
     const limit = async (wait: number, reason?: "in_flight" | "busy") => {
       const extra = reason ? { reason } : {};
-      await audit(app, null, { event_type: "rate_limited", details: { ...details, ...(reason ? { [reason]: true } : {}) }, ip });
+      // an overflow row stands for many addresses and names: it carries neither (ip null, as for an unknown address)
+      for (const x of signInRefusals.take("local_login", ip, reason ?? "count")) await audit(app, null, { event_type: "rate_limited",
+        details: { ...(x.overflow ? { reason: details.reason } : details), ...(reason ? { [reason]: true } : {}), ...x }, ip: x.overflow ? null : ip });
       c.header("Retry-After", String(wait));
       return c.json({
         code: "rate_limited", message: reason ? localLoginMessage(reason) : localLoginLimited(Math.ceil(wait / 60)), retry_after: wait, ...extra,
       }, 429);
     };
-    // the reservation stands until the code step is over; the count of the name is cleared only by a session
+    // the reservation stands until the code step is over; the count of the name is cleared only by a session.
+    // The limits count recorded failures: sign-ins already in progress when the twentieth failure of the address is
+    // recorded may still add theirs (at most four at a time, lq:), and the next request is refused with a wait.
     const reservation = localLoginFailures.reserve([
-      [loginKey, 10], [addressKey, 20, ADDRESS_IN_FLIGHT_MAX], [queueKey, LOCAL_ADDRESS_IN_FLIGHT],
+      [loginKey, LOCAL_LOGIN_NAME_MAX], [addressKey, LOCAL_LOGIN_ADDRESS_MAX, ADDRESS_IN_FLIGHT_MAX], [queueKey, LOCAL_ADDRESS_IN_FLIGHT],
     ]);
     if ("wait" in reservation) return limit(reservation.wait, reservation.inFlight ? "in_flight" : undefined);
 
@@ -240,7 +247,9 @@ export function registerLocalFactorSetup(r: Hono<any>, app: App, remoteOf: (c: C
     const key = `lf:${ip ?? "?"}`;
     const slot = localLoginFailures.reserve([[key, LOCAL_SETUP_ADDRESS_MAX, ADDRESS_IN_FLIGHT_MAX]]);
     if ("wait" in slot) {
-      await audit(app, null, { event_type: "rate_limited", details: { reason: "local_factor_setup", ...(slot.inFlight ? { in_flight: true } : {}) }, ip });
+      const xs = signInRefusals.take("local_factor_setup", ip, slot.inFlight ? "in_flight" : "count");
+      for (const x of xs) await audit(app, null, { event_type: "rate_limited",
+        details: { reason: "local_factor_setup", ...(slot.inFlight ? { in_flight: true } : {}), ...x }, ip: x.overflow ? null : ip });
       c.header("Retry-After", String(slot.wait));
       return { refused: c.json({ code: "rate_limited", message: slot.inFlight ? localLoginMessage("in_flight") : localLoginLimited(Math.ceil(slot.wait / 60)),
                                  retry_after: slot.wait, ...(slot.inFlight ? { reason: "in_flight" } : {}) }, 429) };

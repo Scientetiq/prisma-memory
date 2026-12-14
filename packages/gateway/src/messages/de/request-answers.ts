@@ -4,6 +4,7 @@ import type { REQUEST_ANSWER } from "../request-answers.ts";
 
 export default overlay<typeof REQUEST_ANSWER>()({
   the_request_body_is_not: "Der Anfragetext ist kein JSON",
+  the_request_body_did_not: "Der Anfragetext ist nicht vollständig angekommen, oder seine angegebene Länge ist ungültig oder passt nicht zum Text",
   deleted_0_for_live_records: "deleted: 0 für vorhandene Einträge, 1 für Einträge, die die Person gelöscht hat",
   use_as_the_request_body: "Verwenden Sie für einen geschlossenen Eintrag {\"confirm\": true} als Anfragetext oder lassen Sie den Text leer",
   ids_1_to_50_distinct: "ids: 1 bis 50 verschiedene Kennungen von Hinweisen",

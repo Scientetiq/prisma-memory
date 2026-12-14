@@ -35,7 +35,7 @@ export const LOCAL_FACTOR: Messages<typeof en.LOCAL_FACTOR> = {
   stateNone: "Sin configurar: inicia sesión solo con la contraseña.",
   stateActive: "Activo desde <tag0/>: cada inicio de sesión pide un código de la aplicación.",
   stateRequired: "Su administración lo exige.",
-  recoveryLeft: (left: number): string => `Códigos de recuperación restantes: ${left} de 10.`,
+  recoveryLeft: (left: number): string => `Códigos de recuperación restantes: ${left}.`,
   pending: "Se empezó una configuración y espera su primer código. Para ver un código QR nuevo, empiece de nuevo.",
   setupStart: "Configurar el código",
   startOver: "Empezar de nuevo",

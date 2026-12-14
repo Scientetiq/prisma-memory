@@ -7,6 +7,10 @@ export const REQUEST_ANSWER = defineMessages("gateway.request-answers", {
     en: "The request body is not JSON",
     ru: "Тело запроса — не JSON",
   },
+  the_request_body_did_not: {
+    en: "The request body did not arrive whole, or its declared length is not valid or does not match the body",
+    ru: "Тело запроса пришло не целиком, или его объявленная длина неверна или не совпадает с телом",
+  },
   deleted_0_for_live_records: {
     en: "deleted: 0 for live records, 1 for records deleted by the employee",
     ru: "deleted: 0 для действующих записей, 1 для записей, удалённых сотрудником",

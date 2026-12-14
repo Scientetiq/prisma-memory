@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prisma Memory · Gateway REST API
-  version: 0.52.0
+  version: 0.53.0
   summary: 'Complete REST contract of the gateway: ingest, records, self-service, admin API, first start'
   description: |
     The same gateway that serves MCP on `/mcp` serves REST on `/api/v1/…`. The document describes **all** routes
@@ -84,8 +84,25 @@ info:
     (the line “Project memory: space <slug>” in `CLAUDE.md` or `AGENTS.md`). A transliteration of names from the NDA list is not
     searched for — a customer’s Latin spelling is added to the list as a separate line.
 
-    **Body limit before the body is read**: 4 MB for all `/api/v1/*`, except `POST /api/v1/ingest/documents`
-    (`limits.upload_max_bytes × 1.4 + 1 MB`); exceeding it gives `413 too_large` (`rest.ts`, `bodyLimit`).
+    **Body limit**: 4 MiB (4 194 304 bytes) for `/api/v1/*` (`rest.ts`), except the route groups with a limit of
+    their own: `POST /api/v1/ingest/documents` — `limits.upload_max_bytes × 1.4`, rounded up to a whole byte, plus
+    1 MiB (`rest.ts`); the hooks of connectors under `/api/v1/hooks/` — `integrations.webhooks_max_body_mb` MiB
+    (default 8, from 1 to 32; `connectors/hooks.ts`); an upload by ticket, `PUT /api/v1/uploads/{ticket}` — the
+    ticket’s `max_bytes` (`uploads.ts`); the first run (`/api/v1/first-run`), the administrator sign-in
+    (`/api/v1/admin-login`) and the administrator second-factor reset (`/api/v1/admin-auth/totp/reset`) — 64 KiB each
+    (`admin.ts`); the administrator’s own second factor, `POST /api/v1/admin/local-totp/enroll`, `…/confirm` and
+    `…/disable` — 64 KiB each (`local-totp-routes.ts`); the routes under `/api/v1/auth/` (below). A declared
+    `Content-Length` over the limit is refused before the body is read; otherwise the body is counted as it is read
+    and refused at the first piece past the limit (the 64 KiB routes of `admin.ts` and `local-totp-routes.ts` go by
+    the declared length when there is one). Exceeding a limit gives `413 too_large`. A request under `/api/v1/auth/`
+    (the sign-ins, the set-up steps of the second factor, a password set by link, the identity provider, sign-out)
+    carries at most 64 KiB (65 536 bytes) and is read whole before its route runs, before the Origin gate and the key
+    check; the request channel and the limit before the key check come earlier and may answer `404` or `429` first.
+    A `GET` or `HEAD` without a body passes unread; every other request is read, a missing body as zero bytes.
+    A declared `Content-Length` over 64 KiB, or a body that grows past it while it is read, gives `413 too_large`.
+    `400 invalid_argument` comes for a `Content-Length` that is not a plain run of digits (with or without a body),
+    for a byte count other than the declared `Content-Length`, and for a body that breaks off (a failed read, a client
+    that went away, a message the server did not receive whole). In none of these cases does the route run.
 
     **Fail-closed**: with `status: fail_closed` all routes, except `/api/v1/admin/…`, answer `503`
     (`{code: forbidden, message: …}`) — otherwise there would be nothing to fill in the required settings with.
@@ -1629,7 +1646,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LdapLoginOk' }
         '400':
-          description: Invalid login format or password longer than 1024 characters
+          description: 'Invalid login format or password longer than 1024 characters; `invalid_argument` — the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401':
           description: Incorrect login or password (identical for all causes)
@@ -1639,8 +1656,9 @@ paths:
             `forbidden` — the request is not from the workspace server; `ldap_password_login_off` — the directory password is closed (`ldap.password_login` is `false` while `oidc.enabled` is on): refused before the name is read, without contacting the directory, without counting a failure and without an `auth_failure` event; the message points to the identity provider's button; `ldap_not_in_group` — not in the access group; `ldap_no_mail` — the account has no e-mail; `person_inactive` — the profile in the memory is disabled
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '409':
-          description: '`person_conflict` — account matches two profiles'
+          description: '`person_conflict` — account matches two profiles, or the profile with its e-mail or employee number is already linked to another objectGUID, or the profile changed during the sign-in; `guid_link_unconfirmed` — the link of the objectGUID to a profile from the org table is unconfirmed or invalidated, and the employee number and e-mail point not to it'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503':
           description: |
@@ -1701,7 +1719,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LdapLoginOk' }
         '400':
-          description: The name or the password is missing or longer than allowed
+          description: '`invalid_argument` — the name or the password is missing, not a string, empty or longer than allowed (the name is judged after its outer spaces are cut; a body that is not a JSON object carries neither), or the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401':
           description: '`unauthorized` — wrong name or password (one answer for every reason); with `reason` `otp_required` — the code of the second factor is needed; with `reason` `bad_code` and `server_time` — the code is wrong or already used'
@@ -1723,6 +1741,7 @@ paths:
         '404':
           description: The instance has no local account that is not disabled
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429':
           description: 'Too many failures (Retry-After); with `reason` `factor_locked` and `retry_after` — five wrong codes in a row locked the second factor for 15 minutes'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -1769,7 +1788,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LocalFactorSecret' }
         '400':
-          description: '`invalid_argument` — the ticket is missing or longer than allowed'
+          description: '`invalid_argument` — the ticket is missing, not a string, empty or longer than allowed (a body that is not a JSON object carries none), or the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401':
           description: '`unauthorized` with `reason` `setup_invalid`'
@@ -1777,6 +1796,7 @@ paths:
         '403':
           description: The request does not come from the workplace server
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503':
           description: '`internal` — the instance is fail-closed or a step failed; nothing is spent'
@@ -1823,7 +1843,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/LocalFactorLoginOk' }
         '400':
-          description: '`invalid_argument` — the handle or the code is missing or longer than allowed'
+          description: '`invalid_argument` — the handle or the code is missing, not a string, empty or longer than allowed (a body that is not a JSON object carries neither), or the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401':
           description: '`unauthorized` with `reason` `bad_code` (and `server_time`), `setup_ended` or `setup_invalid`'
@@ -1831,6 +1851,7 @@ paths:
         '403':
           description: The request does not come from the workplace server
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503':
           description: '`internal` — the instance is fail-closed, the journal is unavailable or a step failed; nothing is written'
@@ -1843,12 +1864,20 @@ paths:
       summary: Set the password of a local account by a one-time link
       description: |
         Accepted only from the workplace server (access.workplace_peers), otherwise 403. The body carries the one-time link
-        the administrator handed over and the new password. A link that is malformed, unknown, expired, used or revoked gets
-        one and the same 400 link_invalid. The password is judged first (12 to 1024 characters, not the sign-in name, not one
-        repeated character, not a common password): a refused password, 400 password_rejected, leaves the link usable. On
-        success the link is spent, the password's scrypt record is stored, every workplace session and agent connection of
-        the person ends, and the journal gets the event admin with details.op local_password_set. No session is issued: the
-        person signs in with POST /api/v1/auth/local. Twenty failed uses from one address within 15 minutes give 429.
+        the administrator handed over and the new password. Only the password's length is checked before the link: over
+        1024 characters, 400 password_rejected with reason too_long. A link that is malformed, unknown, expired, used or
+        revoked, or whose account is disabled or whose person is inactive, gets one and the same 400 link_invalid. The other
+        rules of the password come after the link and its account, in this order: at least 12 characters (else too_short,
+        checked first), neither the sign-in name nor its part before `@` (else same_as_login, for a password that passed the
+        length rule), not one repeated character, not a common password; a refused password, 400 password_rejected with its
+        reason, leaves the link usable. On success the link is spent, the password's scrypt record is stored, every
+        workplace session of the person ends and the journal gets the event admin with details.op local_password_set; then
+        the gateway ends the person's agent connections in one step. When that step fails, the log gets
+        local_setup_connections_not_revoked, the event auth_failure with details.result connections_not_revoked is sent to
+        the journal as an ordinary, not strict, write (it can be lost), and the answer is still 200: the connections may
+        stay. No session is issued: the person signs in with POST /api/v1/auth/local. Only a 400 link_invalid counts as a failed use: once
+        twenty of them from one address fall within 15 minutes, a further attempt from it that passes the length check gets
+        429 rate_limited with retry_after until the oldest of them is 15 minutes old; a refused password is not counted.
       security: []
       parameters:
         - { name: X-Memory-Client-Ip, in: header, required: false, schema: { type: string }, description: "Address of the person's browser" }
@@ -1877,11 +1906,12 @@ paths:
                   ok: { type: boolean }
                   login: { type: string }
         '400':
-          description: '`link_invalid` — the link cannot be used; `password_rejected` — the password does not keep the rules, with `reason`; `invalid_argument` — a field is missing or longer than allowed'
+          description: '`link_invalid` — the link cannot be used or is longer than 1024 characters; `password_rejected` — the password does not keep the rules or is longer than allowed (`reason` `too_long`), with `reason`; `invalid_argument` — the link or the password is missing or not a string, or the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '403':
           description: The request does not come from the workplace server
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503':
           description: '`internal` — the instance is fail-closed, the journal is unavailable or a step failed; nothing is changed'
@@ -1905,11 +1935,12 @@ paths:
       requestBody:
         required: false
         description: |
-          Without a body — the usual sign-in. `fresh: true` — a fresh sign-in for turning on “External access”: `prompt=login&max_age=0` is added to the address of the identity provider, and a return whose `auth_time` is older than the start of the sign-in (allowing for clock skew) does not issue a session. The workspace session stores `auth_time` (freshness is judged by it).
+          Without a body — the usual sign-in; a body that is `null`, or that does not parse as JSON, is taken as no body. `fresh: true` — a fresh sign-in, which the setup of the second factor for access from outside and the operations of the password for agents ask for (`409 factor_fresh_login_required` when the session’s sign-in is older than `edge.mfa_fresh_login_min` minutes): `prompt=login&max_age=0` is added to the address of the identity provider, and a return whose `auth_time` is older than the start of the sign-in (allowing for clock skew) does not issue a session. The workspace session stores `auth_time` (freshness is judged by it).
         content:
           application/json:
             schema:
-              type: object
+              type: [object, 'null']
+              description: '`null` is taken as no body'
               additionalProperties: false
               properties:
                 fresh: { type: boolean, default: false, description: 'Require password re-entry at the identity provider' }
@@ -1919,16 +1950,25 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/OidcStart' }
+        '400':
+          description: '`invalid_argument` — the JSON body is an array or a value other than an object or `null`, has a property other than `fresh`, or `fresh` is not a boolean; or the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '403':
           description: '`forbidden` — request is not from the workspace server'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '409':
           $ref: '#/components/responses/InProgress'
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429':
-          description: '`oidc_rate_limited` — per-browser-address limit or overall route ceiling; `retry_after` — seconds, as in `Retry-After`'
+          description: '`oidc_rate_limited` (schema `OidcRateLimited`) — per-browser-address limit or overall route ceiling; `retry_after` — seconds, as in `Retry-After`. Before the route runs, the request channel may answer `rate_limited` (schema `Error`, without `retry_after`; `Retry-After` only) — the limits before the key of a sender that is not exempt from them'
           headers:
             Retry-After: { schema: { type: integer, minimum: 1 } }
-          content: { application/json: { schema: { $ref: '#/components/schemas/OidcRateLimited' } } }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/OidcRateLimited' }
+                  - { $ref: '#/components/schemas/Error' }
         '503':
           description: |
             `oidc_disabled`; not configured — `oidc_not_configured`; the provider is unavailable or unsuitable — `oidc_dns_failed`, `oidc_unreachable`, `oidc_tls_failed`, `oidc_timeout`, `oidc_bad_response`, `oidc_discovery_invalid`; the address of the identity provider (or the address its name resolved to) is private and not in `oidc.private_networks` — `oidc_address_blocked`; an installation in fail-closed — `forbidden`; an unexpected failure of the memory — `oidc_internal` (not 500)
@@ -1974,7 +2014,7 @@ paths:
               schema: { $ref: '#/components/schemas/LdapLoginOk' }
         '400':
           description: |
-            `oidc_state_invalid` — the sign-in is out of date, already completed, or the return came to a different browser (no cookie, or it did not match): start again; `oidc_request_invalid` — a field of the return is longer than the limit
+            `oidc_state_invalid` — the sign-in is out of date, already completed, or the return came to a different browser (no cookie, or it did not match): start again; `oidc_request_invalid` — a field of the return is longer than the limit; `invalid_argument` — the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401':
           description: |
@@ -1990,11 +2030,17 @@ paths:
           headers:
             Retry-After: { $ref: '#/components/headers/RetryAfter' }
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429':
-          description: '`oidc_rate_limited` — browser-address limit or overall route ceiling'
+          description: '`oidc_rate_limited` (schema `OidcRateLimited`) — browser-address limit or overall route ceiling; `retry_after` — seconds, as in `Retry-After`. Before the route runs, the request channel may answer `rate_limited` (schema `Error`, without `retry_after`; `Retry-After` only) — the limits before the key of a sender that is not exempt from them'
           headers:
             Retry-After: { schema: { type: integer, minimum: 1 } }
-          content: { application/json: { schema: { $ref: '#/components/schemas/OidcRateLimited' } } }
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/OidcRateLimited' }
+                  - { $ref: '#/components/schemas/Error' }
         '503':
           description: |
             `oidc_disabled`; `oidc_not_configured`; `oidc_claim_missing` — there is no LDAP_ID (client mappers); `oidc_client_rejected` — the identity provider rejected the client ID or secret; a provider failure — `oidc_dns_failed`, `oidc_unreachable`, `oidc_tls_failed`, `oidc_timeout`, `oidc_bad_response`, `oidc_discovery_invalid`, `oidc_address_blocked`; fail-closed — `forbidden`; the audit log is unavailable or an unexpected failure of the memory — `oidc_internal`; `login_policy_changed` — the sign-in settings changed while the sign-in was in progress: no session is issued, sign in again
@@ -2010,8 +2056,12 @@ paths:
       responses:
         '204':
           description: Session ended
+        '400':
+          description: '`invalid_argument` — the body is not received whole or its length is malformed or not the declared one (the body limit of `/api/v1/auth/`)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ForbiddenSessionOnly' }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '503': { $ref: '#/components/responses/FailClosed' }
 
   /api/v1/me/notebook:
@@ -4709,8 +4759,8 @@ paths:
             examples:
               meeting:
                 value:
-                  meeting_id: "call-2026-09-24-1200"
-                  started_at: "2026-09-24T12:00:00Z"
+                  meeting_id: "call-2026-03-04-1200"
+                  started_at: "2026-03-04T12:00:00Z"
                   title: "Call with contractor"
                   participants: ["user2@corp.test", "Dana White"]
                   consent: { accepted: true, version: "v0" }
@@ -5406,9 +5456,9 @@ paths:
                   value:
                     state: show_anyway
                     scope: shared
-                    space: { slug: proekt-alfa, name: “Alpha” project, kind: project }
+                    space: { slug: project-alpha, name: “Alpha” project, kind: project }
                     findings: [{ rule: phone, kind: pii, reason: phone number, count: 3, more: false, in_record: 2, in_extracted: 1 }]
-                    audience: { total: 12, spaces: [{ slug: proekt-alfa, name: “Alpha” project, kind: project }], other_spaces: 0, people: 12 }
+                    audience: { total: 12, spaces: [{ slug: project-alpha, name: “Alpha” project, kind: project }], other_spaces: 0, people: 12 }
                     tree: { extracted: 2, marks: 0 }
                     text_only: false
                     consent: 'eyJ2IjoxLCJyaWQiOiIwMTk…'
@@ -6529,7 +6579,7 @@ paths:
       x-admin-listener: true
       summary: Role catalog
       description: |
-        The memory’s roles and the Hub roles. `memory_effect` is the only thing the memory does with a role: `none` (a Hub role, it does not extend access), `base`, `space_owner`, `space_reader`, `admin`, `audit`. `derived: true` — the role is derived from the org table and is not assigned by hand. Sorting: roles with an effect first.
+        The memory’s roles and the roles of other systems. `memory_effect` is the only thing the memory does with a role: `none` (a role of another system, it does not extend access), `base`, `space_owner`, `space_reader`, `admin`, `audit`. `derived: true` — the role is derived from the org table and is not assigned by hand. Sorting: roles with an effect first.
       responses:
         '200':
           description: List
@@ -7067,12 +7117,12 @@ paths:
               examples:
                 team:
                   value:
-                    slug: prodazhi
+                    slug: sales
                     title: Sales
                     kind: team
                     default_class: closed
                     description: null
-                    org_unit: prodazhi
+                    org_unit: sales
                     owner: { login: "user2@corp.test", display_name: "A. Smith" }
                     created_by: null
                     created_via: org_table
@@ -8050,10 +8100,10 @@ paths:
                   value:
                     records:
                       - id: "0199a0f0-0000-7000-8000-0000000000aa"
-                        path: "/spaces/prodazhi/transcript/2026/09/0199a0f0-0000-7000-8000-0000000000aa"
+                        path: "/spaces/sales/transcript/2026/09/0199a0f0-0000-7000-8000-0000000000aa"
                         type: transcript
                         class: closed
-                        space: prodazhi
+                        space: sales
                         owner: "user1@corp.test"
                         created_at: "2026-09-20T10:00:00Z"
                         stages: { done: 3, total: 4, failed: 0 }
@@ -11103,6 +11153,11 @@ paths:
                   activated_at: { type: [string, 'null'], format: date-time }
         '401': { $ref: '#/components/responses/SessionExpired' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '503':
+          description: '`internal` with `reason: factor_unavailable` — the state of the factor could not be read'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/v1/admin/local-totp/enroll:
     post:
       tags: [admin]
@@ -11138,6 +11193,11 @@ paths:
                   secret_text: { type: string, description: The secret for typing by hand }
                   qr_svg: { type: string, description: QR code of otpauth_uri as SVG }
                   expires_at: { type: string, format: date-time, description: The pending enrollment ends then }
+        '400':
+          description: '`invalid_argument` with `reason: invalid_body` — the body is not a JSON object with `password` only, or `password` is not a string or is longer than 1024 UTF-16 code units; checked before the password'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401':
           description: 'Wrong password (`reason: bad_password`), or the session is over'
           content:
@@ -11149,7 +11209,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: '`internal` with `reason: factor_unavailable` — a step failed: reading the account, checking the password, writing the pending enrollment or the strict journal event `local_totp_enroll`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/v1/admin/local-totp/confirm:
     post:
       tags: [admin]
@@ -11183,9 +11249,19 @@ paths:
                 properties:
                   recovery_codes: { type: array, minItems: 10, maxItems: 10, items: { type: string } }
                   signed_out: { type: boolean }
-        '400': { $ref: '#/components/responses/InvalidArgument' }
+        '400':
+          description: '`invalid_argument` with `reason: invalid_body` — the body is not a JSON object with `code` only, or `code` is not a string or is longer than 64 UTF-16 code units; `reason: bad_code` — a wrong code; `reason: code_expired` — no pending enrollment, or it expired'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/SessionExpired' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '503':
+          description: '`internal` with `reason: factor_unavailable` — a step failed: checking the code, revoking the other sessions, writing the strict journal event `local_totp_confirm` or switching the factor on'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/v1/admin/local-totp/disable:
     post:
       tags: [admin]
@@ -11212,8 +11288,13 @@ paths:
           content:
             application/json:
               schema: { type: object, required: [disabled], additionalProperties: false, properties: { disabled: { type: boolean, const: true } } }
+        '400':
+          description: '`invalid_argument` with `reason: invalid_body` — the body is not a JSON object with `code` only, or `code` is not a string or is longer than 64 UTF-16 code units'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401':
-          description: 'Wrong code (`reason: bad_code`), or the session is over'
+          description: 'Wrong code (`reason: bad_code`; also when no factor is enrolled), or the session is over'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -11223,7 +11304,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: '`internal` with `reason: factor_unavailable` — the factor could not be checked, or a step failed: writing the strict journal event `local_totp_disable` or switching the factor off'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/v1/admin-auth/totp/reset:
     post:
       tags: [admin-auth]
@@ -11275,6 +11362,11 @@ paths:
                     properties:
                       login: { type: string }
                       removed: { type: boolean, const: true }
+        '400':
+          description: '`invalid_argument` — after a right install code: the body has a field other than `code`, `login` and `remove`, `login` is not a string, is empty or longer than 200 UTF-16 code units after trimming, or `remove` is not a boolean'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '403':
           description: 'No install code on the install (`forbidden`), or a wrong one (`first_run_code_invalid`)'
           content:
@@ -11283,6 +11375,23 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: '`conflict` — `reason: required`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '413':
+          description: '`too_large` — the body is over 64 KiB'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: '`rate_limited` with `retry_after` and `Retry-After` — too many wrong install codes within 15 minutes, from this address (5) or from all addresses together (20), counted together with the first run, or too many attempts in progress at once; answered before the code is checked'
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: '`internal` with `reason: factor_unavailable` — a step failed: revoking the sessions of the login, writing the strict journal event `local_totp_reset` or writing the factor; the factor stays as it was'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -11317,7 +11426,8 @@ paths:
       description: |
         The panel passes the browser’s address `client_ip`. The gateway builds an authorization request to the identity provider (`oidc.*`, client
         `admin.oidc_client_id`, return URL `admin.oidc_redirect_uri`); a pending sign-in lives 10 minutes. If sign-in is off
-        (`admin.sso_login_enabled=false`) — `404`. The body is at most 64 KB.
+        (`admin.sso_login_enabled=false`) — `404`. The body is at most 4 MiB, the limit of the admin plane for `/api/v1/*`
+        (`admin-plane/app.ts`).
       security: []
       requestBody:
         required: true
@@ -11345,7 +11455,6 @@ paths:
           headers:
             Retry-After: { $ref: '#/components/headers/RetryAfter' }
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-        '501': { $ref: '#/components/responses/NotImplemented' }
         '503':
           description: 'Identity provider unavailable (`internal`)'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -11391,7 +11500,6 @@ paths:
           headers:
             Retry-After: { $ref: '#/components/headers/RetryAfter' }
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-        '501': { $ref: '#/components/responses/NotImplemented' }
         '503':
           description: 'Directory unresponsive (`admin_directory_unavailable`): fails closed on uncertainty; identity provider unavailable, required WebAuthn keys unconfigured, or audit log refused sign-in (`internal`)'
           content:
@@ -11429,7 +11537,6 @@ paths:
           headers:
             Retry-After: { $ref: '#/components/headers/RetryAfter' }
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-        '501': { $ref: '#/components/responses/NotImplemented' }
         '503':
           description: 'Audit log rejected sign-in: no session issued (`internal`)'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -15177,8 +15284,21 @@ components:
             connection was not established, `ldap_service_bind_failed` — the directory rejected the service account,
             `ldap_base_dn_invalid` — no base DN, `ldap_search_failed` — the search failed, `ldap_timeout` — the directory did not
             answer in time, `ldap_attribute_missing` — a required attribute is missing.
-            `login_policy_changed` (`503`, sign-in through the directory or the identity provider) — the sign-in settings changed during the sign-in: no session
-            was issued, sign in again.
+            `login_policy_changed` (`503`, sign-in by e-mail and password, through the directory or through the identity provider) — the sign-in settings changed during
+            the sign-in, or, for the sign-in by e-mail and password, also its password, its account or its second factor: no
+            session was issued, sign in again.
+            Workspace sign-in under `/api/v1/auth/` (each route names its codes): a password set by link — `link_invalid` and
+            `password_rejected` (`400`); the directory — `ldap_password_login_off`, `ldap_not_in_group` and `ldap_no_mail` (`403`);
+            the identity provider — `oidc_state_invalid` and `oidc_request_invalid` (`400`), `oidc_code_invalid`, `oidc_token_invalid`
+            and `oidc_provider_error` (`401`), `oidc_not_in_group`, `oidc_no_mail`, `oidc_email_unverified` and `oidc_claim_invalid`
+            (`403`), `oidc_disabled`, `oidc_not_configured`, `oidc_dns_failed`, `oidc_unreachable`, `oidc_tls_failed`, `oidc_timeout`,
+            `oidc_bad_response`, `oidc_discovery_invalid`, `oidc_address_blocked`, `oidc_client_rejected`, `oidc_claim_missing` and
+            `oidc_internal` (`503`); the directory and the identity provider — `person_inactive` (`403`), `person_conflict` and
+            `guid_link_unconfirmed` (`409`). The `429` of the identity provider (`oidc_rate_limited`) has a schema of its own
+            (`OidcRateLimited`); a `rate_limited` of the request channel before that route runs has this one.
+            Local accounts: `current_password_wrong` (`400`) — the current password sent with a change of one's own password or
+            of one's own second factor is not the right one; `security_mode_advanced` (`409`) — the administrator's creation and
+            reset of a local account and the reset of its second factor are refused in security mode advanced.
             “External access”: `external_not_allowed` (`403`) — the person cannot switch access on (not in the access group, or
             switched off by someone else). `fresh_login_required`, `first_confirm_required`, `factor_required` and `external_unavailable`
             are no longer returned by switching access on (access comes with the access group); the codes stay reserved.
@@ -15216,6 +15336,12 @@ components:
           enum: [not_found, invalid_argument, too_large, rate_limited, never_open, open_check, class_denied, in_progress, unauthorized, forbidden, not_empty, conflict, internal,
                  ldap_disabled, ldap_not_configured, ldap_dns_failed, ldap_unreachable, ldap_tls_failed, ldap_service_bind_failed, ldap_base_dn_invalid,
                  ldap_search_failed, ldap_timeout, ldap_attribute_missing, login_policy_changed, first_run_code_invalid,
+                 link_invalid, password_rejected, ldap_password_login_off, ldap_not_in_group, ldap_no_mail,
+                 oidc_state_invalid, oidc_request_invalid, oidc_code_invalid, oidc_token_invalid, oidc_provider_error,
+                 oidc_not_in_group, oidc_no_mail, oidc_email_unverified, oidc_claim_invalid, oidc_disabled, oidc_not_configured,
+                 oidc_dns_failed, oidc_unreachable, oidc_tls_failed, oidc_timeout, oidc_bad_response, oidc_discovery_invalid,
+                 oidc_address_blocked, oidc_client_rejected, oidc_claim_missing, oidc_internal,
+                 person_inactive, person_conflict, guid_link_unconfirmed, current_password_wrong, security_mode_advanced,
                  fresh_login_required, first_confirm_required, factor_required, external_not_allowed, external_unavailable,
                  external_login_ldap_tls, factor_fresh_login_required, factor_first_confirm_required, proof_required, bad_code,
                  code_expired, factor_locked, factor_unavailable, already_enrolled, reset_approval_invalid, factor_self_reset,

@@ -7,7 +7,7 @@
 import { headers } from "next/headers";
 import { failState, okState } from "@/lib/action-state";
 import { call, GatewayError } from "@/lib/gateway";
-import { flowFail, flowOk, OTP_INPUT_MAX, pendingOf, recoveryCodesOf, serverTimeOf, waitMinutes, type FactorFlowState } from "@/lib/local-factor";
+import { flowFail, flowOk, LOGIN_INPUT_MAX, OTP_INPUT_MAX, PASSWORD_INPUT_MAX, pendingOf, recoveryCodesOf, serverTimeOf, waitMinutes, type FactorFlowState } from "@/lib/local-factor";
 import { dropSetupHandle, keepSetupHandle, readSetupHandle } from "@/lib/local-factor-setup";
 import { safeNext } from "@/lib/login-return";
 import { clearPreviewCookies, setUserSessionCookie } from "@/lib/user-session";
@@ -109,6 +109,9 @@ function loginFailure(status: number, code: unknown, retryAfter?: number): Facto
   return failState(loginFailureText(status, body, retryAfter), detail ? { lines: [detail] } : {});
 }
 
+/** More than the gateway takes: over twice the bound in UTF-16 units (checked first, without counting), or over the bound in characters. */
+const tooLong = (value: string, max: number): boolean => value.length > 2 * max || [...value].length > max;
+
 export async function localLoginAction(_prev: FactorFlowState | null, formData: FormData): Promise<FactorFlowState> {
   const login = String(formData.get("login") ?? "").trim();
   const password = String(formData.get("password") ?? "");
@@ -117,6 +120,11 @@ export async function localLoginAction(_prev: FactorFlowState | null, formData: 
   const otp = String(formData.get("otp") ?? "").trim();
   const again = (message: string, extra: Partial<FactorFlowState> = {}): FactorFlowState => flowFail(message, { otp: "retry", login, ...extra });
   if (!login || !password) return codeStep ? again(LOCAL_SIGNIN.enterBoth) : failState(LOCAL_SIGNIN.enterBoth);
+  // longer than the gateway takes, counted as it counts (the plain length first, then characters; the name trimmed and in
+  // lower case): the answer of a wrong sign-in, without a call
+  if (tooLong(login, LOGIN_INPUT_MAX) || tooLong(password, PASSWORD_INPUT_MAX) || tooLong(login.toLowerCase(), LOGIN_INPUT_MAX)) {
+    return failState(LOCAL_SIGNIN.invalid);
+  }
   if (codeStep && (!otp || otp.length > OTP_INPUT_MAX)) return again(LOCAL_FACTOR.codeEmpty);
 
   const extra = clientHeaders(await headers());

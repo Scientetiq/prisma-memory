@@ -3,6 +3,7 @@ dist/
 .env
 .env.*
 !.env.example
+deploy/compose/.setup.lock/
 *.log
 __pycache__/
 .pytest_cache/

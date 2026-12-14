@@ -1,5 +1,5 @@
 import { pluralRu } from "../../i18n/core";
-// Original Russian messages for this area.
+// Russian messages for this area. Same constants and keys as en.ts.
 import type { Messages } from "../../i18n/core";
 import type * as en from "./en";
 import type { ConfirmSpec } from "../../components/confirm-dialog";
