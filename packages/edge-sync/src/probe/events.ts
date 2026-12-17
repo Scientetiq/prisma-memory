@@ -1,6 +1,6 @@
 // Probe events: an audit_spool row with event_type ops and details {code, level, …}; the source is set by
 // a role trigger (memory_probe), the worker moves it to the log, the detector raises the alarm by code (high: a mail).
-// details hold only detail_keys of its code (contracts/edge/audit-codes.json; a test compares the table below with it)
+// details hold only detail_keys of its code (the event table follows the audit codes, contracts/edge/audit-codes.json)
 // and only numbers and short codes: no address, sign-in name, token or edge answer text. A failed event write does not
 // break the probe: the service log line stays.
 import type { Log } from "../lib/log.ts";

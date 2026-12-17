@@ -4,7 +4,7 @@
 // correction rights: applied or proposed) and in org a hold: agents do not find the record till the curator decides. Decisions —
 // "Confirm", "Return", "Delete"; "Return" — for the author too. The "Shared knowledge review" queue — for the curator, by pages.
 //
-// Routes — r.get/post/delete with the path as a string: the maintainers' contract checks compare them with OpenAPI. Limit
+// Routes — r.get/post/delete with the path as a string; the routes correspond to OpenAPI. Limit
 // buckets: org_review (marks and views, 120/min), decisions — owner_ops (org_review_decide).
 import { commitOrThrow } from "@memory/shared";   // a COMMIT answered with ROLLBACK is an error
 import type pg from "pg";
@@ -211,7 +211,7 @@ export async function markWrong(app: App, caller: Caller, id: string, body: Wron
       const reason = e instanceof MemoryError ? (e.extra.details as Record<string, unknown> | undefined)?.reason ?? e.extra.reason : null;
       if (!holds || !(e instanceof MemoryError) || !["not_participant", "kind_not_applicable", "not_current"].includes(String(reason))) throw e;
       // the page showed the current version, and it was replaced before the correction — not a soft note but a retry: else
-      // the hold would fall on the spent row of the old version (the old version's page — as before, as a note)
+      // the hold would fall on the spent row of the old version (on the old version's page the refusal stays a note)
       if (reason === "not_current" && x.rec.is_current) throw UPDATED();
       note = e.message;
     }

@@ -16,7 +16,8 @@
 #
 # Exit code: the command's own (0 done, 1 refused by the gateway, 2 wrong call, 3 socket not reachable); 3 as well when
 # there is no install in the folder, docker is missing or fails (its own message is shown), or the gateway is not running;
-# 127 when the gateway image has no memory-admin command.
+# 2 as well when a command that returns a new system key would write to a terminal; 127 when the gateway image has no
+# memory-admin command.
 set -eu
 
 say() { printf 'memory-admin: %s\n' "$*" >&2; }
@@ -62,6 +63,28 @@ if [ -z "$running" ]; then
   say "the gateway is not running (compose install in ${dir})."
   say "Start it with: cd ${dir} && docker compose up -d   (docker compose ps shows what is running)"
   exit 3
+fi
+
+# a command that returns a new system key never writes it to a terminal: system-key issue, system-key rotate, and
+# setup-mode close with --rotate-system-key as any later argument. The refusal names a fixed example chosen by the
+# operation and copies no argument of the call.
+op=""
+if [ "${1-}" = system-key ] && [ "${2-}" = issue ]; then
+  op="system-key issue"
+elif [ "${1-}" = system-key ] && [ "${2-}" = rotate ]; then
+  op="system-key rotate"
+elif [ "${1-}" = setup-mode ] && [ "${2-}" = close ]; then
+  i=0
+  for arg in "$@"; do
+    i=$((i + 1))
+    if [ "$i" -gt 2 ] && [ "$arg" = --rotate-system-key ]; then op="setup-mode close --rotate-system-key"; fi
+  done
+fi
+if [ -n "$op" ] && [ -t 1 ]; then
+  say "This command returns a new system key as JSON. Standard output must not be a terminal. Save the response in a \
+new private file or pass it to a trusted program. Example: umask 077; keydir=\$(mktemp -d) && deploy/bin/memory-admin \
+$op > \"\$keydir/system-key.json\""
+  exit 2
 fi
 
 # a terminal on both ends: let compose allocate one; otherwise -T keeps the output clean for pipes and scripts

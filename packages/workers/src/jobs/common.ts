@@ -20,7 +20,7 @@ export async function loadRecord(ctx: Ctx, cls: DataClass, id: string): Promise<
 /**
  * How long a stage with a model waits for a running class move, in seconds: a move may stand for minutes (the open-data
  * check server busy — retry after 60 s × attempt, the record lock), and with no limit the stage would pass to the
- * move and back to the «now» lane each second, each time taking a model slot.
+ * move and back to the "now" lane each second, each time taking a model slot.
  */
 export const MOVE_WAIT_SEC = 60;
 
@@ -52,7 +52,7 @@ export const modelRecheck = (ctx: Ctx, job: { class: DataClass; record_id: strin
  * The re-check at the hand-over of a request — the transport asks it right before every POST of a
  * chat call (`chatJson` `beforeDispatch`), the schema repair's resend too, so a close that settled during a long model
  * call never reaches the next request. A PlatformError of kind `policy_denied`: the transport passes it unchanged (not a
- * network failure), the slot counts no call — outcome `blocked`, no «dirty tail» (`needsTail`), the breaker untouched —
+ * network failure), the slot counts no call — outcome `blocked`, no "dirty tail" (`needsTail`), the breaker untouched —
  * and `untilHandoff` makes it the stage's `handoff`.
  */
 export class DispatchHandoff extends PlatformError {
@@ -60,13 +60,13 @@ export class DispatchHandoff extends PlatformError {
 }
 /**
  * F-D: the fence could not read its rows (a lost connection, a statement or lock time-out of either database).
- * Nothing was sent and the model did nothing, so it must not be counted as «model unreachable»: a PlatformError of kind
+ * Nothing was sent and the model did nothing, so it must not be counted as "model unreachable": a PlatformError of kind
  * `aborted` — the transport passes it unchanged (not `http` without a status), the gate does not count it for the breaker,
- * no usage is reported, and `fake` (no real request was made) means no «dirty tail» for the next holder of the slot. The
+ * no usage is reported, and `fake` (no real request was made) means no "dirty tail" for the next holder of the slot. The
  * stage plans `aborted`: pending, the attempt given back. `code` — the database's error code when there is one.
  */
 export class DispatchFenceFault extends PlatformError {
-  /** The stage's plan names this cause, not «a restart or a change of queue» (retry-policy.ts abortedBy). */
+  /** The stage's plan names this cause, not "a restart or a change of queue" (retry-policy.ts abortedBy). */
   readonly recordCheck = true;
   constructor(readonly code: string | undefined, cause: unknown) {
     super("aborted", `the record could not be checked before the send${code ? ` (${code})` : ""}`);
@@ -142,7 +142,7 @@ const numOrNull = (v: unknown): number | null => (typeof v === "number" && Numbe
 
 /**
  * What the model generated for a record of the open class passes the same check as a record from the gateway:
- * the model could rewrite «one and a half million dollars» as «$1.5M» or name an NDA-listed customer in full.
+ * the model could rewrite "one and a half million dollars" as "$1.5M" or name an NDA-listed customer in full.
  * Returns texts that failed the check (by number); a refusal is a journal event (via derive: rules and kinds, no
  * content). The check did not fit in open_check.timeout_sec — a stage error: retry later, nothing is written to open.
  */
@@ -183,7 +183,7 @@ export const CORRECTED_KEYS_SQL = `SELECT DISTINCT ON (event_key) event_key, id 
 
 /**
  * Is suppression on: `processing.events.suppress_corrected`, yes by default — a deliberate exception to the rule
- * «everything new is off». Raised databases where the setting has no field yet — also yes.
+ * "everything new is off". Raised databases where the setting has no field yet — also yes.
  */
 export const suppressCorrected = (settings: Pick<Ctx["settings"], "get">): boolean =>
   settings.get<{ suppress_corrected?: unknown }>("processing.events", {}).suppress_corrected !== false;
@@ -202,7 +202,7 @@ const keyCandidate = (r: Record<string, any>): KeyCandidate => ({ ...r, time_fro
 /**
  * keepWhenRefused — rebuilding ready derived records (summary section from cards, summary-actions.ts): if the open
  * check refused even one new record, the earlier ones stay current and nothing is written — else the open meeting
- * would lose its summary until the stage retries. The summary/events stages call without it — as before.
+ * would lose its summary until the stage retries. The summary/events stages call without it.
  */
 export async function replaceDerived(ctx: Ctx, parent: Rec, kind: "summary" | "event", all: Derived[], o: { keepWhenRefused?: boolean } = {}): Promise<DerivedResult> {
   // derived records of an open record — only those that passed the open-class check; others are not written

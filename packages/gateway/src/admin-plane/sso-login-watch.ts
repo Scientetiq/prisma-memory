@@ -17,7 +17,7 @@ interface SsoState { enabled: boolean; period: string; event?: string | null; wh
  * Called inside the API save transaction too, so an on/off pair between polls is not missed.
  */
 export async function rememberSsoLoginState(control: Pick<pg.Pool, "query">, instanceId: string, change?: SsoChange, defaultEnabled = false): Promise<SsoState | undefined> {
-  // no settings row for the key reads as the registry default, not as «no state»
+  // no settings row for the key reads as the registry default, not as "no state"
   const r = await control.query(
     `WITH stored AS MATERIALIZED (
        SELECT coalesce(nullif(value, 'null'::jsonb), default_value, 'false'::jsonb) = 'true'::jsonb AS enabled

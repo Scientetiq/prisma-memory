@@ -32,20 +32,20 @@ export const SM_ADMIN = defineMessages("gateway.security-mode-admin", {
     ru: "Документ о выводе из действия был применён до этой заявки, поэтому для неё не подписан. Используйте новый документ о выводе с большим серийным номером",
   },
   retireUnverified: {
-    en: "The retirement document in the database differs from the one whose signatures the gateway verified. Reload the anchors (memory-admin-cli anchors reload) and try again",
-    ru: "Документ о выводе в базе данных отличается от того, чьи подписи проверил шлюз. Перезагрузите якоря (memory-admin-cli anchors reload) и повторите",
+    en: "The retirement document in the database differs from the one whose signatures the gateway verified. Reload the anchors (memory-admin anchors reload) and try again",
+    ru: "Документ о выводе в базе данных отличается от того, чьи подписи проверил шлюз. Перезагрузите якоря (memory-admin anchors reload) и повторите",
   },
   retireUnconfirmed: {
     en: "The workers have yet to verify the retirement document’s signatures. Restart the workers so they reload the anchors, then try again in a minute",
     ru: "Рабочие процессы ещё не проверили подписи документа о выводе. Перезапустите рабочие процессы, чтобы они перезагрузили якоря, и повторите через минуту",
   },
   anchorsUnverified: {
-    en: "The database has newer internal anchors than the gateway verified. Reload the anchors (memory-admin-cli anchors reload) and try again",
-    ru: "В базе данных внутренние якоря новее тех, что проверил шлюз. Перезагрузите якоря (memory-admin-cli anchors reload) и повторите",
+    en: "The database has newer internal anchors than the gateway verified. Reload the anchors (memory-admin anchors reload) and try again",
+    ru: "В базе данных внутренние якоря новее тех, что проверил шлюз. Перезагрузите якоря (memory-admin anchors reload) и повторите",
   },
   anchorsDisabled: {
-    en: "The anchors-disabled marker removed the internal anchors. The gateway did not verify the signatures of the anchors in the database. Retire the anchors with a retirement document signed by 2 of 3 signers (memory-admin-cli anchors draft --retire) and try again",
-    ru: "Метка отключения якорей убрала внутренние якоря. Шлюз не проверил подписи якорей в базе данных. Выведите якоря документом о выводе, подписанным 2 из 3 подписантов (memory-admin-cli anchors draft --retire), и повторите",
+    en: "The anchors-disabled marker removed the internal anchors. The gateway did not verify the signatures of the anchors in the database. Retire the anchors with a retirement document signed by 2 of 3 signers (memory-admin anchors draft --retire) and try again",
+    ru: "Метка отключения якорей убрала внутренние якоря. Шлюз не проверил подписи якорей в базе данных. Выведите якоря документом о выводе, подписанным 2 из 3 подписантов (memory-admin anchors draft --retire), и повторите",
   },
   rolesNotSplit: {
     en: "{why}. Nothing is written: the mode stays basic, system keys and sessions are not revoked",
@@ -73,7 +73,7 @@ export const SM_ADMIN = defineMessages("gateway.security-mode-admin", {
   },
   /** {why} of rolesNotSplit when the database refuses advanced (roles_split_refusal() of the schema, after "roles_not_split: ") */
   rolesNotSplitWhyDb: {
-    en: "advanced is closed in this release until the role split is ported — the database cannot check yet that every service has its own database password, so the workers could not confirm the anchors row independently of the gateway",
-    ru: "advanced в этом выпуске закрыт, пока не перенесено разделение ролей: база данных пока не может проверить, что у каждой службы свой пароль к базе данных, поэтому рабочие процессы не смогли бы подтвердить строку якорей независимо от шлюза",
+    en: "advanced is unavailable in this release because the database cannot establish that every service has its own database password and that workers can confirm the anchors independently of the gateway",
+    ru: "advanced недоступен в этом выпуске: база данных не может установить, что у каждой службы свой пароль к базе данных и что рабочие процессы могут подтверждать якоря независимо от шлюза",
   },
 });

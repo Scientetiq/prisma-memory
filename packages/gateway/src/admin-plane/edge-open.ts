@@ -58,7 +58,8 @@ const needsPerson = (): EdgeOpenRefusal => ({ status: 409, code: "edge_open_need
 /** The guard asked for a person although the mode is basic: only a setting changed between the check before the lock and the lock. */
 const needsPersonRace = (): EdgeOpenRefusal => ({ status: 409, code: "edge_open_needs_person", message: tr(EDGE_OPEN.needsPersonRace) });
 
-/** The body: exactly {state: "on"} or {state: "on", dry_run: true}; {state: "off"} is not built yet. */
+/** The body: exactly {state: "on"} or {state: "on", dry_run: true}; {state: "off"} alone is
+ * reported as `off`, which the command line answers with 501 not implemented. */
 export function parseEdgeOpenBody(b: unknown): { ok: true; dryRun: boolean } | { ok: false; off: true } | { ok: false; off?: undefined; refusal: EdgeOpenRefusal } {
   const bad = { ok: false as const, refusal: { status: 400 as const, code: "invalid_argument", message: tr(EDGE_OPEN.badBody) } };
   if (!b || typeof b !== "object" || Array.isArray(b)) return bad;

@@ -2,14 +2,15 @@
 // and memory-authcheck: byte layout, AAD, checks of plaintext fields. Only the edge seals a request
 // (login-edge.ts), only memory-authcheck opens it (login-inner.ts); the bridge sees the request as an opaque blob.
 //
-// Refinements of the contract that this file fixes (test vectors pin them):
+// Refinements of the contract that this file fixes:
 //   - id in AAD: the 16 bytes of the uuid of the login.checks row (canonical form: lower-case hex with dashes);
 //   - answer AAD = id(16) ‖ UTF-8(tx_id) ‖ nonce(16 raw bytes, base64url layout from the request); tx_id is only
 //     [A-Za-z0-9_-], so the join is unambiguous (the ends have fixed length);
 //   - plaintext: JSON in the contract field order, an unknown field is a refusal (contract first, then the field);
-//   - 1e: pt = skid(uint16 BE) ‖ sig(64) ‖ json, sig = Ed25519(sk, "memory-authcheck request sig v1" ‖ aad ‖ enc ‖ json);
+//   - signed request: pt = skid(uint16 BE) ‖ sig(64) ‖ json, sig = Ed25519(sk, "memory-authcheck request sig v1" ‖ aad ‖ enc ‖ json);
 //     password and authorize fields are strict (the login-check contract); request ≤ 4096 bytes, answer ≤ 2048;
-//   - 1f: the sign-in step right after kind; kind code only with step: code, login and code, no fields of other kinds;
+//   - sign-in step: right after kind; kind code only with step: code and the code (secret), a login only on a team
+//     link, no fields of other kinds;
 //     a ticket of password only with step: password_ticket, and then required (the login-check contract).
 import { createCipheriv, createDecipheriv, createHash } from "node:crypto";
 import { concat, fromB64u, i2osp, utf8 } from "./bytes.ts";
@@ -33,7 +34,7 @@ export const MAX_ANSWER_BLOB_BYTES = 2048;
 export const REQUEST_SIG_LABEL = utf8("memory-authcheck request sig v1");
 export const SIG_BYTES = 64;
 const SKID_BYTES = 2;
-/** The edge cuts the form password at this limit; inside, over 256 characters is fail without AD binding (authcheck). */
+/** The edge refuses an empty password or one over this many UTF-8 bytes; inside, over 256 characters is fail without AD binding (authcheck). */
 export const SECRET_MAX_BYTES = 1024;
 /** Freshness window of a request at memory-authcheck (the login-check contract, the section on terms and check order). */
 export const REQUEST_MAX_AGE_MS = 30_000;
@@ -71,10 +72,10 @@ export type LinkKind = (typeof LINK_KINDS)[number];
 /** Request kinds that come through a link: they carry link_id and link_kind (links.md, section 9). */
 export const LINKED_KINDS: readonly LoginKindName[] = ["password", "code", "authorize"];
 export type LoginPurpose = (typeof PURPOSES)[number];
-/** 1f: sign-in step (the login-check contract). No field for password means step password (edge 1e). */
+/** Second-factor step: sign-in step (the login-check contract). No field for password means step password. */
 export const STEPS = ["password", "code", "password_ticket", "password_unenrolled"] as const;
 export type LoginStep = (typeof STEPS)[number];
-/** 1f: the steps of each kind; kinds not in the list have no step field. */
+/** Second-factor step: the steps of each kind; kinds not in the list have no step field. */
 const KIND_STEPS: Partial<Record<LoginKindName, readonly LoginStep[]>> = {
   code: ["code"],
   password: ["password", "password_ticket", "password_unenrolled"],
@@ -83,12 +84,12 @@ const KIND_STEPS: Partial<Record<LoginKindName, readonly LoginStep[]>> = {
 export interface LoginRequestPayload {
   v: 1;
   kind: LoginKindName;
-  /** 1f: sign-in step; required for code and equal to code */
+  /** Second-factor step: sign-in step; required for code and equal to code */
   step?: LoginStep;
   /** normalised (normalizeLogin) */
   login?: string;
   secret?: string;
-  /** 1e: login is a sign-in with program connection; account is the page of one's connections (person_id only) */
+  /** Sign-in: login is a sign-in with program connection; account is the page of one's connections (person_id only) */
   purpose?: LoginPurpose;
   tx_id: string;
   ticket?: string;
@@ -107,15 +108,15 @@ export interface LoginRequestPayload {
   host: string;
   /** the sign-in link the request came through (uuid); required with link_kind on password, code, authorize; ping has none */
   link_id?: string;
-  /** personal: the person is the link's, no login; team: login as before */
+  /** personal: the person is the link's, no login; team: password and code requests carry a login */
   link_kind?: LinkKind;
 }
 
 export const ANSWER_FIELDS = ["v", "verdict", "person_id", "session", "grant_id", "ticket", "mfa_level", "next", "retry_after_ms", "retry_scope"] as const;
 export const VERDICTS = ["ok", "fail", "retry"] as const;
-/** 1f: login means a new sign-in with a code is needed (a session without a factor while the mode requires one). */
+/** Second-factor step: login means a new sign-in with a code is needed (a session without a factor while the mode requires one). */
 export const NEXT_STEPS = ["code", "password", "consent", "login"] as const;
-/** 1e: one retries only this request; all asks to treat the check as unhealthy for retry_after_ms (a pause and so on). */
+/** Sign-in: one retries only this request; all asks to treat the check as unhealthy for retry_after_ms (a pause and so on). */
 export const RETRY_SCOPES = ["one", "all"] as const;
 
 export interface LoginAnswerPayload {
@@ -157,13 +158,13 @@ const isoTime = (s: string) => ISO_DT.test(s) && !Number.isNaN(Date.parse(s));
 /** 32 bytes base64url, 43 characters: the sign-in session secret, the code_challenge hash. */
 const b64u32 = (s: string) => fromB64u(s, 32) !== null;
 
-/** Fields of kinds 1e and 1f (the login-check contract; ping in, liveness signal): required and forbidden. Kinds of
- * other stages follow the general P0 rules. */
+/** Fields of the sign-in kinds and the second-factor step (the login-check contract; ping in, liveness signal): required
+ * and forbidden. Other registered kinds follow the common field rules. */
 const KIND_FIELDS: Partial<Record<LoginKindName, { required: readonly string[]; forbidden: readonly string[] }>> = {
   password: { required: ["secret", "purpose"], forbidden: ["session", "resource", "challenge_hash"] },
   authorize: { required: ["session", "resource", "challenge_hash"], forbidden: ["login", "secret", "purpose", "ticket"] },
-  // 1f: the code is asked before the password: the request carries login and code; no ticket yet, no session or consent
-  // (a personal link carries no login: the person is the link's; the rule is below, by link_kind)
+  // second-factor step: the code is asked before the password: the request carries the code in secret and a login only on
+  // a team link (the rule is below, by link_kind); it has no ticket, session or consent
   code: { required: ["step", "secret"], forbidden: ["ticket", "session", "resource", "challenge_hash", "purpose"] },
   // edge liveness signal: only the common fields, no people, no secrets, no link
   ping: { required: [], forbidden: ["step", "login", "secret", "purpose", "ticket", "session", "resource", "challenge_hash", "device", "link_id", "link_kind"] },
@@ -192,8 +193,9 @@ export function validateRequestPayload(x: unknown, expectedKind: LoginKindName):
   for (const k of rules?.required ?? []) if (!(k in o)) bad(k);
   for (const k of rules?.forbidden ?? []) if (k in o) bad(k);
   if ("purpose" in o && expectedKind !== "password") bad("purpose");
-  // sign-in link: password, code and authorize carry both fields, other kinds neither (ping forbids them above); a
-  // personal link fixes the person, so password and code carry no login; a team link's carry one (links.md, section 9)
+  // sign-in link: password, code and authorize require both fields, ping forbids them (above), and the common rule
+  // requires the two together; a personal link fixes the person, so its password and code requests carry no login; on
+  // a team link both carry one (links.md, section 9)
   if (LINKED_KINDS.includes(expectedKind)) {
     if (!("link_id" in o)) bad("link_id");
     if (!("link_kind" in o)) bad("link_kind");
@@ -204,7 +206,7 @@ export function validateRequestPayload(x: unknown, expectedKind: LoginKindName):
   if (expectedKind === "password" || expectedKind === "code") {
     if (o.link_kind === "personal" ? "login" in o : !("login" in o)) bad("login");
   }
-  // 1f: a step only for its kinds and from their list; a password ticket only with password_ticket, and then required
+  // second-factor step: a step only for its kinds and from their list; for the password kind, ticket is required exactly when step is password_ticket
   if ("step" in o && !(typeof o.step === "string" && (KIND_STEPS[expectedKind] as readonly string[] | undefined)?.includes(o.step))) bad("step");
   if (expectedKind === "password" && (o.step === "password_ticket") !== ("ticket" in o)) bad("ticket");
   str(o, "login", (s) => s.length <= LOGIN_MAX && isNormalizedLogin(s), false);
@@ -250,7 +252,7 @@ export function validateAnswerPayload(x: unknown): LoginAnswerPayload {
   str(o, "next", (s) => (NEXT_STEPS as readonly string[]).includes(s), false);
   if ("retry_after_ms" in o && (!Number.isSafeInteger(o.retry_after_ms) || (o.retry_after_ms as number) < 0 || (o.retry_after_ms as number) > 600_000)) bad("retry_after_ms");
   str(o, "retry_scope", (s) => (RETRY_SCOPES as readonly string[]).includes(s), false);
-  // 1e: person_id, session and permission only with ok (else a refusal for a known login would show the person enabled
+  // sign-in: person_id, session and permission only with ok (else a refusal for a known login would show the person enabled
   // outside access); a pause only with retry and fail; the retry scope only with retry, and "all" only with a delay
   if (o.verdict !== "ok" && ("person_id" in o || "session" in o || "grant_id" in o)) bad("verdict");
   if (o.verdict === "ok" && "retry_after_ms" in o) bad("retry_after_ms");
@@ -280,7 +282,7 @@ export function parsePayloadJson(pt: Uint8Array): unknown {
   }
 }
 
-/** Serialisation in the contract field order (the vectors depend on the order). */
+/** Serialisation in the contract field order. */
 export function serializeOrdered(o: Record<string, unknown>, order: readonly string[]): Buffer {
   const out: Record<string, unknown> = {};
   for (const k of order) if (o[k] !== undefined) out[k] = o[k];
@@ -344,14 +346,14 @@ export function signatureInput(aad: Uint8Array, enc: Uint8Array, json: Uint8Arra
   return concat(REQUEST_SIG_LABEL, aad, enc, json);
 }
 
-/** Request plaintext of 1e: skid(uint16 BE) ‖ sig(64) ‖ json. */
+/** Signed request plaintext: skid(uint16 BE) ‖ sig(64) ‖ json. */
 export function encodeSignedPlaintext(skid: number, sig: Uint8Array, json: Uint8Array): Buffer {
   if (!Number.isInteger(skid) || skid < 1 || skid > 0xffff) throw new LoginWireError("login_key", "skid");
   if (sig.length !== SIG_BYTES) throw new LoginWireError("login_signature", "signature length");
   return concat(i2osp(skid, SKID_BYTES), sig, json);
 }
 
-/** Parse of the 1e plaintext. Shorter than skid ‖ sig ‖ «{}» means no signature (sealed without edge-auth). */
+/** Parse of the signed request plaintext. A plaintext shorter than skid ‖ sig ‖ "{}" is refused as a signature-layout error (login_signature). */
 export function parseSignedPlaintext(pt: Uint8Array): { skid: number; sig: Buffer; json: Buffer } {
   const b = Buffer.from(pt.buffer, pt.byteOffset, pt.byteLength);
   if (b.length < SKID_BYTES + SIG_BYTES + 2) throw new LoginWireError("login_signature", "layout");

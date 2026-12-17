@@ -23,8 +23,8 @@ export interface ExtendedMark { op: ExtendedAttempt; at: string }
 /**
  * The gate criterion is capability, not key kind: a person's key (not a workplace session, not a service
  * and not system) for which the builder's class gate opens closed records. Today that is the extended key (personal T2 and
- * an OAuth connection read no closed records); a future connection with extended access falls here by itself. A session
- * is a person in the workplace; a T0 service on behalf is not a person's agent: both write into open as before.
+ * an OAuth connection read no closed records). A session
+ * is a person in the workplace; a T0 service on behalf is not a person's agent: both write into open.
  */
 export function readsClosedAgent(c: Pick<Caller, "principalType" | "keyKind" | "scope">): boolean {
   return c.principalType === "person" && c.keyKind !== "session" && gateOf(c).closed !== "none";
@@ -124,7 +124,7 @@ export const MARKED_TAIL = " · saved with extended access: the record is marked
 /** The tail of the answer about an action without a mark in the record (placement, move, space description): only the log. */
 export const JOURNAL_TAIL = " · used extended access: the action is in the audit log";
 
-/** The key mode in one phrase — the tail of the memory_me text; allowed — nothing (the old answer). */
+/** The key mode in one phrase — the tail of the memory_me text; allowed — nothing (the text has no such tail). */
 export function openWriteLine(mode: OpenWriteMode): string {
   if (mode === "denied") return " · cannot write to open spaces without permission from the memory administrator";
   if (mode === "marked") return " · writes to open spaces are marked (the memory administrator allowed them)";

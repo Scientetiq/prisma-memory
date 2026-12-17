@@ -57,7 +57,7 @@ export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   withoutConsentTheServiceCannotReadOnYourBehalf: "без разрешения сервис не читает от вашего имени",
   value1WillStopReadingMemoryOnYourBehalf: (value1: string | number): string => `«${value1}» перестанет читать память от вашего имени.`,
   consentRevokedTheServiceCanNoLongerReadOn: "Согласие отозвано: сервис больше не читает от вашего имени",
-  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Сейчас разрешение не требуется: сервисы с правом чтения читают от имени сотрудников, как раньше. Можно разрешить заранее — оно понадобится, когда администратор включит согласие.",
+  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Сейчас разрешение не требуется: сервисы с правом чтения читают от имени сотрудников и без него. Можно разрешить заранее — оно понадобится, когда администратор включит согласие.",
   noConsentWhileConsentIsOptionalTheServiceCan: "разрешения нет — пока согласие не включено, сервис читает и без него",
   consentWillBeClosedUntilAnAdministratorRequiresConsent: (value1: string | number): string => `Разрешение будет закрыто. Пока администратор не включил согласие, «${value1}» читает от имени сотрудников и без разрешения.`,
   consentRevokedUntilAnAdministratorRequiresConsentTheService: "Разрешение отозвано. Пока администратор не включил согласие, сервис читает от имени сотрудников и без разрешения",

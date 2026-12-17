@@ -15,11 +15,15 @@ We fix reported bugs ourselves and release the fixes in later versions.
 
 ## What this repository holds
 
-The repository holds the source of the product and what installing it needs. The test suites, the test data and the
-maintainers' tools are not part of it. `pnpm install` and `pnpm -r typecheck` work in a clone. Scripts of the
-`package.json` files that run tests or maintainer tools need files that are not here and fail: `pnpm test` and the
-`test` script of each package, `db:test`, `db:introspect:check`, the test half of `edge:check` and the `introspect`
-scripts of `packages/db`.
+The repository contains the product source and the files needed for installation. Standalone test suites, their
+separate fixtures and helpers, evaluation material and maintainers' tools are outside this repository. Product test
+hooks and embedded validation data, including the schema checks in `contracts/schema/enums.json`, remain in the
+source. With the pinned pnpm version, `pnpm install` and `pnpm -r typecheck` work in a clone. `pnpm test` and the
+package test scripts fail without their suites. `edge:check` runs its isolation and build check before reporting the
+missing tests. The mocks test reports the same absence. The database test and introspection commands require
+unpublished scripts. The `./testing` exports of `packages/i18n` and some TypeScript includes (`test`, `testing`,
+`vectors`) name unpublished files. Git and image-build ignore patterns can also affect matching files you create
+locally.
 
 ## Security vulnerabilities
 

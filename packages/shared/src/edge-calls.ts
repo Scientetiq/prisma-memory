@@ -76,7 +76,8 @@ export function uploadAction(mime: unknown): "text_file" | "document" {
   return m === "text/markdown" || m === "text/x-markdown" || m === "text/plain" ? "text_file" : "document";
 }
 
-// ---------------------------------------------------------------- JSON pointers (RFC 6901), as tools/contracts/checks/edge_tools.py
+// ---------------------------------------------------------------- JSON pointers (RFC 6901): "" is the whole document, every
+// other pointer starts with "/", "~1" stands for "/" and "~0" for "~"; an array index has no sign and no leading zero
 const parts = (ptr: string): string[] => {
   if (ptr === "") return [];
   if (!ptr.startsWith("/")) throw new Error(`pointer ${ptr}: must start with /`);
@@ -111,8 +112,7 @@ export function dropPointer(doc: Node, ptr: string): void {
 
 /**
  * A dropped property leaves every required list that applies to the same object: the owner's own and those of its
- * then / else / allOf / anyOf / oneOf branches, at every depth of them (not `if`: there it is a condition). As _unrequire
- * of tools/contracts/checks/edge_tools.py.
+ * then / else / allOf / anyOf / oneOf branches, at every depth of them (not `if`: there it is a condition).
  */
 function unrequire(owner: unknown, name: string): void {
   if (!owner || typeof owner !== "object" || Array.isArray(owner)) return;
@@ -168,8 +168,9 @@ export const EDGE_FORBIDDEN_NAMES: ReadonlySet<string> = new Set(["hidden_closed
   "personal_class", "personal_class_reason", "extended_write", "extended_open", "key_expires_at", "expires_warning", "trash_url"]);
 
 /**
- * The edge output schema of a C2 tool: `derive` of mcp-tools-edge.json over the inner output schema (from, root, drop,
- * set) — the same rule as tools/contracts/checks/edge_tools.py `derive`, kept equal to it by a test over every C2 tool.
+ * The edge output schema of a C2 tool: `derive` of mcp-tools-edge.json over the inner output schema of the tool named by
+ * `from` — `root` takes the schema at that pointer (with the `$schema` and `$defs` of the whole), `drop` removes each named property (and its name from every required
+ * list that applies), `set` puts the given value at each pointer.
  */
 export function deriveEdgeOutputSchema(tool: EdgeC2Tool): Record<string, unknown> {
   const rule = tool.derive ?? { from: tool.name };

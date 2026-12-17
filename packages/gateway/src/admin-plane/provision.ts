@@ -427,7 +427,7 @@ export async function provisionSettings(app: App, body: unknown, ssh: string | n
 }
 
 /**
- * Apply a provisioning file of either format (POST /cli/provision). prisma-provision/1 — settings only, as before.
+ * Apply a provisioning file of either format (POST /cli/provision). prisma-provision/1 — settings only.
  * prisma-provision/2 — settings (`items`, optional) and then objects (`objects`, provision-objects.ts): the settings are
  * applied by the same rules as format 1; a refusal there stops before any object.
  */

@@ -24,7 +24,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Schlüsselwörter des Antwortschemas, die für das Modell entfernt werden"
   },
   "models.t0_aliases": {
-    "label": "Im Unternehmen betriebene Modelle (werden nicht mehr gelesen: Der Zugriff steht in models.allow_closed und models.allow_open)"
+    "label": "Im Unternehmen betriebene Modelle (werden nicht gelesen: Der Zugriff steht in models.allow_closed und models.allow_open)"
   },
   "models.embeddings_provider": {
     "label": "Modell für die semantische Suche, Verbindung 1: API",
@@ -507,7 +507,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Textausschnitt",
     "options": {
       "density": "wo die Suchwörter am dichtesten stehen",
-      "first": "beim frühesten Suchwort (frühere Versionen)"
+      "first": "beim frühesten Suchwort"
     }
   },
   "search.fts_configs": {
@@ -564,7 +564,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.author_rule": {
     "label": "Wenn die Suche einen Eintrag für seine verfassende Person findet",
     "options": {
-      "legacy": "Wie bisher: wenn die verfassende Person den Bereich lesen kann",
+      "legacy": "Wenn die verfassende Person den Bereich lesen kann",
       "always": "Immer, in Suche und Listen"
     }
   },
@@ -605,7 +605,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.dismissed_personal": {
     "label": "Persönlicher Bereich ausgeschiedener Personen",
     "options": {
-      "keep": "Unbegrenzt behalten (früher gewählte Regel)",
+      "keep": "Unbegrenzt behalten",
       "delete": "Nach der Aufbewahrungsfrist löschen: Ab dem nächsten Lauf werden die persönlichen Bereiche aller gelöscht, deren Ausscheiden das Limit überschreitet"
     }
   },
@@ -613,7 +613,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Besprechungen ausgeschiedener Personen",
     "options": {
       "transfer": "An die verwahrende Person übergeben, die zur Besprechungsleitung wird",
-      "wait": "Bei der ausgeschiedenen Person lassen wie in früheren Versionen; bereits übergebene Besprechungen zurückgeben"
+      "wait": "Bei der ausgeschiedenen Person lassen; bereits übergebene Besprechungen zurückgeben"
     }
   },
   "access.dismissed_custody_after_days": {
@@ -964,7 +964,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "admin.local_login": {
     "label": "Anmeldung als admin@local",
     "options": {
-      "open": "Offen (wie bisher)",
+      "open": "Offen",
       "breakglass": "Nur Notfallzugriff",
       "off": "Geschlossen"
     }
@@ -1002,7 +1002,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.obo_read_consent": {
     "label": "Lesen im Auftrag von Personen",
     "options": {
-      "legacy": "Wie bisher – ohne Einwilligung",
+      "legacy": "Ohne Einwilligung",
       "consent": "Nur mit Einwilligung der Person",
       "off": "Für alle aus"
     }
@@ -1100,7 +1100,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Warnmeldung, wenn neue Verbindungen pro Person und Tag überschreiten"
   },
   "edge.geo_alert_enabled": {
-    "label": "Warnmeldung bei neuem Land oder neuem Anbieternetz"
+    "label": "Warnmeldung bei einem neuen Netzpräfix für eine externe Verbindung"
   },
   "edge.probe_enabled": {
     "label": "Sonde der externen Adresse ist eingeschaltet"
@@ -1127,7 +1127,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Intervall der synthetischen Anmeldung, Minuten"
   },
   "edge.geoip_db_path": {
-    "label": "Datei der Länder- und Netzdatenbank"
+    "label": "Datei der Länder- und Netzdatenbank (reserviert)"
   },
   "admin.alert_work_hours": {
     "label": "Arbeitszeiten für Warnmeldungen nur tagsüber"

@@ -37,6 +37,7 @@ export const PANEL_DELETION_REQUESTS_MESSAGES = {
     closedPeopleOnlyAiAgents: "Closed: people only, AI agents cannot see it",
     spaceNotFound: "space not found",
     meetingId: (value1: string | number): string => `Meeting ID: ${value1}`,
+    meetingNo: (value0: string | number): string => `No.\u00A0${value0}`,
     eventsInTheAuditLog: "events in the audit log",
     statusAndDecision2: "Status and decision",
     keptBy: "kept by {value1}",

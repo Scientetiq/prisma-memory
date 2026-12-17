@@ -45,8 +45,8 @@ The setting `integrations.connectors_packs` selects optional preset packs; this 
 
 `packages/connectors/templates/` holds templates for n8n, Zapier and Make that send signed items to a `webhook`
 connector: a mail message or a form submission becomes a note. Each folder has a `README.md` with the setup steps and
-a `sign.js` with the signing code. The signing code is tested against the gateway's real route handler; import and
-execution in n8n, Zapier and Make are not verified against live accounts. The templates are published under the
+a `sign.js` with the signing code. The signing code follows the gateway's webhook contract; import and execution in
+n8n, Zapier and Make are unverified against live accounts. The templates are published under the
 Apache License 2.0 (see `NOTICE`).
 
 ## Registry and lifecycle
@@ -78,7 +78,7 @@ HTTP response alone does not prove delivery. The state route is
 
 - Credentials belong in the encrypted connector secret store, separate from ordinary configuration.
 - Staged files and transcripts go to the closed bucket, including while delivery is held.
-- Outbound requests (the `mcp_source` lookup) use the manifest host policy and the SDK egress client.
+- Outbound requests (the `mcp_source` lookup) use the manifest host policy and the core egress client.
 - Logs and audit events contain identifiers, codes and counters; they exclude content and credentials.
 
 Held and failed staged bodies expire after seven days and then need redelivery from the source.
@@ -167,9 +167,24 @@ address counts as internal, on an installation with `--profile internal-http` (s
 
 ## Write your own connector
 
-The SDK is the package `packages/connectors` (`@memory/connectors` inside the repository's pnpm workspace). A
-connector is added to the product's own build: it is registered in `packages/connectors/src/registry.ts` and compiled
-in.
+Connectors are written against the SDK in `packages/connectors/src/sdk/`: the types, the manifest, configuration and
+item checks, the errors, the log events, the webhook signatures and the conformance kit. The SDK is published under
+the Apache License 2.0 (see `NOTICE`). It imports only its own files, Node.js built-ins, Ajv and ajv-formats. The
+only files it reads at run time are the schemas of the connector contract, `contracts/connectors/schemas/*.schema.json`,
+which are published under the Apache License 2.0 as well. `MEMORY_CONTRACTS_DIR` moves them: it names the parent
+`contracts` folder, not `contracts/connectors/`, and the SDK then reads
+`$MEMORY_CONTRACTS_DIR/connectors/schemas/*.schema.json`.
+
+The files under `packages/connectors/src/` outside `sdk/` are part of the product and come under the product licence
+(`LICENSE`): the registry of built-in kinds, the built-in connectors, the core egress client, the secret store, the
+diagnostics writer and the other modules that run connectors. The integration templates in
+`packages/connectors/templates/` are a separate module under the Apache License 2.0 (see `NOTICE`).
+
+A connector is added to the product's own build: it is registered in `packages/connectors/src/registry.ts` and
+compiled in. It imports the SDK of that build, by the package path (`@memory/connectors`, `@memory/connectors/testkit`)
+or by a relative path into `packages/connectors/src/sdk/`, never from a copy bundled with the connector. The core
+recognises a `ConnectorError` by the SDK instance that built it, so an error from a second copy of the SDK reaches the
+core as `internal`, without its code or its Retry-After.
 
 1. Define a stable kind and source IDs; keep the same ID when the same source item is delivered again.
 2. Declare configuration, required secret names, outputs, outbound hosts and limits in the manifest.

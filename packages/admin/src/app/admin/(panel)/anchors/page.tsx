@@ -54,7 +54,7 @@ export default async function AnchorsPage({ searchParams }: { searchParams: Prom
                     {res.data.documents.map((d) => (
                       <tr key={`${d.kind}-${d.serial}`}>
                         <td data-label={PAGE_TEXT.document2}>{KIND_TITLES[d.kind] ?? d.kind}</td>
-                        <td data-label={PAGE_TEXT.serial2}><Badge tone="neutral">№ {d.serial}</Badge></td>
+                        <td data-label={PAGE_TEXT.serial2}><Badge tone="neutral">{PAGE_TEXT.serialNo(d.serial)}</Badge></td>
                         <td data-label={PAGE_TEXT.applied2}><LocalTime iso={d.applied_at} /></td>
                         <td data-label={PAGE_TEXT.signers2}>{(d.signers ?? []).map((s) => <div key={s}>{rich(PAGE_TEXT.tag1Value2Tag1, { tag1: (children) => <code className="code" title={PAGE_TEXT.signerKeyFingerprint}>{children}</code> }, { value2: s })}</div>)}</td>
                       </tr>

@@ -1,5 +1,5 @@
 // @memory/wire/login-inner: the memory-authcheck side, opens a login check request and seals the answer.
-// Inside only: neither the edge nor the bridge builds this module (the maintainers' isolation checks hold this).
+// Inside only: this module belongs to the internal services; edge and bridge builds exclude it.
 // The check order of authcheck (the login-check contract): parse v and kid → open with AAD → edge-auth signature (step 2a) →
 // ts freshness → nonce single use → budgets, AD, factor. Steps 1, 2 and 2a are here (openLoginCheck); freshness is
 // requestAgeProblem; nonce and everything after it is memory-authcheck. JSON is not parsed before the signature check.

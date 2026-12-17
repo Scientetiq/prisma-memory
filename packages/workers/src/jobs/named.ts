@@ -1,11 +1,11 @@
-// Who and what is «named directly» in a record: the collection of a person or client is the records where they are
+// Who and what is "named directly" in a record: the collection of a person or client is the records where they are
 // named, not all records of meetings they attended. Code only, no model; an unlinked one is normal.
-// - A person — by full name: all words of display_name in a row, any order («John Smith», «Smith John»). One word and
+// - A person — by full name: all words of display_name in a row, any order ("John Smith", "Smith John"). One word and
 //   inflected forms are not linked — the full-name rule: an inflected name is not guessed.
 // - A company, deal, project — by registry name or alias in a row (quotes, a legal form at the start do not matter), 4+ chars;
 //   a one-word name — only when written as a proper name (in quotes or capitalized not at a sentence start).
 // - A meeting's derived record — also by the meeting's resolver cache: a company or deal the meeting found by another
-//   name (in the CRM «Shelving supply Alpha-Test», in the event «the shelving deal») is linked to the derived one whose
+//   name (in the CRM "Shelving supply Alpha-Test", in the event "the shelving deal") is linked to the derived one whose
 //   mentions hold that text of the same kind.
 // Where it applies: the entities stage — a check that a person from the model's mentions is named in the record (else
 // the surname may come from the attendee list), and links of meeting derivatives (summary, events) by their mentions;
@@ -63,7 +63,7 @@ export function dropLegalForm(name: string): string {
 export const normName = (s: string): string => dropLegalForm(s.normalize("NFKC").replace(/[«»"'“”„`]/g, "").replace(/\s+/g, " ").trim()).toLowerCase().replace(/ё/g, "е").replace(LEGAL, "").replace(LEGAL_EN, "").trim();
 
 const WORD = /[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu;
-/** Text words: case and yo do not matter, a hyphen inside a word stays («Alpha-Test» is one word). */
+/** Text words: case and yo do not matter, a hyphen inside a word stays ("Alpha-Test" is one word). */
 export const wordsOf = (s: string): string[] => s.normalize("NFKC").toLowerCase().replace(/ё/g, "е").match(WORD) ?? [];
 /** Name or title words after normalization (no quotes or legal form). */
 export const nameWords = (name: string): string[] => wordsOf(normName(name));
@@ -71,8 +71,8 @@ const sortedKey = (ws: readonly string[]): string => [...ws].sort().join(" ");
 
 const UPPER = /\p{Lu}/u;
 /**
- * A word written as a proper name: in quotes («Service»), capitalized not at a sentence or line start,
- * or capitalized inside (ACME, Alpha-Test). A one-word name needs it: «Service», «Support», «Audit» are common
+ * A word written as a proper name: in quotes ("Service"), capitalized not at a sentence or line start,
+ * or capitalized inside (ACME, Alpha-Test). A one-word name needs it: "Service", "Support", "Audit" are common
  * words too, and without such a mark the named_links pass would link the entity to each record with the word.
  */
 function properAt(src: string, start: number, raw: string): boolean {
@@ -109,7 +109,7 @@ export class TextNames {
 
   /**
    * A title in a row and in the same order (company, deal, project); shorter than MIN_NAME_CHARS — no. A one-word title —
-   * only where the word is written as a proper name (properAt): «the audit is done» is not linked to project «Audit».
+   * only where the word is written as a proper name (properAt): "the audit is done" is not linked to project "Audit".
    */
   phrase(name: string): boolean {
     const want = nameWords(name);
@@ -138,8 +138,8 @@ export class TextNames {
 const words = (s: string): string[] => s.split(" ").filter(Boolean).sort();
 /**
  * A person by mention: only a login or a full name — all words of display_name, the order
- * «First Last» / «Last First» does not matter. One word («John», «Smith») or a partial name is not linked: «John Doe»
- * in a record does not become the employee «John Smith» by the shared first name. Inflections are not guessed — they
+ * "First Last" / "Last First" does not matter. One word ("John", "Smith") or a partial name is not linked: "John Doe"
+ * in a record does not become the employee "John Smith" by the shared first name. Inflections are not guessed — they
  * stay an unlinked mention: safer than mixing up two relatives' surname forms. `name` is already normName. The caller
  * links only on a single match; several — ambiguous, none — not_found (normal, not an error).
  */
@@ -234,10 +234,10 @@ export function namedIn(e: NamedEntity, text: TextNames, mentions: readonly stri
 /**
  * A meeting's derived records — by their own mentions: a summary or event gets a link
  * `mentioned` to what memory marked on the meeting (meeting links except attendance and project tag — they passed
- * the full-name rule, the open class check and project rights) if named in the derived record itself. So «John Smith»'s collection
+ * the full-name rule, the open class check and project rights) if named in the derived record itself. So "John Smith"'s collection
  * shows his tasks, not others' tasks of the same meeting. Earlier such links are replaced (a stage repeat and a recount
  * leave no extra ones). No model; one meeting entities stage — one call.
- * An event corrected by a person (memory_correct extraction_error, «Replace the performer in all decisions») is also
+ * An event corrected by a person (memory_correct extraction_error, "Replace the performer in all decisions") is also
  * a meeting derivative (source_kind correction): the link — by the new version's text and the performers set by hand;
  * the model's mentions (attrs.mentions of the old version) no longer count — else the old performer would stay linked.
  * A company, deal or project the meeting found under another name — also by the meeting's resolver cache
@@ -460,8 +460,8 @@ async function linkNote(ctx: DbCtx, cls: DataClass, note: { id: string; title: s
 /**
  * People links of a meeting or document by the full-name rule after the fact: the model's `mentioned` link to a person stays only
  * if the model's mentions (attrs.pipeline_mentions: summary, events, document description) hold their full name
- * (a single match in the org table) and that name is in the record's own text. Before, one word («John») linked
- * the record to the only employee with that word. Sets no new links; the text is read only if there is something to check.
+ * (a single match in the org table) and that name is in the record's own text: a person link requires a unique
+ * full-name match, not one word. Sets no new links; the text is read only if there is something to check.
  */
 async function prunePersonLinks(ctx: DbCtx, cls: DataClass, id: string, people: PeopleIndex): Promise<number> {
   const db = recordsDb(ctx, cls);
@@ -522,7 +522,7 @@ async function runPass(ctx: DbCtx): Promise<NamedPassResult> {
   for (const cls of ["open", "closed"] as const) {
     const db = recordsDb(ctx, cls);
     await phase(cls, "notes", async () => {
-      const relinked = new Set<string>();        // «Replace the performer in all decisions»: many versions of a meeting
+      const relinked = new Set<string>();        // "Replace the performer in all decisions": many versions of a meeting
       for (let b = 0; b < BATCHES_PER_RUN; b++) {
         const cur = state.notes[cls];
         const rows = (await db.query(
@@ -571,7 +571,7 @@ async function runPass(ctx: DbCtx): Promise<NamedPassResult> {
       const k = await linkMeetingChildren(ctx, cls, id);
       out.children += k.children; out.child_links += k.links; out.meetings++;
     }));
-    // documents: model links to a person by one word («John» → John Smith) are removed by the full-name rule (mentions
+    // documents: model links to a person by one word ("John" → John Smith) are removed by the full-name rule (mentions
     // of the describe stage, document text); the pass sets documents no new links
     await phase(cls, "documents", () => recompute("documents", "document", async (id) => {
       out.doc_dropped += await prunePersonLinks(ctx, cls, id, people); out.documents++;

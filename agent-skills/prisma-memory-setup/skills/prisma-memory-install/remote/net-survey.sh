@@ -25,7 +25,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$ports" ] || ports="8080 8081 443"
 have timeout || say time-limit "UNKNOWN (no timeout on this server: the reads are not bounded)"
-# the files read below live under / on a server; the tests point this at a folder of their own
+# the files read below live under / on a server; NET_SURVEY_ROOT, when set, is put in front of every path read
 R="${NET_SURVEY_ROOT:-}"
 # a root-only read: only when this account is root, never through sudo; otherwise nothing runs (exit 125)
 as_root() { if [ "$(id -u)" = 0 ]; then "$@"; else return 125; fi; }

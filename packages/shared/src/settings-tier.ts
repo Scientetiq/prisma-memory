@@ -8,7 +8,7 @@
 // Pure data: no setting changes its value, its validation or its visibility because of the tier. The admin API returns the
 // tier with each item of the settings listing so that the panel can hide the non-standard tiers by default later.
 // Keys added later need no edit here: `edge.*` → edge by prefix, everything else → standard unless it is listed below.
-// A unit test walks `contracts/settings/registry.json`: a listed key that does not exist fails it.
+// The listed keys correspond to the keys of the settings registry (`contracts/settings/registry.json`).
 
 export const SETTING_TIERS = ["standard", "hardened", "edge"] as const;
 export type SettingTier = (typeof SETTING_TIERS)[number];

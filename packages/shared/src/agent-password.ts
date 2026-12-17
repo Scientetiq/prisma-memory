@@ -21,7 +21,7 @@ const VERIFIER_TAG = "memory-agent-password-v1";
 
 if (AGENT_PASSWORD_ALPHABET.length !== 32 || new Set(AGENT_PASSWORD_ALPHABET).size !== 32) throw new Error("the alphabet of the password for agents must be 32 distinct symbols");
 
-/** A new password in its normalised form (20 symbols, no separators). `random` is replaceable only for tests. */
+/** A new password in its normalised form (20 symbols, no separators). `random` — an optional randomness source; production uses randomBytes. */
 export function generateAgentPassword(random: (n: number) => Buffer = randomBytes): string {
   const bytes = random(AGENT_PASSWORD_SYMBOLS);
   if (!Buffer.isBuffer(bytes) || bytes.length !== AGENT_PASSWORD_SYMBOLS) throw new Error("the random source gave a wrong number of bytes");

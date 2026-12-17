@@ -186,7 +186,7 @@ export function personalAdminsView(v: Pick<ExternalStatusView, "personal_rule" |
 }
 
 /** Whether the panel session may use the write actions that need a personal administrator: under the rule "local", what
- *  the core answered for this caller (`personal_you`); otherwise the session's own sign-in method, as before. */
+ *  the core answered for this caller (`personal_you`); otherwise the session's own sign-in method. */
 export const personalPanel = (status: Pick<ExternalStatusView, "personal_rule" | "personal_you"> | null | undefined, sso: boolean): boolean =>
   status?.personal_rule === "local" ? status.personal_you === true : sso;
 
@@ -290,7 +290,7 @@ export const PERSON_ALLOW_CONFIRM = (name: string) => ({
 /** A row an administrator or support switched off (by its code): only an administrator allows it again (the panel). */
 export const adminOff = (p: { disabled_at: string | null; disabled_code: string | null; disabled_by: string | null }): boolean =>
   !!p.disabled_at && (p.disabled_code === "admin" || p.disabled_code === "support");
-/** The sweep's own reasons — the mirror of external_access_sweep_codes() in 09-external-access.sql (a test compares). */
+/** The sweep's own reasons — the same codes as external_access_sweep_codes() in 09-external-access.sql. */
 export const SWEEP_OFF_CODES: readonly string[] = ["idle", "person_inactive", "ad_disabled", "ad_deleted", "ad_expired", "ad_group", "ad_deny", "admin_no_webauthn"];
 /** A row off only for a sweep reason: the administrator may still record their own off over it, or the sweep would
  *  switch the person on again once the directory reason is gone. */

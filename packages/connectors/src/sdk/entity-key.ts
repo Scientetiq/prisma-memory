@@ -2,9 +2,9 @@
 // `ext:<system>:<kind>:<id>`. The entity id is the UUIDv5 of the canonical key (`entityId` of
 // packages/shared/src/ids.ts).
 //
-// The same key grammar as `parseEntityKey` and `encodeExternalId` of packages/shared/src/ids.ts, kept as a copy;
-// unit tests pin the same vectors for both copies.
-// This file imports nothing: it stays usable by connector authors.
+// The same key grammar as `parseEntityKey` and `encodeExternalId` of packages/shared/src/ids.ts, kept as a copy:
+// both copies give the same entity-key format.
+// This file imports only SDK types and constants (types.ts): it stays usable by connector authors.
 import { ENTITY_KINDS, type EntityKind } from "./types.ts";
 
 /** System code of an external system: the pattern of the connectors contract. */

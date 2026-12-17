@@ -3,7 +3,7 @@
 // login among those who opted in" — without a database write), on "try later" and on a failure. Otherwise the answer time would show
 // whether the password check was reached. The floor sets a minimum, not an equal distribution: a step longer than the floor raises the event
 // login_check_slow (a metric); the floor value is set from the measured p99 of real checks.
-// Clock and sleep are test seams (stub clocks); in production — Date.now and setTimeout. The sleep repeats until the clock reaches
+// Clock and sleep are injectable; by default — Date.now and setTimeout. The sleep repeats until the clock reaches
 // the deadline: a Node timer may fire a millisecond early.
 import type { EdgeEvents } from "@memory/edge-core";
 

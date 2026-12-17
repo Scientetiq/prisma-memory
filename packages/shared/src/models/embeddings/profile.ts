@@ -4,8 +4,8 @@
 // with its own id, derived from the space itself, so "a changed profile is a new id" holds by construction. The "ops"
 // part (provider adapter, input limit, batch, token estimator, timeout) changes without re-embedding.
 //
-// A row written before profiles existed (`embedders.profile IS NULL`) is a legacy row: its profile is put together from
-// the row and today's settings, so the request on the wire stays byte-for-byte what it was (wire snapshot).
+// A row without a profile (`embedders.profile IS NULL`) is a legacy row: its profile is put together from
+// the row and the current settings, and wire.ts builds its request as for a legacy profile.
 import { createHash } from "node:crypto";
 import { EMBEDDER_DIMS_MAX, EMBEDDER_DIMS_MIN, EMBEDDER_ID_RE } from "../../embedding-sql.ts";
 import { tr } from "@memory/i18n/context";
@@ -190,7 +190,7 @@ export interface EmbedderRow {
   active: boolean; candidate: boolean; retire_at: string | Date | null; closed_at: string | Date | null;
   /**
    * Required — a reader without the column must not compute the identity of generation 0:
-   * the operator's «recompute» lever, part of the vector source (vectorSource).
+   * the row's vector generation is part of the vector source (vectorSource); raising it gives the row a new source.
    */
   vector_generation: number;
 }

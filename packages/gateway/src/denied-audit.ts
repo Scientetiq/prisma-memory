@@ -1,5 +1,5 @@
 // Audit trace of refused control actions: an agent that manages a foreign or nonexistent space, plan or record,
-// or applies its own expired, cancelled or workplace-only plan, gets the same answer as before — and the log gets one
+// or applies its own expired, cancelled or workplace-only plan, gets the refusal unchanged — and the log gets one
 // `admin` event `{op: "control_denied", tool, denied}`. The event never names what the caller may not see: no slug, name
 // or id of a foreign space, no foreign plan id, not the reference the agent typed. A plan id goes into the event only when
 // the plan belongs to the caller. A not_found on the external agent address leaves no trace (there it is the
@@ -75,7 +75,7 @@ export async function noteDenied(app: App, caller: Caller, a: { tool: string; de
 
 /**
  * Runs a control action; a refusal it throws (deniedReasonOf) leaves one event and is rethrown unchanged — the answer to
- * the caller is byte-for-byte the former one. `planId` — the plan the action was asked about (memory_apply).
+ * the caller is byte-for-byte the refusal the action threw. `planId` — the plan the action was asked about (memory_apply).
  */
 export async function traceDenied<T>(app: App, caller: Caller, tool: string, fn: () => Promise<T>, o: { planId?: unknown } = {}): Promise<T> {
   try {

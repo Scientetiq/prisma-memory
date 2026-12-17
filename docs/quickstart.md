@@ -63,10 +63,19 @@ Read the install code on the server with the `cat` command of the summary. The p
 and a password of at least 12 characters, and creates the first administrator.
 
 After the administrator is created, the page shows the system key of the installation once. Keep it in a password
-manager: step 5 uses it, and the page does not show it again. The system key does not expire. If it is exposed,
-replace it on the server: after `umask 077`, `deploy/bin/memory-admin system-key rotate > ~/system-key.json` revokes
-every system key of the installation and writes the new one to the field `system_key` of that file. This works in the
-security mode `basic`, the default.
+manager: step 5 uses it, and the page does not show it again. The system key does not expire.
+If it is exposed, replace it on the server:
+
+```bash
+umask 077
+keydir=$(mktemp -d "$HOME/memory-key.XXXXXXXX") &&
+deploy/bin/memory-admin system-key rotate > "$keydir/system-key.json"
+```
+
+This revokes every system key of the installation and writes the new one to the field `system_key` of the file in
+the new folder, which only your account can read. The command refuses to write the key to a terminal. It works in
+the security mode `basic`, the default. If the command started but it returned a server error or its answer was
+lost or could not be saved, the key may already have changed: run it again into another new folder.
 
 ## 4. Connect the models
 

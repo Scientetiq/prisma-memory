@@ -346,9 +346,9 @@ export const H = defineMessages("gateway.health", {
     en: "vector index missing",
     ru: "векторного индекса нет",
   },
-  toRecomputeThemPressRecomputeVectors: {
-    en: "to recompute them, press «Recompute vectors» on the admin page; until the page has it, set retrieval.reembed.recompute_stale to true (once: it turns itself off when those of current, visible records are recomputed)",
-    ru: "чтобы пересчитать их, нажмите «Пересчитать векторы» на странице администратора; пока там этой кнопки нет, задайте retrieval.reembed.recompute_stale = true (один раз: настройка сама выключится, когда векторы нынешних видимых записей будут пересчитаны)",
+  toRecomputeStaleVectors: {
+    en: "to recompute stale vectors, set retrieval.reembed.recompute_stale to true (the setting resets automatically when recomputation finishes)",
+    ru: "чтобы пересчитать устаревшие векторы, задайте retrieval.reembed.recompute_stale = true (настройка сама сбросится, когда пересчёт завершится)",
   },
   ifItWasNotSetRetrieval: {
     en: "if it was not, set retrieval.reembed.adoption_seen to true to hide this line",

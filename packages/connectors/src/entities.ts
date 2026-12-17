@@ -93,7 +93,7 @@ export interface EntityBatchResult {
 export interface EntityWriteOptions {
   /** The complete run that listed the items: recorded as `seen_run` for deletion detection of pull sources. */
   runId?: string;
-  /** Packs of the build (tests pass their own). */
+  /** Packs to use; by default the packs of the build. */
   packs?: readonly Pack[];
 }
 

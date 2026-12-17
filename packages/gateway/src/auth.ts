@@ -2,8 +2,7 @@ import { ADMIN_SESSION_PREFIX, clientFromUa, hashApiKey, isNetBound, isSessionTo
          trimBase, type ClassScope } from "@memory/shared";
 import type { App, Caller, PersonRow, ServiceRow } from "./context.ts";
 
-// The token shapes the removed built-in sign-in server issued (code, access, refresh): refused before the database,
-// as they were with that sign-in off.
+// The token shapes the removed built-in sign-in server issued (code, access, refresh): refused before the database.
 const CODE_PREFIX = "mem_oac_", ACCESS_PREFIX = "mem_oat_", REFRESH_PREFIX = "mem_ort_";
 import { audit } from "./audit.ts";
 import { credentialAllowed, exemptFromPreauth, externalHosts, bareAddress, forwardedAddress, fromSystemKeyNetwork, normalizeHost, onceIn,
@@ -72,7 +71,7 @@ export async function clientAddress(app: App, req: Request, remote: string | nul
 
 export async function workplaceClientAddress(app: App, header: (name: string) => string | undefined, sock: string | null): Promise<string | null> {
   // the panel relays socket addresses (its own stamp of the browser socket, or the address it took as the browser's): the
-  // socket rule of the one parser (bareAddress — a zone id is dropped, as before); the chain — hop by hop, the header rule
+  // socket rule of the one parser (bareAddress — a zone id is dropped); the chain — hop by hop, the header rule
   const peer = bareAddress(header("x-memory-client-peer") ?? "");
   if (peer) return forwardedAddress(app, header("x-memory-client-forwarded") ?? null, peer);
   return bareAddress(header("x-memory-client-ip") ?? "") ?? sock;
@@ -144,8 +143,8 @@ export async function authenticate(app: App, req: Request, remoteAddress: string
   };
   const refuse = (kind: CredentialKind): Promise<never> => fail("channel_credential", { kind, channel, host: rc.host });
   if (plain?.startsWith("edge_")) return fail("edge_token", { prefix: plain.slice(0, 8) });
-  // Agents sign in only through the external part: no browser sign-in is served inside. Tokens of the earlier inside
-  // sign-ins are refused before the database, with the answers the gateway gave while that sign-in was off. A code or a
+  // Agents sign in only through the external part: no browser sign-in is served inside. Tokens of inside sign-ins
+  // are refused before the database, with the answers for a sign-in that is off (oauth_wrong_token, oauth_mode). A code or a
   // refresh token was never a bearer token; an access token (mem_oat_) and an identity provider token (a JWT) do not count
   // against the address (countAddress: false): clients behind one egress keep presenting them until they connect again,
   // and counting them would lock out the keys that work from that egress. per_address_per_minute still holds

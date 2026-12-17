@@ -10,7 +10,7 @@
 //        [--mfa-min required|optional|off] [--password-source directory|agents]
 //        [--originals-endpoint URL --originals-bucket NAME]
 //        --password-source: where the external server's sign-in checks the password — directory (the company directory,
-//        the default; the anchors then carry no password_source, exactly as before) or agents (the password for agents
+//        the default; the anchors then carry no password_source) or agents (the password for agents
 //        each person gets in the workplace: the anchors say password_source "agents" and their factor floor is
 //        required, the only value allowed then). A link keeps the source it was made with: init again with the other one
 //        is refused, and every re-sign carries it.
@@ -36,7 +36,7 @@
 //
 // Calls from outside (contracts/edge/calls.md 3): the call key callexec-x25519-N (svc/callexec, anchors call_keys), the
 // edge-mcp signing key edge-mcp-sign-N (edge/calls, carried by the kit into secrets/edge-mcp/, anchors
-// edge_mcp_sign_keys), the bridge client memory-callexec (inbox, health; inbox is no longer memory-intake's), the
+// edge_mcp_sign_keys), the bridge client memory-callexec (inbox, health; inbox is not memory-intake's), the
 // executor's gateway token calls-token (svc/callexec) and its verifier calls-token-verifier (svc/gateway), the database
 // role memory_callexec, and the relay's edge-pg role edge_calls (password, client certificate, its verifier in
 // edge/calls/calls.verifiers). The edge-side files live in edge/calls, not in the process folders: a kit made by a build
@@ -578,7 +578,7 @@ export function init(o, { now = Date.now(), resign = false } = {}) {
   created.sealed = kind(join(d, "etc", "anchors")) === "dir";
   const withCalls = !o.withoutCalls;
   if (o.withoutCalls && !resign) throw new Usage("--without-calls belongs to a re-sign of the anchors");
-  // the calls lane came after the first links: a link whose anchors do not carry it yet gets its files from a re-sign
+  // a link whose anchors do not carry the calls lane yet gets its files from a re-sign
   // (and only then; init again on such a link refuses and names the command). Once the anchors carry call_keys, the
   // lane's files are sealed like every other.
   const laneSigned = created.sealed && anchorsCarryCalls(d);

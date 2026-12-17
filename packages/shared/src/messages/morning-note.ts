@@ -1,5 +1,5 @@
 // Texts of the personal morning note e-mail. The counting phrases and "Since …" are the words of the workspace card
-// (admin area ws-morning-note): a parity test compares the two. The e-mail carries numbers and links only. {count} is a
+// (admin area ws-morning-note): the mail and the card use the same phrases. The e-mail carries numbers and links only. {count} is a
 // number, {name} the name in the greeting, {list} the joined waiting items, {text} and {url} a line and its link.
 import { plural } from "@memory/i18n";
 import { defineMessages } from "./define.ts";

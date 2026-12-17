@@ -5,7 +5,7 @@
 // check; a finding keeps it closed with the mark; a PDF is checked by the worker after conversion). Agents, scripts,
 // services on behalf of a person, preview sessions and the external channel never widen their own view through it.
 // The person's row is read lazily, only in that one case: the request's person row (auth.ts) does not carry the column, so
-// a database without 17 [LG] (test sandboxes 01, 05) keeps working. This module must not import write.ts.
+// a control database without schema 17 [LG] keeps working. This module must not import write.ts.
 import { isUploadDefault, openCheckSettings, type UploadDefault } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
 import type { SpaceAccess } from "./access.ts";

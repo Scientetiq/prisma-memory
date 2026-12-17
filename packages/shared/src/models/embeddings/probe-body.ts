@@ -1,7 +1,7 @@
 // The probe request. One validator: the probe body is produced by the
 // same request builder as ordinary embedding (`embeddingBuild` in wire.ts), from a profile that passed the same
 // validation as any profile (`shapeProblems`), with only the input replaced by PROBE_TEXT; whatever that validation
-// accepts, the probe sends — the same settings as the ordinary request. «The probe carries only the probe text» is decided
+// accepts, the probe sends — the same settings as the ordinary request. "The probe carries only the probe text" is decided
 // POSITIONALLY: the builder states which fields carry input, and exactly those are compared with PROBE_TEXT. No decision
 // is taken by a key name at any depth. The guard of the embeddings transport (platform.ts) gives a probe proof only to
 // a request equal to `probeRequest(profile)` of the profile handed to it, whoever asks. Pure: no I/O, no state.

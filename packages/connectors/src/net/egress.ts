@@ -59,7 +59,7 @@ export interface EgressOptions {
   maxRedirects?: 0 | 1 | 2 | 3;
   /** The run's signal: an abort ends the request with egress_aborted. */
   signal?: AbortSignal;
-  /** Tests only: a resolver instead of the system DNS, and loopback addresses allowed (local test servers). */
+  /** Override that the product never sets: a resolver instead of the system DNS, and loopback addresses allowed. */
   test?: { resolve?: OidcResolve; allowLoopback?: boolean };
 }
 
@@ -100,7 +100,7 @@ export interface EgressAddressPolicy {
   privateNetworks: readonly string[];
   /** The scheme of the request: plain http is allowed only to an allowed private address. */
   scheme: "http:" | "https:";
-  /** Tests only. */
+  /** Loopback addresses allowed; only from the `test` override, which the product never sets. */
   allowLoopback?: boolean;
 }
 

@@ -105,7 +105,7 @@ GRANT SELECT, INSERT, UPDATE ON open_recheck_holds TO memory_gateway;
 
 -- [L10N]
 -- Settings category locale: locale.mcp_language — the language of what agents see over MCP (04-seed.sql). The value
--- is added by memory_check_extend (09) without recreating the CHECK; a test sandbox without 09 (01, 05, 17) keeps the
+-- is added by memory_check_extend (09) without recreating the CHECK; a database without 09 (01, 05, 17) keeps the
 -- narrower CHECK, and the seed then creates no locale row — the code serves English. The value is never removed.
 DO $l10n$
 BEGIN
@@ -278,12 +278,12 @@ END $as_finish$;
 -- people.upload_default — the person's choice for new records in the personal space ("What my agent sees"); NULL — the
 -- instance default (access.personal_upload_default). people.morning_note — false: the person turned the morning e-mail off.
 -- A repeated run skips both columns (no rewrite, no scan). The plan operation "open" (bulk show to agents) is added
--- by memory_check_extend (09) without recreating the CHECK; a test sandbox without 09 keeps the base CHECK. Values are never
+-- by memory_check_extend (09) without recreating the CHECK; a database without 09 keeps the base CHECK. Values are never
 -- removed. The settings keys of the stream (access.morning_note, access.personal_upload_default and …_choice) are in
 -- 04-seed.sql; the seed gives access.morning_note switched off to an install that already has settings rows. The mail kind
 -- morning_note (enums.json section 5) is added to mail_outbox_kind_check the same way: without it no morning
 -- note can be queued; a sandbox without mail_outbox skips it.
--- A test sandbox that applies 17 to an empty schema (no people table: the [OQ] test) skips the columns with a NOTICE.
+-- Applied to a schema without the people table, 17 skips the columns with a NOTICE.
 DO $lg_people$
 BEGIN
     IF to_regclass('people') IS NULL THEN
@@ -452,7 +452,7 @@ COMMENT ON TABLE connector_daily_usage IS 'Daily counters of connector delivery:
 
 -- Enumerations of the tables — extensible constraints (09, memory_check_extend), as [OQ]: a later value is added to
 -- the list below, never by an ALTER by hand; values are never removed. With 09 the constraint is extended without
--- recreating it; a test sandbox that applies 17 without 09 (01, 05, 17) gets the same constraint at once, one time. The
+-- recreating it; a database that applies 17 without 09 (01, 05, 17) gets the same constraint at once, one time. The
 -- check of existing rows is a separate statement (memory_check_finish: VALIDATE is not under an exclusive lock)
 DO $conn_enums$
 DECLARE

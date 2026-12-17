@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generates packages/wire/src/common/login-kinds.ts from the two registry tables of contracts/edge/login-check.md
-// («Request kind registry»: number, name, stage; «`mfa_level` registry»). The contract checks compare them with
-// contracts/schema/enums.json; here only «generated = contract» is checked.
+// ("Request kind registry": number, name, stage; "`mfa_level` registry"). The values also appear in
+// contracts/schema/enums.json; --check compares the generated file with the contract.
 // Run: node tools/edge/gen-login-kinds.mjs [--check]. With --check nothing is written and a difference fails.
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -11,7 +11,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SRC = `${ROOT}contracts/edge/login-check.md`;
 const OUT = `${ROOT}packages/wire/src/common/login-kinds.ts`;
 
-/** Markdown section from the heading «## <title>» to the next «## ». */
+/** Markdown section from the heading "## <title>" to the next "## ". */
 function section(md, title) {
   const start = md.indexOf(`## ${title}`);
   if (start < 0) throw new Error(`login-check.md: no section "${title}"`);
@@ -39,8 +39,8 @@ export function parseLoginCheck(md) {
 
 export function genLoginKinds({ kinds, levels }) {
   return [
-    "// Generated from the login-check contract by the maintainers' generator. Do not edit by hand: a new request kind or",
-    "// factor level is added to the contract registry (and to contracts/schema/enums.json) and this file is regenerated.",
+    "// Generated from the request-kind and factor-level registries in contracts/edge/login-check.md. The values also",
+    "// appear in contracts/schema/enums.json.",
     "",
     "/** Registry of login-check request kinds: the number is the AAD byte and the login.checks.kind column value. */",
     `export const LOGIN_KINDS = [\n${kinds.map((k) => `  { id: ${k.id}, name: ${JSON.stringify(k.name)}, stage: ${JSON.stringify(k.stage)} },`).join("\n")}\n] as const;`,

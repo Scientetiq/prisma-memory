@@ -39,7 +39,7 @@ export const texts = {
   noVisibleRecordsHereButTheLine: "<tag1>No visible records here, but the space is not empty.</tag1> {value1}: {value2}. <tag2>What you can do with them</tag2>",
   showingTheMostRecentFindTheLine: "Showing the most recent {value1}. Find the rest by record type above or in <tag1>search</tag1>.",
   whoCanSeeClosedRecordsLine: "<tag1/>Who can see closed records<tag2/>",
-  inLine: "<tag1/><tag2>In “{value1}» {value2}: <tag3>{value3}</tag3>. {value4}</tag2>",
+  inLine: "<tag1/><tag2>In “{value1}” {value2}: <tag3>{value3}</tag3>. {value4}</tag2>",
   moreDetailsLine: "More details<tag1/>",
   youWillNotSeeTheRecordLine: "<tag1>{value1}</tag1> {value2} You will not see the record’s content until processing finishes.",
 };

@@ -1,5 +1,5 @@
-// A person, their AD account and «Outside access» — the service's reads. An outside login does not create
-// or link cards: only what is already linked and confirmed inside (as the gateway's oauthPerson, not linkPerson).
+// A person, their AD account and "Outside access" — the service's reads. An outside login does not create
+// or link cards: only what is already linked and confirmed inside.
 import { createHash } from "node:crypto";
 import type { PasswordSource } from "@memory/wire/common";
 
@@ -63,8 +63,8 @@ export const isAgents = (core: { passwordSource?: () => PasswordSource }): boole
   typeof core.passwordSource === "function" && core.passwordSource() === "agents";
 
 /**
- * The account key for locks and budgets of sign-in from outside — the ONE place that answers by the variant (status
- * file «Directory assumptions»): directory — the objectGUID of the confirmed AD link (adGuidOf); agents — the derived
+ * The account key for locks and budgets of sign-in from outside — the ONE place that answers by the variant:
+ * directory — the objectGUID of the confirmed AD link (adGuidOf); agents — the derived
  * outside key, or null when the person has a verified active directory identity (the uniform refusal source_conflict).
  */
 export async function accountKey(core: KeySource, personId: string, db: Queryable = core.db): Promise<string | null> {

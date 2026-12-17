@@ -71,7 +71,7 @@ export function documentDatesPass(ctx: DbCtx): Promise<DocumentDatesResult> {
   return running;
 }
 
-/** Tests: forget the process-wide «done» (a new sandbox database). */
+/** Clears the process-wide completion flag. */
 export function resetDocumentDatesForTests(): void { finished = false; }
 
 async function runPass(ctx: DbCtx): Promise<DocumentDatesResult> {

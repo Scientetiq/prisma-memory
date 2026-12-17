@@ -15,7 +15,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { key: "export_enabled", kind: "bool", label: "Enviar registros abiertos al perímetro externo", category: "edge" },
       { key: "bridge_url", kind: "text", label: "URL del puente del perímetro externo", placeholder: "https://bridge.example.test",
         hint: "El puente recibe la copia y las revocaciones. Su dirección está fijada en las anclas de confianza de la red interna. En modo «basic», usa https://memory-relay:8445 (un servicio de este servidor que se configura durante el despliegue). En modo «advanced», usa la dirección del servidor del puente.", category: "edge" },
-      { key: "originals_max_mib", kind: "number", label: "Tamaño máximo de archivo original en el perímetro externo, MiB", hint: "1–20. Los archivos de mayor tamaño solo están disponibles en la red interna.", category: "edge" },
+      { key: "originals_max_mib", kind: "number", label: "Tamaño máximo de archivo original en el perímetro externo, MiB", hint: "1–20. Los archivos de mayor tamaño solo están disponibles en la red interna. El enlace que configura deploy/compose/setup edge-link no exporta originales.", category: "edge" },
     ] },
     { title: "Vigencia de la copia y revocación", hint: "El perímetro externo deja de proporcionar datos si pierde el contacto con la memoria durante demasiado tiempo. Las revocaciones de registros deberían llegar en pocos segundos.", fields: [
       { key: "deadman_theta_sec", kind: "number", label: "Segundos sin contacto antes de dejar de proporcionar datos", hint: "60–600, dentro de los límites fijados en las anclas de confianza.", category: "edge" },
@@ -45,10 +45,10 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { category: "edge", key: "quota_daily", kind: "json", label: "Cuotas diarias por persona",
         hint: "«search», «read» y «list»: peticiones. «text_tokens»: texto entregado. «originals» y «originals_mib»: archivos y MiB. «c2_items» y «c2_mib»: peticiones de escritura y MiB. «tz»: zona horaria para el cómputo diario." },
     ] },
-    { title: "Alertas de conexión", hint: "La conexión sigue activa y la administración recibe un correo electrónico de alerta.", fields: [
+    { title: "Alertas de conexión", hint: "La conexión continúa. Las alertas aparecen en la página «Alertas» y se incluyen en el resumen periódico diario si se ha configurado el correo de alertas.", fields: [
       { category: "edge", key: "max_new_connections_alert_day", kind: "number", label: "Umbral de alerta de conexiones nuevas por persona al día", hint: "1–100." },
-      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Alertar ante un nuevo país o una nueva red del proveedor" },
-      { category: "edge", key: "geoip_db_path", kind: "text", label: "Archivo de la base de datos de países y redes", placeholder: "/var/lib/memory/geoip/country-asn.mmdb", hint: "Ruta completa en el servidor. Si se deja en blanco, se emite una alerta al cambiar de red /16." },
+      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Alerta por un prefijo de red nuevo en una conexión externa" },
+      { category: "edge", key: "geoip_db_path", kind: "text", label: "Archivo de la base de datos de países y redes (reservado)", hint: "Reservado. Esta versión lee el ajuste, pero no abre la base de datos. Las alertas de red usan prefijos IPv4 /16 e IPv6 /32." },
     ] },
     { title: "Correos de alerta", fields: [
       { category: "admin", key: "alert_work_hours", kind: "json", label: "Horario laboral para las alertas diurnas", hint: "«weekdays»: «09:00-19:00» los días laborables. «tz»: zona horaria." },
@@ -57,7 +57,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
     { title: "Sonda e inicio de sesión de prueba automático", hint: "Comprobaciones externas de que el perímetro externo responde y el inicio de sesión funciona. Activar solo mientras la sonda se ejecute como servicio del sistema o en un contenedor.", fields: [
       { category: "edge", key: "probe_base_url", kind: "text", label: "URL de la sonda externa", placeholder: "https://memory-edge.example.test", hint: "Solo HTTPS, con el servidor del perímetro externo indicado en las anclas de confianza. La contraseña y el código del inicio de sesión de prueba automático se envían a ese servidor. En modo «advanced», los cambios requieren una segunda firma. En modo «basic», son inmediatos y generan una alerta de gravedad alta. Si se deja en blanco, se desactivan las peticiones de la sonda." },
       { category: "edge", key: "probe_connect_addr", kind: "text", label: "Punto de escucha externo del servidor intermediario compartido", placeholder: "203.0.113.10:443",
-        hint: "Dirección y puerto del punto de escucha externo del servidor intermediario compartido (fila B13 de la hoja de trabajo de TI). El nombre de servidor del perímetro externo se envía en SNI y Host y se usa para comprobar el certificado. Evita tanto las direcciones internas como las de servidores intermediarios de confianza. Si se deja en blanco, se considera que el servidor intermediario no tiene una dirección externa y se desactiva la sonda." },
+        hint: "Dirección y puerto del punto de escucha externo del servidor intermediario compartido. El nombre de servidor del perímetro externo se envía en SNI y Host y se usa para comprobar el certificado. Evita tanto las direcciones internas como las de servidores intermediarios de confianza. Sin una dirección configurada no se ejecutan la sonda ni el inicio de sesión de prueba automático." },
       { category: "edge", key: "probe_inner_hosts", kind: "lines", label: "Nombres internos de servidor que se comprueban en la dirección externa", placeholder: "memory.example.test",
         hint: "Uno por línea, hasta 20: memoria, panel, inicio de sesión del personal y otros servicios. En la dirección externa, cada nombre debe recibir un error 404 del servidor intermediario o un rechazo de TLS. La sonda añade un nombre de servidor aleatorio en el propio dominio del perímetro externo." },
       { category: "edge", key: "probe_interval_min", kind: "number", label: "Intervalo entre comprobaciones de la sonda, minutos", hint: "1–60." },

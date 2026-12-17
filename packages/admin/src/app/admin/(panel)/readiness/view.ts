@@ -107,7 +107,7 @@ const DIRECTORY_GATE_IDS: ReadonlySet<string> = new Set(["ldap_channel", "ldaps"
  * The core's answer names no directory condition: its `ldaps` item is the one of an installation without a directory
  * (ok, with no detail) or a gate warns that no personal administrator is confirmed, and no gate names a directory
  * condition or warning. The page then adds no directory wording of its own. Anything else (an older core, a directory
- * installation) — false, and the page is as before.
+ * installation) — false, and the page shows its directory wording.
  */
 export function noDirectoryInAnswer(v: Pick<ReadinessView, "checks" | "gate">): boolean {
   const checks = Array.isArray(v.checks) ? v.checks : [];

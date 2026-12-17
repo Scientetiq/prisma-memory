@@ -65,10 +65,10 @@ const TOO_LARGE = { code: "too_large", message: "The request body is too large."
 const UNAVAILABLE = { code: "internal", message: "The service is temporarily unavailable.", retry_after: 60 } as const;
 const INVALID = "The request body does not match the connectors contract.";
 
-/** Fault injection points of the tests (a crash between the steps). */
+/** Fault injection points between intake steps (a crash between the steps). */
 export type HookFaultPoint = "after_received" | "after_staged" | "before_queued";
 export interface HookOptions {
-  /** Clock of the snapshot and the signature window (tests). */
+  /** Clock for the snapshot and the signature window. */
   now?: () => number;
   fault?: (at: HookFaultPoint) => void | Promise<void>;
 }
@@ -87,7 +87,7 @@ export function invalidateHookConnectors(): void {
   generation++;
 }
 
-/** Connectors in the snapshot (tests: the snapshot holds the active connectors only, never refused ids). */
+/** Connectors in the snapshot (the snapshot contains active connectors only, never refused ids). */
 export const hookSnapshotSize = (): number => snapshot?.byId.size ?? 0;
 
 async function loadSnapshot(app: App, now: number): Promise<Snapshot> {
@@ -127,7 +127,7 @@ function registryFor(packs: unknown): ConnectorRegistry {
   return r;
 }
 
-/** The kind takes Standard Webhooks and has no vendor parser (vendor events are a separate task). */
+/** The kind takes Standard Webhooks and has no vendor parser: a kind with its own parser is not served here. */
 function eligible(app: App, c: HookConnector): boolean {
   const kind = registryFor(app.settings.get<unknown>("integrations.connectors_packs", [])).kinds.get(c.kind);
   return !!kind && kind.manifest.capabilities.webhook === "standard_webhooks" && typeof kind.parseWebhook !== "function";

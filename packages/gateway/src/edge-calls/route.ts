@@ -45,9 +45,9 @@ const sha256Hex = (b: Buffer): string => b.toString("hex");
 export interface CallsAppOptions {
   /** The SHA-256 of the executor token, from the verifier file. */
   verifier: Buffer;
-  /** Tests: the clock of the age rule. */
+  /** The clock of the age rule (default: Date.now). */
   now?: () => number;
-  /** Tests: the wait of a repeated id. */
+  /** The wait of a repeated id (default: REPEAT_WAIT_MS). */
   repeatWaitMs?: number;
 }
 

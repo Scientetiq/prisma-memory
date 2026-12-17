@@ -1,5 +1,4 @@
-// Russian catalogue of mcp-core: the words the gateway prints into MCP answers when locale.mcp_language = ru. The
-// `ru` texts are fixed by a golden test.
+// Russian catalogue of mcp-core: the words the gateway prints into MCP answers when locale.mcp_language = ru.
 import type { McpWords } from "./index.ts";
 
 export const RU: McpWords = {

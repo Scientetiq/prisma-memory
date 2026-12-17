@@ -17,8 +17,8 @@
 //      from memory_control (hold lifted, move, curators) publishes the record together with its descendants;
 //   3. links and directories: /v1/links, /v1/spaces, /v1/people, /v1/entities (issue: edge_ref_claim);
 //   4. projection: begin before reading the snapshot, parts, commit (version: microseconds, sha256: projectionSha256);
-//   5. settings: every 60 s or on a meta row: 1e keys (exporter/meta-1e.ts: sign-in pause login_paused_until,
-//      disabled_clients), 1f key (exporter/meta-1f.ts: mfa, second-factor mode and grace; at least the floor mfa_mode_min
+//   5. settings: every 60 s or on a meta row: sign-in pause and disabled clients (exporter/meta-1e.ts:
+//      login_paused_until, disabled_clients), second-factor mode and grace period (exporter/meta-1f.ts: mfa; at least the floor mfa_mode_min
 //      of its own edge anchors while the gateway has not written it: no grace and warn mfa_floor_unrecorded), fts_configs
 //      (the full-text configurations the core applied to the open records; the edge builds its search with them), the clamp
 //      to the anchor bounds (clampEdgeMeta), meta_out_of_bounds, the version by commit order;
@@ -260,7 +260,7 @@ export class Exporter {
     });
   }
 
-  /** Wait for the current full sync (tests, stop). */
+  /** Wait for the current full sync (stop). */
   async settled(): Promise<void> {
     await this.sync;
   }
@@ -529,7 +529,7 @@ export class Exporter {
         type = "person_projection";
         markKind = r.item?.external_access_off === true ? "person" : null;
       } else if (!["record", "link", "space", "person", "entity"].includes(r.kind)) {
-        // kinds of 1e (connection, client, session): the item as queued, without an inside generation
+        // connection, client and session revocations: the item as queued, without an inside generation
         markKind = null;
         type = typeof r.item?.type === "string" ? (r.item.type as string) : r.kind;
       }
@@ -862,8 +862,8 @@ export class Exporter {
       if (!(r.key in raw)) raw[r.key] = r.value;
       version = Math.max(version, r.version);
     }
-    ({ raw, version } = await meta1e(this.d.store, this.instanceId, raw, version));   // 1e keys: sign-in pause, disabled programs
-    // 1f key: second-factor mode and grace, not weaker than the floor of its own edge anchors
+    ({ raw, version } = await meta1e(this.d.store, this.instanceId, raw, version));   // sign-in pause and disabled clients
+    // second-factor mode and grace period, not weaker than the floor of its own edge anchors
     const f1 = await meta1f(this.d.store, this.instanceId, raw, version, this.d.anchors?.mfaModeMin ?? "off");
     ({ raw, version } = f1);
     this.noteFloorUnrecorded(f1.unrecorded ?? null, now);

@@ -35,7 +35,7 @@ const family = (ip: string): "ipv4" | "ipv6" => (isIP(ip) === 6 ? "ipv6" : "ipv4
  * client is the panel, admitted by the OS) — always "from the workplace server"; an admin listener on TCP (a test installation, a setup
  * error) — only from an address in access.workplace_peers; with a separate workplace
  * (MEMORY_WORKPLACE_LISTEN) the main listener — never, even from an address in access.workplace_peers. In legacy — by
- * address, as before.
+ * address.
  */
 export async function fromWorkplace(app: App, ip: string | null): Promise<boolean> {
   const l = currentListener();

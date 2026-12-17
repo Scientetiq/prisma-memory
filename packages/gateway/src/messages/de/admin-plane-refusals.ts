@@ -1,4 +1,4 @@
-// German refusals of the admin listener an administrator reads (the admin panel, its sign-in and session pages, memory-admin-cli) (table ../admin-plane-refusals.ts).
+// German refusals of the admin listener an administrator reads (the admin panel, its sign-in and session pages, memory-admin) (table ../admin-plane-refusals.ts).
 import { overlay } from "@memory/shared/i18n-overlay";
 import type { ADMIN_PLANE_REFUSAL } from "../admin-plane-refusals.ts";
 
@@ -12,7 +12,7 @@ export default overlay<typeof ADMIN_PLANE_REFUSAL>()({
   not_found: "Nicht gefunden",
   grant_id_must_be_a: "grant_id muss eine Kennung einer Vergabe sein",
   rotate_system_key_is_true: "rotate_system_key ist true oder fehlt",
-  an_active_system_key_already: "Es gibt bereits einen aktiven Systemschlüssel. Ersetzen Sie ihn mit memory-admin-cli system-key rotate",
+  an_active_system_key_already: "Es gibt bereits einen aktiven Systemschlüssel. Ersetzen Sie ihn mit memory-admin system-key rotate. Speichern Sie die Ausgabe in einer neuen privaten Datei",
   in_advanced_mode_a_system: "Im Modus advanced kann kein Systemschlüssel ausgestellt werden. Beantragen Sie zuerst die Rückkehr zu basic",
   body_security_mode_min_basic: "body: {signers_pub?: signer file text, accept?: [keys], set?: {key: value}, security_mode_min?: basic|advanced, retire?: true}",
   the_existing_anchors_remain_in: "{reason}. Die vorhandenen Anker bleiben in Kraft",
@@ -51,8 +51,8 @@ export default overlay<typeof ADMIN_PLANE_REFUSAL>()({
   sso_too_many: "Zu viele Anmeldeversuche; warten Sie eine Minute",
   history_not_started: "Die Weiterleitung des Audit-Protokolls hat noch nicht stattgefunden. Der erste Durchlauf legt die Grenze für ältere Ereignisse fest. Versuchen Sie es in einer Minute erneut",
   history_done: "Ältere Ereignisse wurden bereits weitergeleitet",
-  anchors_floor_refused: "security_mode_min advanced wird abgelehnt – {why}. Entwerfen Sie das Dokument ohne Untergrenze (security_mode_min=basic, memory-admin-cli anchors draft --floor basic)",
-  anchors_floor_implicit_refused: "Der Entwurf würde security_mode_min advanced enthalten (der Modus oder die geltende Untergrenze ist advanced) und wird abgelehnt – {why}. Entwerfen Sie das Dokument ausdrücklich ohne Untergrenze: security_mode_min=basic (memory-admin-cli anchors draft --floor basic)",
+  anchors_floor_refused: "security_mode_min advanced wird abgelehnt – {why}. Entwerfen Sie das Dokument ohne Untergrenze (security_mode_min=basic, memory-admin anchors draft --floor basic)",
+  anchors_floor_implicit_refused: "Der Entwurf würde security_mode_min advanced enthalten (der Modus oder die geltende Untergrenze ist advanced) und wird abgelehnt – {why}. Entwerfen Sie das Dokument ausdrücklich ohne Untergrenze: security_mode_min=basic (memory-admin anchors draft --floor basic)",
   webauthn_rp_id_unset: "Der Hostname der Admin-Konsole ist nicht gesetzt",
   webauthn_no_origins: "Es sind keine Ursprünge der Admin-Konsole eingerichtet",
   webauthn_origin_not_address: "„{origin}“ ist keine Adresse",

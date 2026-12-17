@@ -10,8 +10,8 @@ export const INTERNAL_NETWORKS_LOOPBACK: readonly string[] = ["127.0.0.0/8", "::
 /**
  * Effective access.internal_networks while the setting is unset (NULL: a fresh database, or a reset to the default) — by
  * deploy profile. `internet`: loopback only — behind a reverse proxy with a private address the whole internet
- * would otherwise be internal. `internal-http`, `development`: loopback, RFC 1918 and ULA, as before (a development installation needs its
- * Docker networks). A stored list wins in every profile, so an upgraded database classifies as before.
+ * would otherwise be internal. `internal-http`, `development`: loopback, RFC 1918 and ULA (a development installation needs its
+ * Docker networks). A stored list wins in every profile, so a database with a stored list keeps its classification.
  */
 export const internalNetworksDefault = (profile: DeployProfile): readonly string[] =>
   profile === "internet" ? INTERNAL_NETWORKS_LOOPBACK : INTERNAL_NETWORKS_DEFAULT;

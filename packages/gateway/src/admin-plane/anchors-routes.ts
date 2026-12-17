@@ -112,7 +112,7 @@ export async function anchorsDraft(app: App, o: AnchorsDraftOptions = {}): Promi
   if (signers.length < 2 || signers.length > 3)
     throw new AnchorsDraftError(409, "conflict", signersText
       ? `the signer file contains ${signers.length} valid keys. You need 2 or 3`
-      : `signer file ${ANCHOR_SIGNERS_FILE} is missing. Provide it for the first document (memory-admin-cli anchors draft --signers <file>)`);
+      : `signer file ${ANCHOR_SIGNERS_FILE} is missing. Provide it for the first document (memory-admin anchors draft --signers <file>)`);
   const db = adminPlaneConfigured(app) ? adminDb(app) : app.db.control;
   const admins = (await db.query(
     `SELECT DISTINCT p.id AS person_id, lower(i.external_id) AS guid
@@ -141,8 +141,8 @@ export async function anchorsDraft(app: App, o: AnchorsDraftOptions = {}): Promi
   const implicit = stricterMode(stricterMode(s.securityModeSetting(), floorRead.f === "advanced" ? "advanced" : null),
                                 state.securityModeMin === "advanced" ? "advanced" : null);
   const floor = o.retire ? undefined : o.securityModeMin ?? (implicit === "advanced" ? "advanced" : undefined);
-  // The floor advanced is closed until the role split is ported — the draft refuses it, explicit or
-  // implicit, rather than put it into a document the loaders refuse or drop it silently
+  // This release refuses a new floor advanced (no independent database credentials per service can be established) —
+  // the draft refuses it, explicit or implicit, rather than put it into a document the loaders refuse or drop it silently
   const closed = floor === "advanced" ? rolesSplitRefusal() : null;
   if (closed)
     throw new AnchorsDraftError(409, "conflict", o.securityModeMin === "advanced"

@@ -12,7 +12,7 @@
 // connector's gate allows waits (`class_gate`); a record that is gone (deleted, purged) is replaced by a new one.
 //
 // The probe for document versions is the presence of the module next to the write functions (no import of it: a
-// connector must not reach a module that also reads records; an import test checks it). The record the item made is
+// connector must not reach a module that also reads records). The record the item made is
 // the version the connector replaces; if somebody added a newer version meanwhile, the upload answers `not_current` with the
 // current one and the delivery replaces that one instead.
 import { existsSync } from "node:fs";
@@ -38,7 +38,7 @@ export function documentVersionsAvailable(): boolean {
   return versionsProbe;
 }
 
-/** Tests only: pretend the build has (true) or lacks (false) document versions; null — probe again. */
+/** Overrides the probe: the build has (true) or lacks (false) document versions; null — probe again. */
 export const documentVersionsForTests = {
   set(v: boolean | null): void { versionsOverride = v; versionsProbe = null; },
 };

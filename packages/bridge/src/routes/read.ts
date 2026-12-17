@@ -1,4 +1,4 @@
-// Reading the copy and the logs: the inventory for reconciliation (publication lane), edge logs (pool «logs», role edge_logship;
+// Reading the copy and the logs: the inventory for reconciliation (publication lane), edge logs (pool "logs", role edge_logship;
 // intake takes them through memory-relay itself), the state of the bridge and the edge (Health).
 // More rows than asked or a log detail over 8 KiB — the edge reply is outside the contract: 502 edge_reply_invalid.
 import { EdgeReplyInvalid } from "../errors.ts";
@@ -63,7 +63,7 @@ export const logsAck: Handler = async (c) => {
  * anchors — the anchors serial and the trust-root fingerprint of the bridge (accepted at start) and of the edge (edge_meta,
  * edge_anchors_seen, with the time of the last report); the reconciler puts them into service_heartbeats. The edge has not reported yet —
  * anchors.edge = null. These columns are read through to_jsonb(row): in an edge database without them (the edge schema not yet updated
- * by a release or rolled back) health answers as before, with anchors.edge = null, not with an error.
+ * by a release or rolled back) health answers with anchors.edge = null, not with an error.
  */
 export const health: Handler = async (c) => {
   const rows = await c.db.query<Record<string, unknown>>("publish",

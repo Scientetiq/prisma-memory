@@ -108,7 +108,7 @@ LIMIT 501`, [instanceId],
       link: row.link_id === null ? null : { id: row.link_id, kind: row.link_kind, expires_at: row.link_expires_at.toISOString() },
       outside: row.outside === true,
       // the second factor of the workplace sign-in, when there is one to show: set up required (by an administrator's reset)
-      // or active, and since when; no field — no factor (the shape of an account without one stays as before)
+      // or active, and since when; no field — no factor
       ...(row.factor_state === "none" ? {} : { factor: { state: row.factor_state, since: row.factor_since?.toISOString() ?? null } }),
     }));
     // the variant of the signed edge anchors and, per account, whether access from outside is on now

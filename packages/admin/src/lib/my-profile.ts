@@ -129,7 +129,7 @@ export function clashes(changes: SectionChanges, base: SectionTexts, current: Pi
 }
 
 export function clashLine(list: readonly WorkProfileSection[], current: Pick<MyProfile, "sections">): string {
-  return PROFILE_PLAIN.clashLine(list.map((s) => `«${PROFILE_SECTION_TITLES[s]}» (${PROFILE_PLAIN.clashWho(current.sections[s]?.source ?? null)})`));
+  return PROFILE_PLAIN.clashLine(list.map((s) => PROFILE_PLAIN.clashItem(PROFILE_SECTION_TITLES[s], PROFILE_PLAIN.clashWho(current.sections[s]?.source ?? null))));
 }
 
 export function publicFromForm(fd: FormData): WorkProfilePublicSection[] | undefined {

@@ -70,10 +70,10 @@ type ArchiveDropHours = "in" | "out" | "unreadable";
 export interface ArchivePassOpts {
   /** Fixed permission or a drop-hours check to run at the drop step. */
   inWindow: boolean | (() => ArchiveDropHours | Promise<ArchiveDropHours>);
-  /** Tests: smaller pages and parts. */
+  /** Optional page and part sizes. */
   pageRows?: number;
   partMaxBytes?: number;
-  /** Tests: the clock of the retry delay. */
+  /** Optional clock of the retry delay. */
   now?: () => number;
 }
 

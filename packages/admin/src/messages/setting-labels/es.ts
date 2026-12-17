@@ -24,7 +24,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Palabras clave del esquema de respuesta que se omiten para el modelo"
   },
   "models.t0_aliases": {
-    "label": "Modelos alojados en la empresa (este ajuste ya no se aplica: el acceso se configura en models.allow_closed y models.allow_open)"
+    "label": "Modelos alojados en la empresa (este ajuste no se aplica: el acceso se configura en models.allow_closed y models.allow_open)"
   },
   "models.embeddings_provider": {
     "label": "API del modelo de búsqueda semántica (conexión 1)",
@@ -507,7 +507,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Pasaje del texto que se muestra en los resultados",
     "options": {
       "density": "Donde se concentran más palabras de la consulta",
-      "first": "A partir de la primera palabra de la consulta que aparece (versiones anteriores)"
+      "first": "A partir de la primera palabra de la consulta que aparece"
     }
   },
   "search.fts_configs": {
@@ -564,7 +564,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.author_rule": {
     "label": "Cuándo puede encontrar un registro la persona que lo creó",
     "options": {
-      "legacy": "Como antes, si puede leer el espacio que lo contiene",
+      "legacy": "Si puede leer el espacio que lo contiene",
       "always": "Siempre, en la búsqueda y en las listas"
     }
   },
@@ -605,7 +605,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.dismissed_personal": {
     "label": "Espacio personal de quien dejó la empresa",
     "options": {
-      "keep": "Conservar indefinidamente (política seleccionada antes)",
+      "keep": "Conservar indefinidamente",
       "delete": "Eliminar al vencer el plazo de conservación. La próxima ejecución eliminará los espacios personales de quienes ya hayan superado ese plazo desde su salida"
     }
   },
@@ -613,7 +613,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Reuniones de una persona que dejó la empresa",
     "options": {
       "transfer": "Confiar las reuniones a la persona depositaria, que pasa a organizarlas",
-      "wait": "Mantener las reuniones con la persona que dejó la empresa, como en versiones anteriores, y devolver las ya transferidas"
+      "wait": "Mantener las reuniones con la persona que dejó la empresa y devolver las ya transferidas"
     }
   },
   "access.dismissed_custody_after_days": {
@@ -964,7 +964,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "admin.local_login": {
     "label": "Inicio de sesión de admin@local",
     "options": {
-      "open": "Abierto (como antes)",
+      "open": "Abierto",
       "breakglass": "Solo acceso de emergencia",
       "off": "Cerrado"
     }
@@ -1002,7 +1002,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.obo_read_consent": {
     "label": "Lectura en nombre de personas",
     "options": {
-      "legacy": "Como antes, sin consentimiento",
+      "legacy": "Sin consentimiento",
       "consent": "Solo con el consentimiento de la persona",
       "off": "Desactivada para todas las personas"
     }
@@ -1100,7 +1100,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Umbral de alerta de conexiones nuevas por persona al día"
   },
   "edge.geo_alert_enabled": {
-    "label": "Alertar ante una conexión desde un nuevo país o una nueva red"
+    "label": "Alerta por un prefijo de red nuevo en una conexión externa"
   },
   "edge.probe_enabled": {
     "label": "Sonda de la dirección externa"
@@ -1127,7 +1127,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Intervalo del inicio de sesión de prueba automático, minutos"
   },
   "edge.geoip_db_path": {
-    "label": "Archivo de la base de datos de países y redes"
+    "label": "Archivo de la base de datos de países y redes (reservado)"
   },
   "admin.alert_work_hours": {
     "label": "Horario laboral para las alertas diurnas"

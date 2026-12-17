@@ -10,10 +10,10 @@
 //      health probe) → breaker and wait; account refused or not set up → `config`; 429 at login → `locked`;
 //      503, 504, timeout with health fine → an error of THIS document (`doc_error`): own pause 1 → 30 min, counter
 //      `conversion.doc_errors`, after `converter_doc_error_max` — failed with attempts used up; storage failure → wait
-//      for storage. A step error and a final refusal go to runStage as before (job_error 5 → 25 min, terminal).
+//      for storage. A step error and a final refusal go to runStage (job_error 5 → 25 min, terminal).
 //   3. AFTER success — breaker closed, `last_ok_at`, `last_result_at` (for computed stalled); cleared: the mismatch
 //      counter, `new_block` and the recovery after unavailability.
-// The «new» pause (`holds = new`) does not hold here: admission decides it (convertDocument → admitConversion) — records
+// The "new" pause (`holds = new`) does not hold here: admission decides it (convertDocument → admitConversion) — records
 // already at the converter (intent, run) are brought to the end.
 // One login session per process (converterSession); after each login the account fingerprint goes to
 // `converter_gate.principal`; a change — event `principal_changed`.
@@ -71,7 +71,7 @@ export async function refreshConverterCaps(ctx: Ctx): Promise<{ fast_lane: boole
   return got.caps;
 }
 
-/** Write a breaker transition: a change «closed ↔ open» — a journal event and a log line. */
+/** Write a breaker transition: a change "closed ↔ open" — a journal event and a log line. */
 async function gateTransition(ctx: Ctx, job: StageJob | null, before: ConverterGateState, after: ConverterGateState): Promise<void> {
   if (before.state === "closed" && after.state !== "closed") {
     log.warn("converter_gate_open", { reason: after.reason, why: after.why, streak: after.streak, until: after.open_until, record_id: job?.record_id ?? null });
@@ -95,8 +95,8 @@ async function changeGate(ctx: Ctx, job: StageJob | null, fn: (cur: ConverterGat
 
 /**
  * After each process session login: the account fingerprint — into `converter_gate.principal`. Account changed (other
- * settings of another install, a settings error) — log and event: by this fingerprint the «watchdog» build tells
- * «no run» from «a run of another account».
+ * settings of another install, a settings error) — log and event: by this fingerprint the "watchdog" build tells
+ * "no run" from "a run of another account".
  */
 async function recordPrincipal(ctx: Ctx, ev: ConverterLoginEvent): Promise<void> {
   if (!ev.principal) return;
@@ -124,8 +124,8 @@ async function firstBusyAt(ctx: Ctx, job: StageJob): Promise<{ firstBusyAt: Date
 /**
  * Patience with an unavailable converter (`integrations.converter_patience_hours`): used up — a non-final failed
  * with attempts used up and words for people. 0 (the default) — wait with no limit.
- * A final failure shows in `conversion` too (else the stage is failed but the mark is «pending» forever, and agents
- * get «still processing»): a fenced failed mark, the phase cleared, `next_action` — by the phase.
+ * A final failure shows in `conversion` too (else the stage is failed but the mark is "pending" forever, and agents
+ * get "still processing"): a fenced failed mark, the phase cleared, `next_action` — by the phase.
  */
 async function checkPatience(ctx: Ctx, job: StageJob, now: Date, claim?: StageClaim): Promise<void> {
   const hours = Number(ctx.settings.get("integrations.converter_patience_hours", 0)) || 0;
@@ -136,7 +136,7 @@ async function checkPatience(ctx: Ctx, job: StageJob, now: Date, claim?: StageCl
   throw new ConverterError("network", `converter has not responded for ${hours} h. The administrator can retry processing`, undefined, false, undefined, "converter_patience", { exhausted: true });
 }
 
-/** Mark «converter silent for N h» in `conversion` (fenced by the claim) and a journal event; no content. */
+/** Mark "converter silent for N h" in `conversion` (fenced by the claim) and a journal event; no content. */
 async function markPatience(ctx: Ctx, job: StageJob, claim: StageClaim | undefined, hours: number): Promise<void> {
   const db = recordsDb(ctx, job.class);
   const raw = (await db.query("SELECT attrs -> 'conversion' AS conv FROM records WHERE id = $1", [job.record_id])).rows[0]?.conv;
@@ -148,7 +148,7 @@ async function markPatience(ctx: Ctx, job: StageJob, claim: StageClaim | undefin
   await conversionEvent(ctx, job, { op: "failed", code: "converter_patience", error_kind: "converter_patience", next_action: next, run_id: runId });
 }
 
-/** Alert «converter unavailable for over 4 h» — once per episode. */
+/** Alert "converter unavailable for over 4 h" — once per episode. */
 async function maybeAlert(ctx: Ctx, gate: ConverterGateState, now: Date): Promise<void> {
   if (!gateNeedsAlert(gate, now)) return;
   const r = await updateConverterGate(ctx.db.control, ctx.instanceId, (cur, dbNow) =>
@@ -159,7 +159,7 @@ async function maybeAlert(ctx: Ctx, gate: ConverterGateState, now: Date): Promis
   await gateEvent(ctx, null, { op: "alert", reason: "unavailable", hours });
 }
 
-/** Decision «wait» → StageWait (converter unavailable — with patience check and alert). */
+/** Decision "wait" → StageWait (converter unavailable — with patience check and alert). */
 async function waitFor(ctx: Ctx, job: StageJob, d: Extract<ConverterGateDecision, { kind: "wait" }>, gate: ConverterGateState, now: Date, claim?: StageClaim): Promise<never> {
   if (gate.reason === "unavailable" && d.busy) { await maybeAlert(ctx, gate, now); await checkPatience(ctx, job, now, claim); }
   throw new StageWait(d.until, d.code, d.busy);
@@ -170,9 +170,9 @@ async function waitFor(ctx: Ctx, job: StageJob, d: Extract<ConverterGateDecision
  * failed, if patience ran out). A half-open breaker tries exactly one job.
  */
 async function gateBefore(ctx: Ctx, job: StageJob, cfg: ConverterConfig | null, fp: string, claim?: StageClaim): Promise<void> {
-  // the pause — from the DB settings row: «Resume» acts on the very first pass, not a minute later (readConverterHolds)
+  // the pause — from the DB settings row: "Resume" acts on the very first pass, not a minute later (readConverterHolds)
   const holds = await readConverterHolds(ctx.db.control, ctx.instanceId, ctx.settings.get<unknown>("processing.converter_holds", null));
-  // the «new» pause is for admission: here only «stop all»
+  // the "new" pause is for admission: here only "stop all"
   const fresh = false;
   // not set up — breaker `config` (documents wait; filling the settings changes the fingerprint and clears it)
   if (!cfg) {
@@ -234,11 +234,11 @@ async function waitForClass(ctx: Ctx, job: StageJob, c: ConverterClassified, cla
 }
 
 /**
- * Document error (`doc_error`): DC is healthy but does not give out this document. Own pause 60 s · 2ⁿ ≤ 30 min and
+ * Document error (`doc_error`): the converter is healthy but does not give out this document. Own pause 60 s · 2ⁿ ≤ 30 min and
  * counter `conversion.doc_errors` (fenced by the claim); after `converter_doc_error_max` — non-final failed with
- * attempts used up «the converter does not give out this document's result»: phase cleared, `next_action` — by the phase,
+ * attempts used up "the converter does not give out this document's result": phase cleared, `next_action` — by the phase,
  * plus the mismatch counter (under its block — wait, not failed). Result `done` clears the counter (it replaces
- * the mark), as does a new «Retry» (convertDocument).
+ * the mark), as does a new "Retry" (convertDocument).
  */
 async function docError(ctx: Ctx, job: StageJob, claim: StageClaim | undefined, c: ConverterClassified, e: unknown): Promise<StageWait | ConverterError> {
   const db = recordsDb(ctx, job.class);
@@ -246,8 +246,8 @@ async function docError(ctx: Ctx, job: StageJob, claim: StageClaim | undefined, 
     `SELECT attrs -> 'conversion' ->> 'doc_errors' AS n, attrs -> 'conversion' ->> 'first_doc_error_at' AS since,
             attrs -> 'conversion' ->> 'doc_error_limit_at' AS limit_at, attrs -> 'conversion' AS conv FROM records WHERE id = $1`, [job.record_id])).rows[0];
   const conv = (r?.conv && typeof r.conv === "object" ? r.conv : {}) as Record<string, unknown>;
-  // the limit was already used up: a used-up failed does not retry by itself, so this pass is after «Retry» or «Process
-  // now», and the series starts anew (the last series' counter stays in the mark until now — for analysis)
+  // the limit was already used up: a used-up failed does not retry by itself, so this pass is after "Retry" or "Process
+  // now", and the series starts anew (the last series' counter stays in the mark until now — for analysis)
   const fresh = Boolean(r?.limit_at);
   const n = fresh ? 0 : Math.max(0, Math.floor(Number(r?.n ?? 0)) || 0);
   const max = Math.max(1, Math.floor(Number(ctx.settings.get("integrations.converter_doc_error_max", 8))) || 8);
@@ -256,7 +256,7 @@ async function docError(ctx: Ctx, job: StageJob, claim: StageClaim | undefined, 
   const limit = n + 1 >= max;
   const firstAt = fresh ? now : r?.since ?? now;
   if (limit) {
-    // mismatch: DC is healthy but gives no result for the document; under the block — wait, no attempt spent
+    // mismatch: the converter is healthy but gives no result for the document; under the block — wait, no attempt spent
     const m = await noteConversionMismatch(ctx, job, "doc_error_limit").catch(() => ({ blocked: false }));
     if (m.blocked) {
       await patchConversion(db, job.record_id, { doc_errors: n + 1, first_doc_error_at: firstAt, doc_error_code: c.code }, claim);
@@ -275,7 +275,7 @@ async function docError(ctx: Ctx, job: StageJob, claim: StageClaim | undefined, 
   }
   await patchConversion(db, job.record_id, { doc_errors: n + 1, first_doc_error_at: firstAt, doc_error_code: c.code, doc_error_limit_at: null }, claim);
   log.warn("converter_doc_error", { record_id: job.record_id, code: c.code, status: status ?? null, doc_errors: n + 1, max });
-  // «at the converter since …»: the code tail is the cycle's first send time; the workplace shows HH:MM
+  // "at the converter since …": the code tail is the cycle's first send time; the workplace shows HH:MM
   const since = [conv.submitted_at, conv.run_started_at, firstAt].find((v) => typeof v === "string" && v) as string;
   return new StageWait(new Date(Date.now() + docErrorWaitSec(n) * 1000), `converter_wait:doc_error: ${since}`, false);
 }
@@ -297,7 +297,7 @@ async function afterError(ctx: Ctx, job: StageJob, claim: StageClaim | undefined
     case "aborted":
       return new StageWait(new Date(Date.now() + ABORTED_WAIT_SEC * 1000), "converter_wait:aborted", false);
     default:
-      return e;                                                    // step error and final refusal — runStage, as before
+      return e;                                                    // step error and final refusal — runStage
   }
 }
 

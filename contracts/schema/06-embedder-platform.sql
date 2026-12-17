@@ -20,19 +20,19 @@ SELECT :'target' = 'control' AS is_control \gset
   ALTER TABLE embedders ADD COLUMN IF NOT EXISTS vector_generation integer NOT NULL DEFAULT 0;
   -- [/E:vector-generation]
   -- [E:no-model-registration]
-  -- retrieval.mode was left by the retrieval-local compose profile: no local models are run, embeddings and rerank go
-  -- through the model gateway. The setting had no effect and misled admins, so it is removed.
+  -- retrieval.mode: no local models are run, embeddings and rerank go through the model gateway, so the setting has no
+  -- effect and this statement deletes a row that an installation may hold.
   DELETE FROM settings WHERE category = 'retrieval' AND key = 'mode';
   -- [/E:no-model-registration]
   -- [E:embedder-profile] control: the embedder profile and the states of a registry row. A row with a profile (JSON: an immutable
   -- "space" — model, dimension, how it is reduced, normalisation, input type, prefixes, instruction — and a mutable
-  -- "ops" part) has the id the code derives from its space; a row without one (profile NULL) is a row of an earlier
-  -- version and is served as before. connection_slot names the connection the row uses: a = models.embeddings_*,
+  -- "ops" part) has the id the code derives from its space; a row without one (profile NULL) is a legacy row
+  -- and is served with a profile put together from the row and the settings. connection_slot names the connection the row uses: a = models.embeddings_*,
   -- b = models.embeddings_b_*. candidate — the next model being prepared (at most one); retire_at — kept after a switch;
   -- closed_at — a tombstone: a cancelled candidate or a purged old model keeps its row, so that settings left in a slot
   -- do not register it again. The same columns are in 01-control.sql for a fresh install; here they come to an install
   -- of an earlier version, its rows untouched (defaults: slot a, halfvec, not a candidate). Plain SQL only inside this
-  -- block: the tests load it as is.
+  -- block: it can be loaded as is.
   ALTER TABLE embedders ADD COLUMN IF NOT EXISTS profile jsonb;
   ALTER TABLE embedders ADD COLUMN IF NOT EXISTS connection_slot text NOT NULL DEFAULT 'a';
   ALTER TABLE embedders ADD COLUMN IF NOT EXISTS index_kind text NOT NULL DEFAULT 'halfvec';
@@ -90,7 +90,7 @@ SELECT :'target' = 'control' AS is_control \gset
   -- [E:native-dimension] records: native dimension. The column embedding is halfvec without a dimension: each embedder stores
   -- vectors of its own length, and each embedder with vectors here has one partial HNSW index over the expression
   -- (embedding::halfvec(N)), queried with the same expression. Run-time DDL goes only through the three helpers below
-  -- (the worker role has no DDL right on the record tables). Plain SQL only inside this block: the tests load it as is.
+  -- (the worker role has no DDL right on the record tables). Plain SQL only inside this block: it can be loaded as is.
   CREATE OR REPLACE FUNCTION memory_embedding_index_ensure(p_embedder text, p_dims int, p_kind text DEFAULT 'halfvec')
   RETURNS text LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = pg_catalog, public, pg_temp SET lock_timeout = '5s' AS $fn$
@@ -256,7 +256,7 @@ SELECT :'target' = 'control' AS is_control \gset
   -- applied value. A new install has the row from 02-records.sql ({english}). An install of an earlier version had
   -- tsv generated in one configuration: the row gets that configuration, the column keeps every stored value (DROP
   -- EXPRESSION changes the catalog only, no table rewrite) — its index and its search results do not change. Plain SQL
-  -- only inside this block: the tests load it as is.
+  -- only inside this block: it can be loaded as is.
   CREATE OR REPLACE FUNCTION chunks_fts_fill() RETURNS trigger LANGUAGE plpgsql
   SET search_path = pg_catalog, public, pg_temp AS $fn$
   DECLARE

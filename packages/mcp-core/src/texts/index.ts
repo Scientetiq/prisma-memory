@@ -1,7 +1,8 @@
 // The words mcp-core prints into MCP answers, by language: data markers, the search header and hit marks, the
 // read header, continuation and table-of-contents lines, the refusals of reading by parts, list and me lines, the labels
-// of the error text. Every renderer of the package takes a catalogue as a required argument — the package has no default
-// language, so a forgotten call site does not compile instead of printing words of another language inside an answer.
+// of the error text. The main answer renderers take a catalogue as a required argument — the package has no default
+// language, so a forgotten call site does not compile instead of printing words of another language inside an answer;
+// helpers that render language-independent text can omit it.
 // The gateway passes the catalogue of the setting locale.mcp_language, the edge — the one its generator names.
 // Not here: the messages of errors.ts (notFound) and paging-cursor.ts — they join the catalogue with the message
 // framework, as do the literals of the gateway files that build lines for the renderers.
@@ -10,8 +11,8 @@ import { RU } from "./ru.ts";
 
 /**
  * How instruction-like lines of record text are marked (setting access.instruction_marking): `inline` — the notice
- * line before the data block and the prefix on each flagged line; `notice` — the notice line only; `off` — no marking at all
- * (the answers of 0.21.0, byte for byte). The mode travels with the catalogue, so every renderer marks the same way.
+ * line before the data block and the prefix on each flagged line; `notice` — the notice line only; `off` — no marking at all.
+ * The mode travels with the catalogue, so every renderer marks the same way.
  */
 export const INSTRUCTION_MARKINGS = Object.freeze(["inline", "notice", "off"] as const);
 export type InstructionMarking = (typeof INSTRUCTION_MARKINGS)[number];

@@ -346,6 +346,9 @@ importers:
       minio:
         specifier: ^8.0.5
         version: 8.0.7
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
       pg-boss:
         specifier: ^12.33.0
         version: 12.33.4
@@ -505,6 +508,9 @@ importers:
       minio:
         specifier: ^8.0.5
         version: 8.0.7
+      pg:
+        specifier: ^8.23.0
+        version: 8.23.0
       pg-boss:
         specifier: ^12.33.0
         version: 12.33.4

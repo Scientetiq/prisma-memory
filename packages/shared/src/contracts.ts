@@ -51,8 +51,7 @@ export interface McpContract {
  * Locale overlay of the contract (contracts/locales/<lang>/mcp-tools.json, format prisma-mcp-locale/2): texts — JSON
  * pointer (RFC 6901) -> text; sources — the same pointers -> the first 12 hex digits of sha256 of the English text the
  * translation was made from; anchors — the pointer of every array item a text pointer goes through -> that item's identity
- * (its name, or `required:<names>` of a schema without a name). The maintainers' locale check and
- * the edge's tool generator apply the same rules to shared cases.
+ * (its name, or `required:<names>` of a schema without a name). The edge's tool generator applies the same rules.
  */
 export interface McpLocale {
   format: string; locale: string; source: string;
@@ -100,7 +99,7 @@ export function applyMcpLocale(canonical: McpContract, locale: McpLocale, langua
         const prefix = "/" + segs.slice(0, i + 1).join("/"), item: unknown = node[Number(part)], id = itemIdentity(item);
         if (!Object.hasOwn(anchors, prefix)) bad(`${pointer} goes through the array item ${prefix} without an anchor`);
         if (id !== anchors[prefix])
-          bad(`${prefix} is anchored to '${anchors[prefix]}' in the overlay, but the item there is ${id === null ? "None" : `'${id}'`}: the array changed order — reindex the Russian overlay`);
+          bad(`${prefix} is anchored to '${anchors[prefix]}' in the overlay, but the item there is ${id === null ? "None" : `'${id}'`}: the array item at this pointer does not match the identity recorded in the locale file`);
         if (node.filter((x) => itemIdentity(x) === id).length > 1)
           bad(`${prefix}: the identity '${id}' is not unique in its array — the anchor cannot tell the items apart`);
         used.add(prefix);
@@ -114,10 +113,10 @@ export function applyMcpLocale(canonical: McpContract, locale: McpLocale, langua
         || typeof (node as Record<string, unknown>)[key] !== "string")
       bad(`${pointer} does not name a text of mcp-tools.json`);
     const parent = node as Record<string, unknown>, english = parent[key] as string;
-    if (!Object.hasOwn(sources, pointer)) bad(`${pointer} has no source fingerprint: confirm ${pointer} in the Russian overlay`);
+    if (!Object.hasOwn(sources, pointer)) bad(`${pointer} has no source fingerprint: the translation in the locale file has none`);
     const now = sourceFingerprint(english);
     if (sources[pointer] !== now)
-      bad(`${pointer} translates another English text (source ${sources[pointer]}, the English text now ${now}): check the translation against it, then confirm ${pointer} in the Russian overlay`);
+      bad(`${pointer} translates another English text (source ${sources[pointer]}, the English text now ${now}): the translation's source fingerprint differs from the English catalogue — use matching contract and locale files`);
     parent[key] = text;
   }
   for (const pointer of Object.keys(sources)) if (!Object.hasOwn(texts, pointer)) bad(`${pointer}: source fingerprint without a text`);

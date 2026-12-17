@@ -1,8 +1,8 @@
 # Stage `models`: what models are for, the question, the choice, the probe
 
-This file gives you what to say, the one question to ask, the models you may name, and the probe that proves the
-names before the stage is marked. The product's own table is "Recommended models" in `docs/models.md`; the table
-below is the same.
+This file gives you what to say, the one question to ask, the models you may name, and the probe that checks the
+configured models before the stage is marked. The product's own table is "Recommended models" in `docs/models.md`; the
+table below is the same.
 
 ## 1. Say the minimum first
 
@@ -34,7 +34,7 @@ credits, the provider's own help page is the place to look, not you.
 | Answer | What you do |
 |---|---|
 | (a), (b), or two keys | Section 3: the models of the table, then section 4 |
-| (c) another provider | Ask the provider's name and whether its API is OpenAI-compatible, Anthropic, Gemini, Voyage or Cohere (`docs/models.md`, the settings table). You name no model for it: they bring the model names from their provider (a chat model with structured outputs and tool calls; for search, a model whose vector size the product knows or reads from the provider: section 4 says), and the probe proves them |
+| (c) another provider | Ask the provider's name and whether its API is OpenAI-compatible, Anthropic, Gemini, Voyage or Cohere (`docs/models.md`, the settings table). You name no model for it: they bring the model names from their provider (a chat model with structured outputs and tool calls; for search, a model whose vector size the product knows or reads from the provider: section 4 says), and the probe checks the chat model's structured response and the embedding vector size |
 | (d) nothing yet (the default for "decide for me" without a key) | Nothing now. Models are added later in the panel, page "AI providers" (`/admin/models`), with nothing to undo. `models_choice none`, `models_probe skipped` |
 | "Show me how it looks first", without any provider | The installer's model simulator: pages and processing come alive, but **the answers are not from a model**. Moving such an installation to real models later means changing its embedding model, an administrator procedure in `docs/models.md`; simplest on a server they are willing to reinstall. Add `--demo` to the installer run (`references/install.md`, section 3), which is why this question comes before the installer. `models_choice demo`, `models_probe skipped` |
 
@@ -47,21 +47,22 @@ the provider's page" with any price.
 |---|---|---|---|
 | One OpenAI API key | `gpt-6-luna` | `text-embedding-3-large` | none named here: see below |
 | One OpenRouter key | `openai/gpt-6-luna` | `openai/text-embedding-3-large` | `anthropic/claude-haiku-5.5` |
-| Two keys (the best search quality) | as above, with the OpenAI or the OpenRouter key | `voyage-4` (a Voyage key) | as above |
+| Two keys (a separate embedding provider) | as above, with the OpenAI or the OpenRouter key | `voyage-4` (a Voyage key) | as above |
 
-Why these (say it when they ask): the chat model must answer by a strict schema (structured outputs) and call tools,
-and is the cheapest such model of the provider; the model for search is one whose vector size the product knows.
+Why these (say it when they ask): choose a chat model that supports strict structured outputs and tool calls; the
+probe checks the configured model and its structured response. The model for search is one whose vector size the
+product knows.
 Prices on 8 December 2026, per million tokens: `gpt-6-luna` $0.10 in / $0.50 out (directly and through OpenRouter);
 `text-embedding-3-large` $0.13; `anthropic/claude-haiku-5.5` on OpenRouter $0.10 / $0.50; `voyage-4` about $0.06
-(the product's table, `docs/models.md`). `text-embedding-3-large` is weaker than `voyage-4` on text that is not
-English; that is what the second key buys.
+(the product's table, `docs/models.md`). With the second key, search uses `voyage-4`. The example configures 2048
+dimensions.
 
 **The fallback.** With an OpenRouter key, when the probe answers `chat: failed model_not_found` for
 `openai/gpt-6-luna`, write `anthropic/claude-haiku-5.5` as the chat model (and in its `allow_open` pair) and probe
 again. With an OpenAI key this skill names no second model: the product cannot list what a key may use, so say that
 the key's project may not include this model yet, and ask them to look at the models their key may use on the
-provider's page and give you the cheapest one that does structured outputs and tool calls; the probe then proves
-it. Never write a name that is not in the table or from the person.
+provider's page and give you one that does structured outputs and tool calls; the probe then checks the configured
+model and its structured response. Never write a name that is not in the table or from the person.
 
 The settings for each case, in the shape of the product's template
 (`~/prisma-memory/deploy/compose/provision/models.example.json` on the server):

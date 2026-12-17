@@ -32,7 +32,7 @@ INSERT INTO edge_meta (id) VALUES (true) ON CONFLICT (id) DO NOTHING;
 ALTER TABLE edge_meta OWNER TO edge_owner;
 
 -- ---------------------------------------------------------------- edge_connections: agent connections
--- Columns, types and NOT NULL are fixed by the contract (the maintainers' schema test compares them column by column). connection_id =
+-- The contract defines the columns, types and nullability. connection_id =
 -- the future api_keys.id inside (intake, edge_accept_connection). edge_mcp does not see grant_id, challenge_hash and code_hash
 -- (column privileges below). A connection without a code, a grant or an idle deadline is not created — such rows would have no
 -- idle end and no link to the code (a repeated code would not find the connection to revoke).
@@ -1135,8 +1135,8 @@ BEGIN
 END $$;
 
 -- GET /v1/inventory: (id, generation, SHA-256 of the canonical line) per kind, in pages by id (the cursor is the last id).
--- The canonical line is the text of a jsonb array of the whitelist values in INVENTORY_COLUMNS order (TS twin:
--- inventorySha256, @memory/wire/common/export-types.ts; parity test: edge-sync/test/ddl/replica.pg.test.ts).
+-- The final edge_inventory definition in this file uses the per-kind input order documented in
+-- packages/wire/src/common/export-types.ts. Record hashes use the JSON array representation. Tombstones use kind:id:generation.
 -- records — the record, SHA-256 of the content, chunks (id, number, SHA-256 of the text), placements, people, entities;
 -- projection — per person; tombstones — id "kind:id", the generation is the tombstone (the revocation time inside).
 CREATE OR REPLACE FUNCTION edge_inventory(p_kind text, p_cursor text, p_lim int) RETURNS TABLE(id text, generation bigint, sha256 text)
@@ -1836,7 +1836,7 @@ CREATE TRIGGER edge_meta_client_blocks AFTER UPDATE OF settings, settings_versio
 -- The event body of kind p_kind by the bridge's closed schema (bridge-api.yaml: BcConnectionCreated, BcConnectionRevoked,
 -- BcConnectionUsed, BcRefreshReuse, BcPersonRevokeAll — without seq, at and kind): exactly the kind's fields, the same forms and value
 -- lists. NULL — the body is valid, otherwise what is wrong. A kind without a schema here is refused too: a new kind of the registry edge_backchannel.kind
--- comes with its own check (the maintainers' contract check compares the field names and value lists with the bridge). Otherwise
+-- comes with its own check (the field names and allowed values match the bridge contract). Otherwise
 -- a malformed row would stop the back channel: the bridge would not pass a batch with it and would give it out again every 60 s.
 CREATE OR REPLACE FUNCTION edge_backchannel_body_problem(p_kind text, p_body jsonb) RETURNS text
 LANGUAGE plpgsql STABLE SET search_path = public, pg_temp AS $$
@@ -2101,7 +2101,7 @@ UPDATE edge_meta SET schema_version = greatest(schema_version, 6), updated_at = 
 -- carries `paused` (only with "Access from outside" on; a missing field is false). The person's connections are
 -- suspended, not revoked: the call gate answers the reason paused (edge-mcp: every tool, reads included, answers
 -- account_paused), the original gate and with it the PUT of an upload link answer revoked; lifting the pause inside
--- exports the card again and everything works as before. New bodies of the sign-in part's three functions (the same
+-- exports the card again and the connections work again. New bodies of the sign-in part's three functions (the same
 -- signatures); the rollback of this section puts the bodies of [1e] back and drops the column.
 ALTER TABLE edge_people ADD COLUMN IF NOT EXISTS paused boolean NOT NULL DEFAULT false;
 

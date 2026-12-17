@@ -1,5 +1,5 @@
 // Does a document read like the record of a conversation? A conservative line detector over the whole stored text of a
-// document (decoded text or the converter's Markdown): the describe stage of the workers and the one-time pass of old
+// document (decoded text or the converter's Markdown): the describe stage of the workers and the one-time pass over stored
 // documents mark a document that qualifies (attrs.meeting_like), and the workplace offers its owner to save it as a
 // meeting. The parser of meeting text (transcript.ts) knows only lines with a time mark; this detector also knows untimed
 // speaker lines ("Name: text") and the "Name 00:01:02" header line of meeting-service exports.
@@ -7,8 +7,8 @@
 // Conservative: a clear majority of the content lines are speaker lines, there are enough of them, at least two
 // different speakers, speaker names are short and repeat, and the utterances are sentences rather than values. A contract
 // with "Customer: …" headings, a letter, a table export, a "key: value" export or a log of one author does not qualify.
-// The thresholds below are pinned by the tests of the detector. A change of any of them changes which documents get
-// the mark: raise MEETING_LIKE_DETECTOR with it, so that the stored marks are computed again.
+// The thresholds below determine which documents get the mark. MEETING_LIKE_DETECTOR identifies the rules the stored
+// marks were computed with.
 import { matchFrontMatter } from "./front-matter.ts";
 
 /** Version of the rule: a stored mark of an older version is recomputed by the one-time pass. */

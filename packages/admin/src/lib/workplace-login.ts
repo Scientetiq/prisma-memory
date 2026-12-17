@@ -74,8 +74,8 @@ export const publicUrlIsHttps = (raw: string | undefined = process.env.MEMORY_PU
 
 /**
  * `Secure` flag of a session cookie: the request came over HTTPS (isHttpsRequest) OR the public address is https.
- * Behind a TLS proxy that does not send X-Forwarded-Proto the cookies stay `Secure`; without the variable the flag is
- * decided exactly as before, so plain-HTTP installs (http://IP:port) keep working. isHttpsRequest itself is not changed: it
+ * Behind a TLS proxy that does not send X-Forwarded-Proto the cookies stay `Secure`; without the variable the flag
+ * follows the request alone, so plain-HTTP installs (http://IP:port) work. isHttpsRequest does not read the variable: it
  * also builds the workplace origin (requestOrigin).
  */
 export function cookieSecure(req: { url?: string; headers: { get(name: string): string | null } }): boolean {

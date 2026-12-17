@@ -30,8 +30,8 @@ import { tr } from "@memory/i18n/context";
  *
  * `extended` — the REST status of a record and of "Meetings with me": also `paused` (model calls paused or
  * not allowed, and the record waits for a model stage), `too_slow` (the model cannot answer this record in time) and `retry_at`
- * (when the next try is). Without it — the old answer: `too_slow` is given as `model_busy`, no `retry_at` — so it goes into
- * all MCP answers, the MCP contract does not change.
+ * (when the next try is). Without it — the compact answer: `too_slow` is given as `model_busy`, no `retry_at`; all MCP
+ * answers use this form, as the MCP contract defines it.
  *
  * `night_cap` — also only with `extended`: a night-lane record waits for a stage with a
  * model, and the current window (by day — the past night) hit the night ceiling `processing.nighttime_token_cap`.
@@ -56,7 +56,7 @@ export function runnableNow(clock: QueueClock): boolean {
  * The wait reason by the rules — pure: (1) pause and a waiting stage with a model → paused; (2) too_slow; (3) the waiting
  * stage had "busy"/"slow" → model_busy with the term max(stage term, backoff end); an open instance backoff by
  * itself — model_busy with the backoff end term, only if the record can run now (the "now" lane or the night
- * window): outside it a night meeting waits for the night, not the model; (4) otherwise — the reason from attrs (as before).
+ * window): outside it a night meeting waits for the night, not the model; (4) otherwise — the reason from attrs.
  * The night ceiling — after pause and "too slow", before "busy": for the night lane with a model stage waiting
  * (`pending`), with the window capped — night_cap: this stage will not go until the next night, however free the model gets.
  */
@@ -81,7 +81,7 @@ export async function queueOf(app: App, attrs: Record<string, any> | null | unde
     : { lane: "night", position: null, eta_sec: null };
   const deferred = attrs?.deferred_reason;
   if (!opts?.extended) {
-    // the old answer: a reason only for the night and only model_busy or daytime_cap; "too slow" — as "busy"
+    // the compact answer: a reason only for the night and only model_busy or daytime_cap; "too slow" — as "busy"
     const reason = deferred === "too_slow" ? "model_busy" : deferred === "model_busy" || deferred === "daytime_cap" ? deferred : null;
     return attrs?.process_now_at || !reason ? base : { ...base, reason };
   }
@@ -103,7 +103,7 @@ export interface StageView {
 
 /**
  * The order of stages in the answer is the ROUTE order, not the enum value order: for a document described comes after indexed
- * but before entities, while `ORDER BY stage` showed it last, and the panel drew the pipeline in the wrong order.
+ * but before entities.
  * One list covers both routes: a transcript — indexed → summary → events → entities,
  * a document — converted → indexed → described → entities. `moved` — the class move pseudo-stage, always at the end.
  */
@@ -134,8 +134,7 @@ export function stagesFor(type: string, hasExplicitEntities: boolean, needsConve
 
 /**
  * One's own closed-class record through the eyes of a key that is not given the closed class (a personal T2 key).
- * Before, a read by id answered `not_found`, and the workplace wrote "no record", although opening and `memory_delete`
- * work by this same id. We give exactly the locator — the same fields as a hidden record in `memory_list`, plus the stages:
+ * We give exactly the locator — the same fields as a hidden record in `memory_list`, plus the stages:
  * no name, no text, no summary, no entities, no original. Someone else's closed record — still
  * `not_found`; the path is shortened (no year and month) — the record cannot be read by it.
  *
@@ -143,9 +142,6 @@ export function stagesFor(type: string, hasExplicitEntities: boolean, needsConve
  * (stage, status, version, attempts, terminal, last_error — up to 200 chars of the worker error, updated_at). It goes through
  * the recordsForWrite("closed") pool, so the reads counter does not grow, but writes does (by_key_kind.writes.personal) — by
  * one per own closed record: memory_read by id or path, GET /records/:id/status, up to 50 per batch status.
- * A white-box test sees it (the writes delta on reading calls).
- * The old wording "no read of the closed database happens" was wrong. Whether it should be so (stages from the closed database,
- * a locator only from control, or a ban) is an open question; until it is settled the behavior does not change.
  *
  * The external agents' address says nothing about closed: ownHiddenRecord there is null, and reading one's own
  * closed record gives the usual "no record", as for a missing one.
@@ -191,7 +187,7 @@ export async function ownMarkView(app: App, id: string, spaceId: string, ownerId
 
 /**
  * The mark of one's own closed record through the caller's eyes: whoever reads closed (a workplace
- * session, an extended own key, T0) — the full view, as before: they read the content itself. The rest (a personal key, a script)
+ * session, an extended own key, T0) — the full view: they read the content itself. The rest (a personal key, a script)
  * — the full view only for a record in one's personal space; elsewhere (team, project, foreign) — the `foreign` view: "hidden",
  * the date and `by_word: false`, no kinds, rules, positions or reasons — an agent outside its personal space learns no findings.
  */
@@ -272,7 +268,7 @@ export const ENTITIES_MAX = 20;
 
 /**
  * The list of linked persons on note and upload input: not a list or more than 20 — refusal, repeats collapse — before database
- * calls. Before, hundreds of thousands of keys turned into hundreds of thousands of queries. resolveEntities has no limit:
+ * calls. resolveEntities has no limit:
  * a meeting passes up to 200 participants there as well.
  */
 export function checkEntityList(raw: unknown): string[] | undefined {
@@ -394,7 +390,7 @@ export interface NewRecord {
   /**
    * The note is a retelling of memory records (derived_from); the admitRecord gate, the caller sets the links after the write.
    * `via` — the open check path (handover); allow = human — a person in the workplace widens the circle themselves: the outcome
-   * "wider" is not a refusal but the widened_by_human mark. Only handover.ts sets it (guard-tested), and the gate accepts it
+   * "wider" is not a refusal but the widened_by_human mark. Only handover.ts sets it, and the gate accepts it
    * only from a workplace session not over MCP.
    */
   derivation?: { ids: string[]; kind: DerivedKind; via?: "handover"; allow?: "human" };
@@ -421,7 +417,7 @@ export interface NewRecord {
  * What the check decided before the record: the class and (personal open) the answer outcome — passed, pending (PDF: the text
  * will be checked by the worker) or the fallback mark (`fallback`: the record is closed in the same personal space).
  */
-/** Descendants of a record (CTE `d`) — moved to shared/version-supersede.ts; re-exported for meetings.ts. */
+/** Descendants of a record (CTE `d`) — defined in shared/version-supersede.ts; re-exported for meetings.ts. */
 export { DESCENDANTS_SQL } from "@memory/shared";
 /** Reason written on the skipped stages of a replaced version (`last_error`, bound as a parameter). */
 const SUPERSEDED_NOTE = SUPERSEDED_STAGE_NOTE;
@@ -463,7 +459,7 @@ export const SERVICE_SPACE_ONLY = "This service writes only to its designated wr
  * space: people see it as usual, agents do not, the author has the "Make available to agents" button. The server sets the mark,
  * no MCP input field: a workplace session (the workplace uploads over MCP with the session key — the transport conditions,
  * as for handing over a meeting decision, do not apply here), a team or project of the open class (not personal, not "Company
- * common knowledge"), the "Make available to agents" and "in teams and projects" switches on. An agent with any key — the old
+ * common knowledge"), the "Make available to agents" and "in teams and projects" switches on. An agent with any key — the ordinary
  * refusal; notes and edits too (only files).
  */
 export function keepClosedHere(app: App, caller: Caller, space: Pick<SpaceAccess, "kind" | "default_class">): boolean {
@@ -493,7 +489,7 @@ export function edgeOriginAttrs(caller: Caller): { edge?: { connection_id: strin
  * Where a record headed for a shared open space (a team, a project, the company space) goes when the open-data check finds
  * something in it (contracts/edge/calls.md 11): its author's own personal space, as closed. Only a person's new record of their
  * own — not a service or a connector, not a new version, not a retelling (handing over a meeting decision), not a profile, a guide
- * or a meeting copy: those keep the old refusal (null).
+ * or a meeting copy: those get the ordinary refusal (null).
  */
 async function redirectHome(app: App, caller: Caller, n: NewRecord): Promise<SpaceAccess | null> {
   if (caller.principalType !== "person" || !caller.person || caller.service || n.ownerId !== caller.person.id) return null;
@@ -569,9 +565,9 @@ export async function admitRecord(app: App, caller: Caller, n: NewRecord): Promi
     { field: "participants", value: unresolved.join("\n") }, ...(n.openCheckExtra ?? []),
   ];
   // a person's file into an open team or project — a finding that can be shown "despite" it survives
-  // closed in the same space (the original — straight into closed storage); the rest — the old refusal, nothing saved.
-  // No findings — open, as before. PDF and office: here — name and file name, the worker checks text (keep_closed_on_findings);
-  // a finding in the name or file name — the old refusal (the text is unchecked yet — it does not land closed in a shared space)
+  // closed in the same space (the original — straight into closed storage); the rest — the ordinary refusal, nothing saved.
+  // No findings — open. PDF and office: here — name and file name, the worker checks text (keep_closed_on_findings);
+  // a finding in the name or file name — the ordinary refusal (the text is unchecked yet — it does not land closed in a shared space)
   if (n.keepClosed && n.type === "document" && !n.personalOpen && !n.derivation && keepClosedHere(app, caller, n.space)) {
     const kept = await guardOpenKeepClosed(app, caller, { via: "upload", spaceId: n.space.id, texts }, {
       never: async () => neverOpenFindings(
@@ -619,20 +615,20 @@ export async function admitRecord(app: App, caller: Caller, n: NewRecord): Promi
 
 /**
  * Create a record. `admitted` — the class admitRecord returned for this same draft (upload checks before saving
- * the original): then the check does not run a second time. Before, the skip relied on a WeakSet by object reference.
+ * the original): then the check does not run a second time.
  *
  * `o.control` — the caller's record:<id> lock transaction client (a new meeting version's intake under version locks; rule:
  * a control connection holder takes no second one — else a batch of simultaneous intakes, each holding one and asking for
- * another, drained the pool). All control queries use it: the locator and review row commit with the lock transaction, a failure
- * rolls them back. The caller wakes the worker only after its COMMIT (withCommittedOwnerEffects): before, the worker would miss
- * the locator and drop the job. Without `o.control` — the control pool, as before. Only a closed meeting runs under a lock: the
+ * another, would drain the pool). All control queries use it: the locator and review row commit with the lock transaction, a
+ * failure rolls them back. The caller wakes the worker only after its COMMIT (withCommittedOwnerEffects): woken earlier, the worker
+ * would miss the locator and drop the job. Without `o.control` — the control pool. Only a closed meeting runs under a lock: the
  * admitRecord gate does not go to the databases for it.
  *
  * `o.records` — the caller's already open transaction of the record class database (the personal work profile version and
  * the colleagues' copy in org — both in the open database — go in one transaction): it inserts the record rows, COMMIT and
  * rollback — the caller's. Then the worker wake-up and the event come only after COMMIT: they are not run but put into
  * `o.effects` — the caller runs them after COMMIT; on rollback it removes the created records' locators (the curator review
- * row goes with the locator by cascade). Without `o.records` — its own transaction, as before.
+ * row goes with the locator by cascade). Without `o.records` — its own transaction.
  */
 export async function createRecord(app: App, caller: Caller, n: NewRecord, admitted?: Admitted,
                                    o: { control?: pg.PoolClient; records?: pg.PoolClient; effects?: Array<() => Promise<unknown>> } = {}): Promise<Created> {
@@ -761,8 +757,8 @@ export async function createRecord(app: App, caller: Caller, n: NewRecord, admit
  */
 /**
  * Rollback of locators of records createRecord made in another's records database transaction (`o.records`) when it rolled back
- * — no record rows, no links to them — the same rollback as in createRecord itself (and with the same text: deleting
- * locators outside the list is forbidden by a guard test of the workers). The curator review row cascades.
+ * — no record rows, no links to them — the same rollback as in createRecord itself, with the same statement text. The
+ * curator review row cascades.
  */
 export async function dropUncommittedLocators(ctl: Pick<pg.Pool, "query">, ids: readonly string[]): Promise<void> {
   for (const id of ids) await ctl.query("DELETE FROM record_locations WHERE record_id = $1", [id]).catch(() => undefined);
@@ -793,7 +789,7 @@ export function checkText(app: App, text: string): void {
 
 /**
  * The event time from the request. A date-time with no zone (a REST upload form field; MCP rejects it — format date-time)
- * is read by the memory time zone tz, not by the server's UTC clock; with a zone and a bare day — as before.
+ * is read by the memory time zone tz, not by the server's UTC clock; a value with a zone and a bare day are parsed as given.
  */
 export function parseWhen(raw: string | undefined, tz: string, fallback = new Date()): Date {
   if (!raw) return fallback;
@@ -816,7 +812,7 @@ export const sourceHash = (bytes: Buffer, meta: Record<string, string | number>)
 /**
  * Fingerprints of an uploaded file: the name is part of the fingerprint, and Finder gives it in NFD. A new
  * record writes the NFC-name fingerprint first; "the same file" is also looked up by the name as sent and by the NFD name:
- * so a file uploaded from a Mac before the fix (NFD-name fingerprint) is recognized, and so is the same one sent from Windows.
+ * so a record with an NFD-name fingerprint (a file from a Mac) is recognized, and so is the same one sent from Windows.
  * Matching names are not repeated; the bytes are hashed once. Each fingerprint is exactly sourceHash(bytes, {filename, size}).
  */
 export function uploadHashes(bytes: Buffer, filename: string): Buffer[] {
@@ -826,10 +822,7 @@ export function uploadHashes(bytes: Buffer, filename: string): Buffer[] {
 }
 
 /**
- * The original's key in storage: `<instance>/<year>/<month>/<hash — 32 hex>/<record id>-<name>`. Before, the key had no record
- * id, and identical files of different people with one name in one month (for a meeting — with the same cleaned text and
- * meeting_id) shared the key: the file was stored once for two, a class move of one record deleted the other's file, and a second
- * upload of a meeting with "the same" text overwrote another's original. The path hash is still source_hash (for a meeting —
+ * The original's key in storage: `<instance>/<year>/<month>/<hash — 32 hex>/<record id>-<name>`. The path hash is still source_hash (for a meeting —
  * the canonical text): by it the storage orphan reconcile and the daily cleanup match a file with a tombstone. The name — without
  * path separators and service characters.
  */
@@ -886,7 +879,7 @@ const isoOf = (v: unknown): string | null => {
  * Document conversion data for answers (`memory_read`, `GET /records/{id}/status`): a document that came not as text
  * carries `attrs.conversion`. Fields are listed explicitly — nothing outside the contract goes into the answer (mcp-tools.json).
  *
- * Since contract 0.17.0: `phase` (while `pending` — a string, after the end — null), `since` (since when: in the queue —
+ * Fields: `phase` (while `pending` — a string, after the end — null), `since` (since when: in the queue —
  * from the cycle's wait start, at the converter — from the cycle's first send), `position` (documents ahead — only in
  * the queue, by the stage wait code; else null), `agent_file`, `agent_file_why` (do agents get the file itself once the text
  * is accepted, and why not — panel codes). `stages` — the record's stages (already read by the caller): the position comes from
@@ -918,7 +911,7 @@ export function conversionView(attrs: Record<string, any> | null | undefined, st
   if (typeof c.agent_file === "boolean") {
     // whether the file is given to agents — by the same rules as the giving itself (originals.ts, AGENT_FILE): in a plain
     // closed one an extended-key agent gets the file even with a false mark, and "I cannot open the file itself" would be false.
-    // No class passed (tests, older calls) — as in the mark
+    // No class passed — as in the mark
     const withheld = cls ? agentFileWithheld(cls, attrs) : !c.agent_file;
     out.agent_file = !withheld;
     const why = Array.isArray(c.agent_file_why) ? [...new Set((c.agent_file_why as unknown[]).filter((w): w is string => typeof w === "string" && WHY_CODE.test(w)))].slice(0, 10) : [];

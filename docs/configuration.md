@@ -105,8 +105,8 @@ lowers the mode is refused (`mfa_needed_for_root_links`, naming the addresses); 
 ([Claude and ChatGPT](./external-server.md#claude-and-chatgpt)).
 
 **Retired settings of the agent sign-in inside the network.** Agents connect through the external part only. The
-memory no longer signs agents in inside the network — neither through the company identity provider nor through its
-own built-in sign-in — so these 17 settings decide nothing any more:
+memory does not sign agents in inside the network — neither through the company identity provider nor through a
+built-in sign-in — so these 17 settings decide nothing:
 
 - `agent_auth.mode`, `agent_auth.clients`, `agent_auth.cimd_hosts`, `agent_auth.cimd_any_https`,
   `agent_auth.dcr_enabled`, `agent_auth.dcr_limits`, `agent_auth.dcr_trusted_egress`, `agent_auth.connection_days`,
@@ -146,8 +146,8 @@ in, not that the identity provider answers: press “Check provider” on the pa
 first. While it is
 `false`, an identity provider outage means nobody signs in to the workspace with a company account; only the workspace
 local accounts an administrator created still can. A person with no linked profile whose e-mail address the identity
-provider does not confirm cannot create a profile through it, and no longer has the directory password to sign in with
-once: the identity provider must send a confirmed e-mail address for new people.
+provider does not confirm cannot create a profile through it, and has no directory-password sign-in to fall back on:
+the identity provider must send a confirmed e-mail address for new people.
 
 In `basic` setting it back to `true` applies at once and raises a high alert; in `advanced` it needs a second
 signature (the request raises a medium alert). The way back while the identity provider is down is the panel signed in
@@ -205,7 +205,7 @@ It includes deployment and test controls; inclusion does not mean that an admini
 | `MEMORY_SCRYPT_PARALLEL` | Scrypt runs of local accounts at once (1 or 2); the gateway refuses to start when they do not fit its memory limit |
 | `MEMORY_LOG_LEVEL`, `MEMORY_COMMIT`, `MEMORY_CONTRACTS_DIR` | Early logging, build identity, and contract location |
 | `MEMORY_FIRST_RUN_CODE` | Initial administrator bootstrap |
-| `MEMORY_LLM_REQUIRE_FLOOR` | Require the model request arbiter |
+| `MEMORY_LLM_REQUIRE_FLOOR` | Test and check installations only: with `MEMORY_LLM_REQUIRE_FLOOR=1` model calls wait for a permission from a check-queue arbiter (admin API `llm-gate`); no arbiter program is part of this repository. Leave it unset |
 | `MEMORY_TEST_HOOKS`, `MEMORY_LLM_STUB` | Test-only switches: leave them unset |
 | `NODE_ENV` | Next.js runtime mode |
 
@@ -411,7 +411,7 @@ converter service, addressed by the settings `integrations.converter_url`, `inte
 `integrations.converter_password`. No such converter is publicly available in this release, so an installation
 without one takes Markdown and plain text only and refuses other files. The converter is optional: setup and the
 launch list complete without one. The open document engine contract in
-`contracts/document-engine/` is the planned way to plug a converter in; no code speaks it yet.
+`contracts/document-engine/` describes an interface for a converter; no code speaks it yet.
 
 With a converter connected, PDF is always accepted, and the office formats listed in `integrations.converter_formats`
 (default `["pdf"]`) are accepted only when the converter reports that it can convert them. Files with macros,
@@ -505,6 +505,17 @@ Use the panel or an authenticated API client to inspect the resulting value afte
 | `deploy/bin/memory-admin` | The administrator's command line on the server: `health`, `provision apply` (settings, and in the format `prisma-provision/2` also people, services, service keys, connectors, spaces and role grants), `recover set`, `setup-mode status` and `setup-mode close`, `edge on [--check]` (the installer opens the export of open records and sign-in from outside — with writing — in the basic mode, under the readiness gate and the confirmations, and says in plain words what stays closed; [unattended setup](unattended-setup.md#what-always-needs-a-person)); it reaches the gateway through its command-line socket |
 | `tools/keys/gen-service-key.mjs` | Makes a service key `mem_s_…` on the host of the service that will use it. It prints the secret and its fingerprint; the administrator enters only the fingerprint in the panel (**Services**, **Key**), so the memory never holds the secret. It needs Node.js only |
 | `tools/admin/breakglass-halves.mjs` | Makes the two halves of the emergency access key, shows each once to its holder, and writes the hash file `--out <file>`, which the gateway reads as `breakglass-halves` from its credentials directory (`secrets/gateway` of the home directory on the Compose install). It needs Node.js on the machine that runs it. The tool writes the file with mode 0600, but the gateway runs as `MEMORY_UID:MEMORY_GID` of `deploy/compose/.env`, so give the file that owner (`chown`) before you put it in place, also when root made it. Without the file, emergency access answers `breakglass_not_configured` |
+
+## Optional server-side reporting
+
+Optional server-side reports can appear in the following places. Their format is not a supported integration
+interface. Missing or unusable reports do not establish a successful check.
+
+| What | Where it shows | When no usable report is available |
+| --- | --- | --- |
+| Host reports: who can manage containers, passwordless sudo, a deployment runner, facts about the bridge, certificate dates read on the server | **Alerts**, section "Host facts"; the item `bridge_vm` of **Readiness**; certificate alerts; one line of the daily digest | With no event in the audit log the section says that no host report is available, which is not a check result. A failed read shows a load error. An event can show its time and no displayable facts. Readiness first decides the item by the address and the confirmation; a report at most one day old can then contradict the confirmation, and a missing, unreadable or older report leaves the item as it is. Certificate alerts still cover what the services report themselves. A retained or restored report shows with its time, however old. No job of this repository writes host reports |
+| Reports of backup pruning and of nightly backups | The report page, section about backups on the server; the event `backup_pruned` and the alerts `backup_prune_failed`, `backup_stale`, `backup_unencrypted` | When the read succeeds and both reports are unavailable, the section and the contents of the report page say that no report is available. A failed read is shown as a problem. A partial result names the missing report. Backups may exist. The reports do not establish that a backup can be restored. [backup.md](backup.md) describes how to back up an installation |
+| The mark "edge prepared" | Affects the authorization checks for changes to alert mail and cancellation of queued mail ([unattended setup](unattended-setup.md#what-always-needs-a-person)) | An installation made from this repository does not produce the events the mark is recorded from. The gateway can record the mark at start from retained or restored history, and while its start check has no outcome it treats the edge as prepared |
 
 ## If something goes wrong
 

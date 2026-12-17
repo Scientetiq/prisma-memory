@@ -1388,7 +1388,7 @@ export async function testPurgeApply(ctx: PurgeCtx, args: string[], env: { testH
   const file = readPlan(a.apply, ctx.instanceId);
   if (!env.testHooks) {
     const gaps = expectGaps(file.inputs);
-    if (gaps.length) throw new TestPurgeStop(["S8"], `plan has no --expect or lacks exact checks: ${gaps.join(", ")}. Regenerate it with --expect (test_purge_gate.py expect)`, { expect_missing: gaps });
+    if (gaps.length) throw new TestPurgeStop(["S8"], `The plan lacks the required exact checks (${gaps.join(", ")}). Regenerate it with --expect.`, { expect_missing: gaps });
   }
   const r = await withLeftoversLock(ctx, (alive) => applyUnderLock(ctx, a, file, alive));
   if (r.busy) { log.info("test_purge_busy", { instance: ctx.instanceId }); throw new TestPurgeStop([], "test_leftovers: another process is running", { busy: true }); }

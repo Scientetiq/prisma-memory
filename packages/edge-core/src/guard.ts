@@ -31,7 +31,7 @@ export function runScaffold(proc: string, deps: GuardDeps = {}): number {
   return EX_CONFIG;
 }
 
-/** This module runs as a program (not loaded by a test or a build). */
+/** This module runs as a program (not imported by another module or a build). */
 export function isMainModule(metaUrl: string): boolean {
   const argv1 = process.argv[1];
   if (!argv1) return false;

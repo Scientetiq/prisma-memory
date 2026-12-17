@@ -1,7 +1,7 @@
 // Links to records for agents outside (edge.record_link_base → edge_meta.settings.record_link_base): the address of the
 // workplace an administrator set, checked again here by the rule of the inside check (packages/shared/src/edge-settings.ts
-// isRecordLinkBase; test/record-links.test.ts keeps the two equal over one corpus). One slash at the end is tolerated and
-// dropped; anything else the inside check would refuse gives no address — agents then cite the path, as before the setting
+// isRecordLinkBase: the two validators use the same address rules). The edge additionally tolerates one slash at the
+// end when reading the setting and drops it; anything else the inside check would refuse gives no address — agents then cite the record path
 // — and one meta_out_of_bounds line (key record_link_base, bound = the reason, count = the length; never the value).
 // Empty or absent: no address, no line. The address served is the scheme, the host as the URL parser writes it (lower
 // case, no default port) and the path prefix as written, without a slash at the end: the record's path follows it.
@@ -29,7 +29,7 @@ export type RecordLinkRefusal = "not_string" | "too_long" | "credentials" | "que
 export type RecordLinkBase = { base: string } | { base: null; reason: RecordLinkRefusal | null };
 
 /** An IPv6 address as text (no brackets, no zone): the edge's own parser (the edge may not use node:net), the embedded
- *  IPv4 only in the last group — the answer of node:net isIP(s) === 6 that the inside check asks (the shared corpus). */
+ *  IPv4 only in the last group — the IPv6 forms node:net isIP(s) === 6 accepts, as the inside check asks. */
 function isIpv6Text(s: string): boolean {
   const last = s.lastIndexOf(":");
   return last >= 0 && !s.slice(0, last).includes(".") && parseIp(s) !== null;
@@ -52,7 +52,7 @@ function served(s: string): string | null {
   return `${u.protocol}//${u.host}${path}`;
 }
 
-/** The value as the inside check sees it (no slash dropped): whether it passes. For the equality test with the inside rule. */
+/** The raw value as the inside check sees it (no slash dropped): whether it passes the same address rules. */
 export const isRecordLinkBaseAtEdge = (s: string): boolean => served(s) !== null;
 
 /** The address of a value from edge_meta.settings: empty or absent — none; one slash at the end dropped; otherwise the rule. */

@@ -173,8 +173,8 @@ export const ADMIN_REFUSAL = defineMessages("gateway.admin-refusals", {
   },
   /** A system key is asked for (contracts/edge/error-codes.json system_key_removed) */
   system_key_removed: {
-    en: "System keys are no longer issued; for maintenance use an administrator session or the CLI",
-    ru: "Системные ключи больше не выдаются. Для обслуживания используйте сеанс администратора или CLI",
+    en: "This route does not issue system keys; for maintenance use an administrator session or the server command line (memory-admin), which issues and rotates the system key in basic mode",
+    ru: "Этот маршрут не выдаёт системные ключи. Для обслуживания используйте сеанс администратора или командную строку сервера (memory-admin), которая в режиме basic выдаёт и заменяет системный ключ",
   },
   /** {login_max}, {password_max} — numbers */
   credentials_too_long: {

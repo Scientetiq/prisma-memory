@@ -1,7 +1,7 @@
 // Start settings of the edge processes: the file /etc/memory-edge/edge.json — ports, the edge-pg address, folders. No
 // secrets in it — the role password (network login only, SCRAM over TCP) is $CREDENTIALS_DIRECTORY/pg-<role>, keys too.
 // File path: the start argument `--config <path>`; else /etc/memory-edge/edge.json. The file is required: the image
-// carries it (deploy/compose-edge/edge.json), a test setup mounts its own. No file — refusal (code 78,
+// carries it (deploy/compose-edge/edge.json). No file — refusal (code 78,
 // config_invalid, problem missing): defaults silently used in another layout make a process listen on the wrong address and
 // miss the database, without a log line. Fields absent from the file get the defaults. No settings in the environment:
 // variables are not read. The process picks its database role itself (edge-mcp — edge_mcp, edge-auth — edge_auth); the

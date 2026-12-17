@@ -1,6 +1,6 @@
 {
   "name": "prisma-memory",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "description": "Prisma Memory for AI agents: MCP and REST gateway, pipeline workers, schema of four databases, admin panel",
@@ -15,7 +15,7 @@
     "contracts:check": "pnpm --filter @memory/shared contracts:check",
     "wire:gen": "node tools/edge/gen-login-kinds.mjs && node tools/edge/gen-bridge-types.mjs && node tools/edge/gen-anchors-schema.mjs && node tools/edge/gen-calls-schema.mjs",
     "edge:build": "node tools/edge/build.mjs",
-    "edge:check": "node tools/edge/check_isolation.mjs --build && node --import tsx --test 'tools/edge/test/*.test.mjs'",
+    "edge:check": "node tools/edge/check_isolation.mjs --build && node tools/need-tests.mjs tools/edge/test .test.mjs && node --import tsx --test 'tools/edge/test/*.test.mjs'",
     "i18n:check": "node tools/i18n/wire-catalogs.mjs --check && node tools/i18n/check-catalogs.mjs --errors-only --quiet && node tools/i18n/check-sources.mjs",
     "i18n:check:release": "node tools/i18n/wire-catalogs.mjs --check && node tools/i18n/check-catalogs.mjs --errors-only --quiet && node tools/i18n/check-sources.mjs --release"
   },

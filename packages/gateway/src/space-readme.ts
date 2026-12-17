@@ -2,7 +2,8 @@
 // `spaces.readme` (01-control.sql) is a document with sections next to the short "What to write here" line (`description`):
 // members' agents read it first in `memory_list /spaces/<slug>`. The `onboarding.readme_templates_enabled` switch
 // (off by default) turns it all off: the create and edit REST field (a refusal), the card field, the template and the highlight
-// of an empty description in the workplace, the new readme build in `memory_list` (off — byte for byte as before).
+// of an empty description in the workplace, the readme build in `memory_list` (off — the readme, else the description,
+// else the name).
 // A pure module: field parsing, the template, the readme build for the agent; rights and writing — spaces.ts.
 import { GUIDE_ENABLED_SETTING, invalid, type MemoryError } from "@memory/shared";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
@@ -67,8 +68,8 @@ export const readmeDisabled = (): MemoryError =>
 
 /**
  * The space description in the `memory_list /spaces/<slug>` readme (before counters). On: "What to write here" and "More about
- * the space" — both, each in its own part; neither — the name (the old `readme ?? description`
- * would hide the short line when a document is set). Off — the old rule byte for byte. The rule is a shared function with
+ * the space" — both, each in its own part; neither — the name. Off — `readme ?? description ?? name`, so a set
+ * document hides the short line. The rule is a shared function with
  * the edge (@memory/mcp-core spaceAbout): the edge gets the switch in edge_meta.settings.
  */
 export { spaceAbout } from "@memory/mcp-core";

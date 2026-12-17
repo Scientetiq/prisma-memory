@@ -45,7 +45,7 @@ export default overlay<typeof ADMIN_REFUSAL>()({
   login_appears_more_than_once: "Der Benutzername kommt in der Liste mehrfach vor (Zeile {row})",
   active_must_be_a_boolean: "active muss ein boolescher Wert sein, keine Zeichenfolge",
   login_e_mail_address_and: "login (E-Mail-Adresse) und display_name sind erforderlich",
-  system_key_removed: "Systemschlüssel werden nicht mehr ausgestellt; für Wartungsarbeiten verwenden Sie eine Admin-Sitzung oder die Befehlszeile",
+  system_key_removed: "Diese Route stellt keine Systemschlüssel aus; für Wartungsarbeiten verwenden Sie eine Admin-Sitzung oder die Befehlszeile des Servers (memory-admin), die im Modus basic den Systemschlüssel ausstellt und ersetzt",
   credentials_too_long: "Der Benutzername darf bis zu {login_max} Zeichen lang sein, das Passwort bis zu {password_max}",
   otp_shape: "otp: sechs Ziffern aus der Authenticator-App oder ein Wiederherstellungscode, höchstens 64 Zeichen",
 });

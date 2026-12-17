@@ -163,13 +163,13 @@ export async function checkAnchors(files: AnchorFiles, o: { db?: Queryable; inst
   };
   const inner = await one("inner");
   if (!inner) throw new AnchorsError("anchors_invalid", `${ANCHOR_DOC_FILES.inner}: the document is missing, but the signers file is present`);
-  // The floor advanced is refused until the role split is ported (security-mode.ts, rolesSplitRefusal) —
-  // here, so that anchors verify, the start and every reload of the gateway and of the workers refuse it before any row is written
+  // This release refuses a new floor advanced (security-mode.ts, rolesSplitRefusal): it cannot establish that each
+  // service has independent database credentials. Here, so that anchors verify, the start and every reload of the gateway and of the workers refuse it before any row is written
   if (innerFloor(inner.anchors as { security_mode_min?: string; retire?: unknown }).floor === "advanced") {
     const why = rolesSplitRefusal();
     if (why) throw new AnchorsError("anchors_state", `${ANCHOR_DOC_FILES.inner}: security_mode_min advanced is refused — ${why}. Nothing is written, the `
       + "anchors in force stay; a process with this document on disk does not start. Put back the previous document with its signatures, or "
-      + "sign 2 of 3 a new one without the floor (memory-admin-cli anchors draft --floor basic, a larger serial)", ROLES_NOT_SPLIT);
+      + "sign 2 of 3 a new one without the floor (memory-admin anchors draft --floor basic, a larger serial)", ROLES_NOT_SPLIT);
   }
   let edge: VerifiedAnchors<"edge"> | null = null;
   if (o.edge === false) {
@@ -453,7 +453,7 @@ export const EDGE_DOC_MAX_SIGNATURES = 3;
 /**
  * The folders the reader looks in. When MEMORY_EDGE_LINK_ANCHORS_DIR is set its folder is the only one (authoritative: the
  * compose link layer mounts the document there and nothing else may stand in for it); otherwise EDGE_ANCHORS_DIR (server
- * layout and stand). Read as a literal on purpose: contracts/env-allowlist.json and its test refuse any other form.
+ * layout and stand). The literal variable name is listed in contracts/env-allowlist.json.
  */
 export function edgeDocumentDirs(): string[] {
   const env = process.env.MEMORY_EDGE_LINK_ANCHORS_DIR?.trim();

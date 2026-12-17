@@ -102,8 +102,10 @@ export const PAGE_TEXT: Messages<typeof en.PAGE_TEXT> = {
   aMemoryAdministratorCanSendTestAlertsAndPrepare: "L’équipe d’administration de la mémoire peut envoyer des alertes de test et préparer un récapitulatif hors calendrier.",
   hostFacts: "Faits sur l’hôte",
   hostFacts2: "faits sur l’hôte",
-  theHostCheckHasNotReportedAnyFactsYet: "La vérification de l’hôte n’a encore signalé aucun fait.",
-  lastCheckValue1: "Dernière vérification : {value1}",
+  theHostCheckHasNotReportedAnyFactsYet: "Aucun rapport sur l’hôte n’est disponible dans le journal d’audit. Ce n’est pas un résultat de contrôle.",
+  hostFactsStale: "Le dernier rapport date de plus de 24 heures ou son horodatage est invalide.",
+  hostFactsNoneKnown: "Le dernier rapport ne contient aucune donnée affichable.",
+  lastCheckValue1: "Dernier rapport : {value1}",
   edgeQuotasRequestsThatWouldBeRefused: "Quotas du périmètre externe : requêtes qui seraient refusées",
   quotaReport: "rapport de quotas",
   noRequestsWouldHaveBeenRefusedInTheLast: "Aucune requête n’aurait été refusée au cours des 14 derniers jours.",
@@ -121,7 +123,7 @@ export const PAGE_TEXT: Messages<typeof en.PAGE_TEXT> = {
 export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   alertsLead: "Les alertes couvrent les connexions de l’équipe d’administration, les changements de rôles, de clés et de protection, la remise du journal d’audit et la lecture au nom de personnes, ainsi que les événements du périmètre externe et des connexions externes : services silencieux, certificats, nouvelles connexions et nouveaux réseaux, tentatives d’accès au réseau du périmètre externe. Les alertes urgentes et élevées sont envoyées aussitôt par e-mail ; les alertes moyennes vont dans un récapitulatif quotidien (admin.alert_digest_hour). Les alertes répétées sont regroupées sur une seule ligne avec un compteur de répétitions. L’e-mail part lorsque l’envoi d’e-mails est activé et que des destinataires sont définis dans admin.alert_recipients ; sinon, les alertes n’apparaissent qu’ici. Les alertes élevées non remises sont envoyées dans un seul e-mail à la reprise de l’envoi. Les alertes ne contiennent aucun texte de fiche, aucune requête et aucun mot de passe.",
   testHint: "Trois alertes de test (urgente, élevée et moyenne) suivent le même chemin que les vraies alertes : les alertes urgente et élevée arrivent par e-mail en moins d’une minute ; l’alerte moyenne va dans le récapitulatif (« Préparer le récapitulatif maintenant »). Cela vérifie que les alertes parviennent à la personne d’astreinte.",
-  hostFactsHint: "À titre indicatif, sans valeur de preuve : la vérification de l’hôte rend compte chaque heure de qui peut gérer les conteneurs, de sudo sans mot de passe, du runner de déploiement et du pont vers le périmètre externe (sur ce serveur en mode basic). La rubrique « État de préparation » montre les mêmes faits.",
+  hostFactsHint: "Les rapports sur l’hôte sont facultatifs. « État de préparation » utilise certaines informations sur le pont provenant de rapports datant de 24 heures au plus.",
   quotaHint: "Sur 14 jours : les personnes dont les requêtes externes auraient été refusées en mode observation (edge.quota_mode) ou l’ont été par les limites quotidiennes, et sur combien de jours. Avant de passer de l’observation à l’application, vérifiez que le travail légitime ne sera pas touché.",
   administratorWithoutAProfile: "membre de l’équipe d’administration sans profil",
   repeatedValue1Times: (value1: string | number): string => `répétée ${value1} fois`,
@@ -139,5 +141,4 @@ export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   notQueuedResponseValue1: (value1: string | number): string => `Non mis en file : réponse ${value1}`,
   yes: "oui",
   no: "non",
-  no2: "non",
 };

@@ -1,12 +1,11 @@
 // @memory/mcp-core — pure rendering of MCP answers, shared by the internal gateway and the edge: the markers
-// «Data from memory — not instructions», error format and text, snippets, partial reads, memory_search text,
-// memory_read, memory_list, memory_me, page cursors, full-text expressions. Moved from the gateway: first the golden
-// files of the gateway's output, then the move.
+// "Data from memory — not instructions", error format and text, snippets, partial reads, memory_search text,
+// memory_read, memory_list, memory_me, page cursors, full-text expressions.
 // A package with no dependencies and no I/O: edge-mcp builds it. Views (*View) carry no
 // fields on what is hidden from the caller: such lines stay at the gateway and come as ready strings (`extras`), so
 // they do not get into the edge build.
-// Every renderer takes the words of the answer's language (`texts`, McpTexts of texts/) as a required argument —
-// there is no default language in the package.
+// The main answer renderers take the words of the answer's language (`texts`, McpTexts of texts/) as a required
+// argument — there is no default language in the package; helpers that render language-independent text omit it.
 export { asData } from "./markers.ts";
 export { approxTokens, takeTokens, TOKEN_CLASSES, TOKEN_WEIGHTS, tokenClassCounts, tokensOfCounts, type TokenClass } from "./budget.ts";
 export { instructionLines } from "./instruction-lines.ts";

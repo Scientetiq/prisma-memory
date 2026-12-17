@@ -15,9 +15,8 @@ What this release does in the branch, and what it does not:
 - **The skill checks, reads and records.** `sh "$S/server.sh" survey` reads the server's side without changing
   anything; `sh "$S/server.sh" ready` says what comes back after a restart; `sh "$S/access.sh" retarget` moves this
   skill's own SSH route only when the server at the new address shows exactly the pinned host keys.
-- **Nothing here has been tried on a real server with this release.** Say "untested with this release" for every
-  step of the branch, the restart behaviour and the held host rules included, until a run with real accounts has
-  shown it.
+- **Nothing here is verified on a real server in this release.** Describe every step of the branch, the restart
+  behaviour and the held host rules included, as unverified with this release.
 
 Name the two programs only inside this branch. Elsewhere the skill says "a private network of your devices" and
 "a tunnel service of another company".

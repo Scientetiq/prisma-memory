@@ -24,7 +24,7 @@ export interface CallInput {
   log: RelayLog;
   /**
    * The client broke the connection (the socket closed before the answer): a long poll (loginChecksPull) does not take requests into a closed answer —
-   * otherwise a taken request would be lost until a retry. None — breaks are not tracked (tests, a direct call).
+   * otherwise a taken request would be lost until a retry. None — breaks are not tracked (a direct call).
    */
   signal?: AbortSignal;
   /** serial and trust-root fingerprint of the anchors the bridge accepted at start — for GET /v1/health */
@@ -50,7 +50,7 @@ export const ONE_RESULT_MAX_BYTES = 768 * 1024;
 /**
  * A JSON column from the edge: edge connections return json and jsonb as strings (edge-wire.ts, EDGE_TYPES) — parsed here,
  * only after the length check. Longer than max — EdgeReplyInvalid("field_size"); not JSON — EdgeReplyInvalid("json"). An already
- * parsed value (a fake database in tests) is checked by its JSON length. null and undefined — as is.
+ * parsed value is checked by its JSON length. null and undefined — as is.
  */
 export function jsonColumn(v: unknown, max: number): unknown {
   if (v === null || v === undefined) return v;
@@ -76,7 +76,7 @@ export function jsonColumn(v: unknown, max: number): unknown {
 export async function one(db: BridgeDb, lane: "revoke" | "publish" | "logs", sql: string, values: readonly unknown[]): Promise<Record<string, unknown>> {
   const rows = await db.query<{ r: unknown }>(lane, sql, values);
   const r = jsonColumn(rows[0]?.r, ONE_RESULT_MAX_BYTES);
-  // no result or not an object — the edge database reply is outside the contract: 502, not «retry»
+  // no result or not an object — the edge database reply is outside the contract: 502, not "retry"
   if (!r || typeof r !== "object" || Array.isArray(r)) throw new EdgeReplyInvalid("result_missing");
   return r as Record<string, unknown>;
 }

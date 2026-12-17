@@ -1,6 +1,6 @@
-// "When it happened" before the fix: only a count
-// and a list in the administrator's morning report, nothing is shifted. Before the fix the workplace read a field value without
-// a zone by its server's clock in UTC: in a UTC+5 zone 10:00 was saved as 10:00Z (15:00 local), a time after 19:00 moved
+// "When it happened" of records taken in before the wall_time_fix mark: only a count
+// and a list in the administrator's morning report, nothing is shifted. Such a record may carry a field value read without
+// a zone by the server's clock in UTC: in a UTC+5 zone 10:00 was saved as 10:00Z (15:00 local), a time after 19:00 moved
 // to the next day. An automatic shift would edit records unknown to the author, need an edit of chunks.occurred_at and change
 // the record address at a month boundary — so only a list: the author, when created, a link to the card. The event time is
 // not in the list: for a closed record the panel sees only year and month (the folder in the address), an exact time is more than
@@ -10,7 +10,7 @@
 //  1) the record is live (records_live), "said by a person" by hand: source_kind = agent, method = stated_by_human,
 //     origin = human, a note or an event;
 //  2) the event time differs from the intake time by over a minute: an empty field is "now", off by fractions of a second;
-//  3) taken in before the fix — earlier than the first gateway start with it (maintenance_state.wall_time_fix, markWallTimeFix);
+//  3) taken in before the mark — earlier than the moment in maintenance_state.wall_time_fix (markWallTimeFix);
 //  4) created through the workplace: the journal write event of this record (record_ids[1]) — by a workplace session
 //     (details.session), source_kind agent, no handover to a project (op handover copies the source record's time). An agent with
 //     a key passes the time with a zone (format date-time), its records had no shift.
@@ -22,7 +22,7 @@
 import type { App } from "./context.ts";
 import { log, logText } from "@memory/shared";
 
-/** The maintenance_state key: the moment from which the fix works (the first gateway start with it). */
+/** The maintenance_state key: the moment from which a time without a zone is read in the memory time zone (the first start that wrote it). */
 export const WALL_TIME_FIX_KEY = "wall_time_fix";
 /** List rows in the report; the number is always complete. */
 export const WALL_TIME_ITEMS = 100;
@@ -36,7 +36,7 @@ export interface WallTimeItem { id: string; author: string | null; created_at: s
 export interface WallTimeReview { since: string; count: number; items: WallTimeItem[] }
 
 /**
- * Mark the fix moment: once, at the first gateway start with it; later starts keep the mark. A failure goes to the log,
+ * Mark the moment: once, at the first gateway start that writes it; later starts keep the mark. A failure goes to the log,
  * the start does not stop (the report section is then empty — null — until the next start).
  */
 export async function markWallTimeFix(app: Pick<App, "db" | "instanceId">): Promise<void> {
@@ -49,13 +49,13 @@ export async function markWallTimeFix(app: Pick<App, "db" | "instanceId">): Prom
   }
 }
 
-/** The report section: null — the fix moment is not marked yet (the gateway with the fix has not started). */
+/** The report section: null — the moment is not marked yet (markWallTimeFix has not written it). */
 export async function wallTimeReview(app: App): Promise<WallTimeReview | null> {
   const ctl = app.db.control;
   const mark = (await ctl.query("SELECT value->>'since' AS since FROM maintenance_state WHERE instance_id = $1 AND key = $2", [app.instanceId, WALL_TIME_FIX_KEY])).rows[0];
   const since = mark?.since ? new Date(mark.since) : null;
   if (!since || Number.isNaN(since.getTime())) return null;
-  // 1–3: live manual "said by a person" records with a time typed by hand, taken in before the fix — in both bases
+  // 1–3: live manual "said by a person" records with a time typed by hand, taken in before the mark — in both bases
   const sys = { classes: ["open", "closed"] as const, tier: "system" as const };
   const found = new Map<string, { owner_id: string; ingested_at: Date }>();
   for (const k of ["open", "closed"] as const)

@@ -1,4 +1,4 @@
-// The 1d alerts job: alert_detectors, every 15 s. One alert core — admin_alerts
+// The operational alerts job: alert_detectors, every 15 s. One alert core — admin_alerts
 // rows come here from the journal and from detectors without their own event; mails are queued by the job
 // alert_mail / alert_digest (jobs/alert-digest.ts).
 //
@@ -7,20 +7,21 @@
 // edge events (edge_event; cursor — detectors.edge_cursor) next, with their own budget. A captured edge's event stream
 // does not delay urgent reconciler, intake and sign-in check alerts. The feed gives all coded events; the cursor passes
 // those that become no alert (info, metric): else each query would reread them from the cursor.
-// A code becomes an alert if contracts/edge/audit-codes.json lists it at level page, high or medium, its section is not 1a
-// (FEED_SKIP_STAGES: 1a raises its alerts itself via raiseAlert), source not ops-event (the host script writes
-// the alert itself), the event type is not admin (raiseAlert echo, admin-plane journal). A code is tied to its source:
+// A code becomes an alert if contracts/edge/audit-codes.json lists it at level page, high or medium, its section is not one
+// whose sources raise their own alerts via raiseAlert (FEED_SKIP_STAGES: excluded from this feed), source other
+// than ops-event (excluded from this feed), the event type is not admin (raiseAlert echo, admin-plane journal).
+// A code is tied to its source:
 // an edge event is raised only if the code's sources include an edge process (edge-mcp, edge-auth, edge-logpump), and
 // an inside event only if they include a non-edge process; the rest is counted (rejected), one log line per pass.
 // The edge cannot forge canary_trip or service_silent.
 // Grouped by (code, subject): subject — person_id, connection_id, service, program or network from detail
-// (alertSubject; for an edge event only ids and words, edgeSafeValue, with the prefix «edge:»: edge rows are not
-// grouped with rows of inside services); none — «*» («edge:*»). While the alert is open, a repeat adds to count,
+// (alertSubject; for an edge event only ids and words, edgeSafeValue, with the prefix "edge:": edge rows are not
+// grouped with rows of inside services); none — "*" ("edge:*"). While the alert is open, a repeat adds to count,
 // moves last_at; summary and details stay from the first event (one row per pair, admin_alerts_open_subject_idx;
 // the worker has no way to update them — it may change only count, last_at, status). Repeats
 // of one pair in a batch add up in memory and go in one UPDATE. New subjects of one code — at most
 // NEW_SUBJECTS_PER_CODE an hour, edge events of all codes — at most EDGE_NEW_PER_HOUR an hour (counted in the
-// detectors' state, not per pass); then into «*»: a captured edge cannot flood the alert table with rows. summary and
+// detectors' state, not per pass); then into "*": a captured edge cannot flood the alert table with rows. summary and
 // details hold only the code's detail_keys (alertDetail): no links or edge texts reach a mail. Cursors and alerts
 // are written in one transaction: a crash mid-pass loses nothing and repeats nothing.
 // Step 2. Detectors without an event:
@@ -38,18 +39,19 @@
 //   - mfa_mode_weakened / mfa_mode_strengthened — new rows of the second-factor mode journal (mfa_mode_changes), at least
 //     MFA_LAG_SEC old: a row with an earlier time that committed later is not skipped by the cursor;
 //   - anchors_signers_root_changed — detail.anchors_root_sha256 changed in a service heartbeat (including the rows
-//     «edge» and «memory-relay» written by the reconciler): the old fingerprint is from the detectors' state; no key —
+//     "edge" and "memory-relay" written by the reconciler): the old fingerprint is from the detectors' state; no key —
 //     no alert, and the old fingerprint is kept (a silent edge is not a root change). The repeat key is per change
 //     (old, new, heartbeat time), not per new root: a return to a root that already had an alert is again
-//     an alert; a second change before «Accepted» repeats the same row (count + 1, last_at; details keep the first pair);
+//     an alert; a second change before "Accepted" repeats the same row (count + 1, last_at; details keep the first pair);
 //   - connections_many_new — hourly: a person has more than edge.max_new_connections_alert_day new connections a day
 //     from outside (origin edge); the synthetic sign-in account is not counted; one alert or repeat per person a day;
-//   - connection_new_network — a live outside connection shows a new /16 network (connection_networks; intake writes it
-//     by connection_network_seen); a connection's first network is no alert; a network without a live connection —
-//     a mark without an alert; new connection subjects per pass — at most NETWORK_ALERTS_PER_PASS, then «*»;
-//     edge.geo_alert_enabled = false — silent. Alerts by country and provider network (connection_new_country, _asn) need
-//     a GeoIP database: no reader for it without a new package; with edge.geoip_db_path set — a log line and the same alert
-//     by /16.
+//   - connection_new_network — a live outside connection shows a new network prefix (IPv4 /16, IPv6 /32)
+//     (connection_networks; intake writes it by connection_network_seen); a connection's first network is no alert;
+//     a network without a live connection — a mark without an alert; new connection subjects per pass — at most
+//     NETWORK_ALERTS_PER_PASS, then "*";
+//     edge.geo_alert_enabled = false — silent. This release has no country or provider-network database reader.
+//     The worker reads edge.geoip_db_path but opens no file. It warns for a nonempty path when geoip_warned
+//     is unset and sets that flag. The alert still uses the network prefix (IPv4 /16, IPv6 /32).
 // Host facts (host_mode_facts; ops events only) are no alert: the time of the last event is kept for the digest; the facts
 // are shown by the panel (gateway/src/ops-alerts-admin.ts). The detectors' state is alert_feed_cursor.detectors (12):
 // times, fingerprints, ids and the budget count, no people or texts.
@@ -65,14 +67,14 @@ import type { Ctx, DbCtx } from "../ctx.ts";
 import { alertDigestPass } from "./alert-digest.ts";
 import { JOB_ALERT } from "@memory/shared";
 
-/** Pass interval: «at once» for high means the feed + 15 s of mail. */
+/** Pass interval: "at once" for high means the feed + 15 s of mail. */
 export const ALERT_DETECTORS_EVERY_MS = 15_000;
 /** Feed events per query (the function gives at most 1000) and queries per pass — for each cursor. */
 export const FEED_BATCH = 500;
 export const FEED_ROUNDS = 10;
-/** New grouping subjects per code per hour; then the code's events go to subject «*». */
+/** New grouping subjects per code per hour; then the code's events go to subject "*". */
 export const NEW_SUBJECTS_PER_CODE = 20;
-/** New alert rows from edge events (all codes together) per hour; then into «edge:*» of the code. */
+/** New alert rows from edge events (all codes together) per hour; then into "edge:*" of the code. */
 export const EDGE_NEW_PER_HOUR = 100;
 /** A heartbeat older than this — the service is silent. */
 export const SILENT_AFTER_SEC: Readonly<Record<string, number>> = {
@@ -85,13 +87,13 @@ export const LOGPUMP_SERVICE = "edge-logpump";
 export const EGRESS_ALIVE_CODE = "egress_pump_alive";
 /** A cert expiring sooner than this — alert. */
 export const CERT_WARN_DAYS = 30;
-/** The «many new connections» pass — hourly. */
+/** The "many new connections" pass — hourly. */
 export const MANY_NEW_EVERY_MS = 3_600_000;
 /** A second-factor mode row younger than this waits (its transaction may not have committed yet). */
 export const MFA_LAG_SEC = 30;
-/** New connection subjects of the «new network» alert per pass; then «*». */
+/** New connection subjects of the "new network" alert per pass; then "*". */
 export const NETWORK_ALERTS_PER_PASS = 20;
-/** The «Digest now» queue (gateway: POST /api/v1/admin/alerts/digest-now). */
+/** The "Digest now" queue (gateway: POST /api/v1/admin/alerts/digest-now). */
 export const DIGEST_NOW_QUEUE = "alert_digest";
 /** No subject, or grouping overflow. */
 export const ANY_SUBJECT = "*";
@@ -134,22 +136,22 @@ export interface DetectorState {
   certs_facts?: string;
   /** the heartbeat of memory-callexec whose alert counts were taken (callexecStep) */
   callexec_at?: string;
-  /** cached «edge was prepared» sign from the journal (an empty state rereads it); certs_scan — how far it looked */
+  /** cached "edge was prepared" sign from the journal (an empty state rereads it); certs_scan — how far it looked */
   certs_prepared?: boolean;
   certs_scan?: string;
 }
 
 /** Terms step state for one name (short keys — the state limit is 16 KiB). */
 export interface CertName {
-  /** confirmed term: the running side showed the certificate (for now — the edge leaves, row tls_served) */
+  /** confirmed term: the running side showed the certificate (for now — the edge leaf dates in the report) */
   c?: string;
   /** provisional term — the first date by file, while the name has no source of confirmation */
   p?: string;
   /** prepared term by the file seen last (an episode of waiting for confirmation) */
   q?: string;
-  /** time of the last confirmation or read date (the «stale» episode) */
+  /** time of the last confirmation or read date (the "stale" episode) */
   t?: string;
-  /** last alert of the step «<term>:<step>» */
+  /** last alert of the step "<term>:<step>" */
   a?: string;
   /** pass since which the name waits undated */
   x?: string;
@@ -276,7 +278,7 @@ async function feedLane(ctx: DbCtx, q: Q, edgeLane: boolean, cur: Cursor, state:
     for (const e of rows) {
       out.feed++;
       const edge = e.event_type === "edge_event";
-      if (e.code === "host_mode_facts") { if (e.event_type === "ops") state.host_facts_at = iso(e.at); continue; }   // host facts — host script only
+      if (e.code === "host_mode_facts") { if (e.event_type === "ops") state.host_facts_at = iso(e.at); continue; }   // host facts — ops events only
       if (e.code === EGRESS_ALIVE_CODE) { if (edge) state.logpump_at = iso(e.at); continue; }
       if (FEED_SKIP_EVENT_TYPES.has(e.event_type) || !codes.has(e.code)) continue;
       if (!originOk(e.code, e.event_type)) { out.rejected++; continue; }
@@ -459,7 +461,8 @@ export const CERT_BRIDGE_CLIENTS = "bridge_clients";
 const CERT_PROXY = ["proxy_client", "ca_proxy_clients"] as const;
 const CERT_EDGE = "@edge";
 
-/** A term fact's value: a date (ISO), the word none, off, unknown; differs — prepared but not applied (tls_served). */
+/** A term fact's value: a date (ISO), the word none, off, unknown; differs — prepared but not applied
+ * (reported edge leaf dates). */
 interface CertVal { date?: string; word?: string; differs?: boolean }
 export function certValue(raw: string): CertVal {
   let s = raw.trim(), differs = false;
@@ -471,7 +474,7 @@ export function certValue(raw: string): CertVal {
   }
   return { word: "unknown" };
 }
-/** Host facts «name=value,name=value»; not a string — empty. */
+/** Host facts "name=value,name=value"; not a string — empty. */
 export function certPairs(v: unknown): Map<string, CertVal> {
   const m = new Map<string, CertVal>();
   if (typeof v !== "string") return m;
@@ -496,22 +499,22 @@ interface CertObs extends CertVal {
 
 /**
  * cert_expiring for all leaves and roots, at 60 and 30 days, also with the contour off.
- * Source: the last ops event host_mode_facts (written by the host mode check): edge_tls_not_after and
- * edge_tls_checked_at (edge leaves as presented, that is, confirmed; «/differs» — prepared but not applied),
+ * Source: the last ops event host_mode_facts (optional server-side reporting): edge_tls_not_after and
+ * edge_tls_checked_at (edge leaves as presented, that is, confirmed; "/differs" — prepared but not applied),
  * pki_leaves_not_after, pki_roots_not_after, pki_bridge_clients_not_after, pki_bridge_clients_missing (host files and
- * edge roots, the release helper's tls_roots row). No such fact — not reported: the name is not expected (an
- * old host check gives no daily alerts). Subjects:
+ * edge roots, the root dates in the report). A reported proxy root date can make the proxy client certificate
+ * expected even when the leaf dates are missing. Subjects:
  *   - cert:<name> — step 60 or 30 by the confirmed date, before it by the provisional (first date by file; a file with
  *     another term later does not replace it). Repeat key — cert_expiring:<name>:<term>:<step>:<alert time>, repeats
- *     in an episode are muted by the state «<term>:<step>»; step 30 closes the step-60 row and opens a new one (second
+ *     in an episode are muted by the state "<term>:<step>"; step 30 closes the step-60 row and opens a new one (second
  *     mail); a confirmed date beyond 60 days — closed, state cleared; unknown does not clear the date;
  *   - cert-check:edge — edge leaf confirmation over 48 h old or unknown after a date; cert-check:<name> — a host file
  *     vanished; an expected name with no first date 24 h after the first pass expecting it — reason stale too (bridge
  *     clients, cert-check:bridge_clients:<service>, pki_bridge_clients_missing);
- *   - cert-apply:<name> — a prepared term not confirmed in 24 h (reason unconfirmed): edge leaves «/differs», others —
+ *   - cert-apply:<name> — a prepared term not confirmed in 24 h (reason unconfirmed): edge leaves "/differs", others —
  *     until each side has a source of confirmation, the name always waits for it: on a test installation such
  *     rows are by design, no failure.
- * «Edge was prepared» is from the journal (host_mode_facts with a date in edge_tls_not_after or ca_edge_tls not none):
+ * "Edge was prepared" is from the journal (host_mode_facts with a date in edge_tls_not_after or ca_edge_tls not none):
  * once true it stays; the state keeps only a cache, an empty state rereads it. The proxy client and its root —
  * if the edge said proxy-clients=<term> or a proxy-client.crt copy exists; a fresh (48 h) edge off excludes them.
  */
@@ -655,9 +658,9 @@ async function certStep(ctx: DbCtx, q: Q, state: DetectorState, out: DetectorsRe
       if (st.u !== ep) {
         if (st.u) await close(apply);
         st.u = ep;
-        const why = ob.confirmed ? `is presenting the old certificate. The new one was installed over a day ago. Restart the process`
-          : `cannot be verified yet: the running service has not reported which certificate it presents`;
-        await raise(apply, `cert_expiring:unconfirmed:${ob.name}:${ep}:${stamp}`, `Certificate ${label}: ${why}`, { service: ob.service, reason: "unconfirmed" });
+        const text = ob.confirmed ? trInstance(JOB_ALERT.certStillPrevious, { label })
+          : trInstance(JOB_ALERT.certNotYetVerifiable, { label });
+        await raise(apply, `cert_expiring:unconfirmed:${ob.name}:${ep}:${stamp}`, text, { service: ob.service, reason: "unconfirmed" });
       }
     }
     if (Object.keys(st).length) certs[ob.name] = st; else delete certs[ob.name];
@@ -787,15 +790,17 @@ async function manyNewStep(ctx: DbCtx, q: Q, state: DetectorState, out: Detector
 }
 
 /**
- * New connection networks (/16): connection_networks rows without a handled mark. An alert only for a live connection
- * from outside (in oauth_connections with origin edge, key not revoked); the rest are marked with no alert.
+ * New connection prefixes (IPv4 /16, IPv6 /32): connection_networks rows without a handled mark. An alert only for a
+ * live connection from outside (in oauth_connections with origin edge, key not revoked); the rest are marked with no
+ * alert.
  */
 async function networkStep(ctx: DbCtx, q: Q, state: DetectorState, out: DetectorsResult): Promise<void> {
   const geo = ctx.settings.get<unknown>("edge.geo_alert_enabled", true) !== false;
   const geoPath = String(ctx.settings.get<unknown>("edge.geoip_db_path", "") ?? "");
   if (geoPath && !state.geoip_warned) {
     state.geoip_warned = true;
-    log.warn("geoip_reader_missing", { problem: "reader_not_built" });   // country and provider network come later; the alert is by /16
+    // No database reader in this release. The alert uses the network prefix.
+    log.warn("geoip_reader_missing", { problem: "reader_not_built" });
   }
   const rows = (await q.query(
     `SELECT n.connection_id::text AS connection_id, host(n.prefix16) || '/' || masklen(n.prefix16) AS prefix, c.person_id::text AS person_id,
@@ -822,7 +827,7 @@ async function networkStep(ctx: DbCtx, q: Q, state: DetectorState, out: Detector
   }
 }
 
-/** «Schema section not applied yet» codes: not logged every 15 seconds. */
+/** "Schema section not applied yet" codes: not logged every 15 seconds. */
 const SCHEMA_MISSING = new Set(["42P01", "42703", "42883"]);
 
 /** A detector in a savepoint: a failure undoes only its changes (DB and state) and writes a log line. */
@@ -857,7 +862,7 @@ export function trimState(state: DetectorState): DetectorState {
   return state;
 }
 
-/** One pass of the job. now — for tests. */
+/** One pass of the job. now — the clock of the pass, default the current time. */
 export async function alertDetectorsPass(ctx: DbCtx, o: { now?: Date } = {}): Promise<DetectorsResult> {
   const now = o.now ?? new Date();
   const out: DetectorsResult = { feed: 0, raised: 0, grouped: 0, rejected: 0, detectors: [], closed: 0 };
@@ -918,7 +923,7 @@ export const OPS_ALERT_JOBS: Record<string, (ctx: DbCtx) => Promise<unknown>> = 
 
 /**
  * index.ts calls it once at start: a pass every 15 s (a chain — passes never overlap within a process, between processes —
- * the cursor row lock), network cleanup hourly, the «Digest now» queue (the gateway wakes its alert_digest job).
+ * the cursor row lock), network cleanup hourly, the "Digest now" queue (the gateway wakes its alert_digest job).
  * A button digest gets the job id (runKey): a reminder of unhandled alerts goes per press, and a repeat of the same
  * job via the queue won't double it.
  */

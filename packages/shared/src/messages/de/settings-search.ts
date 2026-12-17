@@ -14,11 +14,11 @@ export default overlay<typeof M>()({
   org_unreviewed_factor:
     "Bewertungsmultiplikator von Einträgen im „Unternehmenswissen“, die als „nicht bestätigt“ markiert sind (0,1 bis 1; 1 – aus): Mit einem Reranker wirkt er auf die Bewertung, ohne ihn entscheidet er nur bei Gleichstand. Einträge, die von der Kuration oder von der Gemeinschaft bestätigt wurden, erhalten keinen Multiplikator",
   derivation_order_enabled:
-    "Nacherzählungen eines Agenten in der Suche direkt hinter den Eintrag setzen, auf dem sie beruhen: Steht die Quelle nicht auf der Seite, wird sie vor der Nacherzählung ergänzt (nur Einträge, die die Person unter denselben Suchbedingungen ohnehin sieht), und die Nacherzählung wird leicht herabgestuft. Aus – die Ergebnisreihenfolge bleibt wie sie war; die Markierung „Basiert auf“ wird immer angezeigt. Der Modus „latest“ ändert sich nicht",
+    "Nacherzählungen eines Agenten in der Suche direkt hinter den Eintrag setzen, auf dem sie beruhen: Steht die Quelle nicht auf der Seite, wird sie vor der Nacherzählung ergänzt (nur Einträge, die die Person unter denselben Suchbedingungen ohnehin sieht), und die Nacherzählung wird leicht herabgestuft. Aus – die Ergebnisreihenfolge wird nicht geändert; die Markierung „Basiert auf“ wird immer angezeigt. Der Modus „latest“ ändert sich nicht",
   derivation_factor:
     "Wie stark die Nacherzählung eines Agenten in der Suche herabgestuft wird, wenn search.derivation_order_enabled eingeschaltet ist: 0,1 bis 1; 1 – nicht herabgestuft. Mit einem Reranker wirkt der Wert auf die Bewertung, ohne ihn entscheidet er nur bei Gleichstand",
   fts_configs:
     "Sprachen der Stichwortsuche: PostgreSQL-Textsuchkonfigurationen, 1 bis 3, etwa [\"english\"], [\"german\",\"english\"] oder [\"simple\"] (ohne Wortstammbildung). Bei mehreren wird ein Wort, das in einer davon ein Stoppwort ist, nicht per Stichwort gesucht. Leer behält, was angewendet ist: Englisch bei einer neuen Installation, die frühere Sprache bei einer aktualisierten. Die Änderung gilt sofort, solange keine der beiden Eintragsdatenbanken Passagen enthält; sonst erfordert sie einen Neuaufbau des Volltextindex, und beide Datenbanken behalten bis dahin ihre Sprache",
   snippet_window:
-    "Wo der Textauszug eines Suchtreffers aus seiner Passage geschnitten wird: density – der Teil mit den meisten verschiedenen Abfragewörtern (Standard); first – rund um das früheste Abfragewort, wie in früheren Versionen",
+    "Wo der Textauszug eines Suchtreffers aus seiner Passage geschnitten wird: density – der Teil mit den meisten verschiedenen Abfragewörtern (Standard); first – rund um das früheste Abfragewort",
 });

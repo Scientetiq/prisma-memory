@@ -17,7 +17,7 @@ import type { EdgeQueryable } from "./pools.ts";
 
 export type { LogFields, LogLevel };
 
-/** Filtered fields (no dropped counter) — for checks and tests. */
+/** Filtered fields (no dropped counter). */
 export function safeFields(fields: Record<string, unknown> = {}): LogFields {
   return safeLogFields(fields).fields;
 }
@@ -96,9 +96,9 @@ export class EdgeAuditSink {
 
   /** Insert everything queued (batch rows per query). A database error loses the rows, counted in dropped. */
   flush(): Promise<void> {
-    // The flag is cleared in .finally (a microtask, after the assignment). Before, `finally` in an async function on an empty
-    // queue ran synchronously, BEFORE `??=`: the flag stayed a settled promise forever, and after the first empty
-    // timer tick nothing went to the table (found in an acceptance rerun).
+    // The flag is cleared in .finally (a microtask, after the assignment). A `finally` inside the async function would run
+    // synchronously on an empty queue, BEFORE `??=`: the flag would stay a settled promise forever, and after the first
+    // empty timer tick nothing would reach the table.
     this.flushing ??= this.drain().finally(() => { this.flushing = null; });
     return this.flushing;
   }

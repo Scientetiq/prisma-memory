@@ -3,7 +3,7 @@
   "format": "setup-recipe",
   "version": 1,
   "importable": false,
-  "verification": "Signing code tested against the real handler; platform runtime not verified live.",
+  "verification": "Signing code produces the signature the route handler checks; platform runtime not verified live.",
   "variants": [
     {
       "id": "mail",

@@ -2,7 +2,7 @@
   "format": "memory-node-version/1",
   "$comment": [
     "Node.js version and base images of a release: one Node.js major for every image and build target.",
-    "Base images are pinned by digest and every Dockerfile writes exactly these FROM lines. A version change edits this file and every FROM line in one commit."
+    "Base images are pinned by digest. The Node.js and pgvector build stages use the digests listed here. The Caddy images pin their own digest."
   ],
   "major": 22,
   "esbuild_target": "node22",

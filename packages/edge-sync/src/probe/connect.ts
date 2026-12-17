@@ -1,7 +1,7 @@
 // Connect address of the probe. The probe goes to the external listener of the shared proxy:
 // edge.probe_connect_addr ("address[:port]", IP or name); the edge host name goes in SNI and Host, the certificate is
 // checked by it (http.ts). Address rules:
-//   - empty: the shared proxy has no external address; probe and synthetic sign-in do not run (no_connect_addr);
+//   - empty: no connect address is configured; probe and synthetic sign-in do not run (no_connect_addr);
 //   - outside a test setup not internal (private networks, loopback, link-local, CGNAT, "unspecified", NAT64, 6to4 may hide
 //     an internal IPv4) and not a trusted proxy (access.trusted_proxies): else the probe would check the inner listener,
 //     not the one seen from the internet. An address not parsing into bytes (IPv6 with zone "%eth0") is internal;

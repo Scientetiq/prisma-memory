@@ -1,6 +1,6 @@
 // Texts of the summary of a second-signature request (approvals-describe.ts, the describe callbacks of admin.ts, settings-guard
-// weakenSummary). The summary is stored in English as before (rendered with t("en", …)); a reader gets it back in their
-// language by matching the stored English against these entries (approval-summary.ts); an unknown text is shown as stored.
+// weakenSummary). The summary is rendered in English when created (t("en", …), admin-plane/approval-summary.ts) and shown
+// exactly as stored; the entries may carry values the requester gave.
 import { defineMessages } from "./define.ts";
 
 export const APPROVAL_SUMMARY = defineMessages("gateway.approval-summary", {

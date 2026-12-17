@@ -7,6 +7,67 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.54.0
+
+Quotation marks, descriptions and examples. No tool, argument or answer field changes: agent sessions need no
+restart. One REST schema is corrected: numeric values in `facts` in the response to
+`GET /api/v1/admin/alerts/host-facts` can include fractions. Strings and Booleans remain valid. Both servers report
+the version 0.54.0 in `serverInfo.version` of `initialize`.
+
+- The server instructions (sections `project` and `data`), the rule of the data markers and the descriptions of
+  `memory_search.current_space`, of `instruction_like` of a `memory_search` hit, of `memory_read.content` and of
+  `memory_list.readme` quote the lines they name with straight double quotes. The marker strings, project line and
+  instruction prefix retain their literal values. The server on the external host quotes the same way in its
+  instructions and in its descriptions of `memory_search.current_space`, `memory_read.content` and
+  `memory_list.readme`, and its refusal of a reversed date range reads `The date “to” is earlier than “from”`. Both
+  servers use this English refusal.
+- The gateway quotes participant names in the response language in both ambiguous-participant refusals for
+  `memory_meeting_upload` and REST meeting intake. The machine-readable signal is `details.participants_ambiguous`.
+- The plan details for a person name the target space by its title in the quotation marks of the reader's language;
+  `memory_plan` still gives the slug.
+- Three REST descriptions quote names with curly double quotes, and so do six catalogue texts of the external access
+  codes (`contracts/edge/error-codes.json`).
+- The language note of the MCP contract and the REST descriptions of the language of answers (the document
+  description, the `Accept-Language` parameter, the `Content-Language` header and the error schema) describe the
+  language selection: for translated gateway messages, web application sessions use a language offered by the
+  installation and selected through `Accept-Language`, with `locale.language` as fallback, on REST and `/mcp`. Agent
+  keys use `locale.mcp_language` for translated gateway messages and MCP catalogue text. A preview key follows the web
+  application rule on REST and the agent rule on `/mcp`. The system key, administrator command-line sessions and
+  requests before authentication use the installation language; on the administrator health route, verified
+  administrator session tokens, tool sessions included, use the reader-language rule for health details; the
+  command-line provisioning run uses English. On `/mcp` the MCP catalogue, renderer labels and data markers follow
+  `locale.mcp_language`. The external MCP server uses English. Codes, reasons and detail keys are
+  language-independent. The `Content-Language` and `Vary` headers are not sent; the language values of
+  `Content-Language` are unchanged.
+- The descriptions of `POST /api/v1/admin/test-sessions`, `PUT /api/v1/admin/llm-gate/lease`,
+  `POST /api/v1/admin/maintenance/search-outcomes`, `POST /api/v1/admin/org-review/digest`,
+  `POST /api/v1/admin/org-review/{id}/expire`, the `NotImplemented` answer and the `is_agent` field of a
+  transcript segment state what the route, answer or field does; the test-sessions description says that enabling
+  `access.test_sessions` makes the `test_hooks` check fail and health is `degraded` unless a hard failure makes it
+  `fail_closed`; the description of
+  `details.participants_ambiguous` names the refusal it signals, and the description of the response of
+  `PATCH /api/v1/admin/services/{id}` says that it lists every allowed property itself. The routes and their answers
+  are unchanged.
+- Further REST descriptions of routes, parameters and fields and the `$comment` of `server.response_detail` describe
+  the present behaviour. The message of `400 system_key_removed` reads "This route does not issue system keys; for
+  maintenance use an administrator session or the server command line (memory-admin), which issues and rotates the
+  system key in basic mode". The routes, fields and codes are unchanged.
+- The description of `key.client_kind` of `memory_me` says that `null` is a personal or extended key issued without a
+  program, and that the program of a connection is the kind of its client in the signed edge anchors (a kind outside
+  the list reads as `cloud_other`). The field and its values are unchanged.
+- The open_check examples of `memory_remember` and `memory_space_create` use the phone number +1 202 555 0123, with
+  the findings the open check gives for these texts. Examples are not in the tool listing. The REST example of
+  `POST /api/v1/admin/open-check/test` gives the phone finding at 24, where the number starts.
+- The Russian texts of the contract (`contracts/locales/ru/mcp-tools.json`): the `$comment` field is English contract
+  metadata and is not served to agents. Its note says that every translated string corresponds to the current
+  English source fingerprint.
+- The REST contract describes optional host and backup reports, their missing results and the age of host evidence
+  used by readiness. The host-facts schema declares numeric values as numbers, including fractions. The model gate
+  description identifies the arbiter as a separate client and documents its service key in both modes. The
+  descriptions of enabling `advanced` state the readiness requirement. `ClaimedClientKind` identifies
+  `memory-acceptance` as reserved. The recheck and anchors draft descriptions give the available commands. Routes,
+  field names and codes are unchanged.
+
 ## 0.53.0
 
 REST only: the size of a request to the sign-in routes. No MCP tool, argument, description or answer field changes:

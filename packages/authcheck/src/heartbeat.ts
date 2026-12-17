@@ -2,10 +2,10 @@
 // the panel allows edge.login_enabled only in run mode container — the service in its own container, no root and no
 // Docker socket — or system (the fallback path with a unit; runModeProblems).
 // Directory channel: detail.ldap_channel — ldaps, starttls or plain, how the service reaches the directory by its
-// last read settings; detail.ldap_channel_ok — the channel rule is not «forbidden». The login gate reads them and
-// «Readiness» (gateWarnings). Before writing — a live channel check (ad/tls-guard.ts): an alert if the channel is barred.
+// last read settings; detail.ldap_channel_ok — the channel rule is not "forbidden". The login gate reads them and
+// "Readiness" (gateWarnings). Before writing — a live channel check (ad/tls-guard.ts): an alert if the channel is barred.
 // anchors_root_sha256 — the fingerprint of the trust root anchor-signers.pub by which the active anchors were accepted:
-// «Readiness» (roots on people's keys in advanced) and alert anchors_signers_root_changed compare it.
+// "Readiness" (roots on people's keys in advanced) and alert anchors_signers_root_changed compare it.
 // pdc_emulator, budgets_ok, security_mode (ad/readiness.ts) — whether the service can check passwords from outside:
 // the login gate (condition authcheck_not_ready) opens login only on pdc_emulator = true and budgets_ok = true; with any
 // edge.login_enabled. The PDC role is checked on its own (at most every 5 min, after a failure less often); the heartbeat
@@ -46,7 +46,7 @@ export async function heartbeat(core: Core, runMode: RunMode = detectRunMode()):
       sweep_ok: core.sweepOk, ldap_channel: channel.channel, ldap_channel_ok: channel.level !== "refuse", pdc_emulator: null,
       budgets_ok: agentsBudgetsOk(agentsBudget(core.settings.edge())), security_mode: mode, settings_digest: seen, password_source: source };
   } else {
-    // the directory branch keeps the order of the earlier version: the close reason is read AFTER the channel check and the
+    // the directory branch: the close reason is read AFTER the channel check and the
     // readiness wait (≤ 2 s), during which a password step, the sweep or the ping may set or clear the directory problem
     const channel = await ldapGuardTick(core);
     const ready = await loginReadiness(core);

@@ -107,23 +107,27 @@ export default overlay<typeof JOB_ALERT>()({
   trustRootChanged:
     "Die Vertrauenswurzel der Anker hat sich für {service} geändert: {before}… → {after}…",
   bridgeCertNotPresented:
-    "Das Clientzertifikat der Brücke für {service} wurde vor über einem Tag auf dem Datenträger erneuert, aber der Dienst legt weiterhin das alte vor. Starten Sie den Dienst neu",
+    "Für {service} wurde eine Abweichung beim Clientzertifikat der Brücke gemeldet. Prüfen Sie den laufenden Dienst",
   certDateUnreadable:
     "Das Ablaufdatum des Zertifikats {label} kann nicht mehr gelesen werden ({word}). Zuletzt bekanntes Datum: {date}",
   certDateNotRead:
-    "Das Ablaufdatum des Zertifikats {label} wurde seit einem Tag nicht gelesen{why}",
+    "Nach der Wartezeit liegt kein verwertbares Ablaufdatum für das Zertifikat {label} vor{why}",
   certWhyNoRootsRow:
-    ": Dem Edge-Helfer fehlt die Zeile tls_roots. Es ist Root-Zugriff der IT nötig",
+    ": kein verwertbares Ablaufdatum für dieses Wurzelzertifikat",
   certWhyNoFile:
-    ": keine Datei",
+    ": Es wurde keine Datei gemeldet",
   certExpires:
     "Das Zertifikat {label} läuft in {days} Tagen ab (Stufe {step}){pre}",
   certDateFromFile:
     " – Ablaufdatum aus der Datei, vom laufenden Dienst noch nicht bestätigt",
+  certStillPrevious:
+    "Zertifikat {label}: Eine Abweichung wurde gemeldet. Prüfen Sie das installierte und das verwendete Zertifikat",
+  certNotYetVerifiable:
+    "Zertifikat {label}: Das gemeldete Ablaufdatum aus der Datei ist nicht bestätigt",
   edgeCertsUnconfirmed:
-    "Die Ablaufdaten der Edge-Zertifikate wurden zuletzt nicht bestätigt. Letzte Prüfung: {at}",
+    "Die Bestätigung der Edge-Zertifikate ist unvollständig oder veraltet. Letzte Prüfung: {at}",
   edgeCertsUnread:
-    "Die Ablaufdaten der Edge-Zertifikate wurden seit der Einrichtung von Edge einen Tag lang nicht gelesen",
+    "Nach 24 Stunden Wartezeit lagen keine verwertbaren Ablaufdaten der Edge-Zertifikate vor",
   logpumpSilent:
     "Der Verarbeiter der Kernel-Protokolle von Edge (edge-logpump) antwortet seit {minutes} min nicht. Ausgehende Netzwerkversuche von Edge sind derzeit nicht sichtbar",
   mfaModeChanged:

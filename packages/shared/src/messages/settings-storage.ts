@@ -45,7 +45,7 @@ export const M = defineMessages("shared.settings-storage", {
     ru: "Префикс ключей входящих объектов для приёма документов по object_key (кнопка, конвертер): ключи вне префикса не принимаются",
   },
   backup_retention_days: {
-    en: "Used only by a backup job on the host that reports here; an installation made with deploy/compose/setup has none (backups: docs/backup.md). How many days database backups are kept on the server (7–3650): older backups are deleted after a new backup, on deployment and every night, and what people deleted leaves the backups with them. The three latest consistent backups always stay; when there is no fresh consistent backup, nothing is deleted. To keep everything — 3650",
-    ru: "Нужна только заданию резервного копирования на сервере, которое сообщает сюда; у установки через deploy/compose/setup такого задания нет (копии: docs/backup.md). Сколько дней хранить резервные копии баз на сервере (7–3650): копии старше срока удаляются после новой копии, при выкладке и каждую ночь, а с ними из копий уходит и удалённое людьми. Три последние согласованные копии остаются всегда; если свежей согласованной копии нет, ничего не удаляется. Чтобы не удалять совсем — 3650",
+    en: "Retention period in days for server backup jobs that use this setting (7–3650). The setting alone does not schedule backups or pruning. See docs/backup.md",
+    ru: "Срок хранения в днях для заданий резервного копирования на сервере, которые используют эту настройку (7–3650). Сама настройка не задаёт расписание копирования или чистки. См. docs/backup.md",
   },
 });

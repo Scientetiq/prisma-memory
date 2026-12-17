@@ -57,7 +57,7 @@ export default overlay<typeof M>()({
   digestOpenRowRepeats: "• {name} – {alerts}, {repeats} Wiederholungen, zuletzt {time}",
   digestOpenMore: "• und {count} weitere Arten",
   digestHostFacts:
-    "Die Host-Fakten zum Sicherheitsmodus (wer in der Gruppe docker ist, sudo ohne Passwort, der Runner, die Brücke) wurden {time} aktualisiert: siehe Admin-Konsole, Abschnitt „Warnmeldungen“.",
+    "Zeitpunkt des zuletzt vom Warnmeldungsdienst verarbeiteten Hostberichts: {time}. Siehe Admin-Konsole, Abschnitt „Warnmeldungen“.",
 
   transportSubject: "{product}: Der Mailtransport für Warnmeldungen wird geändert",
   transportNow:

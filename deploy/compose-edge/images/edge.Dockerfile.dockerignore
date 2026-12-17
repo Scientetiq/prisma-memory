@@ -10,7 +10,6 @@
 !deploy/compose-edge/edge.json
 contracts/acceptance/
 contracts/skill-evals/
-tools/edge/test/
 **/test/
 **/tests/
 **/__tests__/

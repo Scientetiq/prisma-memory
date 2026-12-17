@@ -10,7 +10,7 @@ export const ADMIN_FORM_TEXT: Messages<typeof en.ADMIN_FORM_TEXT> = {
 
 export const ADMIN_FORM_GROUPS: Messages<typeof en.ADMIN_FORM_GROUPS> = [
     { title: "Connexion", hint: "Connexion de l’équipe d’administration via le fournisseur d’identité (OpenID Connect) et lieux depuis lesquels la console peut être ouverte. Les valeurs sont verrouillées par des ancres de confiance.", fields: [
-            A("sso_login_enabled", "bool", "À activer après la configuration du client et la vérification de la rubrique « État de préparation ». D’ici là, la connexion se fait comme avant."),
+            A("sso_login_enabled", "bool", "À activer après la configuration du client et la vérification de la rubrique « État de préparation ». D’ici là, la connexion se fait sans authentification unique."),
             A("oidc_client_id", "text", "En mode basic, vous pouvez utiliser le client du portail de la mémoire : l’équipe informatique ajoute une adresse de retour exacte pour la console. Le mode advanced exige un client memory-admin distinct."),
             A("oidc_client_secret", "secret", "Le secret du même client (en mode basic, celui du portail). Il est stocké chiffré ; le journal d’audit n’en consigne que l’empreinte."),
             A("oidc_redirect_uri", "text", "L’adresse exacte https://panel.example.com/admin/login/callback, identique à celle du client chez le fournisseur d’identité. En mode basic, ni port ni « * ». HTTP n’est autorisé que pour des essais sur localhost.", "https://admin.example.test/admin/login/callback"),

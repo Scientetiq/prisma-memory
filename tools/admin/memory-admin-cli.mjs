@@ -263,13 +263,13 @@ const USAGE = `usage: memory-admin <command>
   breakglass status
   edge on [--check]                       (opens the export of open records and sign-in from outside — writing with it — where the
                      readiness gate allows; --check only says what would open; exit 0 when both are on, 1 when not)
-  edge off                               (not built yet)
-  system-key issue|rotate                (only through a wrapper that saves the key: the key goes into its pipe, never to a terminal)
+  edge off                               (answers 501 not_implemented)
+  system-key issue|rotate                (returns the new key as JSON on standard output and refuses terminal output)
   security-mode status
   security-mode cancel-downgrade
   setup-mode status
   setup-mode close [--rotate-system-key]   (opening it is done only by an administrator in a personal session, in the admin panel;
-                     --rotate-system-key replaces the system key in the same step, the new one only into a pipe or a file)
+                     --rotate-system-key replaces the system key in the same step and returns the new one as JSON on standard output; terminal output is refused)
   recover keys
   recover set <name>[=JSON]… [--confirm-clear]   (without =JSON the value is asked without echo; null for a required setting needs --confirm-clear)
   recover grant --login <login> --role memory_admin|security_auditor --basis <number of the request or decision>
@@ -419,14 +419,19 @@ export async function main(argv, io = {}) {
   }
   else if (cmd === "edge" && sub === "off") [method, path, body] = ["POST", "/cli/edge", { state: "off" }];
   else if (cmd === "system-key" && (sub === "issue" || sub === "rotate")) {
-    if (out.isTTY) { err.write("system-key prints the key only into the pipe of a wrapper that saves it, never to a terminal: run the system-key wrapper of your installation\n"); return 2; }
+    if (out.isTTY) {
+      err.write(sub === "issue"
+        ? "This command returns a new system key as JSON. Standard output must not be a terminal. Save the response in a new private file or pass it to a trusted program. Example: umask 077; keydir=$(mktemp -d) && memory-admin system-key issue > \"$keydir/system-key.json\"\n"
+        : "This command returns a new system key as JSON. Standard output must not be a terminal. Save the response in a new private file or pass it to a trusted program. Example: umask 077; keydir=$(mktemp -d) && memory-admin system-key rotate > \"$keydir/system-key.json\"\n");
+      return 2;
+    }
     [method, path, body] = ["POST", `/cli/system-key/${sub}`, {}];
   }
   else if (cmd === "security-mode" && (sub === "status" || sub === undefined)) [method, path] = ["GET", "/cli/security-mode"];
   else if (cmd === "security-mode" && sub === "cancel-downgrade") [method, path, body] = ["POST", "/cli/security-mode/cancel-downgrade", {}];
   else if (cmd === "setup-mode" && (sub === "status" || sub === undefined)) [method, path] = ["GET", "/cli/setup-mode"];
   else if (cmd === "setup-mode" && sub === "close" && rest.includes("--rotate-system-key")) {
-    if (out.isTTY) { err.write("setup-mode close --rotate-system-key prints the new system key only into a pipe or a file, never to a terminal: umask 077; memory-admin setup-mode close --rotate-system-key > system-key.json\n"); return 2; }
+    if (out.isTTY) { err.write("This command returns a new system key as JSON. Standard output must not be a terminal. Save the response in a new private file or pass it to a trusted program. Example: umask 077; keydir=$(mktemp -d) && memory-admin setup-mode close --rotate-system-key > \"$keydir/system-key.json\"\n"); return 2; }
     [method, path, body] = ["POST", "/cli/setup-mode/close", { rotate_system_key: true }];
   }
   else if (cmd === "setup-mode" && sub === "close") [method, path, body] = ["POST", "/cli/setup-mode/close", {}];

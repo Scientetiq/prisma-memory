@@ -3,13 +3,13 @@ import { overlay } from "../../i18n-overlay.ts";
 import type { M } from "../settings-admin.ts";
 
 export default overlay<typeof M>()({
-  sso_login_enabled: "Connexion de l’équipe d’administration à la console par le fournisseur d’identité (OpenID Connect), avec vérification du compte dans l’annuaire et du rôle. Désactivé : la connexion à la console reste comme avant (admin@local). Le désactiver est un affaiblissement : une alerte en basic, une seconde signature en advanced",
+  sso_login_enabled: "Connexion de l’équipe d’administration à la console par le fournisseur d’identité (OpenID Connect), avec vérification du compte dans l’annuaire et du rôle. Désactivé : la console utilise sa propre connexion (admin@local). Le désactiver est un affaiblissement : une alerte en basic, une seconde signature en advanced",
   oidc_client_id: "Client OIDC de la console d’administration : en basic, ce peut être le client du portail (avec une adresse de redirection exacte distincte pour la console et le même secret) ; en advanced, un client distinct pour la console",
   oidc_client_secret: "Secret du client OIDC de la console (stocké chiffré)",
   oidc_redirect_uri: "Adresse de redirection de la console après la connexion par le fournisseur : l’adresse https de la page /admin/login/callback (sur une installation de test : http://localhost)",
   ad_admin_group: "Groupe d’annuaire sans lequel une personne de l’équipe d’administration ne peut pas se connecter (facultatif) : un DN ou un nom de groupe. Vide : seuls le rôle et le lien avec la fiche de la personne sont vérifiés",
   oidc_username_form: "Sous quelle forme le fournisseur transmet le nom de la personne (preferred_username) : any : le nom court ou l’UPN complet avec le domaine, au choix ; account : le nom court seul (sAMAccountName) ; upn : l’UPN complet seul. Un nom sans domaine n’est jamais rapproché d’un UPN",
-  networks: "Réseaux depuis lesquels la console s’ouvre (CIDR, 20 au plus, pas plus larges que /16 en IPv4 et /48 en IPv6). Vide : n’importe quel réseau (comme avant)",
+  networks: "Réseaux depuis lesquels la console s’ouvre (CIDR, 20 au plus, pas plus larges que /16 en IPv4 et /48 en IPv6). Vide : n’importe quel réseau",
   webauthn_rp_id: "Nom de la console pour les clés WebAuthn (RP ID) : le nom d’hôte de la console, sans le port",
   webauthn_origins: "Origines exactes de la console pour les clés WebAuthn (https://nom[:port]) ; sur une installation de test : http://localhost:18083",
   webauthn_uv: "Vérification de la personne sur la clé (un code PIN ou une empreinte) : required : obligatoire ; preferred : si possible",
@@ -22,9 +22,9 @@ export default overlay<typeof M>()({
   tool_session_max_min: "Combien de minutes vit une session d’outil (5–60)",
   second_signature: "La seconde signature dépend du mode de sécurité (security.mode) : en basic, il n’y en a pas : les actions prennent effet tout de suite, le journal d’audit note qu’une signature aurait été nécessaire, et les affaiblissements du périmètre externe déclenchent une alerte ; en advanced, elle est toujours active. La valeur elle-même n’est pas lue en basic",
   second_signature_ttl_hours: "Combien d’heures une demande de seconde signature attend une décision (1–72)",
-  system_key_admin: "La clé système ouvre l’API d’administration (comme avant). Désactivé : toute clé système est refusée avec une alerte ; la maintenance passe par une session de la console ou par la CLI sur le serveur",
-  local_login: "Connexion en tant qu’admin@local : open : comme avant ; breakglass : seulement pendant qu’une fenêtre d’accès d’urgence est ouverte ; off : fermée",
-  auditor_key_access: "L’auditeur de sécurité lit le journal d’audit, le rapport et « Qualité de la recherche » avec une clé personnelle d’agent (comme avant). Désactivé : seulement avec une session dans la console",
+  system_key_admin: "La clé système ouvre l’API d’administration. Désactivé : toute clé système est refusée avec une alerte ; la maintenance passe par une session de la console ou par la CLI sur le serveur",
+  local_login: "Connexion en tant qu’admin@local : open : autorisée ; breakglass : seulement pendant qu’une fenêtre d’accès d’urgence est ouverte ; off : fermée",
+  auditor_key_access: "L’auditeur de sécurité lit le journal d’audit, le rapport et « Qualité de la recherche » avec une clé personnelle d’agent. Désactivé : seulement avec une session dans la console",
   service_keys_by_fingerprint: "Clés de service par empreinte uniquement : l’exploitant du service crée le secret de son côté et la console ne le voit jamais. Toujours ainsi pour les services « au nom de »",
   breakglass_max_hours: "Combien d’heures une fenêtre d’accès d’urgence reste ouverte (1–2)",
   bastion_cidrs: "Adresses du bastion depuis lequel l’accès d’urgence est ouvert (CIDR, 10 au plus). Vide : l’accès d’urgence ne peut pas être ouvert",
@@ -35,5 +35,5 @@ export default overlay<typeof M>()({
   webauthn_aaguids: "Modèles des clés liées à l’appareil de l’équipe d’administration (AAGUID de la forme 00000000-0000-0000-0000-000000000000, 50 au plus). Simple indication dans « État de préparation » pour advanced : c’est la clé elle-même qui signale l’AAGUID, une personne confirme qu’elle est liée à l’appareil",
   alert_work_hours: "Heures de travail pour les alertes « en journée seulement » : jours de semaine de–à, avec un fuseau horaire facultatif tz (sinon celui de l’installation). En dehors de la plage, ces alertes attendent son début",
   alert_cooldown_min: "Pause entre des e-mails répétés à propos de la même alerte, en minutes (5–1440)",
-  local_totp_required: "Chaque administrateur local (admin_users) doit se connecter avec un second facteur : un code d’une application d’authentification ou un code de récupération. Ne peut être activé que si chaque administrateur local activé en a configuré un (point de l’état de préparation local_admin_factor) ; l’activer met fin aux sessions ouvertes sans second facteur. Désactivé : un compte qui a un second facteur continue de le demander, un compte qui n’en a pas se connecte avec le mot de passe (comme avant)",
+  local_totp_required: "Chaque administrateur local (admin_users) doit se connecter avec un second facteur : un code d’une application d’authentification ou un code de récupération. Ne peut être activé que si chaque administrateur local activé en a configuré un (point de l’état de préparation local_admin_factor) ; l’activer met fin aux sessions ouvertes sans second facteur. Désactivé : un compte qui a un second facteur continue de le demander, un compte qui n’en a pas se connecte avec le mot de passe",
 });

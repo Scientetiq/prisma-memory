@@ -171,9 +171,9 @@ const RANGES_BY_STAGE: Readonly<Record<Stage, Readonly<Record<string, EdgeRange>
     "edge.mfa_issuer_label": { type: "text", max: 40, line: true, check: (v) => issuerLabelProblems(v as string) },
     "edge.recovery_low_threshold": { type: "int", min: 0, max: 5 },
   },
-  // [S2-3]
+  // no edge settings of its own
   "S2-3": {},
-  // [4]
+  // writing from outside: calls, their bodies and upload links, project spaces created by agents
   "4": {
     "edge.c2_enabled": { type: "bool" },
     "edge.c2_actions": { type: "list", max: 11, itemMax: 32, check: (v) => c2ActionsProblems(v) },
@@ -183,9 +183,9 @@ const RANGES_BY_STAGE: Readonly<Record<Stage, Readonly<Record<string, EdgeRange>
     "edge.calls_upload_link_sec": { type: "int", min: 60, max: 900 },
     "access.agent_project_create": { type: "enum", values: ["workplace", "allow"] },
   },
-  // [E2]
+  // no edge settings of its own
   E2: {},
-  // [5]
+  // agents connected from outside: admission, idle term, search by meaning, meeting statuses, record links
   "5": {
     "edge.agents_admit_default": { type: "bool" },
     "edge.agents_idle_days": { type: "int", min: 0, max: 365 },
@@ -211,7 +211,7 @@ function mergeRanges(): Readonly<Record<string, EdgeRange>> {
 
 export const EDGE_RANGES: Readonly<Record<string, EdgeRange>> = mergeRanges();
 
-/** The English of `SP_EDGE.nullValue` (the refusal of an empty value), for programs and tests that compare it. */
+/** The English text of the `SP_EDGE.nullValue` refusal (an empty value). */
 export const EDGE_NULL_PROBLEM = "an empty value is not allowed. Set the default value to reset it";
 
 export function edgeSettingProblems(path: string, value: unknown): string[] {
@@ -383,16 +383,12 @@ export const HEARTBEAT_FRESH_SEC = 120;
 export const RUN_MODES_ALLOWED: readonly RunMode[] = RUN_MODES.filter((m) => m !== "user");
 
 export const RUN_MODE_FLAGS: Readonly<Record<string, string>> = {
-  // [P0]
+  // the switch setting of each process -> the process whose run mode it governs
   "edge.export_enabled": "exporter",
   "edge.login_enabled": "memory-authcheck",
   "edge.synthetic_login_enabled": "memory-probe",
   "edge.probe_enabled": "memory-probe",
   "edge.c2_enabled": "memory-callexec",
-  // [S2-3]
-  // [4]
-  // [E2]
-  // [5]
 };
 
 
@@ -434,7 +430,7 @@ export function timeZoneProblem(tz: unknown): string | null {
   return null;
 }
 
-/** The actions of writing from outside (contracts/edge/calls.md 2.2; mcp-tools-edge.json#/actions/names — a test pins it). */
+/** The actions of writing from outside (contracts/edge/calls.md 2.2; the same names as mcp-tools-edge.json#/actions/names). */
 export const C2_ACTION_NAMES = ["note", "text_file", "document", "close_own", "delete_own", "correct_own", "suggest_correction", "bulk", "meeting", "project_create", "project_members"] as const;
 
 function c2PauseProblems(v: unknown): string[] {
@@ -481,7 +477,7 @@ const LINK_LABEL = "[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?";
 /** scheme, host (a DNS name or IPv4 address, or an IPv6 address in brackets), port, path prefix of non-empty segments */
 const RECORD_LINK_RE = new RegExp(`^(https?)://(${LINK_LABEL}(?:\\.${LINK_LABEL})*|\\[[0-9A-Fa-f:.]+\\])(?::(\\d{1,5}))?`
   + "((?:/(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+)*)$");
-/** Plain http only for these hosts, as for the workplace address of the built-in agent sign-in (agent-auth.ts). */
+/** Plain HTTP is allowed only for localhost and 127.0.0.1. */
 const RECORD_LINK_HTTP_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1"]);
 
 /**
@@ -490,7 +486,7 @@ const RECORD_LINK_HTTP_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0
  * character, no character outside A–Z a–z 0–9 . _ ~ / % - : and the brackets of an IPv6 host, no dot segment, and no
  * slash at the end (the stored value is the address served, the record's path follows it). The parser must keep the
  * host and the path as written, so that what the edge serves is what the administrator saw. The edge checks the
- * value again by the same rule (packages/edge-mcp/src/record-links.ts; test/record-link-base.test.ts keeps the two equal).
+ * value again with the same address rules and additionally tolerates one trailing slash (packages/edge-mcp/src/record-links.ts).
  */
 export function isRecordLinkBase(s: string): boolean {
   if (s.length > RECORD_LINK_BASE_MAX) return false;

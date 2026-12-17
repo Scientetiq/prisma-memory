@@ -77,7 +77,7 @@ export function hostFactValue(v: unknown): string {
   if (v === true || v === "true") return VIEW_TEXT.yes;
   if (v === false || v === "false") return VIEW_TEXT.no;
   if (typeof v === "number") return String(v);
-  if (typeof v === "string") return v.trim() || VIEW_TEXT.no2;
+  if (typeof v === "string") return v.trim() || "—";
   return "—";
 }
 
@@ -85,6 +85,28 @@ export function hostFactRows(facts: Record<string, unknown>): Array<{ key: strin
   const known = Object.keys(HOST_FACT_TITLES).filter((k) => k in facts);
   const other = Object.keys(facts).filter((k) => !(k in HOST_FACT_TITLES)).sort();
   return [...known, ...other].map((k) => ({ key: k, title: HOST_FACT_TITLES[k] ?? k, value: hostFactValue(facts[k]) }));
+}
+
+/** A host report older than this is stale: the same bound as HOST_FACTS_FRESH_MS in
+ * packages/gateway/src/admin-plane/readiness.ts. */
+export const HOST_FACTS_STALE_MS = 86_400_000;
+
+export type HostFactsView =
+  | { kind: "unread" }                       // the read failed
+  | { kind: "none" }                         // no event: `at` is null
+  | { kind: "report"; at: string | null; stale: boolean; empty: boolean; facts: Record<string, unknown> };
+
+export function hostFactsView(
+  result: { ok: false } | { ok: true; data: { at: string | null; facts?: Record<string, unknown> | null } },
+  now: number,   // milliseconds, as Date.now()
+): HostFactsView {
+  if (!result.ok) return { kind: "unread" };
+  const { at } = result.data;
+  if (at === null || at === undefined) return { kind: "none" };
+  const facts = result.data.facts ?? {};
+  const time = Date.parse(at);
+  const parsed = Number.isFinite(time);
+  return { kind: "report", at: parsed ? at : null, stale: !parsed || now - time > HOST_FACTS_STALE_MS, empty: Object.keys(facts).length === 0, facts };
 }
 
 

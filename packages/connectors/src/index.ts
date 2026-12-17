@@ -1,5 +1,6 @@
-// @memory/connectors — the connector SDK and the registry of built-in kinds. The conformance kit is a separate entry
-// point: "@memory/connectors/testkit".
+// @memory/connectors — the connector SDK (src/sdk/, published under the Apache License 2.0, see NOTICE) and the
+// product's modules that run connectors: the registry of built-in kinds, the egress client, the secret store, the
+// diagnostics writer and the rest. The conformance kit is a separate entry point: "@memory/connectors/testkit".
 export * from "./sdk/types.ts";
 export * from "./sdk/manifest.ts";
 export * from "./sdk/items.ts";
@@ -18,7 +19,7 @@ export * from "./secrets.ts";
 export * from "./entities.ts";
 export * from "./audit.ts";
 export * from "./redact.ts";
-// the diagnostic wall: only «project and write» functions, the dictionaries and the types — not the writer,
+// the diagnostic wall: only "project and write" functions, the dictionaries and the types — not the writer,
 // the projection or an id minter
 export {
   bindDiag, writeCoreDiag, CONNECTOR_LOG_EVENTS, CORE_DIAG_EVENTS, DIAG_ADMITTED_MAX, DIAG_BOUNDED, DIAG_COUNT_MAX, DIAG_MAX_BYTES,

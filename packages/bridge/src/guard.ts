@@ -4,7 +4,7 @@
 // the anchors are copied there by the deployment; the state is a named volume /var/lib/memory-bridge):
 //   /etc/memory-bridge/anchor-signers.pub                 the trust root (root, 0644; put by root when the host is prepared);
 //   /etc/memory-bridge/anchors/trust-anchors.json(.sig.<n>) the edge anchors document and signatures;
-//   /var/lib/memory-bridge/anchors.serial                 «<serial> <sha256>» of the last accepted one.
+//   /var/lib/memory-bridge/anchors.serial                 "<serial> <sha256>" of the last accepted one.
 // MEMORY_ANCHORS_DIR (stand) moves only the document folder; the trust root and the state are always in their places.
 // The bridge's own code — without @memory/edge-core (the bridge may use only pg, hono and @memory/wire/common): state
 // parsing, signature names and the log line are shared from @memory/wire/common, only the files are here.

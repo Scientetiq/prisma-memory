@@ -139,7 +139,7 @@ async function absorbOlderVersion(q: Q, nextId: string, older: Record<string, an
 /**
  * A record entering org: one function for the move (promote, in the transaction of the record lock before rows are moved),
  * a direct write (createRecord, right after the locator) and a version (own_note, a meeting version). With the switch
- * off there are no rows (the old behavior); an already held record stays held (its row is not touched).
+ * off there are no rows; an already held record stays held (its row is not touched).
  * - a row exists and is active — no change (entry into the same place);
  * - the row is final (left, returned, deleted) — a new cycle: the term starts anew only for a person, for an agent it stays;
  *   after "Return"/"Delete" an agent gets a refusal; "Useful" marks of the old cycle are removed, "Wrong" and the hold are not;
@@ -301,7 +301,7 @@ const NARROW_TRIES = 3, NARROW_PAUSE_MS = 500;
  * Does not throw: it is called AFTER the new people list is saved (the participants' transaction is closed). A return
  * error (a deadlock, a serialization failure, ensureProjectEntity…) — a warning in the log and the next unit:
  * else the organizer or service would get 500 with the list saved, mail to the new participants would not go, and a repeat of the
- * same list (`same`) no longer does anything. The same job pass ("readers narrowed") picks up a record that did not return.
+ * same list (`same`) would do nothing. The same job pass ("readers narrowed") picks up a record that did not return.
  */
 export async function leaveOrgNarrowed(app: App, caller: Caller, cls: "open" | "closed", tree: readonly string[], by: "author" | "system"): Promise<string[]> {
   if (!tree.length) return [];
@@ -396,8 +396,8 @@ type AdminAudit = (c: any, op: string, details?: Record<string, unknown>) => Pro
  * GET /admin/org-review — the summary for the panel (the "Curators" block in "Roles"): queue, curators, settings, the last pass.
  * POST /admin/org-review/digest — mail to curators now (the panel button): only the mail queue, dedupe for an hour;
  * 409 `conflict` — mail off or nothing to check; no curators with mail — 409 too (the administrator gets no mail —
- * a question for the owner). POST /admin/maintenance/org-review {part: return|digest|all} — wake the worker job (the
- * test run wakes only the return, the mail is a separate step). POST /admin/org-review/{id}/expire — the term test hook:
+ * a question for the owner). POST /admin/maintenance/org-review {part: return|digest|all} — wake the worker job;
+ * returning expired records and sending mail are separate operations. POST /admin/org-review/{id}/expire — the term test hook:
  * the term of one unconfirmed record of a test person (attrs.test) is set to now; the term setting does not change.
  */
 export function registerOrgReviewAdmin(r: Hono<any>, app: App, adminAudit: AdminAudit): void {

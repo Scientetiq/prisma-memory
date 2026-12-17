@@ -1,9 +1,9 @@
-// Retired settings: keys nothing reads any more (the removed agent sign-in inside the network). Their stored values stay
-// in the core, which marks each such item `retired: true`; the panel shows none of them anywhere and never sends one.
-// An older core does not send the field: then the two categories of the removed sign-in are hidden by name.
+// Retired settings: keys nothing reads (the agent sign-in inside the network, which this version does not offer). Their
+// stored values stay in the core, which marks each such item `retired: true`; the panel shows none of them anywhere and
+// never sends one. An older core does not send the field: then the two categories of that sign-in are hidden by name.
 import type { SettingItem, SettingsResponse } from "./types";
 
-/** The categories of the removed agent sign-in, hidden by name when the answer marks no item retired. */
+/** The categories of the agent sign-in inside the network, hidden by name when the answer marks no item retired. */
 export const RETIRED_CATEGORIES: readonly string[] = ["agent_auth", "oauth"];
 
 type Item = Pick<SettingItem, "category" | "key"> & { retired?: unknown };

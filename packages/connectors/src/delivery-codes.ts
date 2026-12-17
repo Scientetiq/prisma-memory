@@ -1,6 +1,6 @@
 // Reason codes of staged record items (connector_items.reason) that the delivery of the gateway writes (changes,
 // deletions at the source and the connector's daily quota), with the English explanation and what clears them. The admin page explains an item by its code from this table (the interface
-// localises by code); a code the delivery writes and this table lacks fails a gateway test.
+// localises by code); every code the delivery writes has an entry in this table.
 
 export interface DeliveryReason {
   /** Item status the code goes with. */

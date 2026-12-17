@@ -14,7 +14,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { key: "export_enabled", kind: "bool", label: "Отправлять открытые записи на ребро", category: "edge" },
       { key: "bridge_url", kind: "text", label: "Адрес моста к ребру", placeholder: "https://bridge.example.test",
         hint: "Мост принимает копию и отзывы; адрес закреплён в якорях внутреннего контура. В basic — https://memory-relay:8445 (мост — служба на этом сервере, адрес ставит выкладка), в advanced — адрес сервера моста.", category: "edge" },
-      { key: "originals_max_mib", kind: "number", label: "Самый большой файл-оригинал на ребре, МиБ", hint: "1–20: файлы больше доступны только изнутри.", category: "edge" },
+      { key: "originals_max_mib", kind: "number", label: "Самый большой файл-оригинал на ребре, МиБ", hint: "1–20: файлы больше доступны только изнутри. Связь, настроенная через deploy/compose/setup edge-link, оригиналы не выгружает.", category: "edge" },
     ] },
     { title: "Свежесть и отзыв", hint: "Ребро перестаёт выдавать данные, если давно не было связи с памятью; отзыв записи должен доходить за секунды.", fields: [
       { key: "deadman_theta_sec", kind: "number", label: "Через сколько секунд без связи ребро перестаёт выдавать данные", hint: "60–600, в пределах якорей.", category: "edge" },
@@ -44,10 +44,10 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { category: "edge", key: "quota_daily", kind: "json", label: "Квоты на человека за сутки",
         hint: "search, read, list — вызовов; text_tokens — объём выданного текста; originals и originals_mib — файлы и их МиБ; c2_items и c2_mib — заявки на запись и их МиБ; tz — пояс суток." },
     ] },
-    { title: "Тревоги о подключениях", hint: "Тревога, а не запрет: подключение работает, администратор получает письмо.", fields: [
+    { title: "Тревоги о подключениях", hint: "Подключение продолжается. Тревоги видны на странице «Оповещения» и попадают в ежедневную сводку, если настроена почта тревог.", fields: [
       { category: "edge", key: "max_new_connections_alert_day", kind: "number", label: "Новых подключений у человека за сутки — тревога, если больше", hint: "1–100." },
-      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Тревога о новой стране или сети провайдера" },
-      { category: "edge", key: "geoip_db_path", kind: "text", label: "Файл базы стран и сетей", placeholder: "/var/lib/memory/geoip/country-asn.mmdb", hint: "Полный путь на сервере. Пусто — тревога по смене сети /16." },
+      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Тревога о новом префиксе сети внешнего подключения" },
+      { category: "edge", key: "geoip_db_path", kind: "text", label: "Файл базы стран и сетей (зарезервировано)", hint: "Зарезервировано. Эта версия читает настройку, но не открывает базу. Для тревог о сети используются префиксы IPv4 /16 и IPv6 /32." },
     ] },
     { title: "Письма о тревогах", fields: [
       { category: "admin", key: "alert_work_hours", kind: "json", label: "Рабочее время для тревог «только днём»", hint: "weekdays — «09:00-19:00» по будням, tz — пояс." },
@@ -56,7 +56,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
     { title: "Зонд и синтетический вход", hint: "Проверка снаружи, что ребро отвечает и вход работает. Включаются, только когда служба зонда работает системной службой или в контейнере.", fields: [
       { category: "edge", key: "probe_base_url", kind: "text", label: "Внешний адрес для зонда", placeholder: "https://memory-edge.example.test", hint: "Только https:// и только узел ребра из якорей: туда уходят пароль и код синтетического входа. Смена — в advanced со второй подписью, в basic сразу и с высокой тревогой. Пусто — зонд никуда не ходит." },
       { category: "edge", key: "probe_connect_addr", kind: "text", label: "Внешний слушатель общего прокси", placeholder: "203.0.113.10:443",
-        hint: "Адрес и порт внешнего слушателя общего прокси. Имя узла ребра уходит в SNI и Host, сертификат сверяется по нему. Не внутренний адрес и не адрес доверенного прокси. Пусто — внешнего адреса у общего прокси нет, зонд выключен." },
+        hint: "Адрес и порт внешнего слушателя общего прокси. Имя узла ребра уходит в SNI и Host, сертификат сверяется по нему. Не внутренний адрес и не адрес доверенного прокси. Если адрес не задан, зонд и синтетический вход не запускаются." },
       { category: "edge", key: "probe_inner_hosts", kind: "lines", label: "Внутренние имена для проверки внешнего адреса", placeholder: "memory.example.test",
         hint: "По одному на строку, до 20: имена памяти, панели, входа сотрудников и других служб. На внешнем адресе каждое должно получить 404 прокси или отказ TLS. Случайное имя в домене ребра зонд добавляет сам." },
       { category: "edge", key: "probe_interval_min", kind: "number", label: "Как часто зонд, минут", hint: "1–60." },

@@ -15,7 +15,7 @@ export type LockClient = Pick<pg.PoolClient, "query">;
 /**
  * The lock pool gave no connection within connectionTimeoutMillis. pg-pool has two texts: pool exhausted and queue wait over —
  * "timeout exceeded when trying to connect"; a new connection was not established — "Connection terminated due to connection
- * timeout" (a red test on a real pg-pool showed that the first text is not enough).
+ * timeout". Either text counts.
  */
 export const lockPoolTimeout = (e: unknown): boolean =>
   e instanceof Error && /timeout exceeded when trying to connect|Connection terminated due to connection timeout/.test(e.message);
@@ -74,7 +74,7 @@ export async function underControlLock<T>(app: App, key: string, fn: (q: LockCli
 export const derivedRepeatKey = (rootId: string): string => `derived:${rootId}`;
 
 /**
- * A queue of calls with one key in process memory (before, only the queue of meeting intakes): while a call
+ * A queue of calls with one key in process memory: while a call
  * with a key runs, the next with the same key waits for its end, different keys run in parallel. The lock holds no database
  * connections: an advisory lock of the control lock pool (CONTROL_LOCK_POOL — 4 connections) on each write would make it a shared
  * queue of all writes, while the holder needs its own main pool connections. The gateway is a single process;
@@ -95,7 +95,7 @@ export async function withKeyLock<T>(key: string, fn: () => Promise<T>): Promise
 }
 
 /**
- * How many calls hold the key or wait for it (for tests: 2 — a rival queued behind the holder). Without a key — the longest
+ * How many calls hold the key or wait for it (2 — a rival queued behind the holder). Without a key — the longest
  * queue; 0 — the map is empty (the key removed after the last call).
  */
 export const keyLockQueue = (key?: string): number =>

@@ -1,17 +1,17 @@
 // Search outcomes — pure functions of the job outcomes_build, no database: who searched and the test mark,
-// what a read is, the caller's session, the «same question» chain, the link of a read to a result,
-// a re-ask, «wrote after», past notes, the marks «corrected / outdated / useful», the snapshot on
+// what a read is, the caller's session, the "same question" chain, the link of a read to a result,
+// a re-ask, "wrote after", past notes, the marks "corrected / outdated / useful", the snapshot on
 // rebuild. Time is epoch milliseconds; actor events ascend by (at, id).
 import { isShowcaseLogin, isTestDomainLogin, normQuery, type OutcomesSettings } from "@memory/shared";
 
 /** Build rules version: a change — a new snapshot on rebuild (mergeSnapshot), rows are rebuilt by --rebuild. */
 export const OUTCOMES_ALGO = 1;
 export const DAY_MS = 86_400_000;
-/** Window of the marks «corrected / outdated / useful» after a search. */
+/** Window of the marks "corrected / outdated / useful" after a search. */
 export const FLAGS_WINDOW_MS = 7 * DAY_MS;
 /** Explicit link limit (gateway SEARCH_LINK_MAX_AGE_MS): a late link rebuilds the search from a day's journal. */
 export const LATE_LINK_MS = DAY_MS;
-/** Query text is cleared after 90 days; a day of margin — rows older than 89 days with empty text count as «text unknown». */
+/** Query text is cleared after 90 days; a day of margin — rows older than 89 days with empty text count as "text unknown". */
 export const TEXT_KNOWN_MS = 89 * DAY_MS;
 /** Returned ids a row keeps (a whole search answer — up to 50). */
 export const HIT_IDS_MAX = 50;
@@ -106,8 +106,8 @@ export function classify(e: Ev, ctl: Ctl): Who | null {
 
 /**
  * Search channel: workplace auto-search — strictly a session, recent, no text, filters with the key space and, besides
- * it, at most types («Recent records» of «Shared knowledge» without employee cards — {space, types}). «New» of a
- * person on the «Search» page with one space (and kinds) also sends archived: false — a person's search.
+ * it, at most types ("Recent records" of "Shared knowledge" without employee cards — {space, types}). "New" of a
+ * person on the "Search" page with one space (and kinds) also sends archived: false — a person's search.
  */
 export function channelOf(e: Ev): Channel {
   if (e.details.session !== true) return "agent";
@@ -146,7 +146,7 @@ export function sameActor(s: Ev, r: Ev): boolean {
 /**
  * The event counts into the caller's session. A list with closed data that the workplace page loaded itself
  * (`details.auto`, gateway auditShownClosed; the mark is only on a workplace session) is not the caller's action:
- * it neither starts nor extends sessions, else page loads would open «Adoption» sessions that were not there
+ * it neither starts nor extends sessions, else page loads would open "Adoption" sessions that were not there
  * before. The same list from an agent or service has no mark and counts like their other calls.
  */
 export function isSessionEvent(e: Ev): boolean {
@@ -196,7 +196,7 @@ function sameSessionSpan(actorEvents: readonly Ev[], from: number, to: number, g
 
 export interface Locator { type: string; createdAt: number; ownerId: string | null }
 
-/** Actor's previous non-auto search: for the «same question» chain. */
+/** Actor's previous non-auto search: for the "same question" chain. */
 export interface PrevSearch { id: string; at: number; root: string; sessionId: string; mode: string; filtersKey: string; norm: string | null; textKnown: boolean }
 
 export interface OutcomeRow {
@@ -225,14 +225,14 @@ export interface BuildInput {
   settings: Pick<OutcomesSettings, "read_window_min" | "reformulate_window_sec" | "session_gap_min">;
   /** Moment of the first outcomes pass: workplace searches before it — with the heuristic. */
   workplaceExactSince: number | null;
-  /** Journal database clock at the pass start — for «text known». */
+  /** Journal database clock at the pass start — for "text known". */
   tNow: number;
   /**
    * Unverified-link reads (search_link = unverified) whose search_id is the same actor's search (checked by the pass
    * by the journal PK). Other unverified ones with a foreign or missing search_id go to the heuristic.
    */
   unverifiedMine?: ReadonlySet<string>;
-  /** Settling by the usual rules: a row «settled» if at build tNow ≥ at + settle. */
+  /** Settling by the usual rules: a row "settled" if at build tNow ≥ at + settle. */
   settleMs: number;
 }
 
@@ -274,7 +274,7 @@ export function buildOutcome(inp: BuildInput): Built {
   const channel = channelOf(s), m = mode(s), textKnown = textKnownOf(s, inp.tNow), norm = normQuery(s.queryText), fk = filtersKey(s.filters);
   const ctx = inp.context.filter((e) => e.id !== s.id && e.at >= s.at && (e.at > s.at || e.id > s.id || e.details.op === "original_download"));
 
-  // the «same question» chain: same actor and session, mode, filters and text
+  // the "same question" chain: same actor and session, mode, filters and text
   const p = inp.prev;
   const continuation = channel !== "workplace_auto" && p !== null && p.sessionId === inp.session.id && p.mode === m && p.filtersKey === fk
     && textKnown && p.textKnown && p.norm === norm;
@@ -333,7 +333,7 @@ export function buildOutcome(inp: BuildInput): Built {
     }
   }
 
-  // «wrote after»: an actor note in (S.at, S.at + window], and S is the actor's last search before it
+  // "wrote after": an actor note in (S.at, S.at + window], and S is the actor's last search before it
   const wroteAfter = ctx.some((n) => isNoteWrite(n) && sameActor(s, n) && n.at > s.at && n.at - s.at <= rwMs
     && !actorSearches.some((x) => x.at < n.at && (x.at > s.at || (x.at === s.at && x.id > s.id))));
 
@@ -373,7 +373,7 @@ export interface Flags { corrected_ids: string[]; outdated_ids: string[]; useful
 
 /**
  * Marks over the first 10 returned in [S.at, min(S.at + 7 d, hi)) wholly by events (idempotent): people's corrections
- * «wrong», «extraction error» and «Wrong» to a curator → corrected; «outdated» → outdated; «Useful» → useful.
+ * "wrong", "extraction error" and "Wrong" to a curator → corrected; "outdated" → outdated; "Useful" → useful.
  * A withdrawn or rejected correction (same correction_id in the window) does not count; own_note, agent origin — never.
  */
 export function markFlags(hitIds: readonly string[], at: number, events: readonly Ev[], hi: number): Flags {

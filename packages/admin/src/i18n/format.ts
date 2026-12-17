@@ -1,6 +1,6 @@
 // Numbers, dates, sorting, zone labels and wall-clock parts for the panel, in the locale of the current request. The
 // only place of the panel that names locale tags and zone ids and creates Intl objects; formatters are created lazily
-// and cached per tag, options or zone. No DOM types: lib modules that the tests of other packages compile import it.
+// and cached per tag, options or zone. No DOM types: the module has no DOM dependency and can be imported by server-side code.
 import type { Locale } from "./core";
 import { LANGUAGES } from "./languages";
 import { currentLocale } from "./runtime";

@@ -549,7 +549,7 @@ export const WORKPLACE_REQUEST = defineMessages("gateway.workplace-requests", {
     ru: "Ключ сущности не распознан: {entity}",
   },
   the_date_to_is_earlier: {
-    en: "The date «to» is earlier than «from»",
+    en: "The date “to” is earlier than “from”",
     ru: "Дата «to» раньше даты «from»",
   },
   invalid_date_in_the_filter: {
@@ -815,6 +815,11 @@ export const WORKPLACE_REQUEST = defineMessages("gateway.workplace-requests", {
   participants_ambiguous: {
     en: "The meeting participants could not be identified uniquely ({names}). Ask the person and send the login (e-mail address) from the candidate list",
     ru: "Участников встречи не удалось определить однозначно ({names}). Спросите у человека и передайте логин (адрес почты) из списка кандидатов",
+  },
+  /** One name of the {names} list above, in the quotation marks of the language: {name} — the participant as the person named them */
+  participant_name: {
+    en: "“{name}”",
+    ru: "«{name}»",
   },
   enabled_true_false: {
     en: "enabled: true or false.",

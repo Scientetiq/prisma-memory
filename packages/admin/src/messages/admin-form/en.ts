@@ -7,7 +7,7 @@ export const ADMIN_FORM_TEXT = {
 
 export const ADMIN_FORM_GROUPS: readonly AdminFormGroup[] = [
     { title: "Sign-in", hint: "Administrator sign-in through the identity provider (OpenID Connect) and where the panel can be opened. Values are pinned by anchors.", fields: [
-            A("sso_login_enabled", "bool", "Enable after configuring the client and checking Readiness. Until then, administrators sign in as before."),
+            A("sso_login_enabled", "bool", "Enable after configuring the client and checking Readiness. Until then, administrators sign in without single sign-on."),
             A("oidc_client_id", "text", "In basic mode, you can use the memory workspace client: IT adds one exact panel return URL. Advanced mode needs a separate memory-admin client."),
             A("oidc_client_secret", "secret", "The same client’s secret (in basic mode, the workspace secret). Stored encrypted; the audit log records only its fingerprint."),
             A("oidc_redirect_uri", "text", "The exact https://panel.example.com/admin/login/callback URL, matching the client at the identity provider. In basic mode, no port or “*”. HTTP is allowed only for localhost testing.", "https://admin.example.test/admin/login/callback"),

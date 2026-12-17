@@ -1,5 +1,5 @@
-// Generated from the login-check contract by the maintainers' generator. Do not edit by hand: a new request kind or
-// factor level is added to the contract registry (and to contracts/schema/enums.json) and this file is regenerated.
+// Generated from the request-kind and factor-level registries in contracts/edge/login-check.md. The values also
+// appear in contracts/schema/enums.json.
 
 /** Registry of login-check request kinds: the number is the AAD byte and the login.checks.kind column value. */
 export const LOGIN_KINDS = [

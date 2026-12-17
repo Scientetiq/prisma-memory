@@ -56,7 +56,7 @@ export default overlay<typeof M>()({
   digestOpenRowRepeats: "• {name} · {alerts} · repeticiones: {repeats} · última vez: {time}",
   digestOpenMore: "• y {count} más",
   digestHostFacts:
-    "Se actualizaron los datos del equipo anfitrión sobre el modo de seguridad (quién forma parte del grupo docker, sudo sin contraseña, el ejecutor y el puente). Momento de la actualización: {time}. Consulta el apartado «Alertas» del panel de administración.",
+    "Fecha y hora del último informe del servidor procesado por el servicio de alertas: {time}. Consulta el apartado «Alertas» del panel de administración.",
 
   transportSubject: "{product}: cambio en el envío de alertas por correo",
   transportNow: "Está cambiando el medio de envío de los correos de alerta: {keys}.",

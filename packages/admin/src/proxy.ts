@@ -44,7 +44,7 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
   // The panel alone without an admin address (its compose service started without ADMIN_PORT) serves nothing.
   if (role === "panel" && !adminPlaneSeparate()) return missing(req, role);
   if (role !== "workplace") {
-    // The old short addresses of panel sections: a 307, as the redirects of next.config gave before (Next's proxy
+    // The old short addresses of panel sections: a 307 redirect (Next's proxy
     // takes only an absolute Location).
     const legacy = legacyPanelPath(path, req.cookies.has(LEGACY_ADMIN_COOKIE));
     if (legacy) return NextResponse.redirect(new URL(`${legacy}${req.nextUrl.search}`, req.url), 307);

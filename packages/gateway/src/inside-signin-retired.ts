@@ -1,4 +1,4 @@
-// The upgrade step of the removed inside agent sign-ins. Agents no longer sign in inside the network — neither through the
+// The upgrade step for inside agent sign-ins. Agents do not sign in inside the network — neither through the
 // company identity provider (connections of origin keycloak) nor through the memory's own sign-in server (origin builtin):
 // they connect through the external part. auth.ts already refuses every token of those connections; this step also marks
 // every one of them that is not revoked yet as revoked, so that people see it as disconnected and administrators are told.

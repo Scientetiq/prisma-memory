@@ -87,7 +87,7 @@ function FeedItem({ e, view }: { e: FeedEntry; view: FeedView }) {
         {recs ? (
           <p className="act-recs">
             {recs.count !== null ? <span className="muted">{rich(M.records, null, { value0: recs.count })}</span> : <>
-              {recs.shown.map((r, i) => <span key={r.id}>{i ? ", " : ""}{r.kind} <Link href={`/records/${r.id}`} prefetch={false}>«{r.title}»</Link></span>)}
+              {recs.shown.map((r, i) => <span key={r.id}>{i ? ", " : ""}{r.kind} <Link href={`/records/${r.id}`} prefetch={false}>{M.quotedTitle(r.title)}</Link></span>)}
               {recs.gone ? <span className="muted">{recs.shown.length ? "; " : ""}{goneText(recs.gone)}</span> : null}
               {recs.more ? <span className="muted"> {moreText(recs.more)}</span> : null}
             </>}

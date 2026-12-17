@@ -1,5 +1,5 @@
 // Writing from outside in the panel (contracts/edge/calls.md 12–13): the action names of edge.c2_actions
-// (contracts/edge/mcp-tools-edge.json#/actions/names, held equal by test/external-calls.test.ts), the four thresholds of
+// (the same names as contracts/edge/mcp-tools-edge.json#/actions/names), the four thresholds of
 // edge.c2_pause, and the current values read from the settings answer; and the switch of search by meaning for agents
 // connected from outside (edge.search_semantic), and the switch of participant statuses of meetings (edge.meeting_statuses).
 import type { SettingsResponse } from "./types";

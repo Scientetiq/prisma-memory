@@ -18,4 +18,5 @@ export default overlay<typeof PLAN_TEXT>()({
   correct_done: "Asignación corregida",
   correct_pending: "Corregir la asignación",
   correct_change: "Asignación «{was}» → «{now}»",
+  space_title: "«{name}»",
 });

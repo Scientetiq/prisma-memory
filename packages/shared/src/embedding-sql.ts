@@ -2,7 +2,7 @@
 // insert names the dimension of its embedder in the cast halfvec(N), and the embedder id is written into the SQL text as
 // a literal — a partial index WHERE embedder_id = '<id>' is used only when the planner sees the value itself, not a
 // parameter. This module is the only place that builds those two fragments, from a registry row it checks first: the
-// same rules as the schema helpers memory_embedding_index_* (06-embedder-platform.sql). Search, indexing and tests
+// same rules as the schema helpers memory_embedding_index_* (06-embedder-platform.sql). Search and indexing
 // import it.
 
 /** Embedder id rule: 3…63 characters a-z, 0-9, dot and hyphen, the first one a letter or digit (as in the schema helpers). */

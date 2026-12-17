@@ -90,8 +90,8 @@ function requiredBeforeUnset(settings: ModelsHealthSettings, role: ModelRole): b
 const endpointOf = (c: ModelConnection): string => c.endpoint.origin.replace(/^https?:\/\//, "");
 
 /**
- * The live embeddings connection. A future `activeEmbeddingsConnection(db, settings)` is the source of truth (the active
- * embedder may live in slot b after a switch); until it exists this is a one-line stand-in: slot a.
+ * The embeddings connection this check reports: the connection of the embeddings settings (slot a). After a switch of
+ * embedders the active one may live in slot b; this check does not follow it.
  */
 const embeddingsConnection = (settings: ModelsHealthSettings): ConnectionState => resolveConnection(settings, "embeddings");
 

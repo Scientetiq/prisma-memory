@@ -48,7 +48,7 @@ const NET_CODE = /^E[A-Z0-9_]{2,40}$/;
 export function pgErrorCode(e: unknown): string {
   const code = e && typeof e === "object" ? (e as { code?: unknown }).code : undefined;
   if (typeof code !== "string") return "unknown";
-  // an error code from the server (DatabaseError) is written by the edge server: the log gets only the five SQLSTATE characters, not a «network code» of any length
+  // an error code from the server (DatabaseError) is written by the edge server: the log gets only the five SQLSTATE characters, not a "network code" of any length
   if (e instanceof pg.DatabaseError) return SQLSTATE_RE.test(code) ? code : "unknown";
   if (SQLSTATE_RE.test(code) || NET_CODE.test(code)) return code;
   return "unknown";

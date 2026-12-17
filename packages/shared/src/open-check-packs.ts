@@ -8,17 +8,17 @@
 // Fail closed: no row, or a damaged list (empty, without core, unknown names), switches every pack on — never fewer rules
 // than the administrator chose. The API does not accept an unset value (null): the check and the weakening policy would
 // read it differently. A value of another JSON type is replaced by the seed default, the general rule of Settings.get.
-// Leaf module: no imports, so the panel's sync test can read it as text and every package can import it cheaply.
+// Leaf module: no imports, so every package can import it cheaply.
 
 import { tr } from "@memory/i18n/context";
 import { SP_OPEN_CHECK } from "./messages/setting-problems-open-check.ts";
 export const OPEN_CHECK_PACKS = ["core", "ru", "intl"] as const;
 export type OpenCheckPack = (typeof OPEN_CHECK_PACKS)[number];
 
-/** Seed value of a fresh install (`contracts/schema/04-seed.sql`; a unit test compares them). */
+/** Seed value of a fresh install: the same value as `contracts/schema/04-seed.sql`. */
 export const OPEN_CHECK_PACKS_DEFAULT: readonly OpenCheckPack[] = ["core", "intl"];
 
-/** Pack of every built-in rule. A unit test keeps the keys equal to the names of the built-in rules. */
+/** Pack of every built-in rule. The keys are the names of the built-in rules. */
 export const OPEN_CHECK_RULE_PACK: Readonly<Record<string, OpenCheckPack>> = Object.freeze({
   memory_key: "core", gitlab_token: "core", api_key_sk: "core", service_token: "core", private_key: "core", aws_key: "core",
   jwt: "core", bearer_token: "core", password: "core", token_assignment: "core",
@@ -39,7 +39,7 @@ const shown = (v: unknown): string => (typeof v === "string" ? v : JSON.stringif
 
 /**
  * Refusal of an unset value (null) of `open_check.packs` through the API: the list is always explicit (see the header).
- * The English of `SP_OPEN_CHECK.packsUnset`, which the reader gets; kept for programs and tests.
+ * The English text of `SP_OPEN_CHECK.packsUnset`; the reader gets that entry in the reader's language.
  */
 export const OPEN_CHECK_PACKS_UNSET = "the rule packs cannot be unset: list them, core included";
 

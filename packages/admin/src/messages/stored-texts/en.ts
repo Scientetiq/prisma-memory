@@ -2,7 +2,7 @@
 // workspace, the error of a class move): the stored English of each, word for word, with {slots}. The web app matches a
 // stored text against these entries (lib/stored-text.ts) and shows it in the reader's language; a text it does not know
 // (an older or newer release, a system error, a truncated text) is shown as stored. The producers stay as they are;
-// admin/test/stored-texts.test.ts holds each entry to the English its producer writes.
+// Each entry is the English its producer writes.
 
 export const STORED_TEXT = {
   // Conversion refusals (workers convert.ts, doc-version-finish.ts), stored as “<code>: <text>” in the stage’s last error

@@ -1,5 +1,5 @@
 // Request scope of the interface language. One AsyncLocalStorage per process on globalThis.__memoryRequestLocale (the
-// runtime of src/i18n reads it there: Next evaluates its bundles more than once, the tests re-evaluate modules). Every
+// runtime of src/i18n reads it there: Next evaluates its bundles more than once). Every
 // request runs inside a store that holds only the language cookie: the first memory_locale pair of the Cookie header,
 // kept only if it is exactly the code of a registered interface language. Nothing else of the request is read, and nothing here throws: the scope wraps
 // every request, the sign-in and the peer stamp of client-peer.mjs included.

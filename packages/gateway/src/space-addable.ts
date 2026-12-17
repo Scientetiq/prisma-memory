@@ -11,9 +11,9 @@
 //  - A meeting whose reader circle was set by the meetings service (PUT /ingest/access) is not offered (default
 //    "do not show"). Marks: `attrs.access.narrowed_by_source` — set on the whole tree, wherever it lies
 //    (in the organizer's personal space, in a space, only placed in another), a new meeting version inherits it;
-//    `attrs.access.restricted_by_source` — the old one, outside personal only. Without this filter an author's move would open
+//    `attrs.access.restricted_by_source` — the legacy mark, outside personal only. Without this filter an author's move would open
 //    a meeting narrowed in personal to all space members: owner.ts audienceAfterMove does not widen only restricted_by_source.
-//    Narrowing in personal before this change left no mark — such meetings cannot be told from ordinary ones.
+//    A meeting narrowed in personal without either mark cannot be told from an ordinary one.
 //  - Visibility — by the single builder (listingSpec/visibleSql) per scope class: a personal key without the closed one
 //    sees no closed meetings, a class closed by the gate — its database is not queried. people/in_space count own meetings.
 //  - An auto list, not a search: its own REST route, no search events. Names of closed meetings in the answer —
@@ -54,10 +54,10 @@ export function requireAddableEnabled(app: Pick<App, "settings">): void {
 export interface AddableItem { id: string; path: string; title: string; occurred_at: string; class: DataClass; people: number; in_space: number }
 export interface SpaceAddable { items: AddableItem[]; next_cursor: string | null; days: number }
 
-// ---------------------------------------------------------------- pure functions (unit tests)
+// ---------------------------------------------------------------- pure functions
 /**
  * The threshold: at least ADDABLE_MIN_PEOPLE people and strictly more than half are space members (2 of 4 — no,
- * 3 of 5 — yes, 2 of 3 — yes). The same threshold in SQL — addableShareSql; a Postgres test checks they match on a grid.
+ * 3 of 5 — yes, 2 of 3 — yes). The SQL and in-memory checks use the same threshold (addableShareSql).
  */
 export const addableShare = (people: number, inSpace: number): boolean =>
   Number.isInteger(people) && Number.isInteger(inSpace) && people >= ADDABLE_MIN_PEOPLE && inSpace >= 0 && inSpace <= people && inSpace * 2 > people;
@@ -70,7 +70,7 @@ export const addableSince = (now: Date): string => new Date(now.getTime() - ADDA
 
 /**
  * SQL condition "the meetings service did not set the meeting's reader circle" over row `r`: neither `narrowed_by_source` (set by
- * PUT /ingest/access on the whole tree, wherever it lies) nor the old `restricted_by_source` (only outside personal).
+ * PUT /ingest/access on the whole tree, wherever it lies) nor the legacy `restricted_by_source` (only outside personal).
  */
 export const NOT_NARROWED_BY_SOURCE_SQL = "COALESCE(r.attrs #>> '{access,narrowed_by_source}', '') <> 'true' AND COALESCE(r.attrs #>> '{access,restricted_by_source}', '') <> 'true'";
 

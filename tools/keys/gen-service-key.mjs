@@ -34,7 +34,7 @@ export function fingerprintOf(secret) {
   return { key_sha256: createHash("sha256").update(secret).digest("hex"), key_prefix: secret.slice(0, 8) };
 }
 
-/** A new service secret and its fingerprint. bytes: 32 fixed bytes for tests. */
+/** A new service secret and its fingerprint. bytes: the 32 bytes of the secret, random by default. */
 export function generateServiceKey(bytes = randomBytes(32)) {
   if (!Buffer.isBuffer(bytes) || bytes.length !== 32) throw new Error("exactly 32 bytes are required");
   const secret = SERVICE_PREFIX + base32(bytes);

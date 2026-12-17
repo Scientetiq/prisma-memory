@@ -13,7 +13,7 @@
 //      inside its own packages/<package>/src; inner services use only their own subpaths of @memory/wire;
 //   and the generated files are compared: login-kinds.ts <- login-check.md, bridge-api.gen.ts <- bridge-api.yaml,
 //   anchors-schema.gen.ts ← anchors*.schema.json.
-// Layer 5 (edge-pg role grants and network probes from a running install) is in the maintainers' tests, not here.
+// Role grants of edge-pg and network reachability of a running installation are outside this static check.
 // Run: node tools/edge/check_isolation.mjs --build        build into a temporary directory and check
 //      node tools/edge/check_isolation.mjs --dir <release>  check a finished build dist/release/<sha>
 //      node tools/edge/check_isolation.mjs                 only layers 1, 4 and the generated files
@@ -506,8 +506,7 @@ export async function runAll({ build = false, dir } = {}) {
 }
 
 // Whether the file runs by itself: compared through the realpath of both paths, so that a run through a symbolic link
-// (a deployment directory, /var -> /private/var) still calls main instead of exiting silently with code 0
-// (tools/secrets/test/cli-entry.test.mjs).
+// (a deployment directory, /var -> /private/var) still calls main instead of exiting silently with code 0.
 const runAsMain = () => { try { return realpathSync(process.argv[1] ?? "") === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
 if (runAsMain()) {
   const i = process.argv.indexOf("--dir");

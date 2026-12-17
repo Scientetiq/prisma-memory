@@ -421,7 +421,7 @@ export interface GroupExpiry { groups: number; removed: number }
  * admin {op: group_sync, trigger: stale}, and one high alert directory_groups_stale per outage: the first expiry that
  * removed a membership after the last successful full sync. A group over ldap.group_max_members (too_large) expires like
  * any other — fail closed — but a sync does not refill its cache: it stays without members until the limit is raised or
- * the group is unbound; "Readiness" lists such groups (groupExpiryState.frozenEmpty). `at` — the clock of the check (tests); default the database's.
+ * the group is unbound; "Readiness" lists such groups (groupExpiryState.frozenEmpty). `at` — the clock of the check; by default the database's.
  */
 export async function expireStaleGroups(app: App, o: { at?: Date } = {}): Promise<GroupExpiry | null> {
   const hours = groupStaleHours(ldapConfig(app.settings));

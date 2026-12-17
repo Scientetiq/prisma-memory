@@ -1,7 +1,7 @@
 // The refusal of a write into the open class (gateway/src/open-check.ts): the lead, the reason and the hint.
 // Rendered for the caller by the one rule of request-locale.ts: a person in the web app reads the reader's language, an
-// agent-side key the agent language (locale.mcp_language; at the default English, byte for byte as before the table
-// existed), the system key the installation language.
+// agent-side key the agent language (locale.mcp_language; the default is English), the system key the installation
+// language.
 import { defineMessages } from "./define.ts";
 
 export const OPEN_CHECK_REFUSAL = defineMessages("gateway.open-check", {

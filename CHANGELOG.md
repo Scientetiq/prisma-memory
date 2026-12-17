@@ -4,6 +4,91 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.3 — 17 December 2026
+
+Texts of the product say what an installation made from this repository does, and quotation marks and the number
+sign follow the language of the reader. The command line on the server is called `memory-admin` everywhere, the
+launcher refuses to write a new system key to a terminal, alerts and hints describe data from optional server-side
+reporting as such, and the network alert of connections from outside is described by what raises it. No database
+table changes and no new settings. The upgrade updates the descriptions of some settings and changes no setting
+value. The MCP and REST contract moves to 0.54.0
+([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)): quotation marks, descriptions and examples, with no
+tool, argument or answer field changes; after an upgrade from 0.4.2 agent sessions need no restart. One REST schema
+is corrected: the host-facts answer declares numeric values as numbers, not only integers.
+
+To move an installation of 0.4.2 to this release, check out the tag `v0.4.3` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps of 0.3.1
+below with the tag `v0.4.3` in place of `v0.3.1`: the upgrade goes straight to this release. An installation that
+upgrades from 0.4.0 or earlier crosses the contract change of 0.4.1 and restarts agent sessions as that section says.
+
+### Changed
+
+- **The launcher refuses to write a new system key to a terminal.** Once the installation and running-gateway
+  checks pass, `deploy/bin/memory-admin system-key issue`, `system-key rotate` and
+  `setup-mode close --rotate-system-key` stop with exit code 2 when their output is a terminal, whatever their input
+  is. Save the output in a new private file, as the quickstart and the unattended setup show. The audit hint of
+  `system_key_issued` distinguishes issuance from delivery.
+- **One name for the command line on the server.** Messages, hints and REST descriptions call it `memory-admin`, the
+  command that the launcher `deploy/bin/memory-admin` runs. Texts that name a command give a form it accepts
+  (`breakglass open --reason <reason>`, `anchors draft --set <name>[=JSON]`) and say where an installation needs
+  more than this repository sets up. The message of `400 system_key_removed` names the two ways of maintenance: an
+  administrator session and the server command line.
+- **Quotation marks follow the language of the reader.** English texts for people quote names with curly double
+  quotes. A name the product puts in quotation marks takes the marks of the reader's language: the record titles of
+  the activity list, the target space in the details of a plan, the sections of a work profile edit clash, the title
+  of a decision that is not handed over and the names of ambiguous meeting participants. Six external-access
+  catalogue texts also use curly double quotes. Texts for agents quote the lines they name with straight double
+  quotes; the quoted values themselves are the same byte for byte.
+- **The number sign follows the language.** The anchors page and the deletion requests page mark an anchor serial
+  and a short meeting id with the number sign of the reader's language.
+- **Health, readiness and setting texts.** The health line about stale vectors says how to recompute them: set
+  `retrieval.reembed.recompute_stale` to true; the worker sets it back to false when it finishes the recomputation
+  work. The description
+  of `models.health_strict` says which model problems make health `fail_closed`. The refusal to switch `advanced` on
+  (`roles_not_split`) states its reason. The description of `agent_auth.mode` says that the setting controls nothing
+  and keeps its stored value, and the description of `access.instruction_marking` says what `off` means. Setting
+  labels of the panel state what each option does, and the placeholder of a panel section says that the section is
+  unavailable in this release.
+- **Host reports on the Alerts page.** The Alerts page distinguishes an unavailable host report, an old report and a
+  report with no displayable facts. The section "Host facts" is there also when nothing was reported, and it does
+  not show that as a clean result.
+- **Backup reports on the report page.** The report page distinguishes unavailable backup reports from read failures
+  and reported problems. With no usable report the section and the contents say so. A partial report says which
+  half is missing and, with no reported problem, has the status "partial report". The texts describe what was
+  reported; a report does not establish that a backup can be restored. A failed nightly backup without a recognized
+  reason is shown as a general backup failure.
+- **Alerts and hints about server-side reporting** (host facts, certificate dates, the network rule of the bridge,
+  backups) describe what was reported. Certificate mismatch and confirmation alerts use the installation language.
+  An open alert that repeats keeps the text it was raised with; a newly raised alert has the new text.
+- **The network alert of connections from outside.** The network alert covers a new IPv4 /16 or IPv6 /32 prefix for
+  an existing external connection. Country and provider-network alerts and the geographic database setting are
+  reserved.
+- **Settings of the external server.** The size limit of originals says where it applies, and the texts about the
+  probe address say what an empty value does.
+- **Open check.** The open-check page explains how to start a full pass when there is no baseline list. The
+  open-check examples of the agent tools use the phone number +1 202 555 0123.
+- **Agent and REST responses.** Both MCP servers use the same English refusal for a reversed date range. Ambiguous
+  meeting participants are quoted in the response language and identified by `details.participants_ambiguous`. Plan
+  details for people show the space title, while `memory_plan` supplies its slug. The contract explains
+  `memory_me.key.client_kind`. The phone finding in the REST open-check example starts at position 24. The
+  host-facts schema accepts fractional numeric values.
+- **REST descriptions.** The narrow key of the model gate works in both security modes; switching `advanced` on needs
+  every applicable readiness item `ok`; the reserved client name `memory-acceptance`, optional host and backup
+  reports, the language of answers and the callers that get health details are described. The document-engine
+  contract moves to 0.4.0 and calls the engine the document converter; no route, schema field, code or rule changes.
+- **Documentation.** `docs/models.md` gives the recommended models with their settings and dated list prices. The
+  installation and external-server pages say which configurations are verified in this release. The quickstart
+  saves a replacement system key in a new private folder. The unattended setup keeps the first-run answer and each
+  key in a new private folder, checks the replacement key before its steps switch to it, and states that its steps
+  need `admin.system_key_admin` on. [Configuration](docs/configuration.md#optional-server-side-reporting) has a
+  section on optional server-side reporting. The provisioning examples in `docs/unattended-setup.md` and
+  `deploy/compose/provision/example.settings.json` set the time zone to UTC.
+- **In a clone**, `pnpm edge:check` and the `test` script of `packages/mocks` stop with an error that says the test
+  suites are not part of the repository; `CONTRIBUTING.md` says what the repository contains and which development
+  commands need files that are not in it.
+
 ## 0.4.2 — 14 December 2026
 
 The audit journal stays readable while the sign-in limiter refuses many attempts, and sign-in requests have a size

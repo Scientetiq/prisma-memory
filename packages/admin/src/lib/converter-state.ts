@@ -1,5 +1,5 @@
 import { retryWhen } from "./meeting-state";
-import { ORPHAN_WHY, DC_TEXT, converterState as m } from "../messages/converter-state";
+import { ORPHAN_WHY, CONVERTER_TEXT, converterState as m } from "../messages/converter-state";
 import type { ConverterState, ConverterWaitKind, WaitingConverterGroup } from "./types";
 
 export type ConverterTone = "ok" | "info" | "warn" | "danger";
@@ -12,7 +12,7 @@ export interface ConverterBlockView {
   canResume: boolean;
   canProbe: boolean;
   needsConfirm: boolean;
-  recent: Array<{ id: string; cls: "open" | "closed"; state: string; dc: string; dcCode: string | null; since: string; repeats: string; tone: "ok" | "warn" | "danger" | "neutral" | "info" }>;
+  recent: Array<{ id: string; cls: "open" | "closed"; state: string; converterText: string; converterCode: string | null; since: string; repeats: string; tone: "ok" | "warn" | "danger" | "neutral" | "info" }>;
   orphans: Array<{ at: string; record: string | null; run: string | null; document: string | null; why: string }>;
 }
 
@@ -61,7 +61,7 @@ export function converterBlockView(v: ConverterState, now: Date = new Date(Date.
     recent: v.recent.map((r) => {
       const state = m.recentState(r.phase, r.stage_status, r.wait, r.terminal);
       const repeats = m.repeatSummary(r.reruns, r.new_runs);
-      return { id: r.id, cls: r.class, state, dc: r.dc_status ? DC_TEXT[r.dc_status] ?? m.other : "—", dcCode: r.dc_status,
+      return { id: r.id, cls: r.class, state, converterText: r.dc_status ? CONVERTER_TEXT[r.dc_status] ?? m.other : "—", converterCode: r.dc_status,
                since: sinceWhen(r.since ?? r.updated_at, now), repeats,
                tone: r.stage_status === "done" ? "ok" : r.stage_status === "failed" ? "danger" : r.stage_status === "running" ? "info" : r.wait && r.wait !== "queue" && r.wait !== "at_converter" ? "warn" : "neutral" };
     }),

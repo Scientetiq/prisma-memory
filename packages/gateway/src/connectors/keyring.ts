@@ -1,6 +1,6 @@
 // The settings keyring for connector secrets in the gateway: the secrets of connectors are encrypted with the
 // keyring of secret settings. The gateway passes the keyring it loaded at start-up (App.settingsKeyring); an App
-// built by hand (tests, tools) derives it from the application secret once.
+// built by hand derives it from the application secret once.
 import { settingsKeyring, type SettingsKeyring } from "@memory/shared/crypto";
 import type { App } from "../context.ts";
 

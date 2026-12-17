@@ -20,7 +20,7 @@ export class RerankSourceHeld extends PlatformError {
 
 /**
  * The rule could not read its rows (a lost connection, a time-out): nothing was sent and the model did nothing, so it is
- * not «model unreachable»: kind `aborted`, `fake` — no request was made.
+ * not "model unreachable": kind `aborted`, `fake` — no request was made.
  */
 export class RerankSourceUnchecked extends PlatformError {
   constructor(cause: unknown) {

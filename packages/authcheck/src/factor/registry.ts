@@ -1,11 +1,11 @@
 // Choice of the second-factor method by the setting edge.mfa_provider: totp — an app with codes. From the setting
 // only a value of its enum is taken (EDGE_RANGES["edge.mfa_provider"], now just totp). Any other — a database edit
 // past the panel, an old dump, a rollback — gives totp and the event mfa_provider_unknown (medium alert), at most
-// once an hour per value, and a setting_out_of_range line (config.ts): login does not break, the admin learns. This
-// applies to radius_otp too: the stub until IT's product is registered here, but can be chosen only in checks —
-// with allowStubs — else one settings row would quietly turn the code check off for all (the stub: «unavailable»).
+// once an hour per value, and a setting_out_of_range line (config.ts): login does not break, the admin learns.
+// `radius_otp` is an unavailable provider. Only TOTP is selectable through settings. The unavailable provider requires
+// allowStubs, so that no settings row turns the code check off for all (it answers "unavailable").
 //
-// «Does the person have a second factor» (modes optional, required, step password_unenrolled) is decided by
+// "Does the person have a second factor" (modes optional, required, step password_unenrolled) is decided by
 // hasActiveFactor over mfa_factors rows of any kind, not enrolled() of the chosen method: the method changed — the
 // person's factor did not vanish. Methods are created once per value.
 import type pg from "pg";
@@ -66,7 +66,7 @@ export class FactorRegistry {
     if (prev !== undefined && now - prev < PROVIDER_WARN_EVERY_MS) return;
     this.warnedAt.set(tag, now);
     if (this.warnedAt.size > 100) for (const [k, t] of this.warnedAt) if (now - t >= PROVIDER_WARN_EVERY_MS) this.warnedAt.delete(k);
-    // the setting value goes to the log only if it looks like a code; else — a «broken» mark
+    // the setting value goes to the log only if it looks like a code. Otherwise the logged reason is `invalid_value`.
     const reason = typeof kind === "string" && /^[a-z][a-z0-9_]{0,31}$/.test(kind) ? kind : "invalid_value";
     await factorEvent(this.d.db, this.d.instanceId, this.d.log, "mfa_provider_unknown", { reason });
   }

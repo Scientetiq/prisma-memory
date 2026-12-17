@@ -102,8 +102,10 @@ export const PAGE_TEXT: Messages<typeof en.PAGE_TEXT> = {
   aMemoryAdministratorCanSendTestAlertsAndPrepare: "La administración de la memoria puede enviar alertas de prueba y preparar un resumen periódico fuera del horario previsto.",
   hostFacts: "Datos del servidor",
   hostFacts2: "datos del servidor",
-  theHostCheckHasNotReportedAnyFactsYet: "La comprobación del servidor aún no ha devuelto datos.",
-  lastCheckValue1: "Última comprobación: {value1}",
+  theHostCheckHasNotReportedAnyFactsYet: "No hay ningún informe del servidor en el registro de auditoría. Esto no es un resultado de comprobación.",
+  hostFactsStale: "El último informe tiene más de 24 horas o su fecha no es válida.",
+  hostFactsNoneKnown: "El último informe no contiene datos que se puedan mostrar.",
+  lastCheckValue1: "Último informe: {value1}",
   edgeQuotasRequestsThatWouldBeRefused: "Cuotas del perímetro externo: peticiones que se rechazarían",
   quotaReport: "informe de cuotas",
   noRequestsWouldHaveBeenRefusedInTheLast: "No se habría rechazado ninguna petición en los últimos 14 días.",
@@ -121,7 +123,7 @@ export const PAGE_TEXT: Messages<typeof en.PAGE_TEXT> = {
 export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   alertsLead: "Las alertas cubren los inicios de sesión de administración, los cambios en roles, claves y protecciones, el envío del historial de auditoría y la lectura en nombre de otras personas. También cubren eventos del perímetro externo y del inicio de sesión externo: servicios que han dejado de responder, certificados, nuevas conexiones y redes e intentos de acceso a la red del perímetro externo. Las alertas urgentes y las de gravedad alta se envían de inmediato por correo electrónico. Las alertas de gravedad media se incluyen en el resumen periódico diario (admin.alert_digest_hour). Las repetidas se agrupan en una fila que indica cuántas veces se produjeron. Las alertas solo se envían por correo si el correo está activado y hay destinatarios configurados en admin.alert_recipients. En caso contrario, solo aparecen aquí. Las alertas de gravedad alta pendientes de envío se envían en un solo correo cuando se restablece el servicio. Las alertas no contienen textos de registros, consultas ni contraseñas.",
   testHint: "Tres alertas de prueba (urgente, alta y media) siguen el mismo recorrido que las reales. La urgente y la de gravedad alta llegan por correo en un minuto. La de gravedad media se incluye en el resumen periódico («Preparar resumen periódico ahora»). Así se comprueba que las alertas llegan a la persona de guardia.",
-  hostFactsHint: "Estos datos sirven de orientación y por sí solos no demuestran que el sistema sea seguro. Cada hora, la comprobación del servidor informa de quién puede gestionar contenedores, del acceso a sudo sin contraseña, del ejecutor de despliegue y del puente al perímetro externo (en este servidor en el modo «basic»). El apartado «Preparación» muestra los mismos datos.",
+  hostFactsHint: "Los informes del servidor son opcionales. El apartado «Preparación» usa determinados datos del puente de informes de hasta 24 horas de antigüedad.",
   quotaHint: "Datos de los últimos 14 días: a qué personas se les habrían rechazado peticiones externas en modo de observación (edge.quota_mode), a cuáles se les rechazaron por los límites diarios y en cuántos días ocurrió. Antes de pasar de la observación a la aplicación de los límites, comprueba que el trabajo legítimo podrá continuar.",
   administratorWithoutAProfile: "persona de la administración sin perfil",
   repeatedValue1Times: (value1: string | number): string => `repeticiones: ${value1}`,
@@ -139,5 +141,4 @@ export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   notQueuedResponseValue1: (value1: string | number): string => `No se ha puesto en cola. Respuesta: ${value1}`,
   yes: "sí",
   no: "no",
-  no2: "no",
 };

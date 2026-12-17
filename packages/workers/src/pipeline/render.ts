@@ -62,13 +62,13 @@ export interface RenderSummaryOptions {
   transcriptPath?: string | null;
 }
 
-/** A required key: a missing one is an error, like `KeyError` in the reference implementation. */
+/** A required key: a missing one is an error. */
 function req<T extends object, K extends keyof T & string>(obj: T, key: K): NonNullable<T[K]> {
   if (!(key in obj)) throw new TypeError(`the model answer has no required field ${key}`);
   return obj[key] as NonNullable<T[K]>;
 }
 
-// The same words as the reference implementation of the renderer.
+// The fixed words of the rendered summary.
 const NOTHING = "- nothing recorded";
 const MENTION_KINDS: Readonly<Record<string, string>> = Object.freeze({
   company: "companies", deal: "deals", person: "people", project: "projects", document: "documents", other: "other",
@@ -141,7 +141,7 @@ export interface ActionCard { title: string | null; actors?: readonly unknown[] 
 /**
  * Lines of the summary's actions section from the action cards of a meeting, written as in renderSummary:
  * "- text — who, due date: … [mm:ss](#t-sec)". Ordered by time, cards without a time last, equal times as given; no lines —
- * "nothing recorded". Port of the Python reference.
+ * "nothing recorded".
  */
 export function summaryActionLines(cards: readonly ActionCard[]): string[] {
   const order = cards.map((c, i) => ({ c, i })).sort((a, b) => {
@@ -162,7 +162,7 @@ export function summaryActionLines(cards: readonly ActionCard[]): string[] {
   return out.length ? out : [NOTHING];
 }
 
-/** The summary with its actions section (the heading at the start of a line) replaced by `lines`; without it, unchanged. Port of the Python reference. */
+/** The summary with its actions section (the heading at the start of a line) replaced by `lines`; without it, unchanged. */
 export function replaceActionsSection(md: string, lines: readonly string[]): string {
   const marker = `${ACTIONS_HEADING}\n`;
   let head = md.indexOf(marker);

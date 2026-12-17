@@ -60,9 +60,9 @@ function headersOf(res: IncomingMessage): Headers {
   return h;
 }
 
-/** The request headers `fetch` adds when absent, in its order (Node 22–26 bundle undici 6–8; pinned by the loopback
- * comparison tests). `fetch` asks for `br` only over https (undici, `lib/web/fetch/index.js`, «Modify httpRequest's
- * header list per HTTP»). */
+/** The request headers `fetch` adds when absent, in its order (Node 22–26 bundle undici 6–8). `fetch` asks for `br`
+ * only over https (undici, `lib/web/fetch/index.js`, "Modify httpRequest's
+ * header list per HTTP"). */
 export function fetchDefaultHeaders(protocol: string): ReadonlyArray<readonly [string, string]> {
   return [["accept", "*/*"], ["accept-language", "*"], ["sec-fetch-mode", "cors"], ["user-agent", "node"],
     ["accept-encoding", protocol === "https:" ? "br, gzip, deflate" : "gzip, deflate"]];
@@ -131,8 +131,8 @@ export function pinnedModelFetch(host: string, checked: ReadonlyArray<Classified
     // step that creates or receives it, and the decoders and the response sit in one `pipeline()` whose callback is a
     // single exit. The outcome is decided once (`decide`): before the answer is handed over it settles the promise,
     // after that it closes or errors the body stream; every later event, error or chunk of an already destroyed stream
-    // is swallowed into the decided outcome and never thrown. Deciding destroys the whole chain. A new stream added here
-    // must go through `guarded` (held by a static test of this file).
+    // is swallowed into the decided outcome and never thrown. Deciding destroys the whole chain. Every stream must
+    // pass through `guarded`.
     // An error of any guarded stream before the outcome IS the outcome (a decoder can fail after
     // the pipeline reported success, e.g. an empty or truncated gzip body); after the outcome `decide` ignores it.
     // Every decoder's output is counted, so nested codings cannot expand without bound in a middle layer.
@@ -350,7 +350,7 @@ export function pinnedModelDispatcher(host: string, checked: ReadonlyArray<Class
           await reader?.cancel().catch(() => undefined);
         }
       };
-      // rule «log and abort»: an error callback that itself throws is logged by a fixed event without its
+      // rule "log and abort": an error callback that itself throws is logged by a fixed event without its
       // text; nothing is rethrown, so no callback can end the process. `run` rejects only from its `catch`, which aborted
       // the call (its socket closes) before it called the error callback — no second abort here.
       // The event names the connection, not the failure: its role and the class of the checked addresses.

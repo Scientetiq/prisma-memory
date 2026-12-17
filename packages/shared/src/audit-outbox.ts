@@ -39,7 +39,7 @@ let lastLostAt: number | null = null;
 
 /** Events lost in this process since start: neither the journal nor the outbox took them. */
 export const auditLost = (): { total: number; lastAt: number | null } => ({ total: lost, lastAt: lastLostAt });
-/** For tests. */
+/** Sets the count of lost events back to zero. */
 export const resetAuditLost = (): void => { lost = 0; lastLostAt = null; };
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;

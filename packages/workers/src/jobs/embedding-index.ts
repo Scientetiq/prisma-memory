@@ -18,7 +18,7 @@ export const INDEX_BUSY_CODE = "index_wait:vector_index_busy";
 
 let helperMissingSaid = false, columnTypedSaid = false;
 
-/** The vector column of this database still has a fixed dimension: the earlier schema's plain index serves its vectors. */
+/** The vector column of this database still has a fixed dimension: the plain index of that schema serves its vectors. */
 async function columnTyped(db: Pick<pg.Pool, "query">): Promise<boolean> {
   const r = await db.query(
     `SELECT a.atttypmod <> -1 AS typed FROM pg_attribute a
@@ -31,9 +31,9 @@ async function columnTyped(db: Pick<pg.Pool, "query">): Promise<boolean> {
  * vectors go into a live index and no model is paid for when the index cannot be made. One autocommit statement on the
  * pool, never inside a transaction of the caller: the helper takes a short SHARE lock and has its own lock timeout (5 s).
  * The schema step of the deploy has not run here yet (no helper), or ran only in part (helper there, the column still
- * with its fixed dimension): a warning once per process — the earlier schema already has its plain index, and the vectors
- * go there as before. The helper's lock timeout (another session builds this index, or a deploy rebuilds indexes): the
- * stage waits a minute without spending an attempt (StageWait) — the earlier code waited for the lock as well. Any other
+ * with its fixed dimension): a warning once per process — a column with a fixed dimension already has its plain index,
+ * and the vectors go there. The helper's lock timeout (another session builds this index, or a deploy rebuilds indexes):
+ * the stage waits a minute without spending an attempt (StageWait). Any other
  * error is thrown (the stage fails and is retried).
  */
 export async function ensureEmbeddingIndex(db: Pick<pg.Pool, "query">, ref: EmbedderRef): Promise<void> {

@@ -16,7 +16,7 @@ export default overlay<typeof M>()({
   projection_refresh_sec:
     "Intervalo en segundos entre actualizaciones completas de los permisos de las personas en el perímetro externo (60–3600). Las reducciones de permisos se envían de inmediato",
   originals_max_mib:
-    "Tamaño máximo en MiB de los archivos originales que pasan al perímetro externo (1–20). Los archivos más grandes solo están disponibles desde la red interna",
+    "Tamaño máximo en MiB de los archivos originales que pasan al perímetro externo (1–20). Los archivos más grandes solo están disponibles desde la red interna. Solo se aplica donde el exportador puede leer los archivos almacenados: el enlace que configura deploy/compose/setup edge-link no exporta originales",
   max_concurrent_per_connection:
     "Número de peticiones simultáneas que acepta el perímetro externo de una misma conexión de agente (1–8)",
   connection_expiry_warn_days:
@@ -32,13 +32,13 @@ export default overlay<typeof M>()({
   max_new_connections_alert_day:
     "Generar una alerta si una persona supera este número de conexiones externas nuevas en un mismo día (1–100)",
   geo_alert_enabled:
-    "Generar una alerta si una conexión externa procede de un nuevo país o de la red de otro proveedor. Si no hay una base de datos de países, la alerta se genera cuando cambia la red /16. La alerta no bloquea la conexión",
+    "Genera una alerta cuando se detecta un prefijo de red nuevo en una conexión externa activa que ya tiene otro prefijo registrado (IPv4 /16, IPv6 /32). No bloquea la conexión. Los prefijos procesados con las alertas desactivadas no generan alertas después",
   probe_enabled:
     "Sonda de la dirección externa. Un servicio interno comprueba periódicamente desde fuera que el perímetro externo responde y solo entrega los datos previstos. Solo se puede activar si la sonda está en funcionamiento como servicio del sistema o en un contenedor",
   probe_base_url:
     "Dirección del perímetro externo que usa la sonda desde fuera de la red (https://…). El inicio de sesión de prueba automático envía a esa dirección la contraseña y el código de una cuenta de servicio, por lo que la sonda solo se conecta al servidor del perímetro externo indicado en las anclas de confianza. Cambiar la dirección requiere una segunda firma en advanced o una firma con alerta de gravedad alta en basic. Si se deja vacío, la sonda no se conecta",
   probe_connect_addr:
-    "Dirección y puerto de escucha externa del servidor intermediario compartido para la sonda (IP o nombre). La sonda se conecta aquí, envía el nombre de servidor del perímetro externo en SNI y Host, y verifica el certificado con ese nombre. No hace falta cambiar el DNS del servidor de la memoria y, si la dirección no es correcta, la conexión TLS se rechaza sin enviar la contraseña. Fuera de una instalación de prueba, no se admite una dirección interna ni la de un servidor intermediario de confianza (access.trusted_proxies). Si se deja vacío, el servidor intermediario compartido no tiene dirección externa, la sonda queda desactivada y las comprobaciones externas se hacen desde un equipo externo",
+    "Dirección y puerto de escucha externa del servidor intermediario compartido para la sonda (IP o nombre). La sonda se conecta aquí, envía el nombre de servidor del perímetro externo en SNI y Host, y verifica el certificado con ese nombre. No hace falta cambiar el DNS del servidor de la memoria y, si la dirección no es correcta, la conexión TLS se rechaza sin enviar la contraseña. Fuera de una instalación de prueba, no se admite una dirección interna ni la de un servidor intermediario de confianza (access.trusted_proxies). Sin una dirección configurada no se ejecutan la sonda ni el inicio de sesión de prueba automático",
   probe_inner_hosts:
     "Nombres que no debe atender la interfaz de escucha externa del servidor intermediario compartido: nombres internos de la memoria, del panel, del inicio de sesión del personal y de otros servicios (hasta 20). La sonda envía peticiones con estos nombres en SNI y Host a la dirección externa y espera que el servidor intermediario devuelva un 404 con un marcador o rechace la conexión TLS. Se comprueba también un nombre aleatorio del dominio del perímetro externo. Si se deja vacío, solo se comprueba el nombre aleatorio",
   probe_interval_min: "Intervalo en minutos entre comprobaciones de la dirección externa por la sonda (1–60)",
@@ -48,7 +48,7 @@ export default overlay<typeof M>()({
     "Cuenta de servicio para el inicio de sesión de prueba automático (dirección de correo electrónico o nombre de usuario). Si se deja vacío, se omite la prueba. Cambiarla requiere una segunda firma en advanced o una firma con alerta de gravedad alta en basic",
   synthetic_login_interval_min: "Intervalo en minutos entre inicios de sesión de prueba automáticos (15–1440)",
   geoip_db_path:
-    "Ruta completa del archivo de la base de datos de países y redes de proveedores en el servidor. Si se deja vacío, la alerta se basa en los cambios de red /16",
+    "Ruta reservada de una base de datos de países y redes de proveedores (ruta completa). Esta versión lee el ajuste, pero no abre la base de datos. Las alertas de red usan prefijos IPv4 /16 e IPv6 /32",
   login_enabled:
     "Inicio de sesión en la memoria desde internet para quienes hayan activado «Acceso externo». La página de inicio de sesión del perímetro externo verifica la contraseña en el directorio mediante el servicio de comprobación interno. Si se desactiva, se bloquean los nuevos inicios de sesión externos. Las conexiones ya emitidas funcionan hasta que caduquen o se revoquen. Para activarlo se requiere una segunda firma",
   login_groups:

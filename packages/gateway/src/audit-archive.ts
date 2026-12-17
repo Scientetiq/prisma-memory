@@ -37,10 +37,10 @@ const MANIFEST_MAX_BYTES = 16 * 1024 * 1024;
 /** Runs listed at most: one per month — 20 years. */
 const LIST_MAX = 240;
 
-// ---------------------------------------------------------------- storage seam (tests)
+// ---------------------------------------------------------------- storage of closed data
 
 let storageOf = (app: App): S3Target | null => makeS3Client(app.settings, "closed");
-/** Tests: the storage of closed data the read-back uses (null — not configured). */
+/** Replaces the storage of closed data the read-back uses (its answer null — not configured; f null — the configured one). */
 export function setArchiveStorageForTests(f: ((app: App) => S3Target | null) | null): void {
   storageOf = f ?? ((app) => makeS3Client(app.settings, "closed"));
 }

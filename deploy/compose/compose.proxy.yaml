@@ -5,7 +5,7 @@
 # MEMORY_HOME/data/proxy, Caddy's own state under MEMORY_HOME/data/proxy-config — the two paths the image declares as
 # volumes, bound here so Docker makes no anonymous volume; the first certificate request needs the internet) and the
 # network front, which only proxy and gateway share. The panel is never behind it. YAML anchors do not cross files: the
-# hardening of compose.yaml is written out here, and a deployment test checks that it is the same.
+# hardening of compose.yaml is written out here and is kept the same as there.
 # Set MEMORY_FRONT_SUBNET and MEMORY_FRONT_RANGE as described in deploy/front/README.md. The
 # proxy has the network address plus 2, below ip_range, the upper half from which Docker hands out every other address.
 services:

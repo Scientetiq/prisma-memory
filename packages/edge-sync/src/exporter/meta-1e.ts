@@ -24,7 +24,7 @@ export const PAUSE_FOREVER = "9999-12-31T23:59:59.000Z";
 /** Sign-in pause now: term (ISO) or null, and the time of the last pause rows change (epoch ms) or null. */
 export interface LoginPause { until: string | null; changedMs: number | null }
 
-/** Pause source: an exporter without it (tests, rollback) does not send the key login_paused_until. */
+/** Pause source: an exporter without it (rollback) does not send the key login_paused_until. */
 export interface Meta1eSource {
   loginPause?(instanceId: string | null): Promise<LoginPause>;
 }

@@ -20,7 +20,7 @@ export const isSharedPath = (pathname: string): boolean =>
 
 /**
  * The first path segments of the pages each process serves with the panel on its own port: the top-level route folders
- * of src/app (route groups opened, /api left to its route handlers); a test keeps the lists equal to the folders. A page
+ * of src/app (route groups opened, /api left to its route handlers); the lists name exactly those folders. A page
  * path outside them is rendered as the ordinary missing page by the proxy, the same way as a refused path, so that the
  * answer to /admin on the workplace cannot be told from the answer to any other unknown first segment.
  */

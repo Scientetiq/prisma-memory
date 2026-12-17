@@ -1,4 +1,4 @@
-// Link visibility only through the visibility builder, by id. External rights to create or decide come later.
+// Link visibility only through the visibility builder, by id.
 import { binder, detailsFor, insertLink, invalid, LINK_METHODS, LINK_RELATIONS, linkRowsFor, MemoryError, notFound, SCOPE_SYSTEM,
   visibleSql, type DataClass, type LinkActor, type LinkDetails, type LinkRelation, type LinkRow, type LinkStatus } from "@memory/shared";
 import type { App, Caller } from "./context.ts";

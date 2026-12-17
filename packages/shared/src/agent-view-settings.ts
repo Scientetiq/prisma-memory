@@ -9,7 +9,7 @@ export const PERSONAL_UPLOAD_DEFAULT_SETTING = "access.personal_upload_default";
 export const PERSONAL_UPLOAD_DEFAULT_CHOICE_SETTING = "access.personal_upload_default_choice";
 
 export const BULK_OPEN_SETTING = "access.bulk_open";
-/** The seed value of access.bulk_open; the reader's fallback is the same literal (the registry generator reads it). */
+/** The seed value of access.bulk_open; the reader's fallback is the same literal. */
 export const BULK_OPEN_DEFAULT = { enabled: true, max_items: 500 } as const;
 const BULK_OPEN_FIELDS = ["enabled", "max_items"];
 const BULK_OPEN_MAX = 2000;

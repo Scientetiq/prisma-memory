@@ -114,7 +114,7 @@
       "$ref": "#/$defs/sha256hex"
     },
     "security_mode_min": {
-      "description": "Security mode floor: the effective mode is the stricter of the security.mode setting and the floor of the latest applied inner anchors, the same in the gateway, the workers and the SQL security_mode(). With advanced, returning to basic is not possible without a new 2-of-3 document (with a basic floor) or a “retirement document” (floor_advanced). No field — no floor (earlier documents pass as before).",
+      "description": "Security mode floor: the effective mode is the stricter of the security.mode setting and the floor of the latest applied inner anchors, the same in the gateway, the workers and the SQL security_mode(). With advanced, returning to basic is not possible without a new 2-of-3 document (with a basic floor) or a “retirement document” (floor_advanced). No field — no floor (a document without it passes).",
       "enum": [
         "basic",
         "advanced"

@@ -1,10 +1,10 @@
 /**
- * Prisma Memory · prompts as code — a port of the reference Python implementation.
+ * Prisma Memory · prompts as code.
  *
  * A prompt is a file `contracts/pipeline/prompts/<stage>-v<N>.md`: a YAML header (stage, version, schema, model,
  * budgets), sections `## system` and `## user` (a template with `{{name}}` placeholders). Here: load, fill-in
  * and source protection: the transcript or document content is wrapped in `<source id sha256>` and defanged
- * (chat-template tokens, the closing tag), so the text cannot «leave» the data role. Here too —
+ * (chat-template tokens, the closing tag), so the text cannot "leave" the data role. Here too —
  * the model answer before schema validation: `collapseRepeats` (output schemas lack `uniqueItems`; uniqueness
  * is the code's).
  *
@@ -119,7 +119,7 @@ export class Prompt {
 // `^## (system|user)\s*$` with re.M: Python `^` and `$` see only `\n` (JS with `m` also \r, U+2028, U+2029)
 const SECTION = new RegExp(`(?<![^\\n])## (system|user)[${PY_WS_CLASS}]*(?![^\\n])`, "gu");
 
-/** Loads a prompt from `<version>.md`: header, sections, consistency checks — as `load_prompt` of the reference. */
+/** Loads a prompt from `<version>.md`: header, sections, consistency checks. */
 export function loadPrompt(path: string): Prompt {
   const text = readTextUtf8(path);
   const fm = matchFrontMatter(text);
@@ -194,7 +194,7 @@ export function buildMessages(prompt: Prompt, values: Readonly<Record<string, st
 
 /**
  * Repeats in model answer arrays collapse at any depth (the first occurrence stays, the order is kept;
- * equality by value, as `==` in the reference). Output schemas do not use `uniqueItems` — the platform grammar engine
+ * equality by value: the same keys and values at every depth). Output schemas do not use `uniqueItems` — the platform grammar engine
  * does not implement it; this code keeps the items unique.
  */
 export function collapseRepeats(data: unknown): unknown {

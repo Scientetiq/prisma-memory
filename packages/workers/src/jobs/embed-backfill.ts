@@ -454,7 +454,7 @@ async function fill(run: Run, row: EmbedderRow, cls: DataClass): Promise<boolean
     }
     // chunks of a record under a class move (or one the locator puts elsewhere) wait for a later sweep
     // the rule could not be read (the control database down, a permission) — the same stop `config` as a fault of
-    // the fence with the code; a lock wait or a deadlock — a lock hit (before: the run threw and left no stop for health)
+    // the fence with the code; a lock wait or a deadlock — a lock hit
     let held: Set<string>;
     try { held = await heldBack(ctx, db, cls, [...new Set(rows.map((r) => r.record_id))]); }
     catch (e) {

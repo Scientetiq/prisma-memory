@@ -27,7 +27,7 @@ interface language (`contracts/i18n/languages.json`) is given by an **overlay**:
    - The compiler refuses a key the table does not have, a plain text where the English one is plural (and the
      reverse), and a placeholder the English text does not use.
 3. Run `node packages/shared/scripts/gen-message-overlays.mjs`: it lists the new file in `overlays.gen.ts` of the
-   package (a test fails while that list is stale). Never edit the table file or `overlays.gen.ts` by hand.
+   package (with `--check` it names every stale file). Never edit the table file or `overlays.gen.ts` by hand.
 
 ## What never to translate
 

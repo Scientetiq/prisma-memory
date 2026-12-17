@@ -17,7 +17,7 @@
 // Retry-After longer than the next pause ends the waiting), other answers of 400 and above — `http` with the status,
 // an answer that is not one finite vector of the space's length per input, in order — `bad_response`. A rejected batch
 // (400/413/422) of documents is sent again one input at a time, and a rejected input is cut in half up to three times
-// (the sequence is pinned by the test index-budget-pg; the log lines name the caller's `ref`, never the text;
+// (the usage and budget checks follow this sequence; the log lines name the caller's `ref`, never the text;
 // `truncated` counts only an input a cut really shortened). A request
 // that names another model or API than the frozen connection is refused before the guard; the caller's signal ends the
 // call at once, a pause on 429 too. No retry of 5xx or time limits, no
@@ -87,7 +87,7 @@ const classOf = (c: unknown): DataClass => (c === "open" ? "open" : "closed");
 /**
  * The source of a row's vectors: what decides the numbers a model gives for an input — the API, the
  * canonical base URL and the model of the connection, the row's space (dimension, prefixes, normalisation; not its ops:
- * a batch size changes no vector) — and the row's vector generation, the operator's «recompute» lever. Never the
+ * a batch size changes no vector) — and the row's vector generation: raising it gives the row a new source. Never the
  * key: a rotated key is the same source. 32 hex characters; the same inputs give the same source in every process.
  */
 export function vectorSource(c: Pick<ModelConnection, "provider" | "baseUrl" | "model">, space: EmbedderProfile["space"], generation: number): string {

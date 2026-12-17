@@ -1,11 +1,11 @@
 /**
- * Port of `difflib.SequenceMatcher` (CPython 3.13): exactly the algorithm the reference verifier uses to compute
- * similarity: a greedy search for the longest common block, recursing to the left and right of it,
- * not LCS and not Levenshtein distance. This gives the same `ratio()` values down to the last bit.
+ * Port of `difflib.SequenceMatcher` (CPython 3.13): implements the greedy block-matching algorithm of Python's
+ * `difflib.SequenceMatcher` — a search for the longest common block, recursing to the left and right of it,
+ * not LCS and not Levenshtein distance — with the same `ratio()` values.
  *
- * Sequence elements are strings (words or single code points). `isjunk` is not supported (the reference passes
- * `None`); `autojunk` works as in Python: when b has 200 or more elements, those occurring more often than 1% + 1
- * are excluded from the index. The reference calls it with `autojunk=False`.
+ * Sequence elements are strings (words or single code points). `isjunk` is not supported; `autojunk` works as in
+ * Python: when b has 200 or more elements, those occurring more often than 1% + 1 are excluded from the index. The
+ * verifier uses `autojunk: false`.
  */
 
 export type MatchBlock = readonly [i: number, j: number, size: number];

@@ -1,6 +1,6 @@
 // Exporter access to the databases: only the gate views and narrow functions of memory_control and
-// memory_open under the role memory_exporter. Apart from the exporter logic (exporter.ts): its unit tests substitute
-// their own implementation, and this file is checked on a real Postgres (test/sync.pg.test.ts).
+// memory_open under the role memory_exporter. Kept apart from the exporter logic (exporter.ts), which takes any
+// implementation of this store.
 import { commitOrThrow } from "@memory/shared/db-pool";   // a COMMIT answered with ROLLBACK is an error
 import { randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -164,13 +164,13 @@ export class PgExportStore implements ExportStore {
     return r?.fts_configs ?? null;
   }
 
-  /** Sign-in pause for edge_meta (key 1e login_paused_until, exporter/meta-1e.ts). */
+  /** Sign-in pause for edge_meta (`login_paused_until`, exporter/meta-1e.ts). */
   async loginPause(instanceId: string | null): Promise<LoginPause> {
     const { rows: [r] } = await this.control.query(SQL_LOGIN_PAUSE, [instanceId]);
     return { until: typeof r?.until === "string" ? r.until : null, changedMs: r?.changed_ms == null ? null : n(r.changed_ms) };
   }
 
-  /** Second-factor mode and grace for edge_meta (key 1f mfa, exporter/meta-1f.ts). */
+  /** Second-factor mode and grace for edge_meta (`mfa`, exporter/meta-1f.ts). */
   async mfaPolicy(instanceId: string): Promise<MfaPolicy | null> {
     const { rows: [r] } = await this.control.query(SQL_MFA_POLICY, [instanceId]);
     return policyOf(r);

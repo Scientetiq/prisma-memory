@@ -39,6 +39,8 @@ export const tocText: Messages<typeof en.tocText> = {
   permanentTestCleanup: "Eliminación definitiva de datos de prueba",
   needsAction: (value1: string | number): string => `requiere intervención (${value1})`,
   allClear: "sin incidencias",
+  noReport: "no hay ningún informe disponible",
+  partialReport: "informe parcial",
   countsAllAccountsIncludingTestAccounts: "El recuento incluye todas las cuentas, incluidas las de prueba.",
   countsAllAccountsIncludingTestAccountsAs: "El recuento incluye todas las cuentas, incluidas las de prueba, según lo indicado en la URL de la página.",
   countsEmployeesExcludingTestAccountsAndRole: "El recuento del personal excluye las cuentas de prueba y las vistas previas de roles.",

@@ -1,5 +1,5 @@
 /**
- * Memory pipeline · chunker — a port of the reference Python implementation.
+ * Memory pipeline · chunker.
  *
  * Index unit = a unit of meaning with a token budget:
  *   • transcript — by turns and time blocks: turns are glued up to the target, a turn is never split
@@ -12,8 +12,9 @@
  * rows with the header repeated; an indivisible unit over the limit (word, URL, table row, heading) — by chars into
  * pieces with a small overlap; the pieces share locators (page, section, time, speaker).
  *
- * The reference decides: the port repeats its choices exactly, disputed places too, and is
- * checked by golden tests. Token counter: `str -> int` (`tokens.ts`).
+ * The character-splitting path and the heuristic token counter count Unicode code points. Whitespace matching uses
+ * the Python whitespace set (`PY_WS_CLASS`). JavaScript string indices elsewhere are UTF-16 offsets. Token counter:
+ * `str -> int` (`tokens.ts`).
  */
 import { pipelineText } from "./verify.ts";
 const {
@@ -36,7 +37,7 @@ export interface ChunkParams {
 
 export const DEFAULT_CHUNK_PARAMS: ChunkParams = Object.freeze({ target: 380, maximum: 480, minimum: 60, overlapMax: 120 });
 
-/** Params, reference check: `0 < minimum <= target <= maximum`. */
+/** Params; the check: `0 < minimum <= target <= maximum`. */
 export function chunkParams(overrides: Partial<ChunkParams> = {}): ChunkParams {
   const p = withDefaults(DEFAULT_CHUNK_PARAMS, overrides);
   if (!(0 < p.minimum && p.minimum <= p.target && p.target <= p.maximum)) {
@@ -90,7 +91,7 @@ function newChunk(ordinal: number, text: string, tokenCount: number, rest: Parti
 
 // ---------------------------------------------------------------- text splitting
 
-// Char classes — as in the reference: sentence end `.!?…`, then spaces, then an optional `«"“([` and
+// Char classes: sentence end `.!?…`, then spaces, then an optional `«"“([` and
 // a capital Latin or Cyrillic letter (incl. Yo) or a digit. Python `\s` ≠ JS `\s`, so spaces are an explicit set.
 const SENT_SPLIT = new RegExp(`(?<=[.!?\\u2026])[${PY_WS_CLASS}]+(?=[\\u00ab"\\u201c(\\[]?[A-Z0-9\\u0410-\\u042f\\u0401])`, "u");
 const WS_RUN = new RegExp(`[${PY_WS_CLASS}]+`, "g");
@@ -103,12 +104,12 @@ export function splitSentences(text: string): string[] {
 }
 
 /**
- * An indivisible unit (word, URL, table row) over the limit — by code points (like `str` slices of the reference):
- * a piece is the longest prefix of the rest for which `prefix + piece` fits in limit (counter monotone in prefix
- * length); the next piece starts with an overlap of an eighth of the previous one.
- * Search by index, no copy of the rest: the boundary is found by doubling the step from the piece start, then by binary
- * search in the window found. The old binary search over the whole rest glued up to half of it at each probe — on a
- * word of millions of chars — minutes of CPU. The counter is monotone: pieces as before (and as the reference).
+ * An indivisible unit (word, URL, table row) over the limit — by code points:
+ * a piece is the longest prefix of the rest for which `prefix + piece` fits in limit; the next piece starts with an
+ * overlap of floor(piece length / 8) code points of the previous one.
+ * The search doubles the trial length from the piece start and then searches the resulting interval. Each trial
+ * constructs the candidate substring. Finding the longest fitting prefix assumes a counter monotone in prefix length
+ * and room for at least one code point.
  */
 function cutByChars(text: string, limit: number, counter: TokenCounter, prefix = ""): string[] {
   const cps = Array.from(text);
@@ -118,7 +119,7 @@ function cutByChars(text: string, limit: number, counter: TokenCounter, prefix =
   const fits = (len: number): boolean => counter(prefix + cps.slice(start, start + len).join("")) <= limit;
   while (start < n) {
     const restLen = n - start;
-    // answer window: lo — a sure valid bound (like lo = 1 of the old search), hi — the last length before a bad one
+    // answer window: the search starts with a one-code-point lower bound lo; hi — the last length before a bad one
     let lo = 1;
     let step = 2;
     while (step <= restLen && fits(step)) {
@@ -140,7 +141,7 @@ function cutByChars(text: string, limit: number, counter: TokenCounter, prefix =
 
 /**
  * Cuts text into pieces ≤ limit tokens: by sentences, if needed by words, a word over the limit — by chars.
- * Exported for the parts of a long transcript for the model (jobs/llm.ts splitParts): a turn longer than a part is cut
+ * Also used for the parts of a long transcript for the model (jobs/llm.ts splitParts): a turn longer than a part is cut
  * like a turn longer than an index fragment.
  */
 export function splitToFit(text: string, limit: number, counter: TokenCounter): string[] {
@@ -273,10 +274,10 @@ const LIST = new RegExp(`^[${PY_WS_CLASS}]*(?:[-*+]|[${D}]+[.)])[${PY_WS_CLASS}]
 const FENCE = new RegExp(`^[${PY_WS_CLASS}]*\`\`\``, "u");
 
 /**
- * Heading `# …` — as `_heading` of the reference: prefix `#{1,6}` with Python whitespace — by a regex with no tail,
- * the tail «spaces, #, spaces» — by slices from the end. The earlier `^(#{1,6})\s+([^\n]*?)\s*#*\s*$` on a line «# a»,
- * thousands of spaces and «b» tried variants for hours, and the indexing queue stood. Same result: level, heading
- * (before pyStrip) or null; `\n` inside — not a heading, as with the old regex.
+ * Heading `# …`: prefix `#{1,6}` with Python whitespace — by a regex with no tail, the tail "spaces, #, spaces" — by
+ * slices from the end, so the regex never backtracks over a long run of spaces. The result: level, heading (before pyStrip)
+ * or null; a heading is rejected if its remaining title contains LF after the prefix and the trailing whitespace and
+ * hashes have been processed.
  */
 export function headingOf(ln: string): { level: number; title: string } | null {
   const m = HEAD_PREFIX.exec(ln);

@@ -38,6 +38,8 @@ export const tocText: Messages<typeof en.tocText> = {
   permanentTestCleanup: "Окончательное удаление тестового",
   needsAction: (value1: string | number): string => `есть что сделать (${value1})`,
   allClear: "в порядке",
+  noReport: "нет данных отчёта",
+  partialReport: "неполный отчёт",
   countsAllAccountsIncludingTestAccounts: "Считаются все учётные записи, включая тестовые.",
   countsAllAccountsIncludingTestAccountsAs: "Считаются все учётные записи, включая тестовые (так задано в адресе страницы).",
   countsEmployeesExcludingTestAccountsAndRole: "Считаются сотрудники: без тестовых учётных записей и витрины ролей.",

@@ -89,7 +89,7 @@ export async function recoverSettings(app: App, items: ReadonlyArray<{ category:
   const retired = retiredRefusals(app.settings, items);
   if (retired.length) return bad(400, "invalid_argument", `${retired.join(" ")} Nothing was saved.`.slice(0, 600));
   if (effectiveMode(app.settings) !== "basic")
-    return bad(409, "recovery_advanced", "In advanced mode, anchors pin protected settings. Change them with a new document signed by 2 of 3 signers (memory-admin-cli anchors draft --set). Change roles with a second signature");
+    return bad(409, "recovery_advanced", "In advanced mode, anchors pin protected settings. Change them with a new document signed by 2 of 3 signers (memory-admin anchors draft --set <name>[=JSON]). Change roles with a second signature");
   const allowed = new Set(recoveryKeys());
   const outside = paths.filter((p) => !allowed.has(p));
   if (outside.length) return bad(403, "recovery_key_not_allowed", `Server recovery can change only protected settings (the “always” group). Change ${outside.slice(0, 8).join(", ")} through the admin panel`,

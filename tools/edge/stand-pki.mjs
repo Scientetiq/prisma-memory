@@ -46,7 +46,7 @@
 //        → proxy-client.crt: clientAuth, CN memory-edge-proxy, no SAN, 1 year (the key is generated on the proxy and never leaves it)
 //   node tools/edge/stand-pki.mjs relay-cert --ca <bridge CA folder> --name <host of edge.bridge_url> --out <folder>
 //        → relay.crt, relay.key (on the bridge host), SHA-256 goes into bridge.relay_cert_sha256; the name is DNS or IPv4 (SAN)
-// Own DER codec (as packages/mocks/src/der.ts): openssl differs between hosts and containers, and test runs need identical keys.
+// Own DER codec: openssl differs between hosts and containers; the DER encoder produces consistent output across hosts and containers.
 // A certificate fingerprint is the SHA-256 of its DER (hex, lower case): the bridge (mtls.ts) and the clients compute it this way
 // (edge-sync bridge-client.ts) and the anchors store it this way (bridge.client_certs[].sha256, bridge.relay_cert_sha256).
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes, sign, verify, X509Certificate } from "node:crypto";
@@ -626,8 +626,7 @@ export function main(argv) {
 }
 
 // Whether the file runs by itself — through realpath of both paths: started through a symbolic link (a deploy folder,
-// /var → /private/var) a plain comparison of the module path with process.argv[1] would not call main and exit 0 silently
-// (tools/secrets/test/cli-entry.test.mjs).
+// /var → /private/var) a plain comparison of the module path with process.argv[1] would not call main and exit 0 silently.
 const runAsMain = () => { try { return realpathSync(process.argv[1] ?? "") === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
 if (runAsMain()) {
   try {

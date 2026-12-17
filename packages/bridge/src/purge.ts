@@ -1,8 +1,8 @@
 // Bridge loops: every 30 s — the edge schema version check, edge_purge(500) until the cleanup queue is empty
 // (physical deletion of what was removed ≤ 10 min; the same function clears edge_batches batches older than 2 days, old tombstones and
-// abandoned projection replacements) and the edge log term: log_gc('7 days') through pool «logs» (role edge_logship) deletes
+// abandoned projection replacements) and the edge log term: log_gc('7 days') through pool "logs" (role edge_logship) deletes
 // edge_audit_events older than 7 days even if intake did not take them (stopped, dark launch, failure) — person ids and
-// address prefixes do not pile up on a DMZ host. What intake acknowledged log_ack deletes at once («exported + 1 day» comes down to this).
+// address prefixes do not pile up on a DMZ host. What intake acknowledged log_ack deletes at once ("exported + 1 day" comes down to this).
 // The bridge log gets only the number of deleted rows.
 import { pgErrorCode } from "./errors.ts";
 import type { SchemaGuard } from "./meta.ts";

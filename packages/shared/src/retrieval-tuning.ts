@@ -1,8 +1,7 @@
-// retrieval.tuning: the numbers of memory_search that used to be constants of the gateway —
-// candidate counts per list, the RRF constant and channel weights, the HNSW search parameters and the statement timeout of
-// the vector query. The field names are the ones the evaluation lab writes into its defaults file (`fusion`, `storage.hnsw`),
-// so a measured result is applied by a setting, not by a code change. The defaults are the former constants: with them the
-// search answers byte for byte as before.
+// retrieval.tuning: the numbers of memory_search — candidate counts per list (`candidates`, `title_candidates`), the RRF
+// constant and list weights (`rrf_k`, `w_keyword`, `w_vector`, `w_title`), the HNSW search parameters (`ef_search`,
+// `ef_search_no_iterative`, `max_scan_tuples`) and the statement timeout of the vector query (`vector_timeout_ms`). A measured
+// result is applied by a setting, not by a code change; the defaults below apply when the setting gives no value.
 import { tr } from "@memory/i18n/context";
 import { RETRIEVAL_TUNING } from "./messages/retrieval-tuning.ts";
 import { log } from "./log.ts";
@@ -32,7 +31,7 @@ export interface RetrievalTuning {
   vector_timeout_ms: number;
 }
 
-/** The former constants of search.ts and ranking.ts (RRF_K, CANDIDATES, the title limit, EF_SEARCH, …). */
+/** The default tuning of search and ranking: every field of RetrievalTuning. */
 export const RETRIEVAL_TUNING_DEFAULT: Readonly<RetrievalTuning> = {
   candidates: 150, title_candidates: 50, rrf_k: 60, w_keyword: 1, w_vector: 1, w_title: 1,
   ef_search: 100, ef_search_no_iterative: 400, max_scan_tuples: 20000, vector_timeout_ms: 3000,

@@ -132,14 +132,14 @@ export const OWNER_IN_FORCE_SQL = `(s.org_unit_id IS NULL OR NOT p.active
 
 /**
  * The spaces the person reads now. A service without a person reads nothing. By default only
- * active ones (all the old calls); `{archived: true}` — plus archived projects and team spaces where the person is a member or
+ * active ones (every call without the option); `{archived: true}` — plus archived projects and team spaces where the person is a member or
  * owner by membership (personal and org — never): reads by id, an explicit path, a write with an archive refusal.
- * The list of calls with the archive is kept by a guard test.
+ * Only the reads named here pass `{archived: true}`.
  */
 export async function readableSpaces(app: App, caller: Caller, o: { archived?: boolean } = {}): Promise<Map<string, SpaceAccess>> {
   const out = new Map<string, SpaceAccess>();
   if (!caller.person) return out;
-  // a personal space is read only by its owner: a membership row in it has no force (an assignment to a personal slug used to give owner).
+  // a personal space is read only by its owner: a membership row in it has no force (an assignment to a personal slug gives no owner rights).
   // The rule "everyone reads the organizational one" acts only for an ACTIVE person and not for a showcase demo persona:
   // otherwise an administrator via "view as" got a live read of the real org, and the card of a dismissed one promised them org.
   const { rows } = await app.db.control.query(
@@ -170,7 +170,7 @@ export async function readableSpaces(app: App, caller: Caller, o: { archived?: b
 
 /**
  * Reverse visibility for the derivation gate: S_p ∩ C for many people in one query. The rule
- * is the same as `readableSpaces(p, {archived: true})` (the guard test derivation-pg matches them on random data): personal —
+ * is the same as `readableSpaces(p, {archived: true})`, and so is the result: personal —
  * the owner only, org — an active non-demo person, team and project (and archived ones) — active membership. Empty inputs —
  * an empty map without a query.
  */
@@ -251,7 +251,7 @@ export interface RecordRow {
 }
 
 // The record visibility rule is one builder: the core `@memory/shared` visibility.ts, the wrapper ./visibility.ts.
-// Re-exported so the old imports from access.ts work; the dependency goes one way (visibility.ts does not import access.ts).
+// Re-exported so that imports from access.ts work; the dependency goes one way (visibility.ts does not import access.ts).
 export { classAllowed, classGate, gateOf, hiddenClosedSql, recordVisible, byIdSpec, listingSpec, authorRule } from "./visibility.ts";
 
 /**
@@ -290,7 +290,7 @@ export async function loadReadable(app: App, caller: Caller, id: string, spaces?
   if (await moveInFlight(app, id)) throw inProgress();
   // an old version of one's note moves together with the chain head — one request, on the head
   // (openTarget, closeMove). While it runs, the old version gets the same answer as the head: "moving", not the old class
-  // — otherwise the workplace, waiting for the showing to end on the old version, took the closed class for a worker refusal
+  // — otherwise the workplace, waiting for the showing to end on the old version, would take the closed class for a worker refusal
   if (rec.is_current === false && isChainType(rec.type) && await headMoveInFlight(app, db, id)) throw inProgress();
   return { rec, db, spaces: all };
 }
@@ -303,7 +303,7 @@ export async function moveInFlight(app: App, recordId: string): Promise<boolean>
 /**
  * Is a class move of the head of record `id`'s version chain running. The head — by the record's class base (CHAIN_HEAD; hidden
  * rows of a running closing are there); a record without a chain is its own head, with no second control query. The
- * source rows are already deleted by the worker (the last milliseconds of the move) — the head cannot be found: false, as before.
+ * source rows are already deleted by the worker (the last milliseconds of the move) — the head cannot be found: false.
  */
 async function headMoveInFlight(app: App, db: Pick<pg.Pool, "query">, id: string): Promise<boolean> {
   const head = (await db.query(CHAIN_HEAD, [id])).rows[0]?.id as string | undefined;
@@ -399,7 +399,7 @@ export async function reconcileAccess(c: pg.PoolClient, instanceId: string, auto
   // the dismissed are removed, a new member is not added — the wanted set holds only pairs that already have a row EXACTLY
   // by the group: a grant row does not turn into a group row, otherwise one who joined the group after
   // archiving would read the archive even after the grant ended. The flip side: there is one row per
-  // pair — a group member whose row is written by a grant loses the archive when the grant ends. An empty archive — as before:
+  // pair — a group member whose row is written by a grant loses the archive when the grant ends. In an empty archive
   // membership by groups is removed.
   // A group by objectGUID (under an old DN another group does not stand in for one's own): the membership cache is shared per DN,
   // so binding g gives no membership if the same DN has a binding of another group (another objectGUID) synced later —
@@ -439,7 +439,7 @@ export async function reconcileAccess(c: pg.PoolClient, instanceId: string, auto
        SET role = EXCLUDED.role, source = EXCLUDED.source, grant_id = EXCLUDED.grant_id, expires_at = EXCLUDED.expires_at
        WHERE space_members.source <> 'manual'
           -- the current manager of a department who was earlier added by hand as a member or reader: in the department’s
-          -- space only the membership row gives owner rights, owner_id no longer gives them
+          -- space only the membership row gives owner rights, owner_id does not give them
           -- — without replacing the row the new manager would stay a member
           OR (EXCLUDED.source = 'org' AND EXCLUDED.role = 'owner' AND space_members.role <> 'owner')
      RETURNING (xmax = 0) AS inserted`);
@@ -585,8 +585,8 @@ export async function setSpaceOwner(q: Q, s: { id: string; owner_id: string | nu
  * mail for them (refDetached: "not found", as on the dismissal day) — now and at any repeat: an HR row with the same
  * mail (an export always has the dismissed), a fix to it, a card snapshot by a worker pass. The reference itself
  * stays (what the org table says is seen in the dismissed person's card). Marked are the inactive ones with a keeper row snapshot
- * `to` (any committed row, including one made by a job pass while the change waited for the custody lock; the
- * former condition "the row is older than this transaction" skipped such a row, and the one who got the mail became the keeper.
+ * `to` (any committed row, including one made by a job pass while the change waited for the custody lock;
+ * such a row is marked too, so the one who got the mail does not become the keeper.
  * No rows of this transaction exist at the call: the HR load makes them in syncCustody after the row loop, sign-in never) or, if
  * no row, with `to` as the head in the card (intermediate links, dismissed without a row), except people of `keep` (snapshots
  * and corrections the load holds in memory and that HR named in the row itself — one export, the data

@@ -100,8 +100,10 @@ export const PAGE_TEXT = {
   aMemoryAdministratorCanSendTestAlertsAndPrepare: "A memory administrator can send test alerts and prepare an unscheduled digest.",
   hostFacts: "Host facts",
   hostFacts2: "host facts",
-  theHostCheckHasNotReportedAnyFactsYet: "The host check has not reported any facts yet.",
-  lastCheckValue1: "Last check: {value1}",
+  theHostCheckHasNotReportedAnyFactsYet: "No host report is available in the audit log. This is not a check result.",
+  hostFactsStale: "The last report is over 24 hours old or its time is invalid.",
+  hostFactsNoneKnown: "The last report contains no displayable facts.",
+  lastCheckValue1: "Last report: {value1}",
   edgeQuotasRequestsThatWouldBeRefused: "Edge quotas: requests that would be refused",
   quotaReport: "quota report",
   noRequestsWouldHaveBeenRefusedInTheLast: "No requests would have been refused in the last 14 days.",
@@ -119,7 +121,7 @@ export const PAGE_TEXT = {
 export const VIEW_TEXT = {
   alertsLead: "Alerts cover administrator sign-ins, changes to roles, keys and protection, audit log delivery and reading on behalf of people, as well as edge and external sign-in events: silent services, certificates, new connections and networks, and edge network access attempts. Urgent and high alerts are emailed immediately; medium alerts go into a daily digest (admin.alert_digest_hour). Repeated alerts are grouped into one row with a repeat count. Email is sent when mail is enabled and recipients are set in admin.alert_recipients; otherwise alerts appear only here. Undelivered high alerts are sent in one email when mail resumes. Alerts contain no record text, queries or passwords.",
   testHint: "Three test alerts — urgent, high and medium — follow the same path as real alerts: urgent and high alerts arrive by email within a minute; the medium alert goes into the digest (“Prepare digest now”). This checks that alerts reach the person on duty.",
-  hostFactsHint: "Guidance, not proof: the host check reports hourly on who can manage containers, passwordless sudo, the deployment runner and the bridge to the edge (on this server in basic mode). Readiness shows the same facts.",
+  hostFactsHint: "Host reports are optional. Readiness uses selected bridge facts from reports up to 24 hours old.",
   quotaHint: "Over 14 days: people whose external requests would have been refused in observe mode (edge.quota_mode) or were refused by daily limits, and on how many days. Before switching from observation to enforcement, check that legitimate work will not be affected.",
   administratorWithoutAProfile: "administrator without a profile",
   repeatedValue1Times: (value1: string | number): string => `repeated ${value1} times`,
@@ -137,5 +139,4 @@ export const VIEW_TEXT = {
   notQueuedResponseValue1: (value1: string | number): string => `Not queued: response ${value1}`,
   yes: "yes",
   no: "no",
-  no2: "no",
 };

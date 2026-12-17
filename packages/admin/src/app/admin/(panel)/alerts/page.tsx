@@ -14,7 +14,7 @@ import { param, type SearchParams } from "@/lib/paging";
 import { readSession } from "@/lib/session";
 import { ackAlertAction, digestNowAction, testAlertsAction } from "./actions";
 import type { SettingsResponse } from "@/lib/types";
-import { ackedBy, alertMailNotice, hostFactRows, LEVEL_BADGES, LEVEL_FILTERS, levelFilter, quotaKindTitle, repeatText, STATUS_BADGES, STATUS_FILTERS, statusFilter, subjectText, type AdminAlert, type QuotaRow, VIEW_TEXT } from "./view";
+import { ackedBy, alertMailNotice, hostFactRows, hostFactsView, LEVEL_BADGES, LEVEL_FILTERS, levelFilter, quotaKindTitle, repeatText, STATUS_BADGES, STATUS_FILTERS, statusFilter, subjectText, type AdminAlert, type QuotaRow, VIEW_TEXT } from "./view";
 
 export function generateMetadata(): Metadata { return { title: PAGE_TEXT.alerts }; }
 
@@ -42,7 +42,7 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
   const href = (p: Record<string, string>) => { const q = new URLSearchParams(p).toString(); return q ? `/admin/alerts?${q}` : "/admin/alerts"; };
   const prev = /^\d+$/.test(cursor) ? String(Math.max(0, Number(cursor) - PAGE)) : null;
   const qprev = /^\d+$/.test(qcursor) ? String(Math.max(0, Number(qcursor) - QUOTA_PAGE)) : null;
-  const factRows = facts.ok ? hostFactRows(facts.data.facts ?? {}) : [];
+  const hostFacts = hostFactsView(facts, Date.now());
 
   return (
     <PageFrame title={PAGE_TEXT.alerts2} lead={VIEW_TEXT.alertsLead} allowAuditor>
@@ -115,20 +115,21 @@ export default async function AlertsPage({ searchParams }: { searchParams: Promi
         ) : <p className="hint">{PAGE_TEXT.aMemoryAdministratorCanSendTestAlertsAndPrepare}</p>}
       </Section>
 
-      {/* Shown once a host check has reported (or the read failed): an installation made with deploy/compose/setup has no host check. */}
-      {!facts.ok || facts.data.at ? (
-        <Section title={PAGE_TEXT.hostFacts} hint={VIEW_TEXT.hostFactsHint}>
-          {!facts.ok ? <LoadError result={facts} what={PAGE_TEXT.hostFacts2} />
-            : !facts.data.at ? <Empty icon="circle-check">{PAGE_TEXT.theHostCheckHasNotReportedAnyFactsYet}</Empty> : (
-              <>
-                <p className="hint">{rich(PAGE_TEXT.lastCheckValue1, null, { value1: <LocalTime iso={facts.data.at} /> })}</p>
+      {/* Always show the host facts section, including when no report is available. */}
+      <Section title={PAGE_TEXT.hostFacts} hint={VIEW_TEXT.hostFactsHint}>
+        {!facts.ok ? <LoadError result={facts} what={PAGE_TEXT.hostFacts2} />
+          : hostFacts.kind !== "report" ? <Empty>{PAGE_TEXT.theHostCheckHasNotReportedAnyFactsYet}</Empty> : (
+            <>
+              {hostFacts.at ? <p className="hint">{rich(PAGE_TEXT.lastCheckValue1, null, { value1: <LocalTime iso={hostFacts.at} /> })}</p> : null}
+              {hostFacts.stale ? <p className="hint">{PAGE_TEXT.hostFactsStale}</p> : null}
+              {hostFacts.empty ? <p className="hint">{PAGE_TEXT.hostFactsNoneKnown}</p> : (
                 <dl className="kv">
-                  {factRows.map((f) => <Fragment key={f.key}><dt>{f.title}</dt><dd>{f.value}</dd></Fragment>)}
+                  {hostFactRows(hostFacts.facts).map((f) => <Fragment key={f.key}><dt>{f.title}</dt><dd>{f.value}</dd></Fragment>)}
                 </dl>
-              </>
-            )}
-        </Section>
-      ) : null}
+              )}
+            </>
+          )}
+      </Section>
 
       <Section title={PAGE_TEXT.edgeQuotasRequestsThatWouldBeRefused} hint={VIEW_TEXT.quotaHint}>
         {!quota.ok ? <LoadError result={quota} what={PAGE_TEXT.quotaReport} /> : !quota.data.items.length ? <Empty icon="circle-check">{PAGE_TEXT.noRequestsWouldHaveBeenRefusedInTheLast}</Empty> : (

@@ -2,8 +2,7 @@
   "format": "memory-edge-forbidden-strings/1",
   "$comment": [
     "Strings that must not appear in the built files of the edge and the bridge (isolation layer 3): names of inner databases, keys, secret directories and services. Checked by tools/edge/check_isolation.mjs (pnpm edge:check) on every output file of the build.",
-    "Each stage adds to its own section (x-stage); strings are never removed. Matching is by case-sensitive substring. One string is Russian on purpose: the Russian label of the hidden_closed status must not leak into an edge build either.",
-    "Each stage section is on its own line after an empty one, so that changes of neighbouring stages merge without conflicts.",
+    "Strings are grouped in sections keyed by x-stage. Each section contains an append-only set of forbidden strings. Matching uses case-sensitive substrings. One string is Russian on purpose: the Russian label of the hidden_closed status must not leak into an edge build either.",
     "bridge_only: strings forbidden only in the bridge build (bridge/*): the edge needs them (edge-mcp reads k_link), the bridge does not.",
     "skill_allowed: forbidden strings not searched for in the skill data edge/skill/*: it is the signed text of the rules for agents, and it names the tool memory_open (the status hidden_closed is only in the reference files, inside the archive). Other strings and secret patterns are searched for in the skill. tools/edge/release-strings.mjs applies the amendments."
   ],

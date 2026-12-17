@@ -6,7 +6,7 @@
 // The screen texts (every edge-auth code not marked ascii) also go into the other interface languages of the pages, each
 // from its overlay contracts/locales/<lang>/error-codes.json; a code a language lacks is shown in English. They are a message catalogue of their own, packages/edge-auth/src/messages/screen-texts.gen.ts
 // (the place of the catalogues of every language). The OAuth error descriptions are read by programs and stay English only.
-// Agreement with the contract is held by packages/edge-auth/test/texts.test.ts (and --check here).
+// The output follows the contract; --check fails on any difference.
 // Run: node packages/edge-auth/scripts/gen-texts.mjs [--check]. With --check nothing is written and a difference fails.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

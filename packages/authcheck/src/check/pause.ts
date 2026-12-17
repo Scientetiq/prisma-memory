@@ -1,6 +1,6 @@
 // Answer retry for all while the external login is paused (auth_pause). An endless pause — the export switch
-// edge_kill writes until = 'infinity' (10-edge-export-control.sql) — livePauseUntil returns it as +∞ (earlier
-// a non-number). A term to the pause end would not be a number, the answer would fail the contract check
+// edge_kill writes until = 'infinity' (10-edge-export-control.sql) — livePauseUntil returns it as +∞. Such
+// a term to the pause end is not a finite number: the answer would fail the contract check
 // (sealAnswer throws), the request would go unanswered: the edge sees a timeout, the on-call hunts a bridge fault, not
 // the switch. Hence an endless pause (or a non-number term) gets the cap, 10 minutes.
 import { retryAll, type Answer } from "./answer.ts";

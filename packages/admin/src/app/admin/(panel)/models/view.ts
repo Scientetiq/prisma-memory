@@ -1,4 +1,4 @@
-// Internal read shapes, not yet in the OpenAPI contract. No credentials enter form snapshots.
+// The panel's shapes of the answers of /api/v1/admin/models and its sub-routes. No credentials enter form snapshots.
 export const ROLES = ["chat", "embeddings", "rerank"] as const;
 export type Role = typeof ROLES[number];
 export type Policy = "none" | "open" | "closed";

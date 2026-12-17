@@ -2,7 +2,7 @@
 // timers, jobs — the process default applies (the instance language, registered by each process at start). tr renders
 // in the current locale; trInstance in the instance language and is the one for text that is stored and read later
 // (alerts, mail, notices, generated content) — the language of such text must not follow whoever triggered it.
-// Order of currentLocale: forced (tests only) → scope → default provider → English. instanceLocale ignores the scope.
+// Order of currentLocale: forced (an explicit override) → scope → default provider → English. instanceLocale ignores the scope.
 // {product} of a text: the caller's own value → the globals set by setGlobalParams → the product provider (the
 // installation's name, when it gives an accepted non-empty one) → the software's name.
 import { explain, localeOf, t, type I18nProblem, type Locale, type Message, type ParamsArg } from "./core.ts";
@@ -33,13 +33,13 @@ function providerLocale(s: I18nState): Locale {
   }
 }
 
-/** The locale of the current scope: forced (tests) → scope → default provider → English. */
+/** The locale of the current scope: forced → scope → default provider → English. */
 export function currentLocale(): Locale {
   const s = i18nState();
   return s.forced ?? s.als.getStore() ?? providerLocale(s);
 }
 
-/** The instance language: forced (tests) → default provider → English. Ignores the request scope. */
+/** The instance language: forced → default provider → English. Ignores the request scope. */
 export function instanceLocale(): Locale {
   const s = i18nState();
   return s.forced ?? providerLocale(s);

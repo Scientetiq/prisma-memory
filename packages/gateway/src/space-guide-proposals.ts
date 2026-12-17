@@ -195,8 +195,8 @@ export function guideProposalsQuery(raw: { proposal?: string | null; cursor?: st
 /**
  * Waiting proposals for the space map (the map page): to any map version visible to the caller by the same
  * builder as the selections (listingSpec/visibleSql). The one who decides (writes the map) sees all; the rest — only their own.
- * Newest first, GUIDE_PROPOSALS_MAX per page; further — by the "time + id" cursor (`next`; otherwise
- * proposals past the 20th were unreachable, and for an old version "Record edits" lacks them too). `asked` — the proposal from
+ * Newest first, GUIDE_PROPOSALS_MAX per page; further — by the "time + id" cursor (`next`; without it
+ * proposals past the 20th would be unreachable, and for an old version "Record edits" would lack them too). `asked` — the proposal from
  * the page address (`?proposal=`, "Apply" from "Record edits"), by the same rules, wherever it stands in the list: waiting
  * and visible to the caller — its view, else null (decided, withdrawn, foreign or none); not asked — undefined. `closed` —
  * target version ids of rows shown from the closed database: a showing of closed, so the page logs an event before answering.

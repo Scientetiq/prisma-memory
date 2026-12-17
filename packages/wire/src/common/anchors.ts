@@ -26,8 +26,8 @@ export const ANCHORS_KINDS = {
     namespace: "memory-anchors-inner",
     file: "trust-anchors-inner.json",
     required: ["format", "serial", "issued_at", "admin", "settings_pins", "settings_policy_sha256", "signers"],
-    // the security mode floor and the "leaving document": optional, so earlier documents
-    // pass as before
+    // the security mode floor and the "leaving document": optional, so a document without
+    // them passes
     optional: ["security_mode_min", "retire"],
   },
 } as const satisfies Record<AnchorsKind, { format: string; namespace: string; file: string; required: readonly string[]; optional: readonly string[] }>;
@@ -157,12 +157,12 @@ export interface VerifiedAnchors<K extends AnchorsKind> {
 
 const HEX64 = /^[0-9a-f]{64}$/;
 
-/** A signer key fingerprint in hex: sha256 of its blob (the same as «SHA256:» of ssh-keygen, only in hex). */
+/** A signer key fingerprint in hex: sha256 of its blob (the same as "SHA256:" of ssh-keygen, only in hex). */
 export function keyFingerprintHex(key: Pick<SshEd25519Key, "blob">): string {
   return createHash("sha256").update(key.blob).digest("hex");
 }
 
-/** A key fingerprint in hex: «SHA256:<base64>» (as ssh-keygen -l prints it) is decoded, hex goes to lower case. */
+/** A key fingerprint in hex: "SHA256:<base64>" (as ssh-keygen -l prints it) is decoded, hex goes to lower case. */
 function fingerprintHex(f: string): string {
   const t = f.trim();
   const b64 = /^SHA256:([A-Za-z0-9+/]{43})=?$/.exec(t);
@@ -171,8 +171,8 @@ function fingerprintHex(f: string): string {
 }
 
 /**
- * Root fingerprint from key fingerprints: 64 hex characters (case, a leading «sha256:» ignored) or «SHA256:<base64>»,
- * as ssh-keygen prints it: sha256 of the lines «<hex>\n», no repeats, in order. So the root can be compared with a list
+ * Root fingerprint from key fingerprints: 64 hex characters (case, a leading "sha256:" ignored) or "SHA256:<base64>",
+ * as ssh-keygen prints it: sha256 of the lines "<hex>\n", no repeats, in order. So the root can be compared with a list
  * of fingerprints of people's keys (human_signer confirmations on the readiness page) without the keys. Else an error.
  */
 export function rootFingerprintOfKeys(fingerprints: readonly string[]): string {
@@ -281,7 +281,7 @@ function parseDocument<K extends AnchorsKind>(kind: K, bytes: Uint8Array): Ancho
 
 // ---------------------------------------------------------------- state: the last accepted serial
 
-/** Stored serial: strictly «<serial> <sha256>» (sha256 is required: without it the same serial with another document
+/** Stored serial: strictly "<serial> <sha256>" (sha256 is required: without it the same serial with another document
  * would pass). A broken state is the refusal anchors_state, not a "first start". */
 export function parseStoredSerial(text: string): { serial: number; sha256: string } {
   const m = /^(\d{1,16}) ([0-9a-f]{64})\n?$/.exec(text);

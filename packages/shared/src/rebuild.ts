@@ -162,7 +162,7 @@ export const recomputeStaleOn = (settings: SettingsGet): boolean =>
 
 /**
  * `retrieval.reembed.adoption_seen` — an
- * administrator says «seen» to the adoption line of health; replaces it by `adoption_seen_at`.
+ * administrator says "seen" to the adoption line of health; replaces it by `adoption_seen_at`.
  */
 export const adoptionSeen = (settings: SettingsGet): boolean =>
   (settings.get<Record<string, unknown> | null>("retrieval.reembed", {}) ?? {}).adoption_seen === true;

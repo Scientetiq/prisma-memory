@@ -1,6 +1,6 @@
 // Strict parsing of the query string and the form body (RFC 6749 §3.1): a parameter twice — invalid_request; a parameter
 // without a value — as if it were absent; control characters in a name or value — invalid_request; a string over the
-// limit — refused whole. Parsing never throws (params.fuzz.test.ts holds this).
+// limit — refused whole. Parsing never throws.
 
 /** Value limits: state — up to 512, login_hint — up to 254, scope — up to 512; the whole string — up to 4 KiB. */
 export const PARAM_LIMITS = { text: 4096, form: 8192, state: 512, login_hint: 254, scope: 512 } as const;

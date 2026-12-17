@@ -96,7 +96,7 @@
 # container of the inner image without a network, the installing uid, a read-only root and only that folder writable.
 # No secret is ever printed, passed as an argument or put into the environment; an existing key is never replaced.
 # The non-secret choices of the link live in deploy/compose/.env.edge-link (0600), next to .env. The password source
-# agents adds its own line (EDGE_PASSWORD_SOURCE=agents); a directory link's file has none, as before.
+# agents adds its own line (EDGE_PASSWORD_SOURCE=agents); a directory link's file has none.
 # One rule for both scripts: whoever recreates a core service uses the full list of compose files this installation
 # has — compose.yaml, the site additions (site/core-network.yaml, site/core-ca.yaml), the link layer and its link file.
 # edge-link never reads the site folder: setup judges it and records, each time it starts the core, which site
@@ -1338,7 +1338,7 @@ real_dir() {
 inside() { case "$1/" in "${2%/}/"*) return 0 ;; esac; return 1; }
 # The checks of the external part's setup that step 5 would make, made by one-server before its first step. Every line
 # between a ">>> deploy/compose-edge/setup" mark and the next "<<<" is a line of deploy/compose-edge/setup, character
-# for character but the indentation (the edge-link suite compares them), run in a subshell under that setup's names:
+# for character but the indentation, run in a subshell under that setup's names:
 # the check here and the check of step 5 cannot disagree.
 # >>> deploy/compose-edge/setup
 need_tool() { command -v "$1" >/dev/null 2>&1 || refuse "$1 is not installed: $2"; }

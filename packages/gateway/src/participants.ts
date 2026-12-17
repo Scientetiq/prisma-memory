@@ -21,8 +21,7 @@ export const CANDIDATES_MAX = 5;
 /** How many participants of one meeting are looked up in the directory: more — "not found" with a warning (no per-meeting load). */
 export const DIRECTORY_LOOKUPS_MAX = 20;
 /**
- * How many directory people are viewed for one participant: it was 10 — a namesake could turn out
- * the only match among the first ten. The agent still gets at most CANDIDATES_MAX candidates.
+ * How many directory people are viewed for one participant. The agent still gets at most CANDIDATES_MAX candidates.
  */
 export const DIRECTORY_LIMIT = 50;
 
@@ -222,9 +221,9 @@ export async function resolveParticipants(app: App, inputs: string[], o: { pendi
   // exactly one person matched — the directory is asked anyway. A namesake who has not signed in yet (or an incomplete directory
   // output) makes the participant ambiguous: candidates are the memory person and namesakes, intake asks for the mail, not giving
   // a closed meeting to an outsider. The directory off (no warning) or unavailable (directory_unavailable) — the memory person
-  // is accepted as before: meeting loading does not stop (only in this case).
+  // is accepted: meeting loading does not stop (only in this case).
   // The meeting used DIRECTORY_LOOKUPS_MAX searches — namesakes cannot be checked, and it is not "directory unavailable": the
-  // participant is ambiguous with the memory person and truncated, intake asks for the mail (before, it was accepted silently)
+  // participant is ambiguous with the memory person and truncated, intake asks for the mail rather than accept it silently
   const withNamesakes = async (input: string, p: PersonHit, by: MatchedBy, tokens: string[], match: (h: DirectoryHit) => boolean): Promise<void> => {
     if (out.directory.off) return one(input, p, by);
     if (out.directory.lookups >= DIRECTORY_LOOKUPS_MAX) { capped = true; return void out.ambiguous.push({ input, candidates: [candidate(p)], truncated: true }); }
@@ -295,7 +294,7 @@ export async function resolveParticipants(app: App, inputs: string[], o: { pendi
  * would confuse when there is one candidate — the message asks the person for the mail.
  */
 export function ambiguousError(amb: AmbiguousParticipant[]): Error {
-  const names = amb.map((a) => `«${a.input}»`).join(", ");
+  const names = amb.map((a) => tr(WORKPLACE_REQUEST.participant_name, { name: a.input })).join(", ");
   const more = amb.some((a) => a.truncated);
   return invalid(more
     ? tr(WORKPLACE_REQUEST.participants_ambiguous_more, { names })

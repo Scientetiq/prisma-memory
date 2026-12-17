@@ -363,7 +363,7 @@ On a new installation, set them from the server. Write them into a provisioning 
 changed yet is written through the same checks as in the panel; a setting whose save needs checks of the panel only
 is refused with `panel_only` and is changed in the panel. Apply the agents' address and the workplace address
 (`access.cloud_agent_base_url` or `access.public_base_url`, and `access.workplace_url`) and the directory in one
-file. The settings of the former inside sign-in of agents (`agent_auth.*`, `oauth.*`) are retired: nothing reads
+file. The settings of agent sign-in inside the network (`agent_auth.*`, `oauth.*`) are retired: nothing reads
 them, and a file that tries to change one is refused.
 
 ```bash
@@ -565,15 +565,15 @@ decided in the account with its provider, not by the memory). Such a program can
 `DOCKER-USER`, which bypasses the Docker guard (`deploy/host/README.md`, "The first rule of `FORWARD`"); Tailscale
 adds none with `--netfilter-mode=nodivert`. The installer makes none of them. The install skill
 ([Install with an agent](./install-with-an-agent.md)) explains the private network's setup, offered only on a
-server of your own, and checks it; it was not tried on a real server with this release.
+server of your own, and checks it; it is unverified on a real server in this release.
 
 If you put a TLS proxy of your own in front of the panel and workplace port (8081), make it pass the original `Host`
 and the header `X-Forwarded-Proto: https`. The session cookies are marked `Secure` from that header; without it they
 are set as for plain HTTP.
 
 A TLS front on a server of its own is described in [deploy/front/README.md](../deploy/front/README.md). It serves
-the gateway's port for keys only: the workplace and the panel are never behind it. That page is a procedure verified
-in halves, not shown end to end between two servers; read its warnings before you use it.
+the gateway's port for keys only: the workplace and the panel are never behind it. That procedure is unverified end
+to end between two servers; read its warnings before you use it.
 
 With `--profile internal-http`, callers from the loopback and from the private networks (RFC 1918 and the IPv6 unique
 local range) count as internal. A company network on other addresses, such as the shared range of RFC 6598, counts

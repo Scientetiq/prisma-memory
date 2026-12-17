@@ -76,7 +76,7 @@ export interface LocalTotpIssued { revoke: () => Promise<unknown> }
  * switch it on when they are mounted. Until then nothing here nags —
  * a warning nobody can clear is noise: the "Readiness" item is ok with a plain note, the health key and the daily alert stay
  * silent, and admin.local_totp_required cannot be saved (the item is warn while it is on), so no account is locked out with
- * no way to enrol. One process — one value; tests switch it per file.
+ * no way to enrol. One process — one value.
  */
 let setupAvailable = false;
 export const localTotpSetupAvailable = (): boolean => setupAvailable;

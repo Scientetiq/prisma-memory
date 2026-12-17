@@ -3,7 +3,7 @@
   "$id": "https://memory.internal/document-engine/schemas/DeriveOutcomeInput.json",
   "title": "DeriveOutcomeInput",
   "description": "Full input of the outcome rules (`deriveOutcome`). The rules run once, in the core, for every engine: they decide extraction completeness, whether agents may receive the original file, and why not. `$defs/DeriveOutcome` is their output, and `$defs/OutcomeExample` is the shape of a worked example: a conversion, the input built from it, and the expected outcome.",
-  "$comment": "Skipped pictures, completeness and restriction signals are carried by `units` and `warnings`: skipped pictures by `picture_format_skipped:*`, `unsupported_media_type:*` and `image_limit`; completeness by unit methods, unit characters and the readable text; restriction signals by `active_content_ignored`, `table_truncated` and `broken_text_layer`. The DC adapter applies the code aliases before it builds this input (planned). Today's DC values that the alias layer maps (unit kind `document`, unit number 0) are not representable here; no rule reads them.",
+  "$comment": "Skipped pictures, completeness and restriction signals are carried by `units` and `warnings`: skipped pictures by `picture_format_skipped:*`, `unsupported_media_type:*` and `image_limit`; completeness by unit methods, unit characters and the readable text; restriction signals by `active_content_ignored`, `table_truncated` and `broken_text_layer`. The converter's adapter applies the code aliases before it builds this input (planned). Today's converter values that the alias layer maps (unit kind `document`, unit number 0) are not representable here; no rule reads them.",
   "type": "object",
   "required": ["status", "error", "text", "units", "warnings", "images_found", "engine_format", "detected_format", "source_flags", "engine"],
   "additionalProperties": false,
@@ -28,12 +28,12 @@
       "items": { "$ref": "#/$defs/RawWarning" }
     },
     "images_found": {
-      "description": "Pictures the engine saw in the document, kept or not. The rules only test whether it is greater than 0 (`agent_file_why` gets `images`). Source: for `http` and built-in engines (planned), the sum of `units[].images`, where a unit derived from a `DocModel` counts the figure blocks of its container; on the DC JSON path, the number of DC result images, or of `](images/` links in DC's raw Markdown when that list is empty.",
+      "description": "Pictures the engine saw in the document, kept or not. The rules only test whether it is greater than 0 (`agent_file_why` gets `images`). Source: for `http` and built-in engines (planned), the sum of `units[].images`, where a unit derived from a `DocModel` counts the figure blocks of its container; on the converter's JSON path, the number of the converter's result images, or of `](images/` links in the converter's raw Markdown when that list is empty.",
       "type": "integer",
       "minimum": 0
     },
     "engine_format": {
-      "description": "Format of the converted file as the engine's adapter knows it, for example `pdf` or `docx`, compared without regard to case. Source: for `http` and built-in engines (planned), the `format` the core sent with the request, which is the detected format; on the DC JSON path, DC's `source_format`. It alone decides `other_format`: a `null` engine format withholds the file even for a PDF.",
+      "description": "Format of the converted file as the engine's adapter knows it, for example `pdf` or `docx`, compared without regard to case. Source: for `http` and built-in engines (planned), the `format` the core sent with the request, which is the detected format; on the converter's JSON path, the converter's `source_format`. It alone decides `other_format`: a `null` engine format withholds the file even for a PDF.",
       "type": ["string", "null"]
     },
     "detected_format": {
@@ -185,7 +185,7 @@
       ]
     },
     "OutcomeExample": {
-      "description": "A worked example: the engine result, the input that the core builds from it, and the outcome that the rules MUST produce. The files under contracts/document-engine/examples/ use this shape so that tests can reuse them.",
+      "description": "A worked example: the engine result, the input that the core builds from it, and the outcome that the rules MUST produce. The files under contracts/document-engine/examples/ use this shape.",
       "type": "object",
       "required": ["title", "description", "content_locale", "rule_status", "conversion", "input", "expected"],
       "additionalProperties": false,

@@ -1,15 +1,13 @@
-// The backups section of the morning report (contract
-// `BackupsReport`). The gateway neither takes nor prunes the copies — the deployment's backup and prune jobs on the host do
-// that (after a copy, at a release, by a nightly timer); the gateway only reads their outcome from maintenance_state:
-// backup_prune — the last pruning, backup_daily — the last nightly copy. The database superuser writes the rows by a host script,
-// so here they are checked against the contract form: extras dropped, invalid values made default, lists up to 50 names.
-// Copy names are release labels, not data; the gateway does not see the content of the copies.
+// The backups section of the morning report (contract `BackupsReport`). The gateway neither takes nor prunes backups.
+// It reads two optional reports from maintenance_state: backup_prune (the last pruning) and backup_daily (the last
+// nightly backup). Unusable reports read as null. The reader drops extra fields, normalizes values and retains
+// up to 50 names per list. The gateway does not see backup contents.
 import type { App } from "./context.ts";
 
 type ReportApp = Pick<App, "db" | "instanceId" | "settings">;
 
-/** Retention: the rule of the host's prune job — an integer from 7, above 3650 is 3650 ("keep longer"), a number as a string is
- * a number; otherwise 30 (then the job deletes nothing and writes blocked: invalid_setting). */
+/** Retention is an integer of at least 7, capped at 3650. Strings must contain one to nine decimal digits with
+ * optional surrounding whitespace. Missing or invalid values default to 30. */
 export const BACKUP_RETENTION = { min: 7, max: 3650, fallback: 30 } as const;
 const LIST_MAX = 50;
 const BY = ["db-dump", "deploy", "daily", "manual"] as const;
@@ -26,8 +24,8 @@ export interface BackupsLast {
   newest_consistent_at: string | null; oldest_kept_days: number | null; blocked: typeof BLOCKED[number] | null; held: boolean;
   timer: typeof TIMER[number]; stale: boolean;
   traces: Array<{ path: typeof TRACES[number]; days: number | null }>; traces_overdue: boolean;
-  // optional fields: copies without manifest.txt (not verified), those of them waiting for three
-  // verified newer copies, and what was not read; the outcome of an older script lacks them — then they are absent here too
+  // Optional groups for unverified backups, backups awaiting three newer verified copies and unreadable entries.
+  // A group is omitted when none of its fields is present. Missing members of a reported group are filled in.
   unverified_count?: number; waiting?: string[]; waiting_count?: number; waiting_bytes?: number;
   unreadable?: string[]; unreadable_count?: number;
 }
@@ -49,7 +47,7 @@ const retention = (v: unknown): number | null => {
 };
 const oneOf = <T extends string>(xs: readonly T[], v: unknown): T | null => ((xs as readonly unknown[]).includes(v) ? v as T : null);
 
-/** The retention in force from the settings — as in the host script: above 3650 is 3650, an invalid value is 30. */
+/** The current retention setting, normalized by the same reader. */
 export const retentionDays = (settings: Pick<ReportApp["settings"], "get">): number =>
   retention(settings.get<unknown>("storage.backup_retention_days", BACKUP_RETENTION.fallback)) ?? BACKUP_RETENTION.fallback;
 
@@ -61,7 +59,7 @@ export function parseBackupsLast(v: unknown): BackupsLast | null {
   const list = (k: string) => names(v[k]);
   const total = (k: string, xs: string[]) => Math.max(count(v[k]), xs.length);
   const removed = list("removed"), unknown = list("unknown_age"), skipped = list("skipped"), failed = list("failed"), marked = list("marked");
-  // newer fields — only if the script wrote them (as a group: list, count and place together)
+  // optional groups: each is present only when the report has one of its fields, and then with all its fields
   const has = (...ks: string[]) => ks.some((k) => v[k] !== undefined);
   const extra: Partial<BackupsLast> = {};
   if (has("unverified_count")) extra.unverified_count = count(v.unverified_count);
@@ -86,7 +84,7 @@ export function parseBackupsLast(v: unknown): BackupsLast | null {
     marked, marked_count: total("marked_count", marked), failed, failed_count: total("failed_count", failed),
     newest_consistent_at: isoOrNull(v.newest_consistent_at),
     oldest_kept_days: typeof v.oldest_kept_days === "number" && Number.isInteger(v.oldest_kept_days) && v.oldest_kept_days >= 0 ? v.oldest_kept_days : null,
-    // newer fields; the outcome of an older script lacks them — defaults: not held, the timer state unknown
+    // Defaults for missing fields in older reports: blocked = null, held = false, timer = "unknown".
     blocked: oneOf(BLOCKED, v.blocked), held: v.held === true, timer: oneOf(TIMER, v.timer) ?? "unknown",
     stale: v.stale === true, traces, traces_overdue: v.traces_overdue === true, ...extra,
   };

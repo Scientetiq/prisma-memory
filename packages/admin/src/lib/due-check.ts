@@ -19,15 +19,15 @@ const monthWords = (head: string, tail: string, months: string[][]): MonthWords 
   return { re: new RegExp(`${head}(${names})(?![\\p{L}])\\.?${tail}`, "iu"), months };
 };
 const MONTH_WORDS: Readonly<Record<string, MonthWords>> = {
-  // "5. Dezember", "am 5 Dez. 2026"
+  // German date examples: "5. Dezember", "am 5 Dez. 2026"
   de: monthWords("(?<![\\d.])(\\d{1,2})\\.?\\s+", "(?:\\s+(\\d{4}))?", [
     ["januar", "jänner", "jaenner", "jan", "jän"], ["februar", "feber", "feb"], ["märz", "maerz", "marz", "mär", "mrz"], ["april", "apr"], ["mai"],
     ["juni", "jun"], ["juli", "jul"], ["august", "aug"], ["september", "sept", "sep"], ["oktober", "okt"], ["november", "nov"], ["dezember", "dez"]]),
-  // "5 de diciembre", "1º de dic. de 2026"
+  // Spanish date examples: "5 de diciembre", "1º de dic. de 2026"
   es: monthWords("(?<![\\d.])(\\d{1,2})[ºª°]?\\s+(?:de\\s+)?", "(?:\\s+(?:del?\\s+)?(\\d{4}))?", [
     ["enero", "ene"], ["febrero", "feb"], ["marzo", "mar"], ["abril", "abr"], ["mayo", "may"], ["junio", "jun"], ["julio", "jul"], ["agosto", "ago"],
     ["septiembre", "setiembre", "sept", "sep", "set"], ["octubre", "oct"], ["noviembre", "nov"], ["diciembre", "dic"]]),
-  // "5 décembre", "1er déc. 2026"
+  // French date examples: "5 décembre", "1er déc. 2026"
   fr: monthWords("(?<![\\d.])(\\d{1,2})(?:er)?\\s+", "(?:\\s+(\\d{4}))?", [
     ["janvier", "janv"], ["février", "fevrier", "févr", "fevr", "fév", "fev"], ["mars"], ["avril", "avr"], ["mai"], ["juin"], ["juillet", "juil"],
     ["août", "aout"], ["septembre", "sept"], ["octobre", "oct"], ["novembre", "nov"], ["décembre", "decembre", "déc", "dec"]]),

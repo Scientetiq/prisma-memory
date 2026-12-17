@@ -8,7 +8,7 @@
 // a number key wins over the own range, as for the other keys.
 import { clampValue, type EdgeBound, type EdgeBounds, type OutOfBounds } from "@memory/wire/common";
 
-/** The action names of edge.c2_actions (mcp-tools-edge.json#/actions/names; test/calls-settings.test.ts keeps them equal). */
+/** The action names of edge.c2_actions: the same names as mcp-tools-edge.json#/actions/names. */
 export const C2_ACTIONS = ["note", "text_file", "document", "correct_own", "suggest_correction", "delete_own", "close_own", "project_create", "project_members", "bulk", "meeting"] as const;
 export type C2Action = (typeof C2_ACTIONS)[number];
 

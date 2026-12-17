@@ -22,7 +22,7 @@ type Q = Pick<pg.PoolClient, "query">;
  * The rule is asked for the whole chain with one set query, however long the chain is: the moves in flight are
  * read (usually none — then nothing is walked), and one walk upwards in the records database returns only the ids
  * of `ids` whose chain meets a moving record. No row of the walk is fetched and there is no bound: a note rewritten a
- * thousand times is held only while a move of its chain is in flight (before: past 256 rows it was refused for ever).
+ * thousand times is held only while a move of its chain is in flight.
  * The walk ends on a cycle too (UNION drops a row seen already).
  */
 export async function heldBack(ctx: { db: { control: Q } }, q: Q, cls: DataClass, ids: readonly string[], { holdDirectMoves = false } = {}): Promise<Set<string>> {

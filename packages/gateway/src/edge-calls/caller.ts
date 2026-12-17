@@ -1,6 +1,6 @@
 // The caller of a call from outside (contracts/edge/calls.md 8.4): built from the inner tables by the connection id the
 // sealed call names, never from what the edge says about a person, a client or a consent. Only the route of the `calls`
-// listener (route.ts) calls it — a unit test pins that no other module imports this file. Everywhere else an edge
+// listener (route.ts) constructs this caller; no other module imports this file. Everywhere else an edge
 // connection is refused: authenticate takes only api_key rows by hash, and callerForKey returns null for every
 // auth_method oauth row.
 import type pg from "pg";

@@ -31,7 +31,7 @@ export const ALL_CONFIRM: Messages<typeof en.ALL_CONFIRM> = {
 };
 
 export const RECHECK_REASON_TITLES: Messages<typeof en.RECHECK_REASON_TITLES> = {
-  added: "Namen zur Liste hinzugefügt", full: "erster vollständiger Durchlauf", manual: "„Alles erneut prüfen“", held: "„Verborgene Einträge erneut prüfen“", nfd: "Einträge mit Akzentzeichen (NFD)",
+  added: "Namen zur Liste hinzugefügt", full: "vollständiger Durchlauf", manual: "„Alles erneut prüfen“", held: "„Verborgene Einträge erneut prüfen“", nfd: "Einträge mit Akzentzeichen (NFD)",
 };
 
 export const RECHECK_STATE_TITLES: Messages<typeof en.RECHECK_STATE_TITLES> = {
@@ -235,7 +235,7 @@ export const TEXT: Messages<typeof en.TEXT> = {
   fromToCurrentlySmallerBatchesReduceDatabaseLoad: "Von <v0></v0> bis <v1></v1>; derzeit <v2></v2>. Kleinere Stapel verringern die Datenbanklast, dauern aber länger. <v3></v3>",
   recheckRunning: "Erneute Prüfung läuft (<v0></v0>)<v1></v1>: <v2></v2>.",
   started: ", gestartet <v0></v0>",
-  recheckHasNotRunYetTheFirstRun: "Eine erneute Prüfung lief noch nicht: Der erste Lauf speichert nur die aktuelle Liste; der vollständige Durchlauf ist ein Schritt der Bereitstellung.",
+  recheckHasNotRunYetTheFirstRun: "Es liegt noch keine Ausgangsliste vor. Der erste automatische Lauf speichert die aktuelle Liste. Wenn die Liste der Kundenunternehmen mit strengem NDA nicht leer ist, wählen Sie für einen vollständigen Durchlauf „Alles erneut prüfen“.",
   lastRecheck: "Letzte erneute Prüfung (<v0></v0>)<v1></v1>: <v2></v2>.",
   finished: ", beendet <v0></v0>",
   hiddenAwaitingReview: "verborgen, wartet auf Durchsicht",

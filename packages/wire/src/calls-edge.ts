@@ -52,7 +52,7 @@ export {
   type CallSigner,
 } from "./common/calls.ts";
 
-/** Seams for tests and vectors: randomness source and clock. Not set in production. */
+/** Optional randomness source and clock. Production uses the system defaults. */
 export interface CallWireDeps {
   random?: (n: number) => Uint8Array;
   now?: () => number;
@@ -227,7 +227,7 @@ export function forgetCall(pending: PendingCall): void {
   wipe(pending.key);
 }
 
-/** Serialisation of an answer in the order of the schema (for tests and fixtures of the edge). */
+/** Serialisation of an answer in the order of the schema. */
 export function serializeCallAnswer(answer: CallAnswer): Buffer {
   return serializeCallOrdered(validateCallAnswer(answer) as unknown as Record<string, unknown>, CALL_ANSWER_FIELDS);
 }

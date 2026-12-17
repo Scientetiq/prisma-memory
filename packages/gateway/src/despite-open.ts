@@ -24,7 +24,7 @@ import { currentLocale, tr } from "@memory/i18n/context";
 const keyCache = new Map<string, DespiteKeys>();
 /**
  * Keys of the fingerprints and the token signature: from App (index.ts computes them once at start), else from the app secret,
- * cached per process (an App assembled by hand: unit tests, service scripts).
+ * cached per process (an App assembled by hand, such as a service script).
  */
 export function despiteKeysOf(app: Pick<App, "appSecret" | "despiteKeys">): DespiteKeys {
   if (app.despiteKeys) return app.despiteKeys;
@@ -56,7 +56,7 @@ export type NotAllowedReason = "org_space" | "org_placement" | "other_spaces" | 
 /** The author no longer reads the space (excluded) — without its name (only readable spaces are named). */
 const noWriteText = (s: string | null) => (s ? tr(DESPITE_OPEN.no_write_in_space, { space: s }) : tr(DESPITE_OPEN.no_write_here));
 /**
- * How to make what is needed available to agents when this record cannot be shown (like the workplace's SHOW_ANYWAY_ANEW):
+ * How to make what is needed available to agents when this record cannot be shown (like the workplace's text CLOSED_CLASS_COPY.showAnywayAnew, admin/src/lib/closed-class.ts):
  * as a new record. Editing one's note does not remove the finding — a fix lands as a new version, the old one stays in
  * the chain, and the check and the move take the whole chain (CHAIN_TREE).
  */
@@ -99,7 +99,7 @@ export async function despiteScope(app: App, caller: Caller, loc: Pick<Locator, 
   if (!sp) return { refuse: "no_write", space: null };
   const space: SpaceView = { id: sp.id, slug: sp.slug, name: sp.name, kind: sp.kind };
   if (sp.kind === "org") return { refuse: "org_space", space };
-  // the author's role as for a read by id (map with archive; the access-author-role-pg guard test matches it with the worker)
+  // the author's role follows the same archived-space rule as a read by id (map with archive)
   const readable = await readableSpaces(app, caller, { archived: true });
   const mine = readable.get(sp.id);
   if (sp.archived_at) return { refuse: "archived", space: mine ? space : null };
@@ -307,7 +307,7 @@ export async function openPreview(app: App, caller: Caller, reqId: string): Prom
   await app.settings.load(true).catch(() => undefined);
   const ds = despiteSettings(app.settings);
   // the tree is too large for the check — before reading its rows for fingerprints: the answer is the one
-  // the check below would give; with the check off — the plain "Show to agents", as before
+  // the check below would give; with the check off — the plain "Show to agents"
   if (openCheckSettings(app.settings).enabled && await openTreeTooLarge({ records: closedSys(app) }, id, { live: false })) return UNCHECKED_STATE.tree_too_large;
   const c = await consentRows(closedSys(app), app.db.control, id);
   const textOnly = isPartialDoc(c.rows, id) && ds.scansText;
@@ -348,7 +348,7 @@ export interface DespiteAccepted {
  * as text, if the consent was for a scan — scans_disabled), the root's space and the scope (a move — "who sees it changed"),
  * then "text only" and the content fingerprint ("the record changed"), then the readers' fingerprint
  * (placement, reader), then one check with the accepted rules off on fresh settings. The order "content before readers" is as at the gate
- * of the worker: a new tree row changes both fingerprints. null — the open check is off (as before: no findings, a plain open) or there is nothing to accept.
+ * of the worker: a new tree row changes both fingerprints. null — the open check is off (no findings, a plain open) or there is nothing to accept.
  */
 export async function despiteConsent(app: App, caller: Caller, a: { id: string; loc: Locator; consent?: string }): Promise<DespiteAccepted | null> {
   const me = caller.person!;

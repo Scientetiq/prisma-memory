@@ -39,6 +39,8 @@ export const tocText: Messages<typeof en.tocText> = {
   permanentTestCleanup: "Endgültige Bereinigung der Testdaten",
   needsAction: (value1: string | number): string => `Handlungsbedarf (${value1})`,
   allClear: "alles in Ordnung",
+  noReport: "kein Bericht verfügbar",
+  partialReport: "unvollständiger Bericht",
   countsAllAccountsIncludingTestAccounts: "Gezählt werden alle Konten, auch Testkonten.",
   countsAllAccountsIncludingTestAccountsAs: "Gezählt werden alle Konten, auch Testkonten, wie in der Seitenadresse angegeben.",
   countsEmployeesExcludingTestAccountsAndRole: "Gezählt werden Mitarbeitende ohne Testkonten und Rollenvorschauen.",

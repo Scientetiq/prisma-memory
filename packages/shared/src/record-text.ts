@@ -57,7 +57,7 @@ export function charsetOf(v: unknown): TextCharset | null {
 /**
  * The charset the stored text is read in, the same branches as decodeVariants (open-check-texts.ts): UTF-16 by its
  * byte-order mark; strict UTF-8; UTF-8 with at most 1 % broken sequences is still UTF-8 (stored with "\uFFFD");
- * otherwise the configured legacy code page. A unit test checks the match with decodeVariants on every sample.
+ * otherwise the configured legacy code page. decodeVariants follows the same decoding rule.
  */
 export function textCharset(bytes: Uint8Array, legacy: LegacyCharset = DEFAULT_LEGACY_CHARSET): TextCharset {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return "utf-16le";

@@ -44,9 +44,9 @@ export interface LookupDeps {
   /** The registry of this build for the enabled packs. */
   registry: () => ConnectorRegistry;
   audit: (e: ConnectorAuditEvent<"processing">) => Promise<void>;
-  /** Tests only: the egress client (default: the real client with the options of lookupCtx). */
+  /** Optional egress client (default: the real client with the options of lookupCtx). */
   egress?: (o: EgressOptions) => EgressClient;
-  /** Tests only: the clock of the targets cache. */
+  /** Optional clock of the targets cache. */
   now?: () => number;
 }
 

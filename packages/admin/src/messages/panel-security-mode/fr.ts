@@ -12,7 +12,7 @@ export const ATTEST_OPTIONS: Messages<typeof en.ATTEST_OPTIONS> = [
     { value: "host_hardened", title: "Comptes retirés des groupes docker et sudo" },
     { value: "bridge_vm", title: "Le pont s’exécute sur son propre serveur, dans un segment réseau distinct (informatique ; sujet : l’hôte du serveur du pont, comme dans l’adresse du pont)" },
     { value: "edge_proxy_dedicated", title: "Proxy dédié du périmètre externe en place, vers lequel pointe le nom d’hôte principal (informatique)" },
-    { value: "release_signers_human", title: "Les versions sont signées avec des clés de personnes ; l’ancienne signature machine est refusée" },
+    { value: "release_signers_human", title: "Les versions sont signées avec des clés de personnes ; la signature machine du mode basic est refusée" },
     { value: "e5_hostile_bridge", title: "Contrôle du pont hostile réussi (obligatoire pour la connexion et les écritures depuis l’extérieur)" },
 ];
 

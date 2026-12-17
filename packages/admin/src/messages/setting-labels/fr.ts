@@ -24,7 +24,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Mots-clés du schéma de réponse à retirer pour le modèle"
   },
   "models.t0_aliases": {
-    "label": "Modèles hébergés dans l’entreprise (n’est plus lu : l’accès se règle dans models.allow_closed et models.allow_open)"
+    "label": "Modèles hébergés dans l’entreprise (n’est pas lu : l’accès se règle dans models.allow_closed et models.allow_open)"
   },
   "models.embeddings_provider": {
     "label": "Modèle de recherche sémantique, connexion 1 : API",
@@ -507,7 +507,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Fenêtre de l’extrait",
     "options": {
       "density": "là où les mots de la requête sont les plus denses",
-      "first": "au premier mot de la requête (versions antérieures)"
+      "first": "au premier mot de la requête"
     }
   },
   "search.fts_configs": {
@@ -564,7 +564,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.author_rule": {
     "label": "Quand la recherche trouve une fiche pour la personne qui l’a créée",
     "options": {
-      "legacy": "Comme avant : si cette personne peut lire son espace",
+      "legacy": "Sous condition : si cette personne peut lire son espace",
       "always": "Toujours, dans la recherche et dans les listes"
     }
   },
@@ -605,7 +605,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.dismissed_personal": {
     "label": "Espace personnel d’une personne qui a quitté l’entreprise",
     "options": {
-      "keep": "Conserver indéfiniment (politique choisie précédemment)",
+      "keep": "Conserver indéfiniment",
       "delete": "Supprimer après la durée de conservation : dès la prochaine exécution, les espaces personnels des personnes parties depuis plus longtemps que la limite sont supprimés"
     }
   },
@@ -613,7 +613,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Réunions d’une personne qui a quitté l’entreprise",
     "options": {
       "transfer": "Transmettre au dépositaire, qui devient la personne qui organise",
-      "wait": "Laisser à la personne partie, comme dans les versions antérieures ; renvoyer les réunions déjà transmises"
+      "wait": "Laisser à la personne partie ; renvoyer les réunions déjà transmises"
     }
   },
   "access.dismissed_custody_after_days": {
@@ -964,7 +964,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "admin.local_login": {
     "label": "Connexion admin@local",
     "options": {
-      "open": "Ouverte (comme avant)",
+      "open": "Ouverte",
       "breakglass": "Accès d’urgence uniquement",
       "off": "Fermée"
     }
@@ -1002,7 +1002,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.obo_read_consent": {
     "label": "Lecture au nom de personnes",
     "options": {
-      "legacy": "Comme avant : sans consentement",
+      "legacy": "Lecture libre : sans consentement",
       "consent": "Avec le consentement de la personne uniquement",
       "off": "Désactivée pour tout le monde"
     }
@@ -1100,7 +1100,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Alerte : nouvelles connexions par personne et par jour au-delà de"
   },
   "edge.geo_alert_enabled": {
-    "label": "Alerte en cas de connexion depuis un nouveau pays ou un nouveau réseau"
+    "label": "Alerte en cas de nouveau préfixe réseau pour une connexion externe"
   },
   "edge.probe_enabled": {
     "label": "Sonde de l’adresse externe"
@@ -1127,7 +1127,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Intervalle de la connexion synthétique, en minutes"
   },
   "edge.geoip_db_path": {
-    "label": "Fichier de la base des pays et des réseaux"
+    "label": "Fichier de la base des pays et des réseaux (réservé)"
   },
   "admin.alert_work_hours": {
     "label": "Heures de travail pour les alertes diurnes uniquement"

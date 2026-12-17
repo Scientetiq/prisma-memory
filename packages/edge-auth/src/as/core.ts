@@ -1,6 +1,6 @@
 // The authorization server core behind the AsCore interface: a minimal own core, without oidc-provider. This is the
 // only point another implementation would replace: sign-in pages, the check-request client (check/*), redirect rules
-// (redirect.ts), PKCE (pkce.ts), the store, the protocol contracts and tests stay the same.
+// (redirect.ts), PKCE (pkce.ts), the store and the protocol contracts stay the same.
 // Narrow profile: authorization_code with PKCE S256 and refresh_token with rotation; public clients from the anchors;
 // no CIMD, OIDC, offline_access; registration only as a lookup of an anchors client under a link (register.ts).
 import type { LoginAnswerPayload, MfaLevel } from "@memory/wire/common";

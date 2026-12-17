@@ -1,7 +1,7 @@
 // Settings of the removed inside agent sign-ins: the memory's own sign-in server (agent_auth.*) and the agent sign-in
 // through the company identity provider (oauth.*). Agents connect through the external part now; nothing reads these keys
 // to decide anything. Their rows stay in the store (no schema change removes them), so an installation keeps what it had:
-// the panel shows each one marked retired, and every door that writes settings (the panel, the provisioning file, the
+// the settings answer marks each one `retired: true` and the panel neither shows nor sends it, and every door that writes settings (the panel, the provisioning file, the
 // server's recovery command, the anchors draft) refuses a change of one — only a write that repeats the stored value
 // passes (Settings.validate).
 export const RETIRED_SETTINGS: ReadonlySet<string> = new Set([

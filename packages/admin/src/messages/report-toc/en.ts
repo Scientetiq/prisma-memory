@@ -35,6 +35,8 @@ export const tocText = {
   permanentTestCleanup: "Permanent test cleanup",
   needsAction: (value1: string | number): string => `needs action (${value1})`,
   allClear: "all clear",
+  noReport: "no report available",
+  partialReport: "partial report",
   countsAllAccountsIncludingTestAccounts: "Counts all accounts, including test accounts.",
   countsAllAccountsIncludingTestAccountsAs: "Counts all accounts, including test accounts, as requested in the page URL.",
   countsEmployeesExcludingTestAccountsAndRole: "Counts employees, excluding test accounts and role previews.",

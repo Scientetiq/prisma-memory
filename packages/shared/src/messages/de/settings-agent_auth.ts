@@ -4,7 +4,7 @@ import type { M } from "../settings-agent_auth.ts";
 
 export default overlay<typeof M>()({
   mode:
-    "Wer Agenten über den Browser hereinlässt: external – ein externer OAuth-Anbieter (der Abschnitt „Agent-Anmeldung (OAuth)“, wie bisher), builtin – das Gedächtnis selbst (ein eingebauter Anmeldeserver auf der Agentenadresse, Einwilligung am Arbeitsplatz), off – niemand (nur persönliche Schlüssel). Ein Moduswechsel widerruft die Verbindungen des vorherigen Modus; builtin schaltet sich erst ein, wenn es bereit ist",
+    "Außer Betrieb: Diese Einstellung steuert nichts (Standardwert „external“). Der gespeicherte Wert bleibt erhalten, eine Änderung wird abgelehnt",
   clients:
     "Vorregistrierte Programme (Client-IDs): client_id, die Art des Programms, die Beschriftung auf dem Einwilligungsbildschirm, ob es eingeschaltet ist, Weiterleitungsadressen (wie bei den Edge-Ankern; {\"uri\"} – das eigene Schema des Programms). Ein Programm auszuschalten oder zu entfernen widerruft seine Verbindungen; das Entfernen einer Weiterleitungsadresse trennt niemanden – neue Anmeldungen darüber schlagen fehl, während bereits darüber erhaltene Verbindungen bestehen bleiben (zum Trennen: „Trennen“ durch die beschäftigte Person, auf der Personenkarte in der Admin-Konsole, oder das Programm ausschalten)",
   cimd_hosts:

@@ -81,7 +81,7 @@ export const nightAt = (win: NightWindow, at: Date): Date => nextWindowStart(win
 
 /**
  * Now lane patience: only outside the window (inside it night processing runs anyway). Counted from entering now
- * (process_now_at); unparsable — from the start of the model wait. 0 — the old rule: on first busy, to the night.
+ * (process_now_at); unparsable — from the start of the model wait. 0 — the first busy answer moves the job to the night lane.
  */
 export function patienceExceeded(o: { processNowAt: string | null; firstBusyAt: Date | null; now: Date; patienceMin: number; win: NightWindow }): boolean {
   if (inWindow(o.win, o.now)) return false;

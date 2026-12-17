@@ -2,7 +2,7 @@
 // The suite in use: KEM DHKEM(X25519, HKDF-SHA256) 0x0020, KDF HKDF-SHA256 0x0001, AEAD AES-256-GCM 0x0002.
 // AES-128-GCM 0x0001 is kept only to check the core against the RFC 9180 A.1 vectors (same KEM and KDF); login requests
 // always use the suite 0x0020/0x0001/0x0002: the suite choice is not sent over the network, nothing to downgrade.
-// Correctness is shown by the RFC 9180 vectors for both suites (unit tests).
+// Both suites follow RFC 9180.
 import {
   createCipheriv,
   createDecipheriv,

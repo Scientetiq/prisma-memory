@@ -3,8 +3,8 @@
 // (edge-mcp chose the same path, src/validate.ts). Exactly what the generator lets through is supported (KEYWORDS in
 // scripts/gen-schemas.mjs); the generator does not let an unknown keyword into the code.
 //
-// A refusal is the first violation: the path to the field (JSON Pointer, names only if «name-like», otherwise «?») and the schema keyword. Field
-// values reach neither the refusal nor the log. An unknown field has its own code unknown_field (contract: «unknown field → 400»).
+// A refusal is the first violation: the path to the field (JSON Pointer, names only if "name-like", otherwise "?") and the schema keyword. Field
+// values reach neither the refusal nor the log. An unknown field has its own code unknown_field (contract: "unknown field → 400").
 // Integers — only safe ones (|n| ≤ 2^53 − 1): otherwise JSON.parse has already lost precision, and a generation would be distorted silently.
 import { BRIDGE_SCHEMAS } from "./schemas.gen.ts";
 

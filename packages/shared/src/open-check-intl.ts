@@ -92,9 +92,9 @@ const GAP_WS = re`[ \t]{0,${GAP_INLINE}}(?:\r?\n[ \t]{0,${GAP_INDENT}}){0,${GAP_
 let atoms = 0;
 /** x matched once, atomically: a look ahead captures it, the back reference consumes exactly that. */
 const atom = (x: string): string => { const n = `pmGap${atoms++}`; return re`(?=(?<${n}>${x}))\k<${n}>`; };
-/** The item lists of the gaps, by gap (for the structure test: no item reads white space). */
+/** The item lists of the gaps, by gap name. Individual items do not consume white space. */
 export const INTL_GAP_ITEMS: Record<string, string> = {};
-/** The gaps, by name (for the structure test). */
+/** The gaps, by name. */
 export const INTL_GAPS: Record<string, string> = {};
 /**
  * The gap between a label word and its value over the items given (an ordered choice). `bar`: a table bar at the start of

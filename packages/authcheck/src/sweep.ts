@@ -1,5 +1,5 @@
 // Directory sweep: every edge.ad_sweep_min (start to start), as the service account. Two parts in one pass:
-//   1. Rows: everyone with «Outside access» on, in batches of 50 — the account is checked and access is switched off
+//   1. Rows: everyone with "Outside access" on, in batches of 50 — the account is checked and access is switched off
 //      for a directory reason (below).
 //   2. The access group: the members of edge.login_groups (nested membership included) are listed once per pass; a
 //      member with an active card (not demo) and exactly one confirmed AD link who has no row — or whose row this sweep
@@ -10,7 +10,7 @@
 // Controller — the PDC if set; no PDC answer — the first live of ldap.servers
 // (the sweep needs no counters, the rest replicates), and /v1/status: pdc_unreachable. edge.ad_pdc not in ldap.servers
 // — we do not go to it, the sweep runs over ldap.servers, /v1/status says pdc_not_emulator (in the contract —
-// pdc_unreachable). The PDC role unseen or unread — the sweep runs, the «closed» cause stays: the password
+// pdc_unreachable). The PDC role unseen or unread — the sweep runs, the "closed" cause stays: the password
 // step refuses with such a role, and /v1/status must not turn green. The role unread or the PDC refused the service bind
 // for a while (51, 52, 53, 80) — the sweep goes over another live controller of ldap.servers.
 // One settings snapshot per pass: address and password — from the settings the controller was picked by; before
@@ -20,7 +20,7 @@
 //   not in edge.login_groups → 'ad_group'; edge.deny_groups or adminCount (if edge.deny_admin_count) → 'ad_deny';
 //   a memory admin without WebAuthn → 'admin_no_webauthn'. A switch-off by directory — banner and mail ad_revoked.
 //   Password change (pwd-change.ts): pwdLastSet after the last check (replication margin) → revoke issued before
-//   the change; pwdLastSet = 0 («change at login») → revoke all and ad_ok = false. Access stays on. A lockout is
+//   the change; pwdLastSet = 0 ("change at login") → revoke all and ad_ok = false. Access stays on. A lockout is
 //   no reason to revoke.
 //   No confirmed AD link (removed, or two) → the person cannot be checked: revoke issued (edge_revoke_person
 //   'ad_link_missing') and ad_ok = false, access stays on — the link comes back, the next sweep brings back ad_ok.
@@ -157,7 +157,7 @@ async function pass(core: Core, res: SweepResult, now: number): Promise<string |
     try {
       target = await core.directory.target(ldap, edge.ad_pdc);
       try {
-        // «not seen» as «not an emulator»: password step closed, the sweep leaves status not green
+        // "not seen" as "not an emulator": password step closed, the sweep leaves status not green
         if ((await core.pdcRole(ldap, target, edge.ad_pdc)) !== "yes") found = "pdc_not_emulator";
       } catch (e) {
         // role not read: not needed by the sweep, the password step is closed; read via another controller (PDC may refuse bind)
@@ -171,7 +171,7 @@ async function pass(core: Core, res: SweepResult, now: number): Promise<string |
       core.log.warn("sweep_pdc_unreachable", { reason: e instanceof LdapFailure ? e.code : "directory_error" });
     }
   }
-  // a refusal that stops the sweep: on the PDC it also means «PDC unavailable» for /v1/status
+  // a refusal that stops the sweep: on the PDC it also means "PDC unavailable" for /v1/status
   const fatal = (code: string): Fatal => {
     if (found) core.directoryProblem = found;
     else if (edge.ad_pdc) core.directoryProblem = "pdc_unreachable";
@@ -331,7 +331,7 @@ async function one(core: Core, res: SweepResult, a: AccessRow, target: LdapTarge
 
 /**
  * One candidate of the group part: the account is read and must pass every check a row passes (exists, enabled, not
- * expired, no «change at login», a member of the access groups and of no deny group, adminCount as the settings say,
+ * expired, no "change at login", a member of the access groups and of no deny group, adminCount as the settings say,
  * an administrator only with WebAuthn); then the row comes on, already checked. No mail: being in the group is the grant.
  */
 async function admit(core: Core, res: SweepResult, personId: string, guid: string, target: LdapTarget, ldap: AccountLdapConfig, edge: EdgeSettings,

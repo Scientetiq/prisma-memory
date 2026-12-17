@@ -52,7 +52,7 @@ export interface ModelProbeOptions {
   report?: (report: ModelUsageReport) => void; profile?: EmbedderProfile | EmbedderDraft; signal?: AbortSignal;
   /** Audit observation only; no permission is stored or returned to ordinary calls. */
   onPolicyBypass?: () => void;
-  /** Tests only: replaces the network. By default every request connects to the addresses the address check accepted. */
+  /** Optional replacement of the network. By default every request connects to the addresses the address check accepted. */
   network?: ModelFetch;
   /** Operator-only matrix: an ID from providerProbePlan, never caller-supplied text or a schema. Each exchange
    * reserves its UTF-8 input allowance (including framing) and output cap before I/O. Throw to refuse spending. */
@@ -266,7 +266,7 @@ export async function probeModel(c: ModelConnection, o: ModelProbeOptions): Prom
     // The embeddings profile determines the model and protocol on the wire. It must describe exactly the checked connection.
     if (c.role === "embeddings" && o.profile && (o.profile.space.model !== c.model || o.profile.ops.provider !== c.provider))
       throw new ProbeFailure("parameter_rejected");
-    // Spec M /: this synthetic probe alone is outside the data-policy gate. It grants no permission.
+    // This synthetic probe alone is outside the data-policy gate. It grants no permission.
     if (!dataPolicy(o.settings, c).open) o.onPolicyBypass?.();
   };
   const execute = async () => {

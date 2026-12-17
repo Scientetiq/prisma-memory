@@ -69,8 +69,8 @@ export const M = defineMessages("shared.settings-models", {
     ru: "Пресет и переопределения возможностей подключения чата, один объект, например {\"preset\": \"openai\"}. Хранится целиком: удалённое поле не возвращается",
   },
   chat_provider: {
-    en: "Chat model connection: the kind of API — openai-compatible, anthropic or gemini; none switches the chat model off. Empty: the platform gateway of models.gateway_base_url, models.gateway_api_key and models.llm_model, as before",
-    ru: "Подключение модели чата: вид API — openai-compatible, anthropic или gemini; none выключает модель чата. Пусто — шлюз моделей платформы из models.gateway_base_url, models.gateway_api_key и models.llm_model, как раньше",
+    en: "Chat model connection: the kind of API — openai-compatible, anthropic or gemini; none switches the chat model off. Empty: the platform gateway of models.gateway_base_url, models.gateway_api_key and models.llm_model",
+    ru: "Подключение модели чата: вид API — openai-compatible, anthropic или gemini; none выключает модель чата. Пусто — шлюз моделей платформы из models.gateway_base_url, models.gateway_api_key и models.llm_model",
   },
   embeddings_api_key: {
     en: "First connection of the embedding model: key (stored encrypted); empty — the key of the model gateway for the address of the gateway, otherwise a server without a key",
@@ -113,8 +113,8 @@ export const M = defineMessages("shared.settings-models", {
     ru: "Первое подключение модели эмбеддингов (при установке единственное; любое из двух подключений может держать модель поиска, другое готовит следующую): вид API — openai-compatible, voyage, cohere или gemini; none — выключено; пусто — не выбрано (используются адрес и ключ шлюза моделей)",
   },
   health_strict: {
-    en: "Strict health check of the models: true — a configured model connection that cannot be used stops the service from answering requests, as in earlier versions; false — it only marks the service degraded, and with no model at all search works by text",
-    ru: "Строгая проверка здоровья моделей: true — настроенное подключение модели, которым нельзя пользоваться, не даёт сервису отвечать на запросы, как в прежних версиях; false — сервис лишь помечается как degraded, а если моделей нет совсем, поиск работает по тексту",
+    en: "Strict health check of the models: true — health is fail_closed when the chat or embeddings model has neither a provider of its own nor a platform gateway address, when the chat or embeddings role has no provider of its own, is not usable, and a value of the platform gateway is empty (models.gateway_base_url, models.gateway_api_key, or the model of the role, models.llm_model or retrieval.embeddings_model), or when the platform gateway does not serve the configured model; any other model problem (a refused or incomplete own connection, a provider without an adapter, an unreachable gateway, a pair in neither models.allow_closed nor models.allow_open, a value not pinned by the anchors) only marks the service degraded; false — any model problem only marks the service degraded, and with no model at all search works by text",
+    ru: "Строгая проверка здоровья моделей: true — health переходит в fail_closed, если у модели чата или эмбеддингов нет ни своего провайдера, ни адреса шлюза платформы, если у роли чата или эмбеддингов нет своего провайдера, она непригодна к работе и пусто одно из значений шлюза платформы (models.gateway_base_url, models.gateway_api_key или модель роли: models.llm_model или retrieval.embeddings_model) или если шлюз платформы не обслуживает заданную модель; любая другая проблема модели (отклонённое или неполное своё подключение, провайдер без адаптера, недоступный шлюз, пара ни в models.allow_closed, ни в models.allow_open, значение, не закреплённое якорями) лишь помечает сервис как degraded; false — любая проблема модели лишь помечает сервис как degraded, а если моделей нет совсем, поиск работает по тексту",
   },
   prices: {
     en: "Prices of the models, typed by the administrator: a list of entries {\"model\": \"name\", \"input_per_mtok\": 0.15, \"output_per_mtok\": 0.6} with optional \"endpoint\" (host and port of the base URL; without it — the model at any address), \"cached_input_per_mtok\" and \"per_search_unit\"; prices per million tokens and per search unit, all in one currency. A cost the provider reports with the answer (OpenRouter reports it in its credits) is used instead. Empty: usage is counted in tokens only, money is not",
@@ -137,8 +137,8 @@ export const M = defineMessages("shared.settings-models", {
     ru: "Пресет и переопределения возможностей подключения реранкера, один объект. Хранится целиком: удалённое поле не возвращается",
   },
   rerank_provider: {
-    en: "Reranker connection: the kind of API — cohere, voyage, jina, tei or openrouter; none switches reranking off (search keeps its merged order). Empty: the platform gateway of models.gateway_base_url, models.gateway_api_key and retrieval.rerank_model, as before",
-    ru: "Подключение реранкера: вид API — cohere, voyage, jina, tei или openrouter; none выключает переранжирование (поиск сохраняет объединённый порядок). Пусто — шлюз моделей платформы из models.gateway_base_url, models.gateway_api_key и retrieval.rerank_model, как раньше",
+    en: "Reranker connection: the kind of API — cohere, voyage, jina, tei or openrouter; none switches reranking off (search keeps its merged order). Empty: the platform gateway of models.gateway_base_url, models.gateway_api_key and retrieval.rerank_model",
+    ru: "Подключение реранкера: вид API — cohere, voyage, jina, tei или openrouter; none выключает переранжирование (поиск сохраняет объединённый порядок). Пусто — шлюз моделей платформы из models.gateway_base_url, models.gateway_api_key и retrieval.rerank_model",
   },
   usage_retention_days: {
     en: "How many days the daily usage of the models is kept (1 to 3650); older days are deleted once a day",

@@ -3,8 +3,8 @@
 `workflow.json` is a **manual setup recipe**, not a Zapier export or an importable
 Zap. It includes mail → webhook and form → note variants. Zapier is not included;
 use is subject to Zapier Platform terms and your plan's available actions.
-Signing is tested against the real handler; Zapier execution is **not verified
-live** (owner account required).
+Signing (`sign.js`) produces the signature the route handler checks; Zapier
+execution is **not verified live** (owner account required).
 
 ## Set up
 

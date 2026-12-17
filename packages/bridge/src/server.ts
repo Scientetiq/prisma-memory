@@ -36,7 +36,7 @@ export interface RelayDeps {
   log: RelayLog;
   /** anchors accepted by the bridge at start (GET /v1/health returns their serial and trust root) */
   anchors?: SelfAnchors;
-  /** the peer certificate; by default the one of the request's TLS socket (tests put their own) */
+  /** the peer certificate; by default the one of the request's TLS socket */
   peer?: (req: IncomingMessage) => PeerCert | null;
   now?: () => number;
   /** at most this many publication calls at once (bodies in memory); over that — 503 relay_busy. Default — MAX_PUBLISH_IN_FLIGHT */
@@ -49,8 +49,7 @@ export interface RelayDeps {
  * a bridge host): the worst call — a 20 MiB original or a 16 MiB tree — holds the raw body, its parse (about three body sizes),
  * the jsonb parameter text and the pg write buffer — about 130 MiB; 4 × 130 ≈ 520 MiB, edge replies under the edge-wire.ts guard —
  * at most 16 MiB per connection (11 connections — up to 180 MiB), the process itself — about 100 MiB: about 800 MiB in total, below
- * 1 GiB. 8 × 16 MiB (2 × pool) would not fit in 1 GiB (the peak test —
- * test/publish-peak.test.ts).
+ * 1 GiB. At about 130 MiB of working memory per call, eight simultaneous calls would exceed 1 GiB before other process costs.
  * The exporter publishes one batch at a time; over the limit — 503 relay_busy before the body is read, the client retries. Revocation and the watermark
  * are not counted against the limit.
  */

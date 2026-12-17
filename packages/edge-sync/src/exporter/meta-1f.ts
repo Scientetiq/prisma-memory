@@ -23,7 +23,7 @@ export type MfaMode = "off" | "optional" | "required";
 /** Mode and grace: a date string (ISO, UTC) or null; start time of required (epoch ms) or null. */
 export interface MfaPolicy { mode: MfaMode; graceUntil: string | null; sinceMs: number | null }
 
-/** Mode source: an exporter without it (tests, rollback) does not send the key mfa. */
+/** Mode source: an exporter without it (rollback) does not send the key mfa. */
 export interface Meta1fSource {
   mfaPolicy?(instanceId: string): Promise<MfaPolicy | null>;
 }
@@ -53,7 +53,7 @@ export interface MfaFloorUnrecorded { from: MfaMode | null; to: MfaMode }
 /**
  * 1f key in raw settings (before the clamp) and the version with the start of required. floor: second-factor floor of
  * exporter edge anchors (header): stricter than stored mode (or no mfa_policy row): mfa = {mode: floor, grace_until: null}
- * and unrecorded; floor off and no row: no key, as before.
+ * and unrecorded; floor off and no row: no key.
  */
 export async function meta1f(src: Meta1fSource, instanceId: string | null, raw: Record<string, unknown>, version: number, floor: MfaMode = "off"):
   Promise<{ raw: Record<string, unknown>; version: number; unrecorded?: MfaFloorUnrecorded }> {

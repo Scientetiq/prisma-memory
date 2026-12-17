@@ -33,7 +33,7 @@ function reasonLines(list: unknown): string[] {
 /**
  * The refusals this form words itself (the gateway's own English sentence of these two codes is not shown): the gate
  * is not green — the form's sentence and every reason; the profile is unconfirmed (advanced) — the labels of the keys
- * and the way out that is true for each of them. Anything else — null, and the form answers as before.
+ * and the way out that is true for each of them. Anything else — null, and the form shows the gateway's message.
  */
 function refusalState(e: GatewayError, sent: ReadonlySet<string>): ActionState {
   const details = (e.details && typeof e.details === "object" ? e.details : {}) as { failed?: unknown; keys?: unknown };

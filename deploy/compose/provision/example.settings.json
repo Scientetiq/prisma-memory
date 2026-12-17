@@ -6,6 +6,6 @@
     { "category": "storage", "key": "s3_region", "value": "eu-central-1" },
     { "category": "storage", "key": "bucket_open", "value": "memory-open" },
     { "category": "storage", "key": "bucket_closed", "value": "memory-closed" },
-    { "category": "locale", "key": "timezone", "value": "Europe/Berlin" }
+    { "category": "locale", "key": "timezone", "value": "UTC" }
   ]
 }

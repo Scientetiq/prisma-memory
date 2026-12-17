@@ -1,8 +1,8 @@
 // Isolation rules of own code of the edge and the bridge (layers 1, 2 and 4): the single source for
-// tools/edge/check_isolation.mjs, which enforces them (pnpm edge:check), and for eslint.config.mjs of the packages.
-// ESLint is not installed in the repository (no third-party packages are fetched for it): the only enforcer of the rules
-// is check_isolation.mjs on the TypeScript syntax tree. The eslint.config.mjs configurations hold the same lists for later;
-// they need the TypeScript parser (@typescript-eslint/parser) and refuse to load without it, with a clear error.
+// tools/edge/check_isolation.mjs, which enforces them (pnpm edge:check) on the TypeScript syntax tree.
+// ESLint is not installed in the repository and no package has an ESLint configuration. The module offers a configuration
+// factory (eslintConfig) with the same lists; it needs the TypeScript parser (@typescript-eslint/parser) and refuses to
+// work without it, with a clear error.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -50,14 +50,14 @@ export function packageRules(pkg) {
 
 const nodeNames = (mods) => mods.flatMap((m) => [m, `node:${m}`]);
 
-/** TypeScript parser for ESLint: without it eslint.config.mjs of the edge packages does not load. */
+/** TypeScript parser for ESLint: without it the configuration of eslintConfig cannot be built. */
 export async function loadTsParser() {
   try {
     const m = await import("@typescript-eslint/parser");
     return m.default ?? m;
   } catch {
     throw new Error(
-      "ESLint configuration of the edge rules: @typescript-eslint/parser is required — without it ESLint does not parse .ts. The repository does not carry this package and no package has an ESLint configuration; the isolation rules are run by tools/edge/check_isolation.mjs (pnpm edge:check) and packages/mcp-core/test/purity.test.ts.",
+      "ESLint configuration of the edge rules: @typescript-eslint/parser is required — without it ESLint does not parse .ts. The repository does not carry this package and no package has an ESLint configuration; the isolation rules are run by tools/edge/check_isolation.mjs (pnpm edge:check).",
     );
   }
 }

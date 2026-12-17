@@ -50,7 +50,7 @@ export function ConverterBlock({ state, actions }: { state: Result<ConverterStat
                   <tr key={r.id}>
                     <td data-label={CONVERTER_BLOCK_TEXT.record}><Code title={r.id}>{shortId(r.id)}</Code></td>
                     <td data-label={CONVERTER_BLOCK_TEXT.status}><Badge tone={r.tone}>{r.state}</Badge></td>
-                    <td data-label={CONVERTER_BLOCK_TEXT.atConverter}><span title={r.dcCode ?? undefined}>{r.dc}</span></td>
+                    <td data-label={CONVERTER_BLOCK_TEXT.atConverter}><span title={r.converterCode ?? undefined}>{r.converterText}</span></td>
                     <td data-label={CONVERTER_BLOCK_TEXT.waiting}>{r.since}</td>
                     <td data-label={CONVERTER_BLOCK_TEXT.retries} className="cell-sub">{r.repeats}</td>
                   </tr>

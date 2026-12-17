@@ -8,7 +8,7 @@ import { CALLS_MAX_WAITING } from "@memory/wire/common";
 
 export type WakeReason = "answer" | "timeout" | "closed";
 
-/** Timer — a test seam: run fn after ms, return a cancel function. */
+/** Injectable timer: run fn after ms, return a cancel function. */
 export type Timer = (fn: () => void, ms: number) => () => void;
 
 export const realTimer: Timer = (fn, ms) => {

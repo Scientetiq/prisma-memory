@@ -1,11 +1,10 @@
 // The workers' process wiring that logs a failure: the general timer `every` and the catch
-// handler of the one-shot calls of the entry (queue errors, the first backfill, the first archive pass). They live here and
-// not in src/index.ts, which starts the whole worker and cannot be imported: a test runs these as the worker runs them.
+// handler of the one-shot calls of the entry (queue errors, the first backfill, the first archive pass).
 // A failure line carries the event and a class of failure.ts — never the error's message, name, code, cause or stack.
 import { failureClass } from "@memory/connectors";
 import { log } from "@memory/shared";
 
-/** How a timer is scheduled: setInterval of the process, or a test's capture. */
+/** How a timer is scheduled: setInterval of the process by default, or a given scheduler. */
 export type Schedule = (cb: () => void, ms: number) => unknown;
 export type Every = (ms: number, name: string, fn: () => Promise<unknown>) => unknown;
 

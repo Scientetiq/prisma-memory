@@ -28,7 +28,7 @@ export const ALL_CONFIRM: Messages<typeof en.ALL_CONFIRM> = {
 };
 
 export const RECHECK_REASON_TITLES: Messages<typeof en.RECHECK_REASON_TITLES> = {
-  added: "список пополнили", full: "первый полный проход", manual: "«Проверить всё заново»", held: "«Перепроверить скрытые»", nfd: "записи со знаками ударения (NFD)",
+  added: "список пополнили", full: "полный проход", manual: "«Проверить всё заново»", held: "«Перепроверить скрытые»", nfd: "записи со знаками ударения (NFD)",
 };
 
 export const RECHECK_STATE_TITLES: Messages<typeof en.RECHECK_STATE_TITLES> = {
@@ -232,7 +232,7 @@ export const TEXT: Messages<typeof en.TEXT> = {
   fromToCurrentlySmallerBatchesReduceDatabaseLoad: "От <v0></v0> до <v1></v1>, сейчас — <v2></v2>. Меньше — бережнее к базе, дольше проход. <v3></v3>",
   recheckRunning: "Идёт перепроверка (<v0></v0>)<v1></v1>: <v2></v2>.",
   started: ", начата <v0></v0>",
-  recheckHasNotRunYetTheFirstRun: "Перепроверка ещё не запускалась: при первом запуске память только запоминает нынешний список, полный проход — шаг выкладки.",
+  recheckHasNotRunYetTheFirstRun: "Нет исходного списка для сравнения. При первом автоматическом запуске сохраняется текущий список. Если список заказчиков со строгим NDA не пуст, для полного прохода нажмите «Проверить всё заново».",
   lastRecheck: "Последняя перепроверка (<v0></v0>)<v1></v1>: <v2></v2>.",
   finished: ", закончена <v0></v0>",
   hiddenAwaitingReview: "скрыты, ждут просмотра",

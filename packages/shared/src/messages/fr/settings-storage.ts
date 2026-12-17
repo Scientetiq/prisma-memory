@@ -13,5 +13,5 @@ export default overlay<typeof M>()({
   access_key_closed: "Clé d’accès du bucket fermé (stockée chiffrée)",
   secret_key_closed: "Clé secrète du bucket fermé (stockée chiffrée)",
   inbox_prefix: "Préfixe de clé des objets entrants pour les documents acceptés par object_key (bouton d’import, convertisseur) : les clés hors du préfixe sont refusées",
-  backup_retention_days: "Utilisé uniquement par une tâche de sauvegarde sur l’hôte qui rend compte ici. Une installation faite avec deploy/compose/setup n’en a pas (pour les sauvegardes, voir docs/backup.md). Combien de jours les sauvegardes de la base de données sont conservées sur le serveur (7–3650) : les sauvegardes plus anciennes sont supprimées après une nouvelle sauvegarde, au déploiement et chaque nuit, et ce que les personnes ont supprimé quitte les sauvegardes avec elles. Les trois dernières sauvegardes cohérentes restent toujours ; quand il n’y a pas de sauvegarde cohérente récente, rien n’est supprimé. Pour tout conserver : 3650",
+  backup_retention_days: "Durée de conservation en jours pour les tâches de sauvegarde du serveur qui utilisent ce réglage (7–3650). Ce réglage seul ne programme ni les sauvegardes ni le nettoyage. Voir docs/backup.md",
 });

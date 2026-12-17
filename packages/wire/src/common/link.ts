@@ -1,6 +1,6 @@
 // Signed link: base64url(JSON of the payload) + "." + HMAC-SHA256 base64url. The same format as
 // the internal link to an original (packages/shared/src/crypto.ts signLink/verifyLink): edge and gateway read the
-// same links; a parity test keeps them equal. Expiry exp (Unix seconds) is required:
+// same link format. Expiry exp (Unix seconds) is required:
 // a link without it would never expire. Leaf: only node:crypto.
 import { createHmac, timingSafeEqual } from "node:crypto";
 

@@ -3,7 +3,7 @@ import type { M } from "../settings-admin.ts";
 
 export default overlay<typeof M>()({
   sso_login_enabled:
-    "Inicio de sesión de la administración en el panel mediante el proveedor de identidad (OpenID Connect). Se comprueban la cuenta en el directorio y el rol. Si se desactiva, se mantiene el inicio de sesión anterior (admin@local). Desactivarlo debilita la seguridad: en basic genera una alerta y en advanced requiere una segunda firma",
+    "Inicio de sesión de la administración en el panel mediante el proveedor de identidad (OpenID Connect). Se comprueban la cuenta en el directorio y el rol. Si se desactiva, el panel usa su propio inicio de sesión (admin@local). Desactivarlo debilita la seguridad: en basic genera una alerta y en advanced requiere una segunda firma",
   oidc_client_id:
     "Cliente OIDC del panel de administración. En basic se puede usar el cliente del portal con el mismo secreto y una dirección de redirección exacta para el panel. En advanced se requiere un cliente exclusivo para el panel",
   oidc_client_secret: "Secreto del cliente OIDC del panel (se guarda cifrado)",
@@ -14,7 +14,7 @@ export default overlay<typeof M>()({
   oidc_username_form:
     "Formato del nombre de usuario que envía el proveedor para la cuenta de administración (preferred_username): any admite el nombre corto o el UPN completo con el dominio, account solo el nombre corto (sAMAccountName) y upn solo el UPN completo. Un nombre sin dominio nunca se compara con un UPN",
   networks:
-    "Redes desde las que se puede acceder al panel (CIDR, hasta 20, con prefijo mínimo /16 para IPv4 y /48 para IPv6). Si se deja vacío, se admite cualquier red, como antes",
+    "Redes desde las que se puede acceder al panel (CIDR, hasta 20, con prefijo mínimo /16 para IPv4 y /48 para IPv6). Si se deja vacío, se admite cualquier red",
   webauthn_rp_id: "Nombre del panel para las llaves de seguridad WebAuthn (RP ID): nombre de servidor del panel sin el puerto",
   webauthn_origins:
     "Orígenes exactos del panel para las llaves de seguridad WebAuthn (https://name[:port]). En una instalación de prueba, http://localhost:18083",
@@ -37,11 +37,11 @@ export default overlay<typeof M>()({
     "La segunda firma depende del modo de seguridad (security.mode). En basic no se pide: las acciones tienen efecto inmediato, el historial de auditoría deja constancia de que se habría necesitado una firma y cualquier debilitamiento del perímetro externo genera una alerta. En advanced se exige siempre. El valor de este ajuste no se lee en basic",
   second_signature_ttl_hours: "Horas durante las que una solicitud de segunda firma queda pendiente de decisión (1–72)",
   system_key_admin:
-    "La clave de sistema da acceso a la API de administración, como antes. Si se desactiva este ajuste, se rechazan todas las claves de sistema y se genera una alerta. El mantenimiento se hace mediante una sesión de administración o la CLI del servidor",
+    "La clave de sistema da acceso a la API de administración. Si se desactiva este ajuste, se rechazan todas las claves de sistema y se genera una alerta. El mantenimiento se hace mediante una sesión de administración o la CLI del servidor",
   local_login:
-    "Inicio de sesión con admin@local: open mantiene el comportamiento anterior, breakglass solo permite iniciar sesión mientras esté abierto el acceso de emergencia y off impide iniciar sesión",
+    "Inicio de sesión con admin@local: open permite iniciar sesión, breakglass solo permite iniciar sesión mientras esté abierto el acceso de emergencia y off impide iniciar sesión",
   auditor_key_access:
-    "El rol de auditoría de seguridad permite leer «Historial de auditoría», «Informe» y «Calidad de la búsqueda» con una clave personal de agente, como antes. Si se desactiva, se necesita una sesión en el panel",
+    "El rol de auditoría de seguridad permite leer «Historial de auditoría», «Informe» y «Calidad de la búsqueda» con una clave personal de agente. Si se desactiva, se necesita una sesión en el panel",
   service_keys_by_fingerprint:
     "Claves de servicio solo por huella digital: quien opera el servicio crea el secreto por su cuenta y el panel nunca lo ve. Para los servicios que actúan en nombre de personas, siempre se exige este método",
   breakglass_max_hours: "Horas durante las que permanece abierto el acceso de emergencia (1–2)",
@@ -60,5 +60,5 @@ export default overlay<typeof M>()({
     "Horario laboral para las alertas de envío diurno: días laborables, hora de inicio y fin, y zona horaria opcional tz. Si la zona se omite, se usa la de la instalación. Fuera del horario, las alertas esperan hasta el comienzo de la siguiente franja",
   alert_cooldown_min: "Minutos de espera entre correos electrónicos repetidos sobre la misma alerta (5–1440)",
   local_totp_required:
-    "Todas las cuentas de administración local (admin_users) deben iniciar sesión con un segundo factor: un código de una aplicación de autenticación o un código de recuperación. Solo se puede activar cuando todas las cuentas de administración local activas lo tienen configurado (punto de Preparación local_admin_factor); al activarlo se cierran las sesiones emitidas sin factor. Desactivado: una cuenta con factor sigue teniendo que usarlo, y una sin factor inicia sesión con la contraseña (como hasta ahora)",
+    "Todas las cuentas de administración local (admin_users) deben iniciar sesión con un segundo factor: un código de una aplicación de autenticación o un código de recuperación. Solo se puede activar cuando todas las cuentas de administración local activas lo tienen configurado (punto de Preparación local_admin_factor); al activarlo se cierran las sesiones emitidas sin factor. Desactivado: una cuenta con factor sigue teniendo que usarlo, y una sin factor inicia sesión con la contraseña",
 });

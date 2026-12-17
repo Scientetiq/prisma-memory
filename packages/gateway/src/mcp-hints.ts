@@ -12,7 +12,7 @@ export interface ToolHint {
   readonly code: ErrorCode;
   /** details.gate / details.reason the refusal must carry; none — every refusal of this code and tool without a hint. */
   readonly when?: { readonly gate?: string; readonly reason?: string };
-  /** The sentence of server.help.<tool> (English) that the short description no longer says: the rule this row carries. */
+  /** The sentence of server.help.<tool> (English) that the short description does not say: the rule this row carries. */
   readonly removed: string;
   readonly hint: Readonly<Record<TextLanguage, string>>;
   /**

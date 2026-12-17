@@ -1,6 +1,5 @@
 // Stage scheduler: a job for the record's nearest ready stage, the stage outcome (journal, derived records,
-// next stage), a periodic pass over records. Moved out of index.ts so the model stage dispatcher and tests with a
-// real database use the same code as the worker.
+// next stage), a periodic pass over records. The worker and the model stage dispatcher share this scheduler.
 import { LLM_RETRY_DEFAULTS, SUPERSEDED_STAGE_NOTE, inWindow, liveApplicationNames, log, nextWindowStart, type DataClass, type NightWindow, type SlotRow, logText } from "@memory/shared";
 import { auditWorker, recordsDb, type Ctx, type StageUsage } from "./ctx.ts";
 import { CONVERTER_WAIT_PREFIX, indexRetryDelaySec, LLM_STAGES, nextStage, QUEUE_OF, stageExpireSec, TOO_SLOW_PREFIX, versionFor, type LlmStageResult, type RunStageStatus, type Stage, type StageJob } from "./stages.ts";
@@ -40,7 +39,7 @@ export interface Scheduler {
   afterStage(job: StageJob, res: LlmStageResult, used: StageUsage): Promise<void>;
   scan(): Promise<void>;
   /**
-   * «Wake the next» in the conversion queue: the first candidates for free places lose their term,
+   * "Wake the next" in the conversion queue: the first candidates for free places lose their term,
    * their job is moved to now or queued — the lane unchanged. The number woken.
    */
   wakeConversionQueue(): Promise<number>;
@@ -74,11 +73,11 @@ export async function reclaimLlmOrphans(ctx: Pick<Ctx, "instanceId" | "db" | "se
 /**
  * Return of orphaned stages at worker start (before the handlers and the dispatcher). A worker restart mid-job
  * leaves the stage in `running`. With one worker instance any non-model `running` at start is
- * orphaned: it goes back to pending at once, not after the «over 2 hours» rule. The attempt was counted at the claim
+ * orphaned: it goes back to pending at once, not after the "over 2 hours" rule. The attempt was counted at the claim
  * — not added a second time; with the limit used up the stage goes to failed: pending attempts are not checked, and
  * a record that kills the worker would else spin in restarts forever. With several instances the setting
  * processing.reclaim_running_on_start is switched off — then only the job lifetime works. Model stages — only
- * orphans (their holder is seen by the slot's connection name), whatever the setting; claimed by old code (claimed_by
+ * orphans (their holder is seen by the slot's connection name), whatever the setting; claimed with no holder name (claimed_by
  * empty) — as non-model stages.
  */
 export async function reclaimOnStart(ctx: Pick<Ctx, "instanceId" | "db" | "settings">): Promise<void> {
@@ -141,8 +140,8 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
 
   /**
    * Turns the record's nearest ready stage into a job. singletonKey is record:stage:version, no lane: one stage — one
-   * job. The «now» lane goes by upsert: a same-stage job waiting for night becomes a day job (priority, startAfter),
-   * not a duplicate; «night» — through send, which returns null when a job already stands (stately). `queued` — keys of jobs
+   * job. The "now" lane goes by upsert: a same-stage job waiting for night becomes a day job (priority, startAfter),
+   * not a duplicate; "night" — through send, which returns null when a job already stands (stately). `queued` — keys of jobs
    * already queued (created/retry/active): with it the scheduler does not resend what already waits.
    * A model stage: retries are run by record_stages, hence retryLimit 0; the job is queued no earlier than
    * the stage's retry_at (the retry pause is kept); a night job — from the next window's start.
@@ -162,7 +161,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
     // a document that entered the day lane at upload (process_now_by = intake) yields to meetings and explicit requests
     const priority = lane === "now" ? (next.type === "document" && next.intake ? INTAKE_PRIORITY : NOW_PRIORITY) : 0;
     // delaySec — the pause before a retry after a failed fallback move (fallbackRetryDelaySec): the job
-    // waits queued with a term — the scheduler does not duplicate it (queued); an explicit «process now» lifts the pause
+    // waits queued with a term — the scheduler does not duplicate it (queued); an explicit "process now" lifts the pause
     const at = new Date(Math.max(Date.now() + delaySec * 1000, next.retry_at?.getTime() ?? 0));
     if (LLM_STAGES.has(next.stage)) {
       const startAfter = lane === "night" ? nextWindowStart(win(), at) : at;
@@ -176,7 +175,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
     // search preparation waits for the embedder longer: a service failure of a couple of minutes must not stop
     // the meeting for good. A failed stage throws (runStage), and pg-boss retries the job with a pause of at least a minute
     // by day, doubled (1 → 2 → 4 min); runStage writes it to record_stages.retry_at, and a job from here (scan, kick,
-    // «now» upsert over a waiting retry) is queued no earlier than it, in both lanes. The attempt limit is as before
+    // "now" upsert over a waiting retry) is queued no earlier than it, in both lanes. The attempt limit is the lane's retry limit (retryLimit)
     const indexing = next.stage === "indexed";
     const delay = indexing ? indexRetryDelaySec(lane, r.delay_sec) : lane === "now" ? 15 : r.delay_sec;
     const opts = { priority, singletonKey: key, retryLimit: r.limit, retryDelay: delay, retryBackoff: indexing ? true : r.backoff, expireInSeconds: expire, startAfter: at,
@@ -184,8 +183,8 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
     if (lane === "now") { await boss.upsert(QUEUE_OF[next.stage], job, opts); return; }
     const sent = await boss.send(QUEUE_OF[next.stage], job, opts);
     // conversion: a job with the same key already waits (`created`, stately — send returned null), and
-    // the needed term is earlier than its startAfter — move the term earlier, keep the lane. «Wake the next» relies on this
-    // and «Check now»: else the pass would start at the old, later wait term
+    // the needed term is earlier than its startAfter — move the term earlier, keep the lane. "Wake the next" relies on this
+    // and "Check now": else the pass would start at the old, later wait term
     if (sent === null && next.stage === "converted") await startEarlier(next.stage, recordId, key, at);
   }
 
@@ -197,7 +196,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
     if (moved.rowCount) log.info("stage_job_start_moved", { stage, record_id: recordId, start_after: at.toISOString() });
   }
 
-  /** «Wake the next» (conversion-queue.ts); queuing — by this same schedule with no lane hint. */
+  /** "Wake the next" (conversion-queue.ts); queuing — by this same schedule with no lane hint. */
   const wakeConversion = (): Promise<number> => wakeConversionQueue(ctx, (cls, id) => schedule(cls, id));
 
   /**
@@ -210,7 +209,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
       return;
     }
     const llm = LLM_STAGES.has(job.stage);
-    // tokens — the stage's model spend: from the day's sum in the «now» lane the gateway counts the daily cap
+    // tokens — the stage's model spend: from the day's sum in the "now" lane the gateway counts the daily cap
     const status = res.status === "refused" ? "failed" : res.status;
     const extra = res.status === "retry" ? { kind: res.kind, busy_retries: res.busy_retries, slow_retries: res.slow_retries, retry_at: res.retry_at ?? null }
       : res.status === "deferred" ? { reason: res.reason ?? "model_busy" }
@@ -224,7 +223,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
       || (res.status === "retry" && res.repeat === true);
     if (!quiet) await auditWorker(ctx, { event_type: "processing", class: job.class, record_ids: [job.record_id],
                                          details: { stage: job.stage, lane: job.lane, version: job.version, status, ...extra, ...(llm ? { tokens: used.tokens, calls: used.calls } : {}) } });
-    // the record went to night («now» patience over or «too slow»): the rest of the chain — at night
+    // the record went to night ("now" patience over or "too slow"): the rest of the chain — at night
     if (res.status === "deferred") { await schedule(job.class, job.record_id, "night"); return; }
     // the model busy or slow, an error with attempts left, a converter wait — the same stage with its own term
     // (retry_at): a job with startAfter = retry_at in this job's lane; stately allows it next to a still active
@@ -253,7 +252,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
   }
 
   /**
-   * «Now» lane patience for records short of the slot: only outside the window; queued in «now» longer than
+   * "Now" lane patience for records short of the slot: only outside the window; queued in "now" longer than
    * now_patience_min, and a model stage of the record waits (busy or slow) or an instance rollback is open — to the night.
    * Its day job is dropped (else the dispatcher takes it by day); the scheduler sets a night one.
    * Not while chat cannot be called: the records wait for a model, not for a busy one — a breaker left open from
@@ -287,11 +286,11 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
 
   /**
    * Scheduler: pending → jobs; running over two hours → pending; failed retried up to three times. Records with
-   * a blocked chain (a failed stage with attempts used up or «too slow») and with a running stage
+   * a blocked chain (a failed stage with attempts used up or "too slow") and with a running stage
    * are not selected — else they held the LIMIT 1000 window forever and new records never reached the scheduler.
    * For the same reason records whose job already waits in the queue are left out too: schedule() would not
    * resend them, yet they took the LIMIT window, and a new record (a fresh org card) waited until the queue was under
-   * 1000. The exception — a record with «process now» (process_now_at): scan moves its night-waiting job to «now».
+   * 1000. The exception — a record with "process now" (process_now_at): scan moves its night-waiting job to "now".
    * A document of the day lane by default (process_now_by = intake) is queued in the day lane from the start: it
    * has no night job to move, so it is taken only without a queued job — otherwise 1000 uploaded documents would fill the
    * window again.
@@ -332,7 +331,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
       if (stale.rowCount) log.info("superseded_stages_skipped", { class: cls, stages: stale.rowCount });
       await patience(cls, Boolean(breaker?.open)).catch((e) => log.warn("llm_patience_failed", { class: cls, error: logText(e, "message").slice(0, 120) }));
       // terminal — a refusal a retry will not fix: such a stage is not planned whatever the attempt count;
-      // «too slow» (llm_too_slow) — too, until the admin's «Retry»
+      // "too slow" (llm_too_slow) — too, until the admin's "Retry"
       const { rows } = await rdb.query(
         `SELECT r.id FROM records_live r
          WHERE EXISTS (SELECT 1 FROM record_stages s WHERE s.record_id = r.id

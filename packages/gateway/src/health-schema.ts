@@ -4,8 +4,8 @@
 // its own copy of contracts/schema and compares.
 //   * equal — ok;
 //   * different, or a record without a fingerprint, or this release's files not readable — degraded (ok false, level warn)
-//     with the hint to run `setup upgrade`: new code on an older schema (or the other way round) is not refused here — a
-//     hard gate and compatibility ranges wait for a later release;
+//     with the hint to run `setup upgrade`: new code on an older schema (or the other way round) is reported, not
+//     refused;
 //   * no record — no check at all: a schema applied without the manifest never writes it.
 // The fingerprint: sha256 over the lines "<sha256 of the file>  <name>\n" — first manifest.tsv, then every file a row of it
 // names, once each, sorted by name — the output form of `sha256sum`, so the shell computes the same value.

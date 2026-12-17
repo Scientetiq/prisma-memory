@@ -23,7 +23,7 @@ export async function enableAdvancedAction(_prev: ActionState, formData: FormDat
       ACTIONS_TEXT.panelSignInRequiresASecurityKeyDangerousActions, ACTIONS_TEXT.completeTheRemainingStepsAdvancedModeFloorInAnchors] });
   if (d.code === "readiness_failed")
     return failState(SM_ERROR_TEXTS.readiness_failed!, { lines: (d.details?.failed ?? []).map((f) => `${f.title}${f.detail ? ` — ${f.detail}` : ""}`) });
-  // Advanced closed until the role split is ported — the panel's own text, by the reason
+  // Advanced is unavailable in this release (roles_not_split) — the panel's own text, by the reason
   if (d.reason === "roles_not_split") return failState(SM_ERROR_TEXTS.roles_not_split!);
   return failState(SM_ERROR_TEXTS[d.code ?? ""] ?? d.message ?? ACTIONS_TEXT.notEnabledResponseValue1(status));
 }

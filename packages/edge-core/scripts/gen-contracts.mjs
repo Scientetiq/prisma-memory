@@ -3,7 +3,7 @@
 // targets[].sources), it has no contracts/ folder — so what the process needs from the contracts is put into code:
 //   packages/edge-core/src/routes.gen.ts       ← contracts/edge/routes.yaml (process routes);
 //   packages/edge-core/src/audit-codes.gen.ts  ← contracts/edge/audit-codes.json (edge process codes and detail keys).
-// packages/edge-core/test/gen.test.ts (and --check here) holds it to the contracts.
+// The output follows the contracts; --check fails on any difference.
 // Run: node packages/edge-core/scripts/gen-contracts.mjs [--check]. With --check: writes nothing, fails on a difference.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

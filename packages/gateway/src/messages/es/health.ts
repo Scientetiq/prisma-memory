@@ -87,7 +87,7 @@ export default overlay<typeof H>()({
   waitingForAClassMoveChunks: "a la espera de un cambio de clase: {waiting} fragmentos",
   vectorsOfAnOldSourceNot: "vectores de un origen antiguo, sin recalcular: {stale} fragmentos",
   vectorIndexMissing: "falta el índice de vectores",
-  toRecomputeThemPressRecomputeVectors: "para recalcularlos, pulsa «Recalcular vectores» en la página de administración; mientras la página no lo tenga, define retrieval.reembed.recompute_stale como true (una sola vez: se desactiva solo cuando se han recalculado los de los registros actuales y visibles)",
+  toRecomputeStaleVectors: "para recalcular los vectores obsoletos, define retrieval.reembed.recompute_stale como true (el ajuste se restablece automáticamente cuando termina el recálculo)",
   ifItWasNotSetRetrieval: "si no fue así, define retrieval.reembed.adoption_seen como true para ocultar esta línea",
   sinceUtc: " el {replace} UTC",
   anUnknownNumberOfVectors: "un número desconocido de vectores",

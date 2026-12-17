@@ -4,9 +4,9 @@
 // gets wrong is overridden by `models.embeddings[_b]_params` with the same field names. A model without a preset is
 // probed once (one synthetic input) and stored in the dimension it answers with, normalised, without prefixes.
 //
-// Values: vendor documentation as of mid-2026 and first measurements. Entries marked `provisional` wait for
-// final defaults and a live smoke test of every provider; a later defaults file may change them. The lab's field names
-// (`store_dims`, `batch`, `truncate: "none" | "provider" | "client"`) are accepted in params as aliases.
+// Presets provide configurable defaults. Entries marked `provisional` may be overridden through the embedding
+// parameters. The aliases `store_dims`, `batch` and
+// `truncate: "none" | "provider" | "client"` are accepted in params.
 import { DIMS_PARAMS, EMBEDDING_PROVIDERS, MODEL_NAME_MAX, PREFIX_MAX, SPACE_TAG_MAX, TOKENIZER_FAMILIES, canonicalProfileJson, inputTypeProblems, modelNameProblems, profileProblems, spaceTextProblems,
          type DimsParam, type EmbedderOps, type EmbedderProfile, type EmbedderSpace, type EmbeddingProvider } from "./profile.ts";
 import { tr } from "@memory/i18n/context";
@@ -20,7 +20,7 @@ export interface EmbedderPreset {
   providers?: readonly EmbeddingProvider[];
   space: Partial<Omit<EmbedderSpace, "model">>;
   ops: Partial<Omit<EmbedderOps, "provider">>;
-  /** Waits for the lab's final defaults and a live smoke test. */
+  /** A provisional preset: configurable defaults, overridable through the embedding parameters. */
   provisional?: true;
 }
 
@@ -39,10 +39,10 @@ const PROVIDER_DEFAULTS: Record<EmbeddingProvider, { dims_param: DimsParam; inpu
 export const EMBEDDER_PRESETS: readonly EmbedderPreset[] = [
   // OpenAI (also through OpenRouter as openai/<model>)
   { match: /^text-embedding-3-small$/, space: { native_dims: 1536, dims: 1536, dims_param: "dimensions" }, ops: { max_input_tokens: 8191, tokenizer: "cl100k", batch_size: 64 } },
-  // 1024 is the size the lab found safe for Matryoshka models: no significant loss against 3072
+  // a Matryoshka model with 3072 native dimensions; the preset stores 1024
   { match: /^text-embedding-3-large$/, space: { native_dims: 3072, dims: 1024, dims_param: "dimensions" }, ops: { max_input_tokens: 8191, tokenizer: "cl100k", batch_size: 64 }, provisional: true },
   { match: /^text-embedding-ada-002$/, space: { native_dims: 1536, dims: 1536, dims_param: null }, ops: { max_input_tokens: 8191, tokenizer: "cl100k", batch_size: 64 } },
-  // Voyage: native API (provider voyage) or an OpenAI-compatible router (the lab's runs went through OpenRouter)
+  // Voyage: native API (provider voyage) or an OpenAI-compatible router such as OpenRouter
   { match: /^voyage-(3\.5|3\.5-lite|3-large|4|4-lite|4-large|code-3)$/, providers: ["voyage"],
     space: { native_dims: 1024, dims: 1024, dims_param: "output_dimension" }, ops: { max_input_tokens: 32000, batch_size: 64 }, provisional: true },
   { match: /^voyage-(3\.5|3\.5-lite|3-large|4|4-lite|4-large|code-3)$/, providers: ["openai-compatible"],
@@ -82,7 +82,7 @@ export function presetFor(provider: string, model: string): EmbedderPreset | nul
   return EMBEDDER_PRESETS.find((p) => p.match.test(name) && (!p.providers || p.providers.includes(provider as EmbeddingProvider))) ?? null;
 }
 
-/** Profile fields an admin may set in `models.embeddings[_b]_params`, the lab's aliases, and `preset` (a name for the panel, read by no rule here). */
+/** Profile fields an admin may set in `models.embeddings[_b]_params`, the accepted aliases, and `preset` (a name for the panel, read by no rule here). */
 const PARAM_KEYS = new Set(["dims", "native_dims", "dims_param", "truncate", "normalize", "input_type", "query_prefix", "document_prefix", "query_instruction", "space_tag",
                             "max_input_tokens", "batch_size", "batch_tokens", "tokenizer", "timeout_ms", "preset", "store_dims", "batch"]);
 
@@ -117,7 +117,8 @@ export function embeddingsParamsProblems(value: unknown): string[] {
   if (p.space_tag !== undefined) out.push(...spaceTextProblems("space_tag", p.space_tag, SPACE_TAG_MAX));
   if (p.preset !== undefined && (typeof p.preset !== "string" || p.preset.length > MODEL_NAME_MAX)) out.push(tr(SP_EMBEDDINGS.presetAName));
   if (p.tokenizer !== undefined && !(TOKENIZER_FAMILIES as readonly unknown[]).includes(p.tokenizer)) out.push(tr(SP_EMBEDDINGS.tokenizerOneOf, { tokenizerFamilies: TOKENIZER_FAMILIES.join(", ") }));
-  // the lab writes {query, document} without the parameter name: the provider's own name is used then
+  // an input-type object {query, document} without a parameter name uses the provider's default parameter name,
+  // falling back to input_type
   if (p.input_type !== undefined) out.push(...inputTypeProblems("input_type", p.input_type, true));
   return out;
 }

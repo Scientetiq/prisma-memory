@@ -1,5 +1,5 @@
 // memory_search full-text expressions — the same for gateway and edge (the edge ranks with its own SQL by the
-// same expressions; a differential test compares results byte for byte). SQL text only: the caller builds and runs them.
+// same expressions). SQL text only: the caller builds and runs them.
 //
 // Full-text language: the stored chunks.tsv of a records database is built with the PostgreSQL
 // text search configurations of its retrieval_config row (1 to 3, e.g. {english}, {russian}, {german,english}); the
@@ -32,7 +32,7 @@ export function ftsConfigList(configs: readonly unknown[]): string[] {
 }
 
 const lit = (name: string): string => `'${name}'`;
-/** to_tsvector of `expr` over every configuration, concatenated (one configuration — exactly the earlier expression). */
+/** to_tsvector of `expr` over every configuration, concatenated (one configuration gives one expression). */
 const vectorOf = (configs: readonly string[], expr: string): string => configs.map((c) => `to_tsvector(${lit(c)}, ${expr})`).join(" || ");
 
 export interface FtsSqlOptions {
@@ -45,7 +45,7 @@ export interface FtsSqlOptions {
  * (a natural-language question rarely matches every word at once); `raw` — exact terms of `simple` (digits, hyphens,
  * Latin words, names) without the stop words of the applied configurations: otherwise "the", "and", "for" (or the
  * Russian prepositions) matched almost every passage through the simple dictionary, and the rank grew with the text
- * length (EXPLAIN on a test install). A lexeme is a stop word when any applied configuration drops it (with
+ * length. A lexeme is a stop word when any applied configuration drops it (with
  * several configurations — in every channel); the single configuration "russian" filters by the
  * Russian stop list alone. Short words without digits and single digits stay out of `raw` (a lone
  * "3" would match everything) — the configuration channel finds them. NULL when no lexeme is left.
@@ -75,7 +75,7 @@ export function ftsSql(configs: readonly string[], opts: FtsSqlOptions = {}): st
 /**
  * Match and rank of the record title against `q.<lexemes>` for the applied configurations: the same expression per
  * configuration as the title index the schema keeps for it (memory_fts_title_index_ensure), so the index is used. One
- * configuration gives exactly the earlier single expression; several — OR of matches and the best rank.
+ * configuration gives a single expression; several — OR of matches and the best rank.
  */
 export function ftsTitleSql(configs: readonly string[], alias = "r", lexemes = "fts"): { match: string; rank: string } {
   const cfgs = ftsConfigList(configs);

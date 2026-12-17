@@ -22,7 +22,7 @@
 // Deleting a connector removes its rows (secrets, events, items and runs cascade); staged bodies in the closed bucket are
 // removed by the workers' cleanup (the gateway storage has no delete).
 //
-// Imports from the gateway follow the rule of this folder (an import test checks it): no module that reads records.
+// Imports from the gateway follow the rule of this folder: no module that reads records.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Context, Hono } from "hono";
 import {
@@ -75,7 +75,7 @@ interface Row {
 }
 
 export interface ConnectorsAdminOptions {
-  /** The registry for the packs listed in integrations.connectors_packs (tests pass their own kinds). */
+  /** The registry for the packs listed in integrations.connectors_packs (default: the built-in connectors). */
   registry?: (packs: readonly string[]) => ConnectorRegistry;
   /** The settings keyring (default: the keyring of the process, from its key files and the application secret). */
   keyring?: SettingsKeyring;

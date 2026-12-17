@@ -374,8 +374,8 @@ build_guard_rules
 if [ "$PRINT_GUARD" = 1 ]; then printf '%s\n' "$GUARD_RULES4"; exit 0; fi
 
 # ------------------------------------------------------------------------------------------------ environment
-# PREPARE_HOST_TEST_ROOT — only for the script's own tests: every system path gets this prefix and the caller's PATH
-# (with stub commands) is kept. Empty in real use.
+# PREPARE_HOST_TEST_ROOT — test mode: every system path gets this prefix and the caller's PATH is kept. Empty in real
+# use.
 R=${PREPARE_HOST_TEST_ROOT:-}
 if [ -n "$R" ]; then
   [ -d "$R" ] && [ "${R#/}" != "$R" ] || die 64 "PREPARE_HOST_TEST_ROOT must be an existing absolute directory"

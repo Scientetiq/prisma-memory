@@ -1,11 +1,11 @@
-// Move to smart retry — worker start steps before the scheduler and the dispatcher.
+// Stage-led retry of model stages — worker start steps before the scheduler and the dispatcher.
 import { log, type DataClass } from "@memory/shared";
 import { recordsDb, type DbCtx } from "./ctx.ts";
 import { LLM_QUEUES } from "./scheduler.ts";
 
 /**
- * Model stage jobs queued by the old code were retried by pg-boss itself (retryLimit 3): a retry past record_stages
- * would call the model again without wait rules. Retries are now led by the stage — old jobs lose their retry.
+ * A model stage job with a pg-boss retry limit (retry_limit ≠ 0) would be retried by pg-boss itself: a retry past
+ * record_stages would call the model again without wait rules. Retries are led by the stage — such jobs get retry_limit 0.
  */
 export async function fixLlmJobs(ctx: Pick<DbCtx, "db">): Promise<number> {
   const r = await ctx.db.control.query(
@@ -17,10 +17,10 @@ export async function fixLlmJobs(ctx: Pick<DbCtx, "db">): Promise<number> {
 const MARK = "migr_39_llm_retry";
 
 /**
- * A one-off move of the stuck: model stages failed by the old code due to a busy model or a timeout are not record
+ * A one-off move of the stuck: model stages recorded as failed because of a busy model or a timeout are not record
  * errors. They return to the model wait (pending, attempts from zero, wait start —
- * failure time); the scheduler queues them by the new rules. A maintenance_state mark prevents a second move after
- * a rollback to the old image and a redeploy. New code creates no such failed.
+ * failure time); the scheduler queues them by the wait rules. A maintenance_state mark prevents a second move after
+ * a rollback to an earlier image and a redeploy. The scheduler does not record such failures.
  */
 export async function migrateStuckLlmFailures(ctx: DbCtx): Promise<{ migrated: boolean; open: number; closed: number }> {
   const done = await ctx.db.control.query("SELECT 1 FROM maintenance_state WHERE instance_id = $1 AND key = $2", [ctx.instanceId, MARK]);

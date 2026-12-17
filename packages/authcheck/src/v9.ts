@@ -1,9 +1,9 @@
 // A memory administrator logs in from outside only with WebAuthn. While there are no keys (or
 // admin.webauthn_required is off) — no password, no grant, and the sweep turns their access off (admin_no_webauthn).
-// Before the keys table and the right on it exist — 0 keys: «closed», not «allowed».
-// «Not allowed» only in advanced (SQL security_mode() — the same mode as the gateway's, with an anchor floor). In
+// Before the keys table and the right on it exist — 0 keys: "closed", not "allowed".
+// "Not allowed" only in advanced (SQL security_mode() — the same mode as the gateway's, with an anchor floor). In
 // basic a memory administrator logs in from outside by the employee rules. The mode was not read (no function yet,
-// no right) — advanced: doubt goes to «closed».
+// no right) — advanced: doubt goes to "closed".
 import type { OtherSettings } from "./settings.ts";
 
 type Queryable = { query(sql: string, params?: unknown[]): Promise<{ rows: Array<Record<string, unknown>>; rowCount: number | null }> };
@@ -25,7 +25,7 @@ export async function securityModeOf(db: Queryable, instanceId?: string, personI
 
 /**
  * true — the person is a memory admin barred from outside (advanced and not enough active WebAuthn keys
- * bound to a device: synced keys with the BE flag do not count — as in «Readiness» of advanced).
+ * bound to a device: synced keys with the BE flag do not count — as in "Readiness" of advanced).
  */
 export async function adminWithoutWebauthn(db: Queryable, personId: string, o: Pick<OtherSettings, "webauthn_required" | "webauthn_min_keys">,
                                            instanceId?: string): Promise<boolean> {

@@ -6,10 +6,10 @@
 // their own and in NFC form. Every failure and warning is a fixed text of the kit (a code and a local position, never
 // a string of the connector or the remote side); items, deletions and the cursor are harness data — publishable() is the
 // form for CI or publishing. The connector gets its config with the
-// manifest's defaults filled in, as the runtime gives it. Our own tests use the kit, and so do authors of connectors.
+// manifest's defaults filled in, as the runtime gives it. The kit is available to connector authors.
 import { applyConfigDefaults, connectorShapeProblems, validateConfig, validateManifest } from "./manifest.ts";
 import { STATE_MAX_BYTES, stateProblem } from "./ctx.ts";
-import { connectorRefusal, connectorVerdict, type DiagLine, type DiagRefusal } from "../diag.ts";
+import { connectorRefusal, connectorVerdict, type DiagLine, type DiagRefusal } from "./log.ts";
 import { types as utilTypes } from "node:util";
 import { itemHash, sanitiseItem, validateItem } from "./items.ts";
 import {
@@ -36,7 +36,7 @@ export interface LoggedEvent { event: string; fields: LogFields }
 export type TestCtx<C> = ConnectorCtx<C> & {
   /** Every log call, as given (the synthetic harness only: own data fields, no getter called; never published). */
   logs: LoggedEvent[];
-  /** The line the runtime writes for each log call: the projection of the closed schema or the refusal (diag.ts). */
+  /** The line the runtime writes for each log call: the projection of the closed schema or the refusal (log.ts). */
   diagnostics: DiagLine[];
   /** Problems of log and state calls (the calls that break a rule also throw, as the real runtime does for state). */
   problems: Problem[];
@@ -76,7 +76,7 @@ export interface TestAnswer { status: number; json?: unknown; headers?: Record<s
 
 /**
  * An egress client for tests that answers every request through the handler, with no network and no policy: the
- * stand-in of the real client where a test drives a connector or the lookup of the workers (it replaces stubs of the
+ * stand-in of the real client where a test drives a connector or the lookup of the workers (instead of a stub of the
  * global fetch). Header names of the answer are lowercased; json() of a body that is not JSON throws
  * "egress_bad_json", as the real client does. Production code never imports the testkit.
  */
@@ -198,7 +198,7 @@ export interface ConformanceReport {
   deletions: Array<{ of: ItemType; external_id: string }>;
   /** HARNESS DATA — the last cursor of the first full pull (may contain remote text or a token; not for publishing). */
   cursor: string | null;
-  /** The diagnostic lines of the log calls as the runtime writes them (diag.ts): the projection or the refusal. */
+  /** The diagnostic lines of the log calls as the runtime writes them (log.ts): the projection or the refusal. */
   logs: LoggedEvent[];
 }
 
@@ -225,7 +225,7 @@ export function publishable(r: ConformanceReport): PublishableReport {
 
 /**
  * The fixed text of every failure and warning of the kit: a code and, where the kit knows it, a local
- * position («pull event 3», «webhook 1 item 2») — never a string of the connector or the remote side, and never a
+ * position ("pull event 3", "webhook 1 item 2") — never a string of the connector or the remote side, and never a
  * fragment cleaned by a redactor.
  */
 const KIT_TEXT: Readonly<Record<string, string>> = {

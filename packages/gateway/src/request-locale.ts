@@ -1,4 +1,6 @@
-// In which language a caller reads the server's texts: one rule for REST, the admin listener and /mcp alike.
+// In which language a caller reads the server's texts: one rule for REST, the admin listener and /mcp alike, except the
+// health details on the admin listener, which every verified administrator session (a tool session too) reads in the
+// reader's language (admin-plane/app.ts).
 //   a person signed in through the web app (a workplace session, an administrator session, the panel's own session
 //     token)                                                    — the reader's language: Accept-Language among the
 //                                                                 offered languages (locale.languages), else
@@ -7,7 +9,8 @@
 //     behalf of a person, the security auditor's key and the model arbiter's key on the admin listener
 //                                                               — the agent language locale.mcp_language, whatever
 //                                                                 Accept-Language says (the "mcp" surface);
-//   the system key, provisioning, the administrator's command line, a request before authentication
+//   the system key, provisioning, the administrator's command line (but for the health details above), a request before
+//     authentication
 //                                                               — the installation language locale.language (the
 //                                                                 provisioning run itself answers in English as a whole:
 //                                                                 admin-plane/cli.ts, like the installer's output);
@@ -24,7 +27,7 @@ import type { App, Caller } from "./context.ts";
 
 /** A person signed in through the web app: a workplace session, an administrator session or the panel's own session token.
  *  The administrator's tool session (authMethod "tool", held by the administrator's command line) is not: it reads the
- *  installation language, whatever Accept-Language it sends. */
+ *  installation language, whatever Accept-Language it sends, except the health details on the admin listener. */
 export function isWebAppReader(caller: Caller | null | undefined): boolean {
   if (!caller) return false;
   if (caller.keyKind === "session" && caller.principalType === "person" && !caller.onBehalfOf) return true;

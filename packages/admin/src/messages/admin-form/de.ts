@@ -10,7 +10,7 @@ export const ADMIN_FORM_TEXT: Messages<typeof en.ADMIN_FORM_TEXT> = {
 
 export const ADMIN_FORM_GROUPS: Messages<typeof en.ADMIN_FORM_GROUPS> = [
     { title: "Anmeldung", hint: "Anmeldung der Admin-Konten über den Identitätsanbieter (OpenID Connect) und die Adressen, von denen die Admin-Konsole geöffnet werden kann. Die Werte sind durch Anker festgeschrieben.", fields: [
-            A("sso_login_enabled", "bool", "Einschalten, nachdem der Client eingerichtet und die Betriebsbereitschaft geprüft wurde. Bis dahin melden sich Admin-Konten wie bisher an."),
+            A("sso_login_enabled", "bool", "Einschalten, nachdem der Client eingerichtet und die Betriebsbereitschaft geprüft wurde. Bis dahin melden sich Admin-Konten ohne Single Sign-on an."),
             A("oidc_client_id", "text", "Im Modus „Standard“ können Sie den Client des Arbeitsplatzes verwenden: Die IT fügt genau eine Rücksprung-URL der Admin-Konsole hinzu. Der Modus „Gehärtet“ braucht einen eigenen Client memory-admin."),
             A("oidc_client_secret", "secret", "Das Client-Geheimnis desselben Clients (im Modus „Standard“ das des Arbeitsplatzes). Wird verschlüsselt gespeichert; das Audit-Protokoll hält nur seinen Fingerabdruck fest."),
             A("oidc_redirect_uri", "text", "Die genaue URL https://panel.example.com/admin/login/callback, passend zum Client beim Identitätsanbieter. Im Modus „Standard“ ohne Port und ohne „*“. HTTP ist nur für Tests mit localhost erlaubt.", "https://admin.example.test/admin/login/callback"),

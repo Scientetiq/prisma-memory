@@ -48,7 +48,7 @@ function withinLimit(value: string, limit: number): boolean {
 }
 
 /**
- * What the sign-in of a person with the right password leads to: a session as before (plain), a code of the active factor
+ * What the sign-in of a person with the right password leads to: a session (plain), a code of the active factor
  * (factor), or a setup ticket because the setting or an administrator's reset asks for a factor and none is active (setup).
  */
 type Plan = "plain" | "factor" | "setup";

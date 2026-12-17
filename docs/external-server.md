@@ -204,7 +204,7 @@ of the external access stored weaker than the product's defaults that nobody has
 changed. In the basic mode such a reason never keeps anything closed and never refuses a save: the access opens and
 the save goes through, and the advice is said in the answer, in the audit record, on the panel (tab **Calls from
 outside** after a save; page **Readiness** as a yellow line, with **Confirm** for each unconfirmed setting) and in the
-installer's answer (`advice`). In the advanced mode each of them refuses as before: an unconfirmed setting waits for an
+installer's answer (`advice`). In the advanced mode each of them refuses: an unconfirmed setting waits for an
 administrator to confirm it on the readiness page, and until then the switch it concerns stays off. Alert e-mail is
 advised but not required in the basic mode: without it nobody hears of a high alert, such as a password spray paused
 or the access opened by the installer, until they open the panel. `open` names each missing condition in plain words;
@@ -339,7 +339,7 @@ write a clients file with the four default entries (the file of "Claude and Chat
 sign it as above; once the new anchors run on the external server, the product makes the company address of that
 kind by itself, as for the four defaults. The entry names the kind (`cursor` or `vscode`) and, in `redirects`, the
 address the program's sign-in comes back to, which the program's own documentation gives. This document gives no
-ready entry for either program: their redirect addresses were not tried with the programs for this release.
+ready entry for either program: their redirect addresses are unverified with the programs in this release.
 
 `sign-anchors --mfa-min required|optional` raises the second-factor floor the anchors carry (`mfa_mode_min`; the
 same value is recorded in `link.json`). The floor only rises: the same floor signs as without the option, a lower one
@@ -415,7 +415,7 @@ The order that works:
    hosted assistant, with the vendor's callback address, and for a vendor client that looks for the authorization
    server only at the host root, with `"discovery": "root"`. The anchors of a new installation already hold Claude
    and ChatGPT, and their company links come by themselves ("Claude and ChatGPT" above). Example entries for an
-   organisation connector of another title, following the vendors' documentation (not tried against the live
+   organisation connector of another title, following the vendors' documentation (unverified against the live
    services in this release):
 
    ```json
@@ -946,7 +946,7 @@ and does nothing until it is switched on in the panel:
   `synthetic_login_failed` after two failures in a row. The account needs the password people type on the external
   server — its directory password, or, in the agents variant, its password for agents from the page **Connect an agent**
   (the file keeps its name `synthetic-ad-password`) — and an authenticator secret where a second factor is required
-  (always in the agents variant); it signs in through its own personal link. The synthetic sign-in was not tried in the
+  (always in the agents variant); it signs in through its own personal link. The synthetic sign-in is unverified in the
   agents variant.
 
 The secrets of the synthetic sign-in are files in the probe's key folder, `MEMORY_HOME/secrets/edge-link/svc/probe`,
@@ -960,12 +960,12 @@ reports in.
 
 ## What is proven in this release
 
-The two-host mode was tested in this release: the install, an upgrade of both hosts, sign-in links
-and the uniform "not found" at the root through an upstream proxy. Writing from outside was exercised end to end on
-a one-host installation, not on a two-host one. The connectors of hosted
-assistants (Claude Team and Enterprise, ChatGPT Business and Enterprise) follow the vendors' documentation and were not
-tried against the live services. The steps of the page **Connect an agent** for Cursor and VS Code were not tried
-with those programs. A truly offline external host and a real DMZ were not tried.
+This release's two-host coverage includes the install, an upgrade of both hosts, sign-in links and the
+uniform "not found" at the root through an upstream proxy. End-to-end coverage of writing from outside is limited to
+a one-host installation. The connectors of hosted
+assistants (Claude Team and Enterprise, ChatGPT Business and Enterprise) follow the vendors' documentation and remain
+unverified against the live services. The steps of the page **Connect an agent** for Cursor and VS Code are unverified
+with those programs. A truly offline external host and a real DMZ are unverified.
 
 ## Known limits of this release
 

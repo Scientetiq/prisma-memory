@@ -5,7 +5,7 @@
 // with no program run:
 //   --source <path> — required: a named pipe (FIFO) with the journalctl -k -f -o json stream written by the edge host unit
 //                     (host preparation; /dev/kmsg and CAP_SYSLOG in the edge container are not needed);
-//   --state <folder> — where to keep the resume mark (default /var/lib/memory-edge, volume edge_logpump_state);
+//   --state <folder> — where to keep the resume mark (default /var/lib/memory-edge, volume state_edge_logpump);
 //   --sample <file>  — parse a sample file (stand, rule check) and print the rows that would go to the edge log;
 //                     no database writes.
 // Never goes blind silently:
@@ -35,13 +35,13 @@ export const ALIVE_EVERY_MS = 300_000;
 export const RETRY_MAX = 1000;
 /** Source ended or failed: restart the process (EX_TEMPFAIL). */
 export const EX_TEMPFAIL = 75;
-/** Default folder of the resume mark (volume edge_logpump_state). */
+/** Default folder of the resume mark (volume state_edge_logpump). */
 export const STATE_DIR = "/var/lib/memory-edge";
 export const MARK_FILE = "egress-mark.json";
 /** Margin at a start with no mark. */
 const START_MARGIN_US = 2_000_000;
 
-/** Resume mark: the time of the last written journald record, µs; storage — a file (tests swap it). */
+/** Resume mark: the time of the last written journald record, µs; storage — a file by default, or a given store. */
 export interface MarkStore { read(): Promise<number | null>; write(us: number): Promise<void> }
 
 /** Mark in a file of the folder: written via a temp file and a rename (a break leaves no half). */

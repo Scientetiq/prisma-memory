@@ -98,8 +98,7 @@ export function publicGatewayUrl(o: PublicOrigin, urlOrPath: string): string {
 const REPO_SLUG_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
 
 /**
- * The line for the repository: «Project memory: space <slug>» (the server instructions name the same line). The legacy
- * line of earlier versions stays recognised forever — the instructions name it as a literal; the workplace offers only this one.
+ * The line for the repository: "Project memory: space <slug>" (the server instructions name the same line).
  * An invalid slug throws instead of giving a broken line.
  */
 export function repoLine(slug: string): string {

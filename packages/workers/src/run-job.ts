@@ -46,14 +46,14 @@ import { exportInstance } from "./jobs/export-instance.ts";
 // audit_archive [--in-window] — one pass of the audit archive on a pool of its own, under the job's lock (another pass
 // running — {skipped: "busy"}); the drop step only inside the night window, or with --in-window. Result — names and numbers only.
 // storage_sweep [--min-age-min N] — storage cleanup: files of records deleted for good with no links, at once (no
-// «a day has passed» check); --min-age-min — file age in minutes instead of a day (for a test run). Numbers only.
+// "a day has passed" check); --min-age-min — file age in minutes instead of a day. Numbers only.
 // repair_restored — a one-off pass: for records restored from the trash (journal: forget, action = restore) the stages
-// «skipped for good» while the record lay in the trash go back to the queue, night lane; search fragments of the old
+// "skipped for good" while the record lay in the trash go back to the queue, night lane; search fragments of the old
 // space after a move during indexing — with the current one. A repeat changes nothing; result: numbers.
 // dismissed_retention — the pass over dismissed people (freeze, custodians, meetings, removal by term); another pass
 // running — {busy: true}, exit code 3. dismissed_retention_preview — what the pass would do: custodians, meetings to
 // hand over and return, removal by term — read only (custodian rows are counted in a rolled-back transaction). Result —
-// logins and numbers, on stdout only. «As if» flags (this run only): --meetings transfer|wait, --personal
+// logins and numbers, on stdout only. "As if" flags (this run only): --meetings transfer|wait, --personal
 // keep|delete, --after-days N, --retention-days N — what the pass would do after the setting is switched (the first
 // rollout uses wait: the pass runs at worker start, so the handover shows only after a restart).
 // dismissed_trash_hold [--freeze | --thaw] — the trash of dismissed people before a code rollback and after a new rollout:
@@ -62,8 +62,8 @@ import { exportInstance } from "./jobs/export-instance.ts";
 // their top rows under a parent outside the held ones are detached, so the parent does not take them in a cascade
 // (detached; no flag — at_risk); --thaw — after the new rollout: the old term back, the detachment stays. Without
 // a flag — numbers only. Result: numbers.
-// master_ocr_report — a one-off check after phase 0 of the conversion queue is rolled out: documents the old converter
-// took as «text ready» whose text carries the mark of fast scan recognition by a model. Read only:
+// master_ocr_report — lists completed document conversions whose extraction state is ready or absent and whose text
+// contains the fast-scan recognition marker. Read only:
 // a list (id, class, space, whether the file is given to agents) — for the operator; records change only on its word.
 // audit_ship, audit_ship_reconcile [YYYY-MM-DD], alert_mail, alert_digest [--force], obo_read_watch, admin_plane_gc — jobs
 // of the admin plane (jobs/admin-plane.ts), one pass at once; result — numbers and codes only.
@@ -75,8 +75,9 @@ import { exportInstance } from "./jobs/export-instance.ts";
 // what the worker does at start and every 10 minutes until done; repeat until done: true. Numbers only.
 // open_recheck_preview [--all | --nfd] — recheck of open records: how many open records
 // match the new names of the NDA list (--all — the whole list; --nfd — all rules over records with NFD letters), by
-// space kinds — read only and numbers. open_recheck [--all | --nfd] — start a run and bring it to the end (a rollout
-// step: the preview first, the result — to the operator); another run going — {busy}, exit code 3.
+// space kind. The preview is read-only.
+// open_recheck [--all | --nfd] — run after the preview. The command completes any recheck it starts.
+// Check the result: started: false is possible even with exit code 0. A busy result gives exit code 3.
 // export_instance --out <dir> [--space <slug>] [--no-originals] — whole-instance memory export of the server operator
 // (jobs/export-instance.ts): writes prisma-memory-export-<instance>-<UTC time>.tar.gz (mode 0600) into <dir>, which
 // must lie inside MEMORY_EXPORT_DIR; prints the SHA-256 and the counts. Refused before any record is read — exit code 2
@@ -130,7 +131,7 @@ const JOBS: Record<string, (ctx: PurgeCtx, args: string[]) => Promise<unknown>> 
     process.once("SIGTERM", on); process.once("SIGINT", on);
     return exportInstance(ctx, args, { signal: stop.signal });
   },
-  // storage cleanup: at once, no «a day has passed» check; --min-age-min N — file age in minutes (for a test run)
+  // storage cleanup: at once, no "a day has passed" check; --min-age-min N — file age in minutes
   storage_sweep: (ctx, args) => {
     const i = args.indexOf("--min-age-min"), min = i >= 0 ? Number(args[i + 1]) : NaN;
     if (i >= 0 && !(Number.isFinite(min) && min >= 0)) throw new Error("storage_sweep: --min-age-min must be a number of minutes");

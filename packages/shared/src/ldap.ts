@@ -27,7 +27,7 @@ export interface LdapConfig {
   group_sync_minutes: number; group_max_members: number; project_groups_base: string;
   /**
    * Hours after the last successful verification of a group after which its members lose the membership
-   * (LDAP_GROUP_STALE_HOURS; 0 — never, the old behaviour). Absent in a config built by hand — the default.
+   * (LDAP_GROUP_STALE_HOURS; 0 — never). Absent in a config built by hand — the default.
    */
   group_stale_hours?: number;
   bind_password_rev?: string;

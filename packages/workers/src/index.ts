@@ -55,8 +55,8 @@ catch (e) {
   if (e instanceof PgTlsConfigError) { log.error("pg_tls_invalid", { error: logText(e, "message") }); process.exit(1); }
   throw e;
 }
-// keys from own files: role passwords, settings key, consent keys; a missing one — from PG_APP_PASSWORD as before.
-// memory_audit_reader — journal reads (db.auditRead(): journal export, reconciliation, leftovers, «on behalf» watching)
+// keys from own files: role passwords, settings key, consent keys; a missing one — from PG_APP_PASSWORD.
+// memory_audit_reader — journal reads (db.auditRead(): journal export, reconciliation, leftovers, "on behalf" watching)
 const secrets = loadServiceSecrets(env, WORKER_DB_ROLES);
 if (secrets.legacy.length) log.info("secrets_legacy", { names: secrets.legacy });
 const db = new Databases({ ...env, role: "worker" });
@@ -93,7 +93,7 @@ const ctx: Ctx = {
   instanceId: env.instanceId, db, settings, platform, boss,
   s3: (cls: DataClass) => makeS3Client(settings, cls),          // the same client as the gateway's: one endpoint parse, timeouts
   chat: stageChat(platform),                                    // the model only under the stage slot
-  despiteKeys: secrets.despiteKeys,                             // consent prints of «Make available to agents» — the gateway's key
+  despiteKeys: secrets.despiteKeys,                             // consent prints of "Make available to agents" — the gateway's key
   abort: stopping.signal,
 };
 // a pair outside models.allow_closed → audit event t1_fallback: each call, or an hourly sum by models.audit_calls
@@ -153,7 +153,7 @@ for (const [stage, queue] of Object.entries(QUEUE_OF) as Array<[Stage, string]>)
 }
 
 /**
- * «Purge now» under the purge lock: busy with another process (a manual test_purge,
+ * "Purge now" under the purge lock: busy with another process (a manual test_purge,
  * a second worker) — retry every 2 s up to 60 s, then log purge_busy, exit; the next scan finishes.
  */
 async function purgeNow(): Promise<void> {
@@ -167,7 +167,7 @@ await boss.work<{ class: DataClass; record_id: string; lane: "now" | "night" | "
     for (const m of moves) await moveClass(ctx, m.id).catch((e) => log.warn("class_move_kick_failed", { move_id: m.id, error: logText(e, "message").slice(0, 200) }));
     const loc = (await db.control.query("SELECT class, deleted FROM record_locations WHERE record_id = $1", [j.data.record_id])).rows[0];
     if (!loc) continue;
-    if (loc.deleted) { void kickPurge(ctx); continue; }              // «purge now» = grace 0 + a priority job; the rest of the purge — in scan
+    if (loc.deleted) { void kickPurge(ctx); continue; }              // "purge now" = grace 0 + a priority job; the rest of the purge — in scan
     // the personal-open fallback move failed — a new conversion not at once but after a pause
     const delay = await fallbackRetryDelaySec(ctx, j.data.record_id, moves.map((m) => m.id as string))
       .catch((e) => { log.warn("fallback_retry_delay_failed", { record_id: j.data.record_id, error: logText(e, "message").slice(0, 120) }); return 0; });
@@ -206,7 +206,7 @@ every(CONVERTER_CAPS_EVERY_MS, "converter_caps", () => refreshConverterCaps(ctx)
 let leftoversRun: Promise<unknown> = Promise.resolve();
 const leftovers = () => (leftoversRun = leftoversRun.catch(() => undefined).then(() => testLeftoversPass(ctx)).catch(() => undefined));
 /**
- * Org cards, then at once indexing of new cards and versions: a «kick» into the index lane, as the gateway does after
+ * Org cards, then at once indexing of new cards and versions: a "kick" into the index lane, as the gateway does after
  * a write, not a wait for a scheduler round: with a queue over LIMIT 1000 a fresh card would wait a night or more.
  */
 const syncProfiles = async () => {
@@ -275,7 +275,7 @@ let projectTagsRun: Promise<unknown> = Promise.resolve();
 const syncProjectTags = () => (projectTagsRun = projectTagsRun.catch(() => undefined).then(() => projectTagsSync(ctx)));
 every(900_000, "project_tags", syncProjectTags);
 await boss.work("project_tags", { batchSize: 1 } as any, async () => { await syncProjectTags(); });
-// the mail queue: a pass every 15 seconds (due retries) and at once when the gateway queues a mail (wake «mail»);
+// the mail queue: a pass every 15 seconds (due retries) and at once when the gateway queues a mail (wake "mail");
 // passes never overlap — the second waits; rows are taken FOR UPDATE SKIP LOCKED
 // the transport fingerprint of a sent mail — from the app secret, the same key as the gateway's: the alert mail gate
 // compares it with the current one
@@ -285,11 +285,11 @@ every(15_000, "mail", mailOnce);
 await boss.work("mail", { batchSize: 1 } as any, async () => { await mailOnce(); });   // mailTick rereads the settings inside the pass queue
 every(5_000, "audit_spool_drain", () => auditSpoolDrain(ctx));   // the journal of services without memory_audit access → audit_events
 every(30_000, "audit_outbox_drain", () => auditOutboxDrain(ctx));   // events the gateway and workers could not write → audit_events
-// admin plane: jobs/admin-plane.ts registers its jobs; index.ts is not edited for it any more
+// admin plane: jobs/admin-plane.ts registers the admin-plane jobs
 registerAdminPlaneJobs(ctx, every);
 registerOpenRecheck(ctx, every);   // recheck of the open data when the NDA list grows
 registerEdgeCanary(ctx);   // edge canaries: by the panel button and on the first export switch-on, every minute
-registerAlertDetectors(ctx, every);   // 1d alerts: the journal feed and detectors every 15 s, «Digest now»
+registerAlertDetectors(ctx, every);   // operational alerts: the journal feed and detectors every 15 s, "Digest now"
 registerConnectorJobs({ ctx, every, keyring: secrets.settingsKeyring });   // connectors: runs claimed from the state rows every 5 s, cleanup every 10 min
 // org curators: return by term and the weekly mail — hourly, at start and by the panel button (part:
 // return | digest | all); no overlap — a chain in a process, across processes — the record lock in returnFromOrg
@@ -323,7 +323,7 @@ const dispatcher = startLlmDispatcher({ ctx, gate, handlers: HANDLERS_LLM, after
 await scan();
 /**
  * Search outcomes: every 15 minutes, at start (no await — start does not wait for it) and by the panel
- * button (wake «search_outcomes»). All of it after the start block: else a pass or a wake
+ * button (wake "search_outcomes"). All of it after the start block: else a pass or a wake
  * queued during a restart would take the only client of the journal upkeep pool before auditMaint and hold
  * up the whole start; wakes wait in the queue. Passes never overlap: a chain in a process, across processes (run-job) —
  * the instance lock inside the pass. Wake parameters (settle_sec, since, current_week) — only with the test hooks.

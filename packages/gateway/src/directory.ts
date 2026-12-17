@@ -178,5 +178,5 @@ export function registerDirectory(r: Hono<any>, app: App): void {
   });
 }
 
-/** For tests and directory setting changes: forget the answers. */
+/** Forgets the answers (after a directory setting change). */
 export const clearDirectoryCache = (): void => { cache.clear(); groupCache.clear(); };

@@ -1,14 +1,14 @@
 // The request channel: where a request came from — inside (internal), the address for agents (agent) or the
 // external address for agents (external). The channel is settled before any database access: by Host (access.external_hosts,
 // access.agent_hosts) and by the client address (access.internal_networks; X-Forwarded-For only through access.trusted_proxies).
-// X-Forwarded-Host is not read: the proxy must keep Host. No socket address (a request not through node-server, unit
-// tests) — the channel is settled by Host alone.
+// X-Forwarded-Host is not read: the proxy must keep Host. No socket address (a request not through
+// node-server) — the channel is settled by Host alone.
 //
 // Behind a trusted proxy (a socket in access.trusted_proxies) there is no internal traffic: the panel and workplace use
 // loopback, tools come directly or through an SSH tunnel. So a name in neither the external names nor the agents' names,
 // arriving through the proxy, is the external channel: the proxy put in the upstream address or passed a foreign name — the guard
 // is not switched off silently. Exceptions: a socket of the gateway machine itself (loopback, access.system_key_networks) and
-// of the workplace server (access.workplace_peers): not the company proxy, even when listed as trusted (the checks of a test installation do so).
+// of the workplace server (access.workplace_peers): not the company proxy, even when listed as trusted.
 //
 // By channel the first handler (channelGate) closes paths (for the external address a strict allow list, for the agents' address
 // 404 on the admin API, first run, people's sign-in, sessions), counts the limits before the key (preauth.ts); authenticate
@@ -184,8 +184,8 @@ export function fromSystemKeyNetwork(app: App, sock: string | null): boolean {
 
 /**
  * access.trusted_proxies as the gateway applies it: the stored list plus MEMORY_TRUSTED_PROXIES (public-url.ts;
- * nothing is written to the database). Every reader of the key in the gateway goes through this function and nowhere else
- * (a unit test checks this), so a proxy given by the environment reaches all of them at once.
+ * nothing is written to the database). Every reader of the key in the gateway goes through this function and nowhere else,
+ * so a proxy given by the environment reaches all of them at once.
  */
 export const trustedProxies = (app: Pick<App, "settings">): string[] => effectiveTrustedProxies(app.settings.get<unknown>("access.trusted_proxies", []));
 let ownCache: { at: number; list: string[] } | null = null;
@@ -204,7 +204,7 @@ export function ownNetworks(now = Date.now()): string[] {
   ownCache = { at: now, list };
   return [...list];
 }
-/** Tests: the own networks to use instead of the interfaces; null — the interfaces again. */
+/** Sets the own networks to use instead of the interfaces; null — the interfaces again. */
 export function setOwnNetworksForTests(list: string[] | null): void { ownForTests = list ? [...list] : null; ownCache = null; }
 
 /** access.external_hosts as the gateway applies it: the stored names plus the host of MEMORY_PUBLIC_URL; the only reader. */
@@ -287,7 +287,7 @@ export const FORWARDING_HEADERS: readonly string[] = ["x-forwarded-for", "forwar
 /**
  * The request came over a local listener the rule above does not apply to: the workplace listener (any transport — its
  * server forwards for every person) or a unix admin / CLI listener (no address, access is the OS's file permissions).
- * Outside a listener (unit tests on app.fetch) — the main listener.
+ * Outside a listener (a direct app.fetch call) — the main listener.
  */
 const onLocalListener = (): boolean => {
   const l = currentListener();
@@ -304,8 +304,8 @@ async function classify(app: App, req: Request, sockRaw: string | null): Promise
   const byAddress = ip !== null && !isLoopback(ip)
     && !inList("access.internal_networks", app.settings.get<unknown>("access.internal_networks", internalNetworksDefault(deployProfile())), ip);
   const agent = host !== null && hostSetOf("agent_hosts", app.settings.get<unknown>("access.agent_hosts", [])).has(host);
-  // the socket is a company proxy: trusted, but not loopback and not the panel or workplace server (their test-installation checks also
-  // list them as trusted). A name through it that is neither external nor an agents' name — external (fail-closed)
+  // the socket is a company proxy: trusted, but not loopback and not the panel or workplace server (even when they are
+  // listed as trusted). A name through it that is neither external nor an agents' name — external (fail-closed)
   const fromProxy = sock !== null && inList("access.trusted_proxies", proxies, sock) && !isLoopback(sock) && !(await localPeer(app, sock));
   const byProxy = fromProxy && !byHost && !agent;
   // internet: forwarded by something that is not a trusted proxy — external (a missing socket counts as untrusted). A

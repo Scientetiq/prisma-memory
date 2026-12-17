@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Edge bridge (memory-relay)
-  version: "1.3.0"
+  version: "1.4.0"
   x-version-notes:
     - "Version 1.1.0: the first public version."
     - "Version 1.2.0: the call login_links (POST /v1/login-links) carries the current rows of sign-in links to the edge, on the wake of the revoke lane; schemas LoginLinksBatch, LoginLink, LoginLinksResult. A team link's state paused (an automatic pause: new sign-ins refused, connections keep working) is a state of its own. LoginLinksResult may name rows the edge refused (refused: link_id, problem)."
     - "Version 1.3.0: the lane of calls from outside (x-call inbox): the bodies of /v1/inbox/pull and /v1/inbox/ack are defined, /v1/inbox/chunks and /v1/inbox/answer are added; the body bounds follow calls.md (at most 200 chunks and the trailer: records of a pulled call at most 201, a record seq at most 200). ProjectionRow.can_write_open is a boolean (it was always false): the gateway's write places from outside (calls.md 15); EdgePerson gains paused (calls.md 13.2). No other route changes."
+    - "Version 1.4.0: the description says which routes carry an x-stage label and what each label covers, and the components Stage4 are described as reserved. No route, body, field or code changes."
   description: |
     API of the bridge between the inner services and the edge database. The server is memory-relay, :8445, mTLS; client certificates are
     by fingerprints in the anchors, the CN defines the list of allowed calls (anchors.schema.json, bridge.client_certs[].calls).
@@ -19,7 +20,7 @@ info:
       - the bridge does not see passwords: sign-in check requests are opaque blobs;
       - the bridge does not see calls from outside either: envelopes, body records and answers of the lane inbox are opaque blobs.
 
-    P0 defines all the routes, RevokeItem and the list of BackchannelEvent kinds. The bodies of the stages are marked x-stage: 1b — publication, revocation, logs, reconciliation; 1e — sign-in check and the back channel (the bodies are described); 4 — calls from outside (the lane inbox; the bodies are described).
+    Every route but /v1/revoke carries an x-stage label of its part: 1b — publication, revocation, logs, reconciliation; 1e — sign-in check and the back channel; 4 — calls from outside (the lane inbox).
 servers:
   - url: https://relay.invalid:8445
 security:
@@ -387,12 +388,12 @@ components:
       schema: { const: "1" }
   requestBodies:
     Stage4:
-      description: The body is defined in a later stage
+      description: Reserved request body of the calls from outside (x-stage 4); no route refers to it.
       required: true
       content: { application/json: { schema: { type: object, x-stage: "4" } } }
   responses:
     Stage4:
-      description: The response is defined in a later stage
+      description: Reserved response of the calls from outside (x-stage 4); no route refers to it.
       content: { application/json: { schema: { type: object, x-stage: "4" } } }
     Error:
       description: "Refusal — 400 (unknown field), 403 (call not allowed for the certificate), 404 (no sign-in check request), 409 (schema version), 413 (body above the limit), 502 edge_reply_invalid (the edge database’s reply does not match the contract — not per the reply schema, more rows than asked for, a field above the limit, a protocol limit broken (message, reply, rows, columns, notification stream), a message not per the protocol (reason malformed), or an exception of the bridge’s parser or handler on a message that passed validation (reason handler — the message was per the protocol, more likely a bridge code error than a compromised edge); a sign of a compromised edge — the bridge does not pass such a reply on, and the client raises the alert relay_edge_reply_invalid), 503 (the edge is switched off)"
@@ -463,7 +464,7 @@ components:
         by the edge clock. Writers: edge-auth (edge_backchannel_put — all kinds), edge-mcp (only connection_used, through
         edge_note_use). The envelope is closed: properties lists the names of all fields of all kinds (the form is in the kind’s schema), an extra field
         passes neither the envelope nor the kind. The edge checks the body against the same
-        closed kind already on write (e01, edge_backchannel_body_problem; a script checks the fields and lists): a malformed
+        closed kind already on write (e01, edge_backchannel_body_problem): a malformed
         event is not stored in the channel and does not stop delivery.
       type: object
       additionalProperties: false

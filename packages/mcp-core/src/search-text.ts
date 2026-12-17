@@ -9,15 +9,15 @@ export interface SearchHitView {
   ingested_at?: string | null;
   /** The record's one-line description (describe stage): a line under a document's title when it adds something (hitSummaryLine). */
   summary_line?: string | null;
-  /** «confirmed» — when the record has no company knowledge review state. */
+  /** "confirmed" — when the record has no company knowledge review state. */
   confirmed?: boolean | null;
-  /** Review state of the company knowledge space (key texts.search.orgReview) — instead of «confirmed». */
+  /** Review state of the company knowledge space (key texts.search.orgReview) — instead of "confirmed". */
   org_review?: string | null;
-  /** Written by an agent with extended access: a non-empty value — the «extended access» mark. */
+  /** Written by an agent with extended access: a non-empty value — the "extended access" mark. */
   extended_write?: unknown;
   /**
    * Where in the record the hit is: pages, section path, anchor, time of a transcript — the structured hit's
-   * `locator`. The hit line shows it with a ready `range` for memory_read; null or absent — the line as before.
+   * `locator`. The hit line shows it with a ready `range` for memory_read; null or absent — the hit line has no range.
    */
   locator?: HitLocator | null;
 }
@@ -155,16 +155,16 @@ export interface SearchView<H extends SearchHitView = SearchHitView> {
 /**
  * Under the header, a line on how to read a hit; in each hit line, where the hit is in its record and a ready range
  * (hitLocatorText).
- * Header and hit lines. Each hit has marks: the review state of the company knowledge space, «extended access» and
- * the caller's tail (`hitTail`: gateway — agent's summary, source paths without titles; « · »-led or empty).
- * search_id is in the header, outside the data markers: many clients give the model only text, and «reading a hit,
- * pass search_id» (SKILL.md, instructions) cannot be kept without it.
+ * Header and hit lines. Each hit has marks: the review state of the company knowledge space, "extended access" and
+ * the caller's tail (`hitTail`: gateway — agent's summary, source paths without titles; " · "-led or empty).
+ * search_id is in the header, outside the data markers: many clients give the model only text, and "reading a hit,
+ * pass search_id" (SKILL.md, instructions) cannot be kept without it.
  */
 export function searchText<H extends SearchHitView>(view: SearchView<H>, o: { readonly texts: McpTexts; readonly hitTail?: (hit: H, index: number) => string;
   /** The key has memory_read (default true): without it the line on how to read a hit is not printed. */
   readonly canRead?: boolean }): string {
   const t = o.texts.search;
-  // an unknown review state prints as before the catalogue: «org: undefined» (own keys only — not Object.prototype)
+  // an unknown review state prints "org: undefined" (own keys only — not Object.prototype)
   const word = (s: string): string | undefined => Object.hasOwn(t.orgReview, s) ? t.orgReview[s] : undefined;
   const org = (h: H): string => h.org_review ? ` · org: ${word(h.org_review)}` : h.confirmed ? ` · ${t.confirmed}` : "";
   const described = (h: H): string => { const line = hitSummaryLine(h); return line ? `\n   ${line}` : ""; };

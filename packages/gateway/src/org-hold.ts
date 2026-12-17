@@ -20,7 +20,7 @@ export interface ReviewRow {
 }
 
 const orgCache = new WeakMap<object, { at: number; instance: string; row: { id: string; slug: string } | null }>();
-/** The instance's org space (one); a process cache for a minute — per control pool (tests start their own bases). */
+/** The instance's org space (one); a process cache for a minute — per control pool (each pool may point to its own database). */
 export async function orgSpace(app: Pick<App, "db" | "instanceId">): Promise<{ id: string; slug: string } | null> {
   const hit = orgCache.get(app.db.control);
   if (hit && hit.instance === app.instanceId && Date.now() - hit.at < 60_000) return hit.row;
@@ -39,7 +39,7 @@ export function reviewView(r: Pick<ReviewRow, "state" | "held_at"> | null | unde
   return r.state === "unreviewed" || r.state === "confirmed" || r.state === "community" ? r.state : null;
 }
 
-/** "Confirmed" of an org record with a check row: only confirmed and community; else the old confirmed_at. */
+/** "Confirmed" of an org record with a check row: only confirmed and community; otherwise confirmed_at decides. */
 export function confirmedOf(r: Pick<ReviewRow, "state"> | null | undefined, confirmedAt: Date | string | null): boolean {
   if (r && (r.state === "unreviewed" || r.state === "confirmed" || r.state === "community")) return r.state !== "unreviewed";
   return confirmedAt !== null;
@@ -68,9 +68,9 @@ const CHAIN_HEAD_SQL = `WITH RECURSIVE walk AS (
 
 /**
  * Check units of records of one class: record → the row of the nearest ancestor with a row (the record itself is depth 0); a
- * superseded row → the head of the successor chain (supersedes_id) of any length (before, up to 50 steps, and after them
- * an intermediate row without a hold let an agent reach an old version of a held note). Head not found — the row with
- * `unresolved: true` (the last reached): heldFromReader then refuses (fail closed), others see it as before.
+ * superseded row → the head of the successor chain (supersedes_id), up to CHAIN_STEPS_MAX steps, so an intermediate row without a hold
+ * never lets an agent reach an old version of a held note. Head not found — the row with
+ * `unresolved: true` (the last reached): heldFromReader then refuses (fail closed), other callers use that row as it is.
  * No row — the record is not in the map (outside the check: from before the check or the switch).
  */
 export async function orgUnitsOf(control: Q, db: Q, ids: readonly string[]): Promise<Map<string, ReviewRow & { unresolved?: boolean }>> {
@@ -90,8 +90,7 @@ export async function orgUnitsOf(control: Q, db: Q, ids: readonly string[]): Pro
 }
 
 /**
- * A superseded row → the head of the successor chain of any length (CHAIN_HEAD_SQL; before, up to 50
- * steps here); head not found — the last reached with `unresolved: true`; others — as they are.
+ * A superseded row → the head of the successor chain, up to CHAIN_STEPS_MAX steps (CHAIN_HEAD_SQL); head not found — the last reached with `unresolved: true`; others — as they are.
  */
 async function successorOf(control: Q, row: ReviewRow): Promise<ReviewRow & { unresolved?: boolean }> {
   if (row.state !== "superseded") return row;

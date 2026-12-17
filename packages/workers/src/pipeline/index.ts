@@ -1,4 +1,4 @@
-// Port of the reference Python implementation of the pipeline: the reference stays the spec and arbiter.
+// The indexing pipeline: token counting, chunking, prompts, the code check of extracted events and rendering.
 export * from "./tokens.ts";
 export * from "./chunker.ts";
 export * from "./verify.ts";

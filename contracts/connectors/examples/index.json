@@ -1,5 +1,5 @@
 {
-  "description": "Worked examples of the connectors contract. Each entry names the schema (by `$id`, with an optional `#/$defs/…`) that the file is checked against; an invalid example names the JSON pointer where it fails (`problem`). The maintainers' contract checks check every entry.",
+  "description": "Worked examples of the connectors contract. Each entry identifies its schema by `$id`, optionally followed by `#/$defs/…`. For an invalid example, `problem` identifies the expected JSON pointer.",
   "examples": [
     {
       "file": "document-text.json",

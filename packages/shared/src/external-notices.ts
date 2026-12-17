@@ -7,7 +7,7 @@ import { jsonText } from "./json-texts.ts";
 
 /**
  * Why a row of external access is off, in two kinds — the mirror of external_access_sweep_codes() and
- * external_access_strong_codes() in 09-external-access.sql (a test compares them). Sweep reasons: the directory sweep
+ * external_access_strong_codes() in 09-external-access.sql, with the same codes. Sweep reasons: the directory sweep
  * switched the row off itself (disabled_by 'auto') and switches it on again once the account passes. Strong reasons:
  * the sweep never undoes them; one recorded on a row already off for a sweep reason replaces that reason.
  */
@@ -64,7 +64,7 @@ export function noticeNetwork(ip: string): string {
 /**
  * The pattern of external_notice and security_mail (09-external-access.sql, `links text := …`), character for
  * character; the database applies it case-insensitively (~*) and refuses the whole notice or e-mail whose text matches.
- * packages/shared/test/external-texts-product.test.ts holds it equal to the text of both functions.
+ * It is the same text in both functions.
  */
 export const LINKS_PATTERN = "([a-z][a-z0-9+.-]*:/|www\\.|@|mailto:|[a-z0-9-]+(\\.[a-z0-9-]+)*\\.[a-z]{2,}|[0-9a-zA-Z\\u0430-\\u044f\\u0410-\\u042f\\u0451\\u0401-]+\\.(\\u0440\\u0444|\\u0420\\u0424|\\u0440\\u0443\\u0441|\\u0420\\u0423\\u0421))";
 // "u" folds cases by Unicode simple case folding: besides the ASCII and Cyrillic pairs the database folds, the Kelvin

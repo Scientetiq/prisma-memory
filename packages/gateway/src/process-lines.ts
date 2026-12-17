@@ -1,5 +1,4 @@
-// The gateway's process wiring that logs a failure: the handler of an unhandled rejection lives here and
-// not in src/index.ts, which starts the whole gateway and cannot be imported — a test runs it as the process does. The line
+// The gateway's unhandled-rejection handler logs the failure class. The line
 // carries a class of failure.ts, never the rejection's message, name, code, cause or stack.
 import { failureClass } from "@memory/connectors";
 import { log } from "@memory/shared";

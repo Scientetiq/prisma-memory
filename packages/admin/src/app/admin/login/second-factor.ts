@@ -17,7 +17,6 @@ export interface LocalLoginState extends ActionResult {
 /** Longest code the gateway accepts (raw, before whitespace is dropped) — `otp` of POST /api/v1/admin-login. */
 export const OTP_INPUT_MAX = 64;
 
-// The words below are English, as every new text (LANE-RULES); the catalog of takes them over later.
 export { OTP_TEXT } from "../../../messages/panel-login";
 
 /** `server_time` of a refusal as "2026-11-13 09:00:00 UTC" — only when it is a real ISO date; anything else is not shown. */

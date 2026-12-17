@@ -10,7 +10,7 @@
 // to support (the same mechanism: support sees and confirms it on the outside access page) or takes a waiting one no
 // older than a day; its id is details.request_id. Outside access need not be turned on for this.
 // The secret (QR and the key as text) and the recovery codes are only in the answer, once: Cache-Control: no-store, never logged.
-// Refusal texts are in contracts/edge/error-codes.json, the factor section (checked by a unit test).
+// Refusal texts are in contracts/edge/error-codes.json, the factor section.
 import { tr } from "@memory/i18n/context";
 import { codeMessage } from "./code-message.ts";
 import { FACTOR_TEXT } from "./messages/factor.ts";
@@ -27,7 +27,7 @@ import { jsonObjectBody, rejectUnknownFields } from "./key-kind.ts";
 import { requireHuman } from "./workplace.ts";
 import { REQUEST_ANSWER } from "./messages/request-answers.ts";
 
-/** Refusal texts of the factor section (contracts/edge/error-codes.json) — one source for the gateway and the tests. */
+/** Refusal texts of the factor section (contracts/edge/error-codes.json) that the gateway uses. */
 export const FACTOR_ERRORS = {
   factor_fresh_login_required: { http: 409, get text() { return codeMessage("factor_fresh_login_required"); } },
   factor_first_confirm_required: { http: 409, get text() { return codeMessage("factor_first_confirm_required"); } },

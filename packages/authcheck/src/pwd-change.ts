@@ -1,10 +1,10 @@
 // A password change in the directory revokes what was issued before it: login sessions, unused grants and edge
-// connections — by one revoke edge_revoke_person(…, 'ad_password_changed', before). «Outside access» stays on.
+// connections — by one revoke edge_revoke_person(…, 'ad_password_changed', before). "Outside access" stays on.
 //   - pwdLastSet newer than the last check minus 6 hours → revoke all issued before it. A 6-hour margin: a change
 //     made on another controller reaches the read one late (replication), and the clocks of the service and
 //     the directory differ; comparing with the last check time with no margin would lose such changes. One change
-//     is revoked once (core.pwdRevoked; on restart once more, harmless: a revoke by «before» is idempotent).
-//   - pwdLastSet = 0 («change the password at next login» — how the password of an account suspected of a break-in
+//     is revoked once (core.pwdRevoked; on restart once more, harmless: a revoke by "before" is idempotent).
+//   - pwdLastSet = 0 ("change the password at next login" — how the password of an account suspected of a break-in
 //     is reset) → revoke all issued and ad_ok = false: step authorize issues no more grants, and no new login is allowed
 //     until the person changes it. Not revoked again while ad_ok = false.
 import type { AccountState } from "@memory/shared/ldap-account";

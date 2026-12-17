@@ -91,8 +91,8 @@ export const originalUnchecked = (u: OpenCheckUnchecked | null): OpenCheckUnchec
  * "Not checked" for moving and placing an open record: a record shown to agents "as text only"
  * (`attrs.original_closed`) got consent for its current space and readers — on moving and placing
  * its scans (`partial_text`) are not dropped, as for other open documents, but give a refusal: the author hides it from
- * agents, moves it and shows it again. Old open PDFs with scans and without this
- * mark — as before (originalUnchecked).
+ * agents, moves it and shows it again. Open PDFs with scans and without this
+ * mark follow originalUnchecked.
  */
 export const moveUnchecked = (u: OpenCheckUnchecked | null, originalClosed: boolean): OpenCheckUnchecked | null =>
   originalClosed && u === "partial_text" ? u : originalUnchecked(u);
@@ -115,9 +115,9 @@ const T = OPEN_CHECK_REFUSAL;
 
 /** The hint of a refusal on space metadata: where they go and what to do with a client from the NDA list. */
 /**
- * The hint of a metadata refusal with a finding in "About the space": the field is named directly —
- * the old hint sent one to remove the finding from the name and description, where it is not. No findings in readme — SPACE_HINT
- * byte for byte (disabled templates change nothing).
+ * The hint of a metadata refusal with a finding in "About the space": the field is named directly, so the hint does not
+ * send one to the name and description, where the finding is not. No findings in readme — T.spaceHint
+ * (messages/open-check.ts) byte for byte (disabled templates change nothing).
  */
 const spaceHintIn = (say: Say, findings: readonly Pick<OpenCheckFinding, "field">[]): string =>
   !findings.some((f) => f.field === "readme") ? say(T.spaceHint) : findings.every((f) => f.field === "readme") ? say(T.spaceReadmeHint) : say(T.spaceHintWithReadme);
@@ -148,7 +148,7 @@ export interface GuardArgs { via: OpenVia; texts: OpenCheckText[]; spaceId?: str
 export interface Outcome { findings: OpenCheckFinding[]; unchecked: OpenCheckUnchecked | null; never?: readonly FallbackFinding[] }
 
 /**
- * Findings and "not checked" — without the journal and without a refusal (the soft check of personal open and the old
+ * Findings and "not checked" — without the journal and without a refusal (the soft check of personal open and
  * guardOpen share it). The check did not fit in open_check.timeout_sec — `timeout`; the check server is busy or the thread
  * unavailable — `busy`; a failure — `check_failed`. The test hook processing.open_check_fault answers `busy` before
  * running the rules if the title or the file name holds its substring.
@@ -156,7 +156,7 @@ export interface Outcome { findings: OpenCheckFinding[]; unchecked: OpenCheckUnc
 export async function openCheckOutcome(app: App, caller: Caller, a: GuardArgs): Promise<Outcome> {
   let findings: OpenCheckFinding[] = [], unchecked: OpenCheckUnchecked | null = a.unchecked ?? null;
   const settings = a.settings ?? openCheckSettings(app.settings);
-  // the check is off in the panel — "nothing to check" is not a refusal either: written as before the check existed
+  // the check is off in the panel — "nothing to check" is not a refusal either: the record is written without a check
   if (unchecked && !settings.enabled) unchecked = null;
   if (!unchecked) {
     try {
@@ -190,7 +190,7 @@ const TEXT_LATER_OF: Readonly<Record<ConverterFormatKind, Message<any>>> = { pdf
 /**
  * A person's file into an open team or project with a finding in the title or the file name: the text of PDF and
  * office files (for everyone now) is checked only after processing, and a shared space may not save unchecked content as closed —
- * the text may hold a password or a passport, and all the space's people would read it. The old refusal; the advice is to rename.
+ * the text may hold a password or a passport, and all the space's people would read it. The answer is a refusal with the advice to rename.
  * The format is named by what intake recognized (Word, PowerPoint, Excel, CSV); not recognized — "document".
  */
 export const textLaterNameHint = (format?: ConverterFormat | null, say: Say = EN): string =>
@@ -239,14 +239,14 @@ export async function refuseOpen(app: App, caller: Caller, a: GuardArgs, out: Ou
   else if (unchecked === "busy") hint = say(T.tryMinute);
   else if (unchecked === "original_unavailable" || unchecked === "check_failed") hint = say(T.tryMinutes);
   // a scan for a person in the workplace: "text only" — the "Make available to agents" button, unless the administrator turned
-  // it or showing scans as text off; otherwise, and for keys, the old text below
+  // it or showing scans as text off; otherwise, and for keys, the texts below
   // a scan in an older version of the chain: "text only" relaxes the head alone — no button named
   else if (unchecked === "partial_text" && a.via === "open" && !a.uncheckedVersion && isHumanSession(caller) && despiteSettings(app.settings).scansText && await despiteHere(app, a.spaceId))
     hint = say(T.humanOpenScansHint);
   // some pages are scans: as a scan without text — image pages cannot be checked, the original with them does not go to agents
   else if (unchecked === "conversion_failed" || unchecked === "empty_text" || unchecked === "partial_text" || (unchecked === "original_too_large" && (a.via === "open" || a.via === "open_word")))
     hint = a.via === "open" && isHumanSession(caller) ? say(T.humanOpenUncheckedHint) : say(T.closedUnchecked);
-  // for a person in the workplace — the "Make available to agents" button unless the administrator turned it off; keys: old text
+  // for a person in the workplace — the "Make available to agents" button unless the administrator turned it off; keys: the texts below
   else if (a.via === "open" && isHumanSession(caller)) hint = await despiteHere(app, a.spaceId) ? say(T.humanOpenHint) : say(T.humanOpenOffHint);
   else if (a.via === "open" || a.via === "open_word") hint = say(T.openStaysClosed);
   else if (a.via === "promote") hint = say(T.promoteHint);
@@ -316,7 +316,7 @@ export async function guardOpen(app: App, caller: Caller, a: GuardArgs): Promise
  * of findings is cut (OPEN_CHECK_MAX_FINDINGS) — a second pass with only the secret, NDA and own rules:
  * `strict` — its findings, `null` — it did not run (the record then does not open on word). `personal` false — a record headed
  * for a shared open space that a finding sends to its author's personal space (records.ts admitRecord): "not checked" gets the
- * refusal of a shared space, as before.
+ * refusal of a shared space.
  */
 export async function guardOpenSoft(app: App, caller: Caller, a: GuardArgs & { via: "remember" | "upload" | "correct" }, personal = true): Promise<{ findings: OpenCheckFinding[]; strict?: OpenCheckFinding[] | null }> {
   const out = await openCheckOutcome(app, caller, a);
@@ -333,15 +333,15 @@ export async function guardOpenSoft(app: App, caller: Caller, a: GuardArgs & { v
  * project (phone, email next to a name, tax ID, contract number, sum): the file is stored closed in the same space with a mark;
  * findings — the first 20 and one of each rule hidden past the list limit (sampleEveryRule: the mark's kind does not
  * carry rules); `more` — findings of later passes if the first list hit the limit (for the mark's kinds and rules). No findings
- * — [], the file is stored open, as before. Everything else is the old guardOpen refusal (a journal event and open_check, nothing
+ * — [], the file is stored open. Everything else is the guardOpen refusal (a journal event and open_check, nothing
  * saved): "not checked" (busy, out of time, failure — retry); a secret, strict NDA, the administrator's own rule,
  * a passport, a social insurance or card number — also hidden past the 20-finding list (sweepRules: a password in a shared
  * project would be seen by all its people, there is no button for such findings); the "never open" rule by title, domain tag,
  * entity or space (`o.never` — its findings, the refusal reason names them first: such a record cannot be shown even
- * with the button). The "never open" rules are asked only on findings: a clean file is stored open, as before
+ * with the button). The "never open" rules are asked only on findings: a clean file is stored open
  * (an ordinary write into an open project does not ask them).
  * `o.textLater` — PDF or office: only the worker checks its text after processing. A finding in the title or file
- * name — the old refusal with the advice to rename (textLaterNameHint, format `o.format`): a shared space stores no unchecked content closed —
+ * name — a refusal with the advice to rename (textLaterNameHint, format `o.format`): a shared space stores no unchecked content closed —
  * all its people would read a password or passport in the text while processing runs; the worker does not check the closed copy.
  */
 export async function guardOpenKeepClosed(app: App, caller: Caller, a: GuardArgs & { via: "upload" }, o: { never: () => Promise<FallbackFinding[]>; textLater?: boolean; format?: ConverterFormat | null })
@@ -369,7 +369,7 @@ export const neverByWord = (findings: readonly OpenCheckFinding[]): boolean => f
  * a journal event `open_check_refused` (`via: open_word`, rules and kinds, accepted rules) and the open_check refusal:
  * a secret, NDA, an own rule — `never_by_word: true`; a new finding of an openable kind (to the agent) — a link to the workplace:
  * `details.workplace_path` always (the agent passes the path even without a set address) and `details.workplace_url`,
- * if the workplace address is set; the person decides. Not checked (conversion, busy, out of time) — the old refusal, none found.
+ * if the workplace address is set; the person decides. Not checked (conversion, busy, out of time) — the refuseOpen refusal without findings.
  * The hint names the "Make available to agents" button and the link to its panel; without a workplace address —
  * a relative path and "the administrator knows the address", as with the forbidden refusal.
  */

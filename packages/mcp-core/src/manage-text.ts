@@ -25,8 +25,8 @@ export function manageHelpText(view: ManageHelpView, texts: McpTexts): string {
 
 /**
  * The present description of a tool, then its long-form text under a line saying which of the two is current, then its
- * input schema as one line of JSON. The description comes first: the long-form text is the earlier description,
- * kept word for word, and the description is the one that is corrected.
+ * input schema as one line of JSON. The description comes first: the long-form text is kept word for word, and the
+ * description is the one that is corrected.
  */
 export function manageTopicText(description: string, help: string, tool: string, inputSchema: unknown, texts: McpTexts): string {
   return `${description}\n\n${texts.manage.topicLong}\n${help}\n\n${texts.manage.topicSchema(tool)}\n${JSON.stringify(inputSchema)}`;

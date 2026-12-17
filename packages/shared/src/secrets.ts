@@ -7,7 +7,7 @@
 //       app-derive-key still signs pins, legacy sessions, second-signature requests and setting fingerprints, but it derives
 //       no role password and no key here, so it is not "legacy" (health secrets_source can be ok).
 //   legacy-derived
-//       Only permits the old derivation from PG_APP_PASSWORD (or from the old shared value moved into app-derive-key);
+//       Also permits the derivation from PG_APP_PASSWORD (or from the shared value stored in app-derive-key);
 //       files still win, nothing else changes. Existing installs set it explicitly.
 // An unknown value stops the start: a typo must not silently pick another set of rules.
 import { derivePassword, parseKey32, settingsKeyring, SETTINGS_KEY_PREFIX, type SettingsKeyring } from "./crypto.ts";
@@ -24,7 +24,7 @@ export const SECRETS_MODE_ENV = "MEMORY_SECRETS_MODE";
 export const SECRET_FILE_MIN_BYTES = 16;
 /** Database roles of the gateway process and of its one-off jobs (run-visibility-check, run-derivation-check). */
 export const GATEWAY_DB_ROLES = ["memory_gateway", "memory_audit_reader"] as const;
-/** Database roles of the workers process and of its one-off jobs (run-job, prompt-lab): memory_audit_reader reads the log. */
+/** Database roles of worker processes and one-off jobs: memory_audit_reader reads the log. */
 export const WORKER_DB_ROLES = ["memory_worker", "memory_audit_maint", "memory_audit_reader"] as const;
 
 /** A secrets configuration the process must not start with. The message names variables and files, never values. */
@@ -158,7 +158,7 @@ const problemMessage = (parts: string[]): string => `Secret files of this servic
 const fileValue = (b: Buffer): string => b.toString("latin1").replace(/[\r\n]+$/, "");
 const VERSION = /^[0-9]{1,6}$/;
 /**
- * Key files whose shape the later readers (settingsKeyring, readLinkKeys, parseDespiteKeys) would refuse with the old
+ * Key files whose shape the later readers (settingsKeyring, readLinkKeys, parseDespiteKeys) would refuse with the
  * messages of the legacy path: here they are named in English, before any of those readers runs.
  */
 function keyFormatProblems(name: string, raw: Buffer): string[] {

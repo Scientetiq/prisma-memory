@@ -1,5 +1,5 @@
 // The running service: its settings (the view v_callexec_settings, the only table it reads), the anchors, the puller and
-// the heartbeat. The heartbeat detail carries what «Readiness» of edge.c2_enabled needs (calls.md 12.2, point 3): the call
+// the heartbeat. The heartbeat detail carries what "Readiness" of edge.c2_enabled needs (calls.md 12.2, point 3): the call
 // key kids of the applied anchors whose private key the executor holds, and the edge-mcp signing keys the anchors carry;
 // and the counts of the executor's alerts since the last heartbeat.
 import { existsSync, readdirSync, statSync } from "node:fs";

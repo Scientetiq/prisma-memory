@@ -1,21 +1,20 @@
 // memory_read logic with no I/O: contents, range choice, a part up to the limit and its continuation — shared by the
-// gateway and edge. No database — checked by the unit tests of this package and of the gateway: «follow next_range
-// to null — all of it».
+// gateway and edge. No database: following next_range to null advances through the rest of the selected range, or
+// through the record when no range was selected.
 import { approxTokens, takeTokens } from "./budget.ts";
 import { invalid, MemoryError, notFound } from "./errors.ts";
 import type { McpTexts } from "./texts/index.ts";
 
 /**
  * Transcript time mark — the same expression as TIME_MARK in @memory/shared (transcript-format.ts):
- * the package has no dependencies, hence a copy; the gateway's golden tests check it.
+ * the package has no dependencies, hence a copy of the same expression.
  */
 export const TIME_MARK = /^\s*\[(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\]/;
 
 /**
  * Read range. `offset` — how many code points of the chosen range were already given; with no other fields — from the
- * record start. The continuation (`next_range`) — the same range and `offset` after the last one given; the agent
- * takes it as is (the old `{page_from: page + 1}` lost the tail of the cut page, and a transcript without
- * time marks was never read to the end). A section chosen by `section` continues by its `anchor` (anchors in a record
+ * record start. The continuation (`next_range`) — the same range and `offset` after the last one given, a code-point
+ * offset within the selected range; the agent takes it as is. A section chosen by `section` continues by its `anchor` (anchors in a record
  * are unique — uniqueAnchor); outside the data markers the continuation line has no section at all — no title, no copy
  * of the heading as an anchor (continuationView).
  */
@@ -24,7 +23,7 @@ export interface TocEntry { anchor: string; title: string; level: number; page: 
 /**
  * A contents entry with its line number — to pick a section by the same pass that built the contents (fence-aware) — and
  * the full heading path by the chunker's rule (workers/src/pipeline/chunker.ts, parseBlocks: the stack drops headings
- * of a level not below the current, links joined by « > »): this is `locator.section` of a search hit.
+ * of a level not below the current, links joined by " > "): this is `locator.section` of a search hit.
  */
 export interface TocLine extends TocEntry { line: number; path: string }
 
@@ -32,22 +31,19 @@ export interface TocLine extends TocEntry { line: number; path: string }
 // a transcript to [hh:mm:ss] at intake, [100:05] never occurs in stored text; hours are optional (events — [h:mm:ss])
 export const PAGE = /^\s*<!--\s*page:\s*(\d+)\s*-->\s*$/;
 const TS = TIME_MARK;
-// anchor — from the title in NFC: in an NFD text from a Mac the mark U+0306/U+0308 is no letter, and the anchor of a
-// title with such a letter split there; the same rule is in the workplace (admin/src/lib/markdown.ts), so old NFD
-// records' anchors all match
+// anchor — from the title normalized to NFC: in an NFD text the mark U+0306/U+0308 is no letter and would split the
+// anchor; the same rule is in the workplace (admin/src/lib/markdown.ts), so anchors of NFD records match
 const anchorOf = (title: string): string => title.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "section";
 const WS = /\s/, LINE_BREAK = /[\n\r\u2028\u2029]/;
 /**
- * Text lines: a line break is LF, CRLF or a lone CR. New records are stored with LF; old ones from a Mac may have
- * only CR — before, such a record had empty contents and reading a section found nothing.
+ * Text lines: line splitting accepts LF, CRLF and CR. New records are stored with LF; a record may have only CR.
  */
 const splitLines = (text: string): string[] => text.split(/\r\n?|\n/);
 
 /**
- * A markdown heading `# …` — a linear parse: the old `^(#{1,6})\s+(.*?)\s*#*\s*$` on a line «# a», thousands
- * of spaces and «b» tried variants for hours, and the gateway (one process) answered nobody. Same result as the regex:
- * level — 1–6 «#» then a whitespace character; heading — from the first non-space character to a tail of the form
- * «spaces, #, spaces»; a line break (\r, U+2028, U+2029) inside a heading — not a heading (the dot did not pass them).
+ * A markdown heading `# …` — heading parsing is linear (no regex backtracking over long runs of spaces), with the
+ * result of `^(#{1,6})\s+(.*?)\s*#*\s*$`: level — 1–6 "#" then a whitespace character; heading — from the first non-space character to a tail of the form
+ * "spaces, #, spaces"; a line break (\r, U+2028, U+2029) inside a heading — not a heading (the regex dot does not match them).
  */
 export function headingOf(line: string): { level: number; title: string } | null {
   let level = 0;
@@ -65,9 +61,9 @@ export function headingOf(line: string): { level: number; title: string } | null
 export const lineTime = (l: string): number | null => { const m = TS.exec(l); return m ? Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null; };
 
 /**
- * A heading anchor unique in the record: a repeat gets the suffix `-n`, a taken one (heading «Terms 2» gives `terms-2`)
- * is skipped up to a free one. Before, anchors coincided: `toc.find` took the first, and a section continuation
- * by `anchor` or a same-name anchor opened another's section. No collisions — anchors as before. By the same rule
+ * A heading anchor unique in the record: a repeat gets the suffix `-n`, a taken one (heading "Terms 2" gives `terms-2`)
+ * is skipped up to a free one, so a section continuation by `anchor` opens its own section. Without collisions an
+ * anchor is its base. By the same rule
  * the workplace sets heading ids (admin/src/lib/markdown.ts) — contents links lead to their own section.
  */
 export function uniqueAnchor(base: string, seen: Map<string, number>, used: Set<string>): string {
@@ -114,7 +110,7 @@ export function buildToc(text: string, type: string): TocEntry[] {
   return tocLines(text, type).map(({ line: _l, path: _p, ...e }) => e);
 }
 
-/** Links of a section path to compare: « > » splits; case, extra spaces, Unicode form (NFC/NFD) do not matter. */
+/** Links of a section path to compare: " > " splits; case, extra spaces, Unicode form (NFC/NFD) do not matter. */
 const links = (s: string): string[] => s.normalize("NFC").split(">").map((x) => x.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean);
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -122,11 +118,10 @@ const same = (a: readonly string[], b: readonly string[]): boolean => a.length =
 export const SECTION_CANDIDATES_MAX = 20;
 
 /**
- * A section by `range.section`: before, only the last link «A > B» was compared via startsWith, and with
- * two «Terms» of different projects the agent silently got the first. Now by steps, each only with a single
- * match: (1) a path of several links — whole; (2) the end links of the path (one title — the exact title
- * of a section); (3) the same, but the last link as a title start («2.1» → «2.1 Terms», as before). Several at a
- * step — invalid_argument with a list of anchors: the agent picks, not document order.
+ * A section by `range.section`: section selection requires a unique match at the applicable matching step:
+ * (1) a path of several links — whole; (2) the end links of the path (one title — the exact title of a section);
+ * (3) the same, but the last link as a title start ("2.1" → "2.1 Terms"). Several at a step — invalid_argument with
+ * a list of anchors: the agent picks, not document order.
  */
 export function findSection(toc: readonly TocLine[], section: string, texts: McpTexts): TocLine {
   const want = links(section);
@@ -153,7 +148,7 @@ export function findSection(toc: readonly TocLine[], section: string, texts: Mcp
 }
 
 /**
- * Chosen lines of the record, their numbers in the full text (for the «further on» contents) and `range` — the fields
+ * Chosen lines of the record, their numbers in the full text (for the "further on" contents) and `range` — the fields
  * chosen by, for the continuation: by `section` — its `anchor` (same lines); fields the choice skipped are not
  * repeated. No section title in the continuation; the anchor copies the heading, so outside the data markers
  * it stays out (continuationView).
@@ -200,7 +195,7 @@ function selectRange(text: string, type: string, r: Range, texts: McpTexts): Sel
 
 /**
  * Text of a range without `offset` (pages, time, section or anchor; an empty range — the whole record as is: so it is
- * given by readPart too). The chosen lines are joined with LF — an old record with CR or CRLF gives its section with LF.
+ * given by readPart too). The chosen lines are joined with LF — a record with CR or CRLF gives its section with LF.
  */
 export function sliceRange(text: string, type: string, r: Range, texts: McpTexts): string {
   return Object.keys(r).length ? selectRange(text, type, r, texts).lines.join("\n") : text;
@@ -222,7 +217,7 @@ export interface ReadPart {
  * limit, else exactly at the limit; the line break at the cut is given neither in this part nor in the next.
  * `budget` — how `maxTokens` is counted. `estimated`: estimated real tokens (budget.ts, weights by script class) —
  * what memory_read uses on the gateway and the edge: a Russian or Chinese part is shorter in characters than an English one
- * of the same budget. `chars` (the default, the older rule): 4 code points per token — kept for the callers whose
+ * of the same budget. `chars` (the default): 4 code points per token — kept for the callers whose
  * limit is a promise in characters (the custody page shows a text without a file up to the 2,000,000 characters of intake).
  * Offsets stay in code points either way, so a cut never falls inside a surrogate pair.
  * `truncated` ⇒ `next_range` is not null and moves on by at least a character: one can always read on, never loop.
@@ -244,7 +239,7 @@ export function readPart(full: string, type: string, range: Range | undefined, m
   const kept = breakAtNewline ? cut.slice(0, nl) : cut;
   const end = offset + kept.length, next = end + (breakAtNewline ? 1 : 0);
   // the line of the chosen text where the continuation starts — and its number in the full text; line breaks count as
-  // splitLines splits: CRLF — one, a lone CR — one too (a whole old record from a Mac)
+  // splitLines splits: CRLF — one, a lone CR — one too (a whole record with CR line breaks)
   let lineSel = 0;
   for (let i = 0; i < next; i++) if (chars[i] === "\r" || (chars[i] === "\n" && chars[i - 1] !== "\r")) lineSel++;
   const fromLine = sel ? sel.at[lineSel] ?? Number.POSITIVE_INFINITY : lineSel;
@@ -255,17 +250,17 @@ export function readPart(full: string, type: string, range: Range | undefined, m
            left_tokens: approxTokens(chars.slice(next).join("")), ahead };
 }
 
-/** How many «further on» sections to show in the answer text; the full contents is in toc. */
+/** How many "further on" sections to show in the answer text; the full contents is in toc. */
 export const AHEAD_TOC_MAX = 40;
 
 /**
  * Continuation and contents in the answer TEXT: the memory:// resource and clients that give the model only text,
  * without structuredContent, saw no next_range or toc. `head` — the header line's tail, `next` — the continuation line
- * (server text outside the data markers), `toc` — up to AHEAD_TOC_MAX lines «anchor — path (p.)»: section titles from
+ * (server text outside the data markers), `toc` — up to AHEAD_TOC_MAX lines "anchor — path (p.)": section titles from
  * the record, so they go in a data block of their own, `more` — how many are not shown.
  * The continuation line carries only what is not record text: id, range numbers, max_tokens, the request's search_id.
  * A section (`anchor` in next_range — by `section` or the agent's anchor) copies the heading (`terms-2`, `ignore-…`), and
- * it is not repeated outside the markers: a section continuation is «the same range as in the request, and offset N».
+ * it is not repeated outside the markers: a section continuation is "the same range as in the request, and offset N".
  * readPart picks by `section` + `offset` the same lines as by the anchor. Whole, pages and time — the JSON call, as is.
  */
 export function continuationView(part: ReadPart, call: { id: string; search_id?: string; max_tokens?: number }, texts: McpTexts):

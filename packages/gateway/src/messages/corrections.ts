@@ -2,7 +2,7 @@
 // the review page, a person correcting a record on the corrections pages. A record busy or moving, a mark or an edit
 // of a record shown to agents despite the check, a correction of a "How we work" map while the map is off. Rendered for
 // the caller by the one rule of request-locale.ts: a person in the web app reads the reader's language, an agent-side
-// key the agent language (locale.mcp_language; at the default English, byte for byte as before the table existed).
+// key the agent language (locale.mcp_language; the default is English).
 // The other refusals of the file are decided by code and details.reason in the web app (REASON_TEXTS of
 // packages/admin/src/lib/corrections.ts); the hints for a model stay English.
 import { defineMessages } from "./define.ts";

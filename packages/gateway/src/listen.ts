@@ -33,7 +33,7 @@ export const HTTPS_KEY = "https.key";
 export type HttpsOff = "port_off" | "keys_missing" | "keys_unreadable";
 export interface HttpsPlan { port: number; cert: Buffer; key: Buffer }
 
-/** What to start: the port from access.https_port and the keys from the directory. read — a read stand-in (tests). */
+/** What to start: the port from access.https_port and the keys from the directory. read — the reader of the key files (default: readCredential). */
 export function httpsPlan(settings: Pick<Settings, "get">, read: (name: string) => Buffer | null = readCredential): HttpsPlan | { off: HttpsOff } {
   const port = settings.get<unknown>("access.https_port", 0);
   if (typeof port !== "number" || !Number.isInteger(port) || port < 1024 || port > 65535) return { off: "port_off" };

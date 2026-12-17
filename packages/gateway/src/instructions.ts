@@ -22,7 +22,7 @@ export interface InstructionParts {
   archiveUrl?: string | null;
   /**
    * The tool profile core lists the dispatchers: the write section ends with write_outro_core, which points at
-   * memory_manage, instead of write_outro. Absent or false — write_outro, as before.
+   * memory_manage, instead of write_outro. Absent or false — write_outro.
    */
   manage?: boolean;
 }

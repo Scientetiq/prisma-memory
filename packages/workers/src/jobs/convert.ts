@@ -5,35 +5,34 @@
 // `document.md` → record text. Then it follows the usual chain (`indexed` → `described` → `entities`).
 //
 // FAST MODE. Memory always sends `fast-extraction`. Its usual outcome at the real converter is
-// REJECTED_AUTOMATED («a fast result does not pass full certification», the converter's documentation) with a ready
+// REJECTED_AUTOMATED ("a fast result does not pass full certification", the converter's documentation) with a ready
 // text: it is a result, not a refusal — a reject does not mean the text is wrong; the file must be taken all the same.
 // Export profile by run outcome (chooseExportProfile, like the converter gateway): draft DRAFT_UNCERTIFIED for
 // REJECTED_AUTOMATED and NEEDS_REVIEW, MARKDOWN_PACKAGE for PASS_* (fast mode gives none — a guard for later).
 // No early refusal by `extraction_summary.state`: the draft is always ordered; a refusal is only an empty archive or
 // `document.md` with no text. Verdict and extraction state go to `attrs.conversion` and the log, for analysis.
-// The real converter puts a ⚠ «not certified» header atop `document.md` itself, and for a run with no pages a note
-// instead of text: a draft `document.md` is never empty. readConverterBundle strips the header and note; «no text» is
-// ConverterNoText (`converter_no_text` in `conversion`). In the open class `unavailable` is «text not checked» (empty_text):
+// The real converter puts a ⚠ "not certified" header atop `document.md` itself, and for a run with no pages a note
+// instead of text: a draft `document.md` is never empty. readConverterBundle strips the header and note; "no text" is
+// ConverterNoText (`converter_no_text` in `conversion`). In the open class `unavailable` is "text not checked" (empty_text):
 // a scan's `document.md` keeps page markup, images and rejected OCR reads, and nobody read the original's images.
 // This is a check after the export, like empty text, not an early refusal: the closed class takes the draft.
 // The same for `partial` — some pages are scans (partial_text): a signature page or a passport copy
 // was read by nobody, yet the whole original would go to agents; in personal open — the fallback to closed.
 //
-// FAST LANE. Since the converter's fast lane shipped,
-// a `fast-extraction` run gets profile `fast-lane`; exporting it returns 409 `export_assurance_conflict`. The result path
-// is chosen by each run's `run.processing_profile`: `fast-lane` — JSON `GET /runs/{id}/fast-lane` (the archive
-// `/fast-lane/bundle` if the JSON has no text, the answer is over the cap or past the request limit), else the old
+// FAST LANE. A `fast-extraction` run uses the profile `fast-lane`; exporting it returns 409 `export_assurance_conflict`.
+// The run's `run.processing_profile` selects the result path: `fast-lane` — JSON `GET /runs/{id}/fast-lane` (the archive
+// `/fast-lane/bundle` if the JSON has no text, the answer is over the cap or past the request limit), else the
 // export, and on its 409 the same JSON. On the JSON path the extraction state is only from fastLaneOutcome: a page read
 // by a model is `partial` (the whole scan path), one cut table is `ready`; on the
 // export path it is the run's, and a fast-OCR mark in `document.md` raises `ready` to `partial`. Agents' file —
 // `conversion.agent_file` (the AGENT_FILE condition in originals.ts). FAIL_RETRYABLE — a rerun
-// at the converter (`/retry`, at most converter_max_reruns per «Retry» cycle), not a final error. The converter gets
+// at the converter (`/retry`, at most converter_max_reruns per "Retry" cycle), not a final error. The converter gets
 // the neutral name `<record_id>.<extension>`.
 //
 // QUEUE. A pass is one short step by `conversion.phase`
 // (convertDocument below): admission to window K under lock, the intent `uploading`, upload or a run action with
 // a built-in wait of up to 20 s, a guarded poll, an OCR retry, applying the result. Waits are StageWait
-// (no attempt spent), not seen in the journal. Below — the older rules the pass keeps.
+// (no attempt spent), not seen in the journal. Below — the other rules of the pass.
 //
 // RESUME. `attrs.conversion = {status:"pending", run_id, document_id}` is written right after a successful
 // upload, not only once the stage succeeds. A stage rerun with a saved `run_id` does NOT re-upload the file: it
@@ -42,16 +41,16 @@
 // number: a step retry and the next stage attempt (a break between upload end and writing `run_id`) both get from the
 // converter the same session, document and run, not a new copy kept forever. The generation (`conversion.gen`)
 // grows only when the previous upload is lost — run 404, upload session 404, 409 `idempotency_conflict`, 409
-// `upload_state_conflict` (after one retry of the finish with the same key) — and at most 3 times per «Retry» cycle.
+// `upload_state_conflict` (after one retry of the finish with the same key) — and at most 3 times per "Retry" cycle.
 // Stage claim: every converter poll renews it, every mark in `conversion` is merged with the previous one
-// (not replacing it) in one transaction with the renewal; «stage done» is fenced by claim_token. Claim lost (the stage
+// (not replacing it) in one transaction with the renewal; "stage done" is fenced by claim_token. Claim lost (the stage
 // is another process's) — StageClaimLost: the late one exits writing nothing.
 //
 // Failures: unavailable, 5xx and timeout throw: the stage fails with reason `converter_<kind>` and a retry term 5 → 25 min
 // (a step error: the retry is set by afterStage by retry_at, not by pg-boss);
 // an export without text, a rejected result, a cancelled run and a size over the cap — ConverterError with terminal, stage failed with no
 // retries (stages.ts), and `attrs.conversion` keeps `{status:"failed", error_kind}` — else the record would look forever
-// «still converting».
+// "still converting".
 // Not one line of content reaches the logs: only run ids, sizes and durations.
 //
 // PERSONAL OPEN. A personal-key PDF in its own personal space is accepted open (`attrs.personal_open`); its text
@@ -61,26 +60,27 @@
 // outcome `handoff` (runStage keeps the status; the worker wakes the move). No converter text goes to the open DB:
 // the closed copy gets it by its own export. Attempts are limited (`processing.retries.limit`, a pause between, set
 // by kick), then a terminal refusal `open_check_fallback_failed`: the rows stay hidden, the original leaves
-// the open storage (to closed, or deleted if closed refused it), and «Retry» on the move takes the record to
+// the open storage (to closed, or deleted if closed refused it), and "Retry" on the move takes the record to
 // closed, where the conversion goes on (the move returns the stage to pending). The fallback is only for a record still
-// in the owner's personal space (one moved to a project gets the old refusal).
-// Races: «Close» during the conversion and a duplicate job during a running move — the stage is handed to the class
+// in the owner's personal space (one moved to a project gets the refusal without a closed-space fallback).
+// Races: "Close" during the conversion and a duplicate job during a running move — the stage is handed to the class
 // where the record lives now (`handoff`), not written into rows that are gone; the same at any stage exit — a refusal,
 // an error, a retry: a refusal during a move keeps the original — the move takes it. The text is written under
-// the record lock together with the «stage done» mark: a move will not copy `running`.
+// the record lock together with the "stage done" mark: a move will not copy `running`.
 //
 // TEAM OR PROJECT FROM THE WORKSPACE. A PDF a person uploaded in the workspace
 // into an open team or project carries `attrs.keep_closed_on_findings`. A finding in the text that the author may
-// show agents «despite» it (phone, mail beside a full name, tax id, contract number, sum), and a part-page scan with
+// show agents "despite" it (phone, mail beside a full name, tax id, contract number, sum), and a part-page scan with
 // scan text display on — the same fallback to closed in the same space: people see the file, agents not; the author has
-// the «Make available to agents» button. A secret, strict NDA, own rule, passport, insurance number, card (also past
-// the list of 20 findings — sweepRules), a «never open» rule (domain tag, title pattern, entity kind,
+// the "Make available to agents" button. A secret, strict NDA, own rule, passport, insurance number, card (also past
+// the list of 20 findings — sweepRules), a "never open" rule (domain tag, title pattern, entity kind,
 // space — the gateway asked them only on a finding in the title), a textless scan, scans with the display off —
-// the old final refusal.
-// The «Make available to agents» and «in teams and projects» switches count at conversion time: off — the old refusal.
+// the terminal refusal.
+// The "Make available to agents" and "in teams and projects" switches count at conversion time: off — the refusal
+// without a closed-space fallback.
 // Fallback attempts are used up and the closed storage refused the copy — unlike personal
 // open, the original is NOT deleted: the file was accepted by design; it stays in the open bucket under its own key,
-// is given to nobody (rows hidden, conversion unfinished), and «Retry» on the move takes it to closed.
+// is given to nobody (rows hidden, conversion unfinished), and "Retry" on the move takes it to closed.
 import { createHash } from "node:crypto";
 import { acceptedSettings, chooseExportProfile, classifyConverterError, converterActionBase, converterDedup, converterDocumentRunBody, CONVERTER_FAST_LANE_PROFILE, CONVERTER_FAST_PROFILE, CONVERTER_FAST_PROFILES, CONVERTER_PRINCIPAL_CHANGED, principalAcked,
          CONVERTER_MAX_GEN_BUMPS, ConverterClient, ConverterError, converterConfig, converterExportGone, converterHealth, converterIdempotencyBase, converterMissing, ConverterNoText, converterSession,
@@ -116,7 +116,7 @@ const IN_FLIGHT = "SELECT id FROM class_moves WHERE record_id = $1 AND status IN
 export type ConvertOutcome = "done" | "skipped" | "handoff";
 
 /**
- * Stage `converted` in the record's current class is `pending` again with a clean count: «Close» during conversion
+ * Stage `converted` in the record's current class is `pending` again with a clean count: "Close" during conversion
  * copied it to closed as `running` (else it would hang until stuck_running_hours), the fallback requeued it.
  */
 async function stagePending(ctx: Ctx, cls: DataClass, recordId: string, why: string): Promise<void> {
@@ -126,7 +126,7 @@ async function stagePending(ctx: Ctx, cls: DataClass, recordId: string, why: str
 }
 
 /**
- * The record is moving or has moved: a duplicate job with hidden rows and a running move, «Close»
+ * The record is moving or has moved: a duplicate job with hidden rows and a running move, "Close"
  * in mid-conversion. Under the record lock (the move must finish): deleted — skipped; another class — the stage
  * of that class pending again, handoff; a move still running — own stage pending, handoff (the move takes it). null — work.
  */
@@ -162,20 +162,20 @@ async function openCheckFault(ctx: Ctx): Promise<unknown> {
 
 /**
  * Fallback attempts are used up: a file with a finding must not lie in the open storage with no
- * end. The original is copied to the closed bucket under the same key (the move's «Retry» treats it as moved) and
+ * end. The original is copied to the closed bucket under the same key (the move's "Retry" treats it as moved) and
  * deleted from the open one; if the closed storage refused it, the file is deleted as on a plain refusal (else anyone with
  * open bucket credentials could read it). moved — in closed; removed — deleted (original key cleared); kept — left
  * (could not delete: logged), null — no original.
  * If another open DB record needs the file under that key (older uploads key by content hash and file name,
  * shared by equal files of different people), it stays in the open bucket: it is another's file and passed its own
  * check. The closed bucket copy stays the record's (moved); not copied — the record's key is cleared (removed). If refs
- * could not be checked — as with a failed delete: kept, the record keeps the key («needed» is the dangerous
+ * could not be checked — as with a failed delete: kept, the record keeps the key ("needed" is the dangerous
  * side: the file would stay in the open bucket, unlinked and with no tombstone).
  * `keepOnCopyFail` — a person's file in a team or project: by design
  * such a file is not rejected but kept closed, and the space's people see it. If the closed storage refused the copy,
  * the file is NOT deleted: it stays in the open bucket under its key (kept); the record keeps the key. Nobody gets it
- * (rows hidden, the conversion not `done` — originals.ts); «Retry» on the move takes it to closed, the trash cleanup
- * deletes it. It leaves the open one only after a confirmed copy. Personal open — as before: deleted.
+ * (rows hidden, the conversion not `done` — originals.ts); "Retry" on the move takes it to closed, the trash cleanup
+ * deletes it. It leaves the open one only after a confirmed copy. Personal open: deleted.
  */
 async function originalOutOfOpen(ctx: Ctx, recordId: string, original: { key: string | null; mime: string | null }, keepOnCopyFail = false): Promise<"moved" | "removed" | "kept" | null> {
   if (!original.key) return null;
@@ -202,18 +202,18 @@ async function originalOutOfOpen(ctx: Ctx, recordId: string, original: { key: st
 
 /**
  * The personal-open PDF fallback: a finding in the text — memory moves it to closed. Under the lock
- * of the record: deleted — skipped; closed already («Close» won) — closed copy's stage pending, handoff; space no longer
- * the owner's personal one — null (the old refusal). A running move (say, a person's «Close») takes the record itself:
+ * of the record: deleted — skipped; closed already ("Close" won) — closed copy's stage pending, handoff; space no longer
+ * the owner's personal one — null (the refusal without a closed-space fallback). A running move (say, a person's "Close") takes the record itself:
  * the mark refers to it, the stage is pending. Attempts used up and no move — a terminal refusal: the rows stay
  * hidden, the original leaves open storage (originalOutOfOpen). Else the move precedes hiding rows, so the reconciler
  * won't show them again; rows hidden, stage pending, mark in attrs (the finished move puts it in the locator; until then
- * the record is open), a journal event with author — the owner's «My actions».
+ * the record is open), a journal event with author — the owner's "My actions".
  * `shared` — a person's file from the workspace into a team or project (keep_closed_on_findings, switches
  * on): the fallback also in the record's team or project; otherwise only one's own personal space. In a team or project
  * a terminal refusal keeps the original even when the closed storage refused it (kept, the key stays).
  * `"redirect"` — a document headed for a shared open space (`attrs.redirect_on_findings`, contracts/edge/calls.md 11): the
  * record first moves to its author's personal space with the intended space as a mark (redirectHome), then falls back there
- * as in personal open; no personal space — null (the old refusal).
+ * as in personal open; no personal space — null (the refusal without a closed-space fallback).
  */
 async function fallbackToClosed(ctx: Ctx, job: StageJob, rec: Rec, db: pg.Pool, found: Omit<OpenCheckFallback, "tries" | "move_id">,
                                 original: { key: string | null; mime: string | null }, shared: boolean | "redirect" = false, claim?: StageClaim): Promise<ConvertOutcome | null> {
@@ -250,7 +250,7 @@ async function fallbackToClosed(ctx: Ctx, job: StageJob, rec: Rec, db: pg.Pool, 
       await auditWorker(ctx, { event_type: "processing", class: job.class, record_ids: [rec.id], space_id: rec.space_id,
                                details: { op: "open_check_fallback_failed", via: "convert", tries, kinds: found.kinds, rules: found.rules, author: rec.owner_id, ...(moved ? { original: moved } : {}) } });
       log.warn("converter_open_check_fallback_failed", { record_id: rec.id, tries, original: moved });
-      // the original's fate by outcome (once always «removed»; in a team or project it now stays). The stage
+      // the original's disposition depends on the move outcome and space kind. The stage
       // reason is cut to 200 chars with its code (stageErrorText); the texts fit
       const file = moved === "kept" ? "the original file was saved and is unavailable to anyone. “Retry” in “Data class moves” finishes the move"
         : `${moved === "moved" ? "the original file is already in closed storage" : moved === "removed" ? "the original file was deleted (closed storage rejected it)" : "the original file is missing"}. “Retry” in “Data class moves” resumes conversion`;
@@ -286,7 +286,7 @@ async function fallbackToClosed(ctx: Ctx, job: StageJob, rec: Rec, db: pg.Pool, 
     await auditWorker(ctx, { event_type: "processing", class: job.class, record_ids: [rec.id], space_id: rec.space_id,
                              details: { op: "open_check_fallback", via: "convert", check_via: "convert", kinds: mark.kinds, rules: mark.rules, openable: mark.openable,
                                         move_id: moveId, tries: mark.tries, author: rec.owner_id,
-                                        // in a team or project: «My actions» name the reasons in words
+                                        // in a team or project: "My actions" name the reasons in words
                                         ...(sp.kind !== "personal" ? { shared: true } : {}) } });
     log.info("converter_open_check_fallback", { record_id: rec.id, move_id: moveId, rules: mark.rules, tries: mark.tries });
     return "handoff";
@@ -299,7 +299,7 @@ async function fallbackToClosed(ctx: Ctx, job: StageJob, rec: Rec, db: pg.Pool, 
  * its author's personal space, for the author alone (audience `space`), with the intended space as the mark
  * `attrs.intended_space`; the project label goes, a curator review of the company space is left ("system"). The fallback to
  * closed then runs as in personal open. The text is not yet in the open database: only the checked title travels. null — no
- * personal space (the old refusal); "busy" — a move of the record is running.
+ * personal space (the refusal without a closed-space fallback); "busy" — a move of the record is running.
  */
 async function redirectHome(ctx: Ctx, rec: Rec, db: pg.Pool, claim: StageClaim | undefined, from: { id: string; slug: string; kind: string })
     : Promise<{ id: string; slug: string; kind: "personal"; owner_id: string } | null | "busy"> {
@@ -332,10 +332,10 @@ async function redirectHome(ctx: Ctx, rec: Rec, db: pg.Pool, claim: StageClaim |
 }
 
 /**
- * «Never open» rules that need no content (domain tag, title pattern, linked entity kind,
+ * "Never open" rules that need no content (domain tag, title pattern, linked entity kind,
  * space) — for a person's workspace PDF in a team or project: the gateway asked them only
- * on a finding in the title or file name; a text finding here is the same «no» as markdown at the gateway (the old
- * refusal, not a closed file). The gateway's pure function (neverOpenFindings); no rules — record DBs stay untouched.
+ * on a finding in the title or file name; a text finding here is the same "no" as markdown at the gateway (the
+ * refusal without a closed-space fallback, not a closed file). The gateway's pure function (neverOpenFindings); no rules — record DBs stay untouched.
  */
 async function neverOpenHere(ctx: Ctx, db: pg.Pool, rec: Rec): Promise<FallbackFinding[]> {
   const rules = (await ctx.db.control.query("SELECT id, kind, pattern, reason FROM never_open_rules WHERE instance_id = $1 AND active", [ctx.instanceId])).rows;
@@ -358,7 +358,7 @@ async function inOwnPersonal(ctx: Ctx, rec: Rec): Promise<boolean> {
 }
 
 /**
- * Outcome fields of the last run in `attrs.conversion`. A «waiting for the converter» mark (new upload, rerun) drops them:
+ * Outcome fields of the last run in `attrs.conversion`. A "waiting for the converter" mark (new upload, rerun) drops them:
  * merged with the old mark, it would else show `pending` next to the old refusal or verdict (gateway conversionView).
  */
 const OUTCOME_KEYS: readonly string[] = ["error_kind", "error_code", "verdict", "extraction_state", "export_id", "export_profile", "certified", "converted_at", "unchecked",
@@ -370,7 +370,7 @@ const OUTCOME_KEYS: readonly string[] = ["error_kind", "error_code", "verdict", 
  * not put in its place: fields this step does not know (upload generation, run, the original's flags,
  * move marks) are kept; `drop` — which fields to remove. With a stage claim — in a transaction with its renewal on the same
  * connection: the stage row is locked till commit; claim lost (another process runs the stage) — rollback, StageClaimLost,
- * the late one writes nothing. Exported for the test.
+ * the late one writes nothing.
  */
 export async function patchConversion(db: pg.Pool, recordId: string, patch: Record<string, unknown>, claim?: StageClaim, drop: readonly string[] = []): Promise<void> {
   if (!claim) { await mergeConversion(db, recordId, patch, drop); return; }
@@ -399,18 +399,18 @@ const count = (v: unknown): number => Math.max(0, Math.floor(Number(v) || 0));
  * Waiting for the fast-lane draft to be published: the `fast-lane` run has finished, but
  * `GET /runs/{id}/fast-lane` still answers 404 (on the converter, publishing lags behind the run state).
  * In a pass — every 5 s up to 15 s; then the wait is out of the pass (StageWait once per `stageWaitSec`); `giveUpMs`
- * after the first 404 — step error `result_missing`, mismatch counter. An object, not constants: tests do not wait.
+ * after the first 404 — step error `result_missing`, mismatch counter. An object, not constants: the waits can be set per process.
  */
 export const FAST_LANE_PUBLISH_WAIT = { pollMs: 5_000, totalMs: 15_000, stageWaitSec: 60, giveUpMs: 30 * 60_000 };
 
-/** How many times per attempt to order a new export in place of a dead one (converterExportGone): the «expired — new» chain ends. */
+/** How many times per attempt to order a new export in place of a dead one (converterExportGone): the "expired — new" chain ends. */
 const EXPORT_RENEWALS = 2;
 
-/** Fast-lane `failed` codes for «document too large» — a terminal `too_large`, like the converter's 413. */
+/** Fast-lane `failed` codes for "document too large" — a terminal `too_large`, like the converter's 413. */
 const FAST_LANE_SIZE_ERRORS: ReadonlySet<string> = new Set(["input_too_large", "too_many_pages", "resource_limit"]);
 
 
-/** Extensions the converter knows (the SUPPORTED_EXTENSIONS list of its fast-lane service). */
+/** The extensions the converter's fast lane accepts. */
 const CONVERTER_EXTENSIONS: ReadonlySet<string> = new Set(["pdf", "docx", "docm", "doc", "odt", "rtf", "epub", "pptx", "pptm", "ppsx", "ppt", "odp",
                                                            "xlsx", "xlsm", "xlsb", "xls", "ods", "csv", "txt", "md", "html", "htm"]);
 
@@ -419,7 +419,7 @@ const CONVERTER_EXTENSIONS: ReadonlySet<string> = new Set(["pdf", "docx", "docm"
  * name and such in the file name do not stay at the converter forever (memory cannot delete its copy). Extension —
  * by the original's normalized type (the gateway found the format by its bytes — `Report.doc` holding a DOCX goes
  * as `.docx`); a type outside the converter's formats (old records) — by the real name, if the converter knows it: a tail
- * of the name after the last dot with no real extension («Offer.Final», «Act 10.2026») is part of the name too.
+ * of the name after the last dot with no real extension ("Offer.Final", "Act 10.2026") is part of the name too.
  * Else `bin`. The name itself stays in memory's `attrs.filename` and in the open check.
  */
 export function converterFileName(recordId: string, filename: unknown, mime: string | null | undefined): string {
@@ -460,7 +460,7 @@ function exportAgentFile(extraction: ExtractionState | null, fastOcr: boolean, m
 }
 
 /**
- * The error for a fast-lane `failed` outcome: a terminal refusal — `too_large` for «too large», otherwise `rejected`;
+ * The error for a fast-lane `failed` outcome: a terminal refusal — `too_large` for "too large", otherwise `rejected`;
  * an unknown code — a step error with a retry. The code goes to `ConverterError.code` and `conversion.error_code`: the
  * workspace turns it into words, not the error text.
  */
@@ -473,7 +473,7 @@ function fastLaneFailure(o: Pick<FastLaneOutcome, "error_code">, terminal: boole
 }
 
 /**
- * The original from class storage for the converter. No file under the key — terminal «original not found» (a retry
+ * The original from class storage for the converter. No file under the key — terminal "original not found" (a retry
  * is useless); another storage failure — ConverterStorageError: the stage waits for storage, no attempts spent and
  * the converter breaker is not touched (class `storage`).
  */
@@ -492,7 +492,7 @@ type Conv = Record<string, unknown>;
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
-/** The pause before a run retry after a transient conversion failure («one rerun_wait +10 min»). */
+/** The pause before a run retry after a transient conversion failure ("one rerun_wait +10 min"). */
 const FAILED_RERUN_DELAY_MS = 10 * 60_000;
 /** The wait under a mismatch block and an admission pause: look again in 5 min. */
 const BLOCK_WAIT_MS = 300_000;
@@ -507,14 +507,14 @@ const WATCHDOG_FAIL_TEXT: Record<WatchdogFailCode, string> = {
 
 /**
  * Fast-lane `failed` codes → the refusal kind in `conversion.error_kind`: by it the workspace names the reason
- * in words (with no new conversionView fields), and so does the agent (read.ts, conversionNote). «Too large» — by
+ * in words (with no new conversionView fields), and so does the agent (read.ts, conversionNote). "Too large" — by
  * kind `too_large` (fastLaneFailure).
  */
 const FAST_LANE_KINDS: Readonly<Record<string, string>> = {
   encrypted: "converter_encrypted", unsupported_format: "converter_unsupported",
-  // PDF branch: damaged or no pages (the converter's PdfFailure) — «file damaged»
+  // PDF branch: damaged or no pages (the converter's PdfFailure) — "file damaged"
   malformed_document: "converter_malformed", malformed_pdf: "converter_malformed", no_pages: "converter_malformed",
-  // the conversion itself failed even after a run retry — «the converter could not handle the document»
+  // the conversion itself failed even after a run retry — "the converter could not handle the document"
   timeout: "converter_gave_up", converter_crashed: "converter_gave_up", memory_limit: "converter_gave_up", converter_output_invalid: "converter_gave_up",
 };
 
@@ -529,16 +529,16 @@ function errorKindOf(e: unknown): string {
   if (code === "doc_error_limit") return "converter_doc_error";
   if (code === "result_missing" || code === "copies_limit") return `converter_${code}`;
   if (e.kind !== "too_large" && FAST_LANE_KINDS[code]) return FAST_LANE_KINDS[code]!;
-  // unexpected outcome (a fast-lane code off the list, a reply off the schema, a refused run action): «it did not
-  // work — an admin will look»; 500 stays `converter_http` — «the converter answered with an error»
+  // unexpected outcome (a fast-lane code off the list, a reply off the schema, a refused run action): "it did not
+  // work — an admin will look"; 500 stays `converter_http` — "the converter answered with an error"
   if (e.mismatch === true || code === "unexpected_response" || code.startsWith("run_control_")) return "converter_unexpected";
   return `converter_${e.kind}`;
 }
 
 /**
  * Stage `converted` — one short pass over the conversion phase (the conversion queue). `claim` is runStage's stage claim:
- * renewed on every converter poll; it fences the marks in `conversion` and the outcome. Without it (manual run, unit
- * tests) — as before, unfenced.
+ * renewed on every converter poll; it fences the marks in `conversion` and the outcome. Without it (a manual run) the
+ * marks are written unfenced.
  *
  * `conversion.phase` values:
  *   no phase  — queued: admission (admitConversion) and the `uploading` intent; after a final failure and the button — by
@@ -548,7 +548,7 @@ function errorKindOf(e: unknown): string {
  *               after a crash sends the same body, same key;
  *   submitted — polling and the watchdog; a finished run — `fetching`;
  *   rerun_wait — OCR rerun (ocr_failed) or rerun after a transient failure; when due — admission with priority and `/retry`;
- *   fetching  — the result, the open check (as before), the outcome in one fenced transaction.
+ *   fetching  — the result, the open check, the outcome in one fenced transaction.
  * Waits are StageWait (no attempt spent): polling by schedule, the queue by position, result publishing once a minute.
  * A final failure (terminal refusal, attempts used up, watchdog failure) drops the phase and writes `next_action`.
  */
@@ -560,9 +560,9 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
   // a duplicate job during a running move (rows hidden) — leave the stage to the move
   const early = await handoffIfMoving(ctx, job, rec.id);
   if (early) return early;
-  // shown to agents «as text only»: the file lies in the closed bucket,
+  // shown to agents "as text only": the file lies in the closed bucket,
   // agents already read the recognized text — a rerun would replace it with text the author did not agree to. First
-  // the author hides it from agents; the event goes to «My actions»
+  // the author hides it from agents; the event goes to "My actions"
   if (job.class === "open" && rec.attrs?.original_closed === true) {
     await auditWorker(ctx, { event_type: "processing", class: "open", record_ids: [rec.id], space_id: rec.space_id,
                              details: { op: "convert_refused", reason: "original_closed", author: rec.owner_id } });
@@ -573,8 +573,8 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
   const raw = rec.attrs?.conversion;
   // current conversion state: every mark is merged both in the DB (patchConversion) and here
   const conv: Conv = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...(raw as Conv) } : {};
-  // an open-class check refusal is final (the original is deleted): a stage rerun (the «Retry» button, «process now»)
-  // must not rewrite the reason to «original not saved» or call the converter again
+  // an open-class check refusal is final (the original is deleted): a stage rerun (the "Retry" button, "process now")
+  // must not rewrite the reason to "original not saved" or call the converter again
   if (conv.status === "failed" && conv.error_kind === "open_check")
     throw new StageRefused("open_check", await inOwnPersonal(ctx, rec)
       ? "the document was refused because its text was not checked or failed the check. Upload it again"
@@ -620,7 +620,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
     // the old upload is lost (bumpGen), at most CONVERTER_MAX_GEN_BUMPS times per cycle, never reset
     let gen = count(conv.gen);
     const filename = String(rec.attrs?.filename ?? rec.source_ref ?? `${rec.id}.pdf`);
-    /** Bench chaos hook: a pass point — a failure on request via `processing.conversion_fault`; no test hooks — nothing. */
+    /** Fault hook: a pass point — a failure on request via `processing.conversion_fault`; no test hooks — nothing. */
     const fault = (point: ConversionFaultPoint): Promise<void> => conversionFaultAt(ctx, point, [rec.title, filename]);
     const hooks = testHooksEnabled();
     /** Dedupe by sha is on (`integrations.converter_dedup`): only then does the upload intent carry the search flag. */
@@ -644,22 +644,22 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       const stop = () => { clearTimeout(t); reject(new ConverterError("network", "the run was interrupted because the worker stopped", undefined, false, undefined, "aborted")); };
       signal?.addEventListener("abort", stop, { once: true });
     });
-    /** «At the converter since …»: the cycle's first send time — the wait code's tail; the workspace shows it as HH:MM. */
+    /** "At the converter since …": the cycle's first send time — the wait code's tail; the workspace shows it as HH:MM. */
     const since = (): string => str(conv.submitted_at) ?? str(conv.run_started_at) ?? new Date().toISOString();
 
     // ---------------------------------------------------------- upload generation and intents
     // New upload generation: the old one is lost — 404 of run or document, 404 of the upload session, key reused with other
     // parameters, a closed session. Each bump counts as a mismatch: under its block — a wait, not a bump.
     // Limit: CONVERTER_MAX_GEN_BUMPS per cycle, then step error `copies_limit`. `inWindow` — already admitted to window
-    // K (it holds a place in flight): the upload intent at once. Else (a 404 after «Retry» with new_run, on the refetch path,
+    // K (it holds a place in flight): the upload intent at once. Else (a 404 after "Retry" with new_run, on the refetch path,
     // in phase fetching out of window) — generation +1, phase dropped, `next_action = upload`: admission decides
-    // the upload (admitUpload); window K and the «new» pause hold, and an admission wait won't bump twice
+    // the upload (admitUpload); window K and the "new" pause hold, and an admission wait won't bump twice
     const bumpGen = async (why: ConverterGenBumpWhy, lostDoc: string | null = null, inWindow = true): Promise<void> => {
       const m = await noteConversionMismatch(ctx, job, `gen_bump:${why}`);
       if (m.blocked) throw new StageWait(new Date(Date.now() + BLOCK_WAIT_MS), "converter_wait:mismatch");
       if (count(conv.gen_bumps) >= CONVERTER_MAX_GEN_BUMPS)
         throw new ConverterError("http", "converter lost the document upload several times. The administrator can retry processing", undefined, false, undefined, "copies_limit");
-      // current document's generation before the bump: «Retry» checks by it if a fresh upload is due (uploadNeedsFreshGen)
+      // current document's generation before the bump: "Retry" checks by it if a fresh upload is due (uploadNeedsFreshGen)
       const docGen = str(conv.document_id) ? (conv.doc_gen === undefined || conv.doc_gen === null ? gen : count(conv.doc_gen)) : null;
       gen += 1;
       const lost = lostDoc ? [...new Set([...strList(conv.lost_document_ids), lostDoc])] : null;
@@ -675,8 +675,8 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
     /**
      * The converter has no such run (404 on `GET /runs/{id}`): same account — document lost, a new generation and upload
      * (off-window — via admission, bumpGen); account changed (`conversion.principal` ≠ `gate.principal`) — breaker
-     * `config`: no new copies under another account until an admin confirms the change («Check
-     * connection» with «account changed on purpose» — `principal_ack`): after that — as a lost document.
+     * `config`: no new copies under another account until an admin confirms the change ("Check
+     * connection" with "account changed on purpose" — `principal_ack`): after that — as a lost document.
      */
     const runGone = async (inWindow: boolean): Promise<ConversionPhase> => {
       const { gate } = await readConverterGate(ctx.db.control, ctx.instanceId);
@@ -717,7 +717,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
      */
     const admitUpload = async (fresh: ConverterGenBumpWhy | null = null): Promise<ConversionPhase> => {
       const next = fresh ? gen + 1 : gen;
-      // a new upload without a fresh generation (new record, bump after an off-window 404, «Retry» before the first copy) —
+      // a new upload without a fresh generation (new record, bump after an off-window 404, "Retry" before the first copy) —
       // first look for an already uploaded document; a fresh generation by a person's choice — upload at once
       await admit({ status: "pending", phase: "uploading", gen: next, gen_bumps: count(conv.gen_bumps), pending_action: { kind: "upload", seq: next, ...(dedupOn && !fresh ? { dedup: true } : {}) },
                     admitted_at: new Date().toISOString(),
@@ -737,13 +737,13 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       return { status: "pending", phase: "uploading", action_seq: seq, pending_action: { kind: "run", seq, why, policy_release_id: r.policy_release_id ?? null } };
     };
 
-    // ---------------------------------------------------------- no phase: the queue or a new cycle after «Retry»
+    // ---------------------------------------------------------- no phase: the queue or a new cycle after "Retry"
     const enter = async (): Promise<ConversionPhase> => {
       const status = str(conv.status);
-      // a fresh record (or an old «waiting» mark, no run) — into the queue
+      // a fresh record (or an old "waiting" mark, no run) — into the queue
       if (!status || (status === "pending" && !str(conv.run_id))) return admitUpload();
-      // a new cycle: a final failure (or a ready document) and «Retry» / «Process now» / reprocessing —
-      // cycle counts restart (the button no longer resets them: waits return the attempt; its number can't tell cycles).
+      // a new cycle: a final failure (or a ready document) and "Retry" / "Process now" / reprocessing —
+      // cycle counts restart here (a wait returns the attempt, so the attempt number cannot identify a cycle).
       // Once per cycle (CYCLE_MARK): admission-wait passes do not erase the wait count (`waiting_since`)
       if (cycleStartDue(conv)) await patch({ ...CYCLE_RESET, submitted_at: null, [CYCLE_MARK]: new Date().toISOString() });
       const next = legacyNextAction(conv);
@@ -768,7 +768,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
     };
 
     // ---------------------------------------------------------- dedupe by sha
-    /** A search refusal after which dedupe is just skipped (upload as before): not unavailability, not login, not a stop. */
+    /** A search refusal after which dedupe is just skipped (the upload goes on): not unavailability, not login, not a stop. */
     const skippable = (e: unknown): boolean => e instanceof ConverterError && !e.login && e.code !== "aborted" && e.status !== undefined && e.status !== 429 && !(e.status >= 502 && e.status <= 504);
     /**
      * Is a document found at the converter an upload of our own class (fail closed by default)? The neutral
@@ -814,7 +814,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       for (const r of local.rows as Array<{ document_id: string; run_id: string | null; principal: string | null }>) {
         if (seen.has(r.document_id)) continue;
         seen.add(r.document_id);
-        // another account's document is hidden from ours (404: «none» or «foreign»): no candidate, not «lost»
+        // another account's document is hidden from ours (404: "none" or "foreign"): no candidate, not "lost"
         if (r.principal && gate.principal && r.principal !== gate.principal) continue;
         if (await usable(r.document_id)) { found = { document_id: r.document_id, source: "local", runHint: r.run_id }; break; }
       }
@@ -874,7 +874,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
           const seq = count(conv.action_seq) + 1;
           // the record's old run (lost — hence the generation bump) is not tied to the found document: it goes to
           // prior_runs — else a failure of the new run would give next_action = new_run on the lost run,
-          // and «Retry» on its 404 would mark a neighbour's live document lost class-wide
+          // and "Retry" on its 404 would mark a neighbour's live document lost class-wide
           await patch({ status: "pending", phase: "uploading", document_id: reuse.document_id, doc_gen: gen, dedup_from: reuse.source, action_seq: seq,
                         principal: reuse.principal ?? str(conv.principal), pending_action: { kind: "run", seq, why: "dedup", policy_release_id: reuse.policy_release_id },
                         ...(retireRun(conv, "dedup", new Date()) ?? {}) }, str(conv.run_id) ? RUN_FIELDS : []);
@@ -957,7 +957,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
           return inWindow ? "uploading" : admitUpload();
         }
         if (e.status === 404 && p.kind === "retry") return runGone(admitted());
-        // «request off the schema» on a run action — a step error and a mismatch, not a refusal of the document
+        // "request off the schema" on a run action — a step error and a mismatch, not a refusal of the document
         if (e.terminal && (e.status === 400 || e.status === 409 || e.status === 422))
           throw new ConverterError("http", e.message, e.status, false, e.detail, e.code ?? `http_${e.status}`, { mismatch: true });
         throw e;
@@ -1065,7 +1065,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       const known = Array.isArray(conv.source_flags) ? strList(conv.source_flags) : null;
       if (known) return known;
       if (!original.key) return [];
-      // the result exists at the converter: a lost file here is a step error, as before, not a refusal
+      // the result exists at the converter: a lost file here is a step error, not a refusal
       const got = pdfSourceFlags(await readOriginal(s3, original.key).catch((e: unknown) => {
         throw e instanceof ConverterError && e.code === "original_missing" ? new ConverterError("http", e.message, undefined, false, undefined, "original_missing") : e;
       }));
@@ -1094,7 +1094,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
         const profile = chooseExportProfile(verdict);
         log.info("converter_export_profile_chosen", { record_id: rec.id, run_id: runId, verdict, extraction_state: state, export_profile: profile });
         if (!profile) throw new ConverterError("rejected", `converter run ${verdict}: no output to export`, undefined, true);
-        // an export no longer served (expired after 7 days — «Retry» a week later; revoked; archive gone) —
+        // an export no longer served (expired after 7 days — "Retry" a week later; revoked; archive gone) —
         // a new export of the same run under its own key (converterExportGone): the old key would return the same one forever
         const c = client();
         let created = await c.createExport(runId, profile);
@@ -1112,8 +1112,8 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
         let bundle: ConverterBundle;
         try { bundle = readConverterBundle(archive, { maxBytes: cfg.textMaxBytes ?? cfg.maxResponseBytes }); }   // text cap: converter_text_max_bytes
         catch (e) {
-          // no text, and the converter said it extracted none (a scan with no text layer) — a clearer reason than «empty
-          // document.md». Only this refusal: a broken archive or one without document.md keeps the old reason
+          // no text, and the converter said it extracted none (a scan with no text layer) — a clearer reason than "empty
+          // document.md". Only this refusal: a broken archive or one without document.md retains the archive error
           if (e instanceof ConverterNoText && state === "unavailable")
             throw new ConverterNoText(`converter extracted no text (a scan without recognizable text or an empty document): ${e.message}`);
           throw e;
@@ -1124,7 +1124,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
         if (fast_ocr) log.info("converter_fast_ocr_note", { record_id: rec.id, run_id: runId, extraction_state: state });
         const { text, pages } = normalizeConverterMarkdown(bundle.markdown);
         return { text, pages, extraction, exportProfile: profile, exportId: created.export_id,
-                 // «Certified» is an export property: a profile without a seal (or a warning file in the archive) means a draft
+                 // "Certified" is an export property: a profile without a seal (or a warning file in the archive) means a draft
                  certified: !UNCERTIFIED_EXPORT_PROFILES.has(profile) && bundle.certified,
                  fields: { result_path: "export", warning_codes: [], ...exportAgentFile(extraction, fast_ocr, original.mime), source_format: formatOfMime(original.mime),
                            converter_release: null, ocr_units: null } };
@@ -1146,7 +1146,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
             if (reason) break;
             if (!(e instanceof ConverterError) || e.status !== 404) throw e;
             // safety net 2: not a fast-lane run, and the export already refused (409) — going back to it is pointless:
-            // no path gave a result; the old terminal refusal
+            // no path gave a result; the terminal refusal
             if (!fastLane) throw new ConverterError("rejected", "converter did not return a run result through export or fast mode", 404, true, e.detail, e.code);
             if (Date.now() + FAST_LANE_PUBLISH_WAIT.pollMs <= until) { await touch(); await pause(FAST_LANE_PUBLISH_WAIT.pollMs); continue; }
             const first = Date.parse(str(conv.fetch_404_since) ?? "");
@@ -1166,7 +1166,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       };
 
       // ---------------------------------------------------------- result: the path by the run profile
-      // the path is by the run profile, not by a «fast lane shipped» flag: runs started before it finish by export
+      // the run profile selects the path: runs without the fast-lane profile use export
       const fastLane = run!.processing_profile === CONVERTER_FAST_LANE_PROFILE;
       meta.processing_profile = run!.processing_profile ?? null;
       let res: Converted | null = null;
@@ -1219,17 +1219,17 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
         // Text goes into the open class only after the check (like a gateway write): a finding — the text is not written,
         // the original leaves open storage (else the space's readers would download it), the stage fails with no retries.
         // Empty text (a textless scan) cannot be checked — also a refusal: the original with data would reach readers.
-        // The same for text the converter itself calls «not extracted» (`unavailable`): it holds page markup, images and
+        // The same for text the converter itself calls "not extracted" (`unavailable`): it holds page markup, images and
         // rejected OCR reads, and the content of image pages is not checked.
         // The check did not fit open_check.timeout_sec or did not run — a stage error (retry later), and on the last
-        // attempt — refusal without findings: else conversion is «pending» forever with no journal trace. The original is
+        // attempt — refusal without findings: else conversion is "pending" forever with no journal trace. The original is
         // not served until conversion ends (gateway, originals.ts). Journal and `conversion` keep rules and kinds, no content.
         if (job.class === "open") {
           const settings = openCheckSettings(ctx.settings);
           let findings: OpenCheckFinding[] = [];
-          // «never open» rules that fired: the refusal reason names them first
+          // "never open" rules that fired: the refusal reason names them first
           let never: FallbackFinding[] = [];
-          // page marks alone are also «text not extracted» (a scan with no text layer: the converter gives only page markup);
+          // page marks alone are also "text not extracted" (a scan with no text layer: the converter gives only page markup);
           // the converter's `unavailable` mark too, whatever is left in the text
           const bare = text.replace(/<!--\s*page:\s*\d+\s*-->/gu, "").trim();
           let unchecked: OpenCheckUnchecked | null = settings.enabled && (!bare || extraction === "unavailable") ? "empty_text" : null;
@@ -1250,7 +1250,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
                                        { field: "text", value: text }]);
           if (!unchecked) {
             try {
-              // test hook: «check server busy» for records with the substring in title or file name
+              // test hook: "check server busy" for records with the substring in title or file name
               if (settings.enabled && openCheckFaultHit(await openCheckFault(ctx), [{ field: "title", value: rec.title }, { field: "filename", value: filename }]))
                 throw new OpenCheckTimeout(settings.timeout_sec, "queue_full");
               findings = checked.map(await runOpenCheck(settings, checked.texts));
@@ -1262,11 +1262,11 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
               unchecked = e instanceof OpenCheckTimeout ? openCheckTimeoutUnchecked(e) : "check_failed";
             }
           }
-          // personal open: a finding or a scan with no text — the fallback to closed, not a refusal; «busy» and «out of time» —
-          // the old refusal. The space is checked under the lock in fallbackToClosed
+          // personal open: a finding or a scan with no text — the fallback to closed, not a refusal; "busy" and "out of time" —
+          // the refusal without a closed-space fallback. The space is checked under the lock in fallbackToClosed
           if (rec.attrs?.personal_open === true && (findings.length || unchecked === "empty_text" || unchecked === "partial_text")) {
-            // some pages are scans: the recognized text is checked for the reason in the mark (findings next to «scans»);
-            // a failure of this check decides nothing — the record goes to closed anyway, its mark says «text not checked»
+            // some pages are scans: the recognized text is checked for the reason in the mark (findings next to "scans");
+            // a failure of this check decides nothing — the record goes to closed anyway, its mark says "text not checked"
             let textChecked = unchecked !== "empty_text";
             if (unchecked === "partial_text")
               findings = await runOpenCheck(settings, checked.texts).then(checked.map, () => { textChecked = false; return []; });
@@ -1277,10 +1277,10 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
             const out = await fallback(ctx, job, rec, db, mark, original);
             if (out) return out;
           }
-          // a person's file from the workspace into a team or project: findings that may be shown «despite» in a
+          // a person's file from the workspace into a team or project: findings that may be shown "despite" in a
           // team or project (all rules — even those past the list limit), or a scan of some pages — the fallback to
-          // closed in the same space; «no» (secret, NDA, custom rule, passport, insurance number, card, a «never
-          // open» rule) — the old refusal, naming them. The pass failed to run — as the main check: a stage retry; on the
+          // closed in the same space; "no" (secret, NDA, custom rule, passport, insurance number, card, a "never
+          // open" rule) — the refusal without a closed-space fallback, naming them. The pass failed to run — as the main check: a stage retry; on the
           // last attempt — refusal, no findings
           if (keep && !unchecked && (findings.length || scans)) {
             let sweep: { never: OpenCheckFinding[]; more: OpenCheckFinding[]; complete: boolean } | null = null;
@@ -1290,7 +1290,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
               if (attempt < ctx.settings.get<{ limit: number }>("processing.retries", { limit: 3 }).limit) throw e;
               unchecked = e instanceof OpenCheckTimeout ? openCheckTimeoutUnchecked(e) : "check_failed";
             }
-            // «never open» rules — only when the rest allows keeping it closed (a read failure — a stage retry)
+            // "never open" rules — only when the rest allows keeping it closed (a read failure — a stage retry)
             if (sweep && !sweep.never.length && sweep.complete) never = await neverOpenHere(ctx, db, rec);
             if (sweep && !sweep.never.length && sweep.complete && !never.length) {
               // the mark also gets one finding per rule past the list limit: the mark's kind carries no rules
@@ -1300,12 +1300,12 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
               if (out) return out;
             }
             if (sweep?.never.length) findings = [...sweep.never.filter((f) => !findings.includes(f)), ...findings];
-            // fallback not taken (the record left the team or project) and no findings — a scan is still not open: refusal as before
+            // fallback not taken (the record left the team or project) and no findings — a scan is still not open: refusal
             if (scans && !unchecked && !findings.length && !never.length) unchecked = "partial_text";
           }
           // headed for a shared open space (calls.md 11): a finding in the text moves the document closed to its author's
-          // personal space with the intended space as a mark, the original to closed storage; «not checked» (busy, out of time,
-          // a textless or part-scanned file) stays the old refusal
+          // personal space with the intended space as a mark, the original to closed storage; "not checked" (busy, out of time,
+          // a textless or part-scanned file) stays the refusal without a closed-space fallback
           if (rec.attrs?.redirect_on_findings === true && !unchecked && findings.length) {
             const strict = openCheckTruncated(findings)
               ? await runOpenCheck(strictOpenCheckSettings(settings), checked.texts).then(checked.map, () => null) : undefined;
@@ -1313,7 +1313,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
             if (out) return out;
           }
           if (unchecked || findings.length || never.length) {
-            // the record is moving or has moved («Close» during conversion): not a refusal — the move takes the
+            // the record is moving or has moved ("Close" during conversion): not a refusal — the move takes the
             // original and stage (pending); the closed class completes it with no open check. Deleting the original here
             // would move into closed a record with no file and a failed conversion
             const moving = await handoffIfMoving(ctx, job, rec.id);
@@ -1322,7 +1322,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
             // the original key is cleared only if the file is deleted: else it stays in storage unreferenced (the trash cleanup
             // removes it). A file under the same key that another open-DB record needs (identical files share a key) — it
             // stays with it, and this record's key is cleared: the refused document has no original now. If refs could not
-            // be checked — as with a failed delete: file and key stay, not a «foreign file» with the key cleared from the record
+            // be checked — as with a failed delete: file and key stay, not a "foreign file" with the key cleared from the record
             const refs = original.key ? await openRefs(ctx, rec.id, original.key) : null;
             if (refs === "unknown") log.warn("open_check_original_remove_failed", { record_id: rec.id, error: logText(UNCHECKED_REFS, "message") });
             // fenced by the claim: the stage row is under the transaction lock from the claim check until commit —
@@ -1335,7 +1335,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
                 : refs === "used" ? true
                 : await s3Remove(s3, original.key).then(() => true, (e) => { log.warn("open_check_original_remove_failed", { record_id: rec.id, error: logText(e, "message").slice(0, 120) }); return false; });
               if (removed) await c.query("UPDATE record_content SET original_key = NULL WHERE record_id = $1", [rec.id]);
-              // extraction state also goes with a refusal: by `partial` the workspace names the reason («some pages are scans»)
+              // extraction state also goes with a refusal: by `partial` the workspace names the reason ("some pages are scans")
               await mergeConversion(c, rec.id, {
                 status: "failed", error_kind: "open_check", profile: cfg.profile, run_id: runId, document_id: docId, gen, ...(extraction ? { extraction_state: extraction } : {}),
                 ...(unchecked ? { unchecked } : { findings: [...never, ...findings].map((f) => ({ rule: f.rule, kind: f.kind })) }) }, [...OUTCOME_KEYS, ...CYCLE_END_DROP, "next_action"]);
@@ -1344,10 +1344,10 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
                                      details: { op: "open_check_refused", via: "convert", kinds, rules, ...(unchecked ? { unchecked } : {}) } });
             log.info("converter_open_check_refused", { record_id: rec.id, run_id: runId, rules, unchecked });
             // check server busy every attempt: the document is not bad, just unchecked — the original already left open
-            // storage, so «upload again», not «retry». In one's own personal space
-            // no «to the team's closed space» advice: a refusal there never has findings; the same upload again
-            // is taken anew (a dead record is not «the same file», write.ts)
-            // Words for an employee (the stage in the workspace, «Unprocessed»): «shared space», not «open class»
+            // storage, so "upload again", not "retry". In one's own personal space
+            // no "to the team's closed space" advice: a refusal there never has findings; the same upload again
+            // is taken anew (a dead record is not "the same file", write.ts)
+            // Words for an employee (the stage in the workspace, "Unprocessed"): "shared space", not "open class"
             if (unchecked && await inOwnPersonal(ctx, rec))
               throw new StageRefused("open_check", `${OPEN_CHECK_UNCHECKED[unchecked]}: the document was refused because its text was not checked. The original file was deleted. Upload it again ${unchecked === "check_failed" ? "later" : "in a few minutes"}`);
             throw new StageRefused("open_check", unchecked === "busy"
@@ -1369,7 +1369,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       }
       if (checked) { if (fellBack) await orphanRun("open_check_fallback"); return checked; }
 
-      // «Certified» is a property of the export (export path) or always false (the fast lane does not certify).
+      // "Certified" is a property of the export (export path) or always false (the fast lane does not certify).
       // The extra fields — result path, file to agents (the AGENT_FILE condition in originals.ts), format, converter release,
       // reruns; not shown outside (`conversionView`): the contract holds. The outcome replaces the whole mark (phase, wait
       // and past refusal fields go), while upload generation, action number and lost documents stay: they are never
@@ -1387,8 +1387,8 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
         ...(count(conv.ocr_reruns) ? { ocr_reruns: count(conv.ocr_reruns) } : {}),
         gen, action_seq: count(conv.action_seq),
       };
-      // the record may have moved during conversion («Close»): the text is written only where the record lives now,
-      // under the record lock (a move holds it all along) and with the «stage done» mark — else the text would land in
+      // the record may have moved during conversion ("Close"): the text is written only where the record lives now,
+      // under the record lock (a move holds it all along) and with the "stage done" mark — else the text would land in
       // rows the move already deleted, or a move between the text write and runStage's mark would copy the stage
       // as `running`
       await fault("before_final");
@@ -1433,7 +1433,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       }
     }
   } catch (e) {
-    // claim lost: another process runs the stage — no marks, runStage exits quietly. But «Close» in the middle of
+    // claim lost: another process runs the stage — no marks, runStage exits quietly. But "Close" in the middle of
     // a converter wait looks the same: the move copied the stage row to closed as
     // `running` with the old claim and deleted rows here — renewal failed. Then the stage in the record's class now
     // is pending again (handoff; under the record lock the move finishes), else the copy hangs until stuck_running_hours
@@ -1443,7 +1443,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       throw e;
     }
     // an error or a retry (check server busy, converter unavailable, converter refusal) while the record is being moved
-    // or has moved («Close»): the stage goes to the record's class now; else the failure would land in gone rows, and
+    // or has moved ("Close"): the stage goes to the record's class now; else the failure would land in gone rows, and
     // the closed copy would hang as `running` until stuck_running_hours. StageRefused was settled above under the same
     // check
     if (!(e instanceof StageRefused)) {
@@ -1458,19 +1458,19 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       if (m.blocked) throw new StageWait(new Date(Date.now() + BLOCK_WAIT_MS), "converter_wait:mismatch");
     }
     // a final failure (terminal refusal, attempts used up, watchdog failure) shows in `conversion`, not only in the
-    // stage: else the record is «pending» forever. The phase is dropped, `next_action` by the reason: «Retry»
+    // stage: else the record is "pending" forever. The phase is dropped, `next_action` by the reason: "Retry"
     // fetches the result again, starts a new run or uploads the file again
     const final = (e instanceof ConverterError && (e.terminal || e.exhausted === true)) || (c.cls === "job_error" && attempt >= limit);
     if (final) {
       const code = e instanceof ConverterError ? e.code ?? null : null;
       // the pass steps (closures) assign the run — the compiler can't see that
       const lastRun = run as ConverterRun | null;
-      // extraction state: on the JSON path — from the fast-lane outcome, on the export path — from the run, as before
+      // extraction state: on the JSON path — from the fast-lane outcome, on the export path — from the run
       const extraction = (onJson as boolean) ? jsonExtraction : lastRun ? extractionState(lastRun) : null;
-      const next = nextActionFor({ phase: conversionPhase(conv), pendingKind: pendingAction(conv)?.kind ?? null, code, runId: str(conv.run_id), dcFailed: meta.dc_status === "failed" });
+      const next = nextActionFor({ phase: conversionPhase(conv), pendingKind: pendingAction(conv)?.kind ?? null, code, runId: str(conv.run_id), converterFailed: meta.dc_status === "failed" });
       let lost = false;
       await patchConversion(db, rec.id, {
-        // «no text in the export» has its own code: the panel suggests a PDF with text instead of blaming the converter
+        // "no text in the export" has its own code: the panel suggests a PDF with text instead of blaming the converter
         status: "failed", error_kind: errorKindOf(e), ...(code ? { error_code: code } : {}), next_action: next, profile: CONVERTER_FAST_PROFILE,
         ...(str(conv.run_id) ? { run_id: conv.run_id } : {}), ...(str(conv.document_id) ? { document_id: conv.document_id } : {}),
         ...(lastRun?.status ? { verdict: lastRun.status } : {}), ...(extraction ? { extraction_state: extraction } : {}),

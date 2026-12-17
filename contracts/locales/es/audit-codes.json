@@ -20,7 +20,7 @@
     },
     "anchors_changed": {
       "title": "Nuevas anclas de confianza aplicadas",
-      "hint": "Se aceptó un archivo de anclas firmado con un número mayor. Comprueba el número y los firmantes según el procedimiento de la versión. retire es el «documento de retirada»: las anclas internas han terminado y no hay modo de seguridad mínimo"
+      "hint": "Se aceptó un archivo de anclas firmado con un número mayor. Confirma el número y los firmantes con quien autorizó el cambio. retire es el «documento de retirada»: las anclas internas han terminado y no hay modo de seguridad mínimo"
     },
     "anchors_rejected": {
       "title": "Archivo de anclas rechazado",
@@ -72,7 +72,7 @@
     },
     "strict_mode_enabled": {
       "title": "Modo estricto de administración activado",
-      "hint": "Es el código anterior de la activación de advanced: se emite junto con security_mode_enabled durante una versión más para que no se pierdan las reglas creadas para él. Los indicadores del plano de administración pasan a valores estrictos y se revocan las claves de sistema. Crea las reglas nuevas sobre security_mode_enabled"
+      "hint": "Es un sinónimo de security_mode_enabled: se emite junto con él para que sigan funcionando las reglas creadas para este código. Los indicadores del plano de administración pasan a valores estrictos y se revocan las claves de sistema. Crea las reglas nuevas sobre security_mode_enabled"
     },
     "audit_ship_failed": {
       "title": "El registro no llega al receptor externo",
@@ -412,11 +412,11 @@
     },
     "admin_listener_absent": {
       "title": "Puerta de enlace sin punto de escucha de administración tras la preparación",
-      "hint": "MEMORY_ADMIN_LISTEN no está definida aunque el perímetro externo ya estaba preparado (indicios: la marca «perímetro externo preparado», filas de anclas internas, historial de modos): no hay sesiones personales y no se aplican el grupo «siempre», el correo de alertas ni los roles «solo personas». Restablece la configuración con el punto de escucha de administración (a diario)"
+      "hint": "La puerta de enlace funciona sin un punto de escucha de administración independiente (MEMORY_ADMIN_LISTEN no está definida) y se han detectado indicios de una preparación anterior (signs: la marca «perímetro externo preparado», filas de anclas internas, historial de modos). Comprueba MEMORY_ADMIN_LISTEN (la alerta se repite como máximo una vez al día)"
     },
     "edge_prepared_unverified": {
       "title": "Marca «perímetro externo preparado» sin verificar",
-      "hint": "Al iniciarse, la puerta de enlace no consiguió varias veces seguidas leer el registro y poner la marca: hasta que la comprobación se supere, el correo de alertas solo puede desactivarlo una persona en una sesión personal. Comprueba el enlace de la puerta de enlace con la base de datos del registro (a diario)"
+      "hint": "Al iniciarse, la puerta de enlace no consiguió varias veces seguidas completar su comprobación de la marca «perímetro externo preparado». Mientras no haya un resultado, la puerta de enlace considera preparado el perímetro externo. Comprueba sus conexiones a ambas bases de datos (la alerta se repite como máximo una vez al día)"
     },
     "security_mode_watch_failed": {
       "title": "La vigilancia del modo de seguridad no pudo leer la base de datos",
@@ -436,11 +436,11 @@
     },
     "system_key_issued": {
       "title": "Clave de sistema emitida",
-      "hint": "Un comando en el servidor emitió o reemplazó una clave de sistema (las anteriores se revocan). La clave la escribió el contenedor del host en un archivo de estado; el registro solo contiene la huella"
+      "hint": "Un comando en el servidor emitió o reemplazó una clave de sistema (las anteriores se revocan). La clave nueva solo se devuelve en la respuesta al comando. Este evento no confirma su entrega. El registro identifica la clave por su huella"
     },
     "anchors_signers_root_changed": {
       "title": "Raíz de confianza de las anclas cambiada",
-      "hint": "En la señal de vida del perímetro externo, el puente, la comprobación de inicio de sesión o el exportador cambió la huella de la raíz de confianza anchor-signers.pub. Compruébalo con el procedimiento: solo root puede cambiar la raíz, y solo según lo previsto"
+      "hint": "En la señal de vida del perímetro externo, el puente, la comprobación de inicio de sesión o el exportador cambió la huella de la raíz de confianza anchor-signers.pub. Comprueba que se autorizó el cambio de la raíz de confianza"
     },
     "security_mode": {
       "title": "Cambio del modo de seguridad",
@@ -448,7 +448,7 @@
     },
     "host_mode_facts": {
       "title": "Datos del host sobre el modo",
-      "hint": "Evento de operaciones de la comprobación del modo del host: quién está en los grupos docker y sudo, quién tiene sudo sin contraseña, si existe un runner, cuántas reglas personalizadas hay en la cadena DOCKER-USER, de quién es el archivo de la raíz de confianza; el puente en el modo basic: si está descrito y en ejecución aquí, si su regla de salida coincide con la red real y la dirección del perímetro externo, paquetes descartados, si existen sus claves y la etiqueta del interruptor de emergencia; las direcciones del host; la caducidad del certificado TLS del perímetro externo por proceso y cuándo se obtuvo, según el estado del perímetro (unknown: sin respuesta); caducidad del certificado final y de la raíz (pki_*). Es una pista para «Preparación», no una prueba."
+      "hint": "Datos de una comprobación opcional del lado del servidor: quién está en los grupos docker y sudo, quién tiene sudo sin contraseña, si existe un runner, cuántas reglas personalizadas hay en la cadena DOCKER-USER, de quién es el archivo de la raíz de confianza; el puente en el modo basic: si está descrito y en ejecución aquí, si su regla de salida coincide con la red real y la dirección del perímetro externo, paquetes descartados, si existen sus claves y la etiqueta del interruptor de emergencia; las direcciones del host; la caducidad del certificado TLS del perímetro externo por proceso y cuándo se obtuvo, según el estado del perímetro (unknown: sin respuesta); caducidad del certificado final y de la raíz (pki_*). Es una pista para «Preparación», no una prueba."
     },
     "security_attest": {
       "title": "Confirmación de una persona",
@@ -484,7 +484,7 @@
     },
     "instance_export": {
       "title": "Exportación de la memoria de toda la instalación iniciada",
-      "hint": "Una tarea del servidor (run-job.ts export_instance) está escribiendo registros de ambas clases, incluidos los cerrados, en un archivo en el directorio de exportación del servidor. Asegúrate de que quien la inició sabía lo que hacía: quien tenga el archivo lee todos los registros. Los eventos de registro instance_export_started e instance_export_done de la misma ejecución contienen el directorio, el nombre del archivo, los recuentos y el SHA-256"
+      "hint": "Se ha iniciado una exportación. Comprueba el alcance autorizado y el evento instance_export_done correspondiente antes de dar el archivo por completo. La configuración de Compose suministrada no monta en el servidor el directorio de exportación predeterminado"
     },
     "instance_export_started": {
       "title": "Exportación de toda la instalación iniciada",
@@ -864,7 +864,7 @@
     },
     "backup_unencrypted": {
       "title": "La copia de seguridad de la base de datos no está cifrada",
-      "hint": "La copia se hizo sin cifrado: no hay destinatarios age definidos. Quien tenga acceso al almacenamiento de copias puede leerla"
+      "hint": "La copia figura como no cifrada. Comprueba el acceso a la copia almacenada"
     },
     "restore_mode_mismatch": {
       "title": "El modo de la copia restaurada no coincide",
@@ -884,19 +884,19 @@
     },
     "relay_egress_denied": {
       "title": "El puente intentó conectarse a algo distinto del perímetro externo",
-      "hint": "El puente memory-relay no llegó a la base de datos del perímetro externo: el host descartó paquetes (drops, count) o el puente se ejecutó sin una regla de salida válida para su red y la dirección del perímetro externo (rule_missing; la protección detiene el puente). Comprueba la imagen y el registro del puente; la regla la define la protección de salida del host. Con project_unknown (no se puede interpretar el nombre del proyecto compose de .env) el puente se detiene y la alerta no llega ni aquí ni por correo (el escritor de eventos del host se negó: código 75 o una base de datos ajena); consulta el registro de la protección del puente en el host; corrige COMPOSE_PROJECT_NAME o .env y vuelve a desplegar."
+      "hint": "Un informe opcional del servidor indica tráfico descartado del puente (drops, count) o una regla de salida ausente (rule_missing). Revisa la configuración y los registros del puente"
     },
     "backup_pruned": {
       "title": "Se eliminaron copias de seguridad antiguas",
-      "hint": "La limpieza de copias del servidor eliminó copias de la base de datos anteriores al plazo «Días de conservación de las copias de seguridad en el servidor» (storage.backup_retention_days): count: cuántas se eliminaron; service: quién la inició (db-dump: tras una copia nueva, deploy: un despliegue, daily: el temporizador nocturno, manual: una persona). Las tres últimas copias consistentes nunca se eliminan. El resultado está en el informe del panel, sección «Copias de seguridad»"
+      "hint": "Un informe opcional del servidor registra la eliminación de copias antiguas. count indica cuántas y service identifica el motivo de la ejecución"
     },
     "backup_prune_failed": {
       "title": "Falló la limpieza de copias o la copia de seguridad nocturna",
-      "hint": "No se eliminó nada o no se eliminó todo, o no se hizo la copia nocturna (reason): no_fresh_consistent: no hay ninguna copia consistente más reciente que el plazo de conservación mientras existen otras más antiguas; comprueba la tarea de la copia nocturna; invalid_setting: la conservación no está definida o no es válida, defínela en el panel; db_unavailable: la base de datos no respondió; delete_failed: algunas copias no se eliminaron (permisos, otro sistema de archivos); backups_link: el directorio de copias es un enlace; plan_failed: fallo del script; disk_low: copia nocturna omitida por falta de espacio. service es quien la ejecutó. Las copias anteriores están intactas."
+      "hint": "Un informe del servidor indica que falló la limpieza o la copia nocturna. Revisa reason, service y las copias restantes. Es posible que ya se hayan eliminado algunas"
     },
     "backup_stale": {
       "title": "No hay una copia de seguridad reciente",
-      "hint": "El servidor no tiene ninguna copia consistente de la base de datos con menos de 7 días (reason none: no hay ninguna copia consistente; old: la más reciente es más antigua; count: su antigüedad en días). La copia nocturna falla o el temporizador memory-backup-prune no se ejecuta: consulta su registro y la salida de la tarea de copia en el servidor. Mientras no haya una copia reciente, no habrá de dónde restaurar nada que se elimine por error"
+      "hint": "No se ha comunicado ninguna copia consistente reciente (reason none: el informe no incluía ninguna copia consistente; old: su copia consistente más reciente tenía al menos 7 días; count: la antigüedad de esa copia en días). Revisa las copias disponibles y comprueba que se pueda restaurar una reciente"
     },
     "egress_attempt": {
       "title": "El perímetro externo intentó acceder a la red",
@@ -912,7 +912,7 @@
     },
     "cert_expiring": {
       "title": "Un certificado de enlace está a punto de caducar",
-      "hint": "El certificado TLS de un enlace está caducando: en los servicios, según la señal de vida, en menos de 30 días; en los certificados finales y las raíces del perímetro externo, el puente y el proxy, por pasos a 60 y 30 días (step), también con el perímetro desactivado. reason stale: la caducidad lleva mucho tiempo sin confirmarse o nunca se leyó; reason unconfirmed: se ha preparado un certificado nuevo, pero el lado en ejecución aún muestra el antiguo (hasta que se compruebe cada lado, todos los certificados de archivos aparecen así). Tras la caducidad, el enlace dejará de conectarse"
+      "hint": "Las fechas de los certificados proceden de la señal de vida de los servicios y de informes opcionales del servidor. Las fechas de los servicios se comprueban por debajo de 30 días y las demás fechas comunicadas, en los umbrales de 60 y 30 días (step). reason stale: los datos faltan o están desactualizados; reason unconfirmed: se ha comunicado una discrepancia o una fecha de archivo no está confirmada. Comprueba los certificados en uso"
     },
     "probe_failed": {
       "title": "Falló la sonda de la dirección externa",
@@ -944,15 +944,15 @@
     },
     "connection_new_network": {
       "title": "Conexión desde una red nueva",
-      "hint": "Por primera vez, una conexión desde fuera procede de otra red /16: la persona cambió de lugar de trabajo o la conexión fue secuestrada"
+      "hint": "Se detectó un prefijo de red nuevo en una conexión externa activa que ya tenía otro prefijo registrado (IPv4 /16, IPv6 /32)"
     },
     "connection_new_country": {
       "title": "Conexión desde un país nuevo",
-      "hint": "Por primera vez, una conexión desde fuera procede de otro país"
+      "hint": "Reservado en esta versión. connection_new_network usa prefijos de red (IPv4 /16, IPv6 /32)"
     },
     "connection_new_asn": {
       "title": "Conexión desde un operador nuevo",
-      "hint": "Por primera vez, una conexión desde fuera procede de la red de otro operador (ASN)"
+      "hint": "Reservado en esta versión. connection_new_network usa prefijos de red (IPv4 /16, IPv6 /32)"
     },
     "auth_ip_throttled": {
       "title": "Intento de adivinar tokens desde una dirección",
@@ -1296,7 +1296,7 @@
     },
     "mfa_floor_unrecorded": {
       "title": "Modo mínimo del segundo factor de las anclas del perímetro externo sin registrar",
-      "hint": "La comprobación de inicio de sesión verificó anclas del perímetro externo con modo mínimo del segundo factor (to) mientras el modo de la base de datos era más débil (from) durante más de 10 minutos (ms): la puerta de enlace no escribió la fila de anclas del perímetro externo (applyEdgeFloor). En el interior, el inicio de sesión se juzga por el valor estricto, el perímetro externo y el exportador por el registrado; no se revocó ninguna sesión sin factor. Solo se cuenta en solicitudes de inicio de sesión (sin alerta mientras el inicio de sesión está cerrado o inactivo); comprobación principal: conciliación de filas en el despliegue. Vuelve a cargar las anclas de la puerta de enlace (memory-admin-cli anchors reload) o reiníciala y revisa la alerta anchors_rejected (una vez por hora)."
+      "hint": "La comprobación de inicio de sesión verificó anclas del perímetro externo con modo mínimo del segundo factor (to) mientras el modo de la base de datos era más débil (from) durante más de 10 minutos (ms): la puerta de enlace no escribió la fila de anclas del perímetro externo (applyEdgeFloor). En el interior, el inicio de sesión se juzga por el valor estricto, el perímetro externo y el exportador por el registrado; no se revocó ninguna sesión sin factor. Solo se cuenta en solicitudes de inicio de sesión (sin alerta mientras el inicio de sesión está cerrado o inactivo). Vuelve a cargar las anclas de la puerta de enlace (memory-admin anchors reload) o reiníciala y revisa la alerta anchors_rejected (una vez por hora)."
     },
     "setup_mode_opened": { "title": "Modo de configuración inicial abierto", "hint": "Una persona de la administración ha abierto el modo de configuración inicial en el panel: hasta que se cierre, la clave de sistema y el comando provision pueden cambiar lo que, por lo demás, solo cambia una persona en una sesión personal. Si nadie lo había planeado, ciérralo en la página «Modo de seguridad» o con el comando setup-mode close" },
     "setup_mode_closed": { "title": "Modo de configuración inicial cerrado", "hint": "El modo de configuración inicial lo cerró una persona de la administración, la clave de sistema o la línea de comandos, terminó su plazo o el modo de seguridad pasó a advanced. La configuración mediante la API vuelve a seguir las reglas habituales" },

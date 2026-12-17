@@ -12,7 +12,7 @@ import { loginForm } from "@/messages/login";
 import { loginAction } from "./actions";
 import { OTP_INPUT_MAX, OTP_TEXT, type LocalLoginState } from "./second-factor";
 
-/** The fields of the form for a state; pure — the page test renders it for each step. */
+/** The fields of the form for a state, one set per step; pure. */
 export function LocalLoginFields({ state, recovery, onRecovery, autoFocus }: { state: LocalLoginState | null; recovery: boolean; onRecovery: () => void; autoFocus: boolean }) {
   const codeStep = state?.otp === "required" || state?.otp === "retry";
   return (

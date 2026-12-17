@@ -59,7 +59,7 @@ export function auditSpoolDrain(ctx: SpoolCtx): Promise<SpoolDrain> {
   return running;
 }
 
-/** For tests: report the missing queue table again. */
+/** Reset the once-per-process note: the missing queue table is reported again. */
 export function resetAuditSpoolState(): void { missingLogged = false; }
 
 async function drain(ctx: SpoolCtx): Promise<SpoolDrain> {

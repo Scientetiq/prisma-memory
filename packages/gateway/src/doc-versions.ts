@@ -407,7 +407,7 @@ export async function markVersionRetried(db: Pick<pg.Pool, "query">, id: string)
  * The version facts of a record in the status batch (the badge of "My records"), given only when the workspace asks
  * for them (`with=version`): `version` of an uploaded root document with earlier versions, and `version_pending` —
  * `processing` while the worker has not finished a converted new version, `failed` when it did not replace the current
- * one. Nothing for any other record: a corrected note, a re-sent meeting or a part of a document answer as before
+ * one. Nothing for any other record: a corrected note, a re-sent meeting or a part of a document answer without them
  * (RecordStatus of the contract has no such fields yet).
  */
 export const versionStatusFields = (rec: { type: string; parent_id: string | null; source_kind: string; version: number; attrs: unknown }): { version?: number; version_pending?: VersionPending["state"] } => {

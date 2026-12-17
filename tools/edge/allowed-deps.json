@@ -6,7 +6,7 @@
     "targets: what tools/edge/build.mjs builds: the entry point, the output file and sources, the repository directories and files a build may consist of; forbidden_sources: what may never be in it. Other build inputs come only from the closure of the allowed dependencies in pnpm-lock.yaml.",
     "deny: forbidden to the edge and the bridge under any conditions: inner memory packages, the directory, storage, queues, mail, the JWT of the inner sign-in, opening of login-check requests.",
     "HPKE is our own, in @memory/wire on node:crypto: @hpke/* is not installed and is forbidden.",
-    "A new edge dependency is written here in the same commit as package.json, and only with the maintainers' approval."
+    "Every edge dependency must appear in this allow-list."
   ],
   "deny": {
     "packages": [

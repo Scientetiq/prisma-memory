@@ -25,7 +25,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const asked = param(sp, "cat") as Category;
   if (OWN_PAGES[asked]) redirect(OWN_PAGES[asked]!.href);
-  // retired items (and, from an older core, the categories of the removed agent sign-in) are shown nowhere on this page
+  // retired items (and, from an older core, the categories of the agent sign-in inside the network) are shown nowhere on this page
   const answer = await tryGw<SettingsResponse>("/api/v1/admin/settings");
   const res = answer.ok ? { ...answer, data: withoutRetired(answer.data) } : answer;
   const sectionTitles: Record<string, string> = { search: PAGE_TEXT.ranking };

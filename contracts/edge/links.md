@@ -183,7 +183,7 @@ under that mode. So under a lower mode only a link an administrator made by hand
 ### 5.3 Everything else
 
 Every other path, and every path above for a request that fails its condition, gets the uniform "not found"
-(section 6). `GET /api/v1/health` and the former root routes (`/mcp`, `/oauth/…`, `/account`,
+(section 6). `GET /api/v1/health` and the root routes (`/mcp`, `/oauth/…`, `/account`,
 `/.well-known/oauth-protected-resource[/mcp]`) are "not found" for everybody.
 
 ### 5.4 Page language and the language switch
@@ -245,9 +245,8 @@ tells an outsider what the host serves. It is given, indistinguishably, when:
 7. the route does not exist for that link (registration where no client can be found by it); every refusal of the
    registration route is this answer.
 
-Checks that must know which component answered (the probe, the acceptance tests, the scenario of a server round) do
-not read it from the answer: they compare its bytes, and ask an edge process on its own port inside the installation
-where they need to tell a process from the front.
+Checks that identify the responding component compare the response bytes and, when necessary, contact the process
+directly on its own port inside the installation.
 
 **Timing class.** For every request whose path has the shape of a link, the edge computes the hash and makes exactly
 one indexed read by it before answering; cases 2–7 add no further read, write, queue row or wait. A shape that is not
@@ -332,14 +331,14 @@ must not carry them.
 | `link_kind` | `personal` \| `team` | the prefix letter the edge saw; inside it must equal the kind of the link |
 
 - `personal`: `login` is forbidden in `password` and `code`; the person is the link's person. `team`: `login` is
-  required as before.
+  required.
 - Inside, before anything else of the step: the link exists in this installation, is active and of the stated kind;
   for a team link the client of the request is of the link's client kind. Otherwise `fail`, with no directory read and
   no budget; a kind or client mismatch also raises `link_binding` (an honest edge never sends one).
 - `password` with `ok` binds the new sign-in session to the link. `authorize` is refused unless the session was made
   through the same link; the grant carries the link id. The `resource` of an `authorize` request stays the anchors'
   resource.
-- The clear code is not a field of any request. The schema forbids unknown fields, as before.
+- The clear code is not a field of any request. The schema forbids unknown fields.
 
 ## 10. What is logged, and masking
 
@@ -449,7 +448,7 @@ carries:
 A client listed in `edge.disabled_clients` (the sign-in check refuses it) is offered to nobody: `agents`, the
 addresses and the panel's `client_kinds` skip it — a kind takes its next enabled client (`title`, `discovery` and
 `client_id` of that one in the workplace), and a kind with none left is not offered and cannot be chosen in the panel.
-`programs[]` itself lists the enabled anchors clients as before.
+`programs[]` itself lists the enabled anchors clients.
 
 Panel (administrator listener; every changing call needs a personal administrator session through the identity
 provider, otherwise `403 human_session_required`; not available in emergency access):

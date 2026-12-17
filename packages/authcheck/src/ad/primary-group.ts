@@ -1,4 +1,4 @@
-// The account's primary group in the external login check (IT no longer watches primaryGroupID).
+// The account's primary group in the external login check.
 // AD does not show the primary group in a person's memberOf or a group's member; the nesting rule
 // (RULE_IN_CHAIN) misses it: a deny group made someone's primary is not caught by membership; an
 // unusual primary group (not Domain Users) marks a service or special account. So the service reads
@@ -34,7 +34,7 @@ export interface PrimaryGroupFacts {
   denyTokens: number[];
   /** edge.deny_groups lines lacking a directory group or a token, which never prove a group is not a deny group */
   denyUnknown: number;
-  /** edge.deny_groups lines and their groups' tokens (which deny line matched the primary group); rule tests omit them */
+  /** edge.deny_groups lines and their groups' tokens (which deny line matched the primary group); optional */
   denyByEntry?: Array<{ entry: string; tokens: number[] }>;
 }
 

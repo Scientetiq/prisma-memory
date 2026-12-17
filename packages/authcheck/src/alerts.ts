@@ -1,8 +1,8 @@
 // Service events: alerts — an audit_spool row with event_type edge_alert and details {code, level, …}; login —
 // event_type external with details {op: "login", …}. A worker logs them (audit_spool_drain); alerts are
 // raised by the detector by code. It has no access to the log DB. Each event is also a service log line.
-// details hold only the detail_keys of their code (contracts/edge/audit-codes.json; a test checks the table below
-// against it), only numbers, booleans, short codes: no password, login, mail or name.
+// details hold only the detail_keys of their code (the service codes and detail keys follow the audit-code registry
+// contracts/edge/audit-codes.json), only numbers, booleans, short codes: no password, login, mail or name.
 // Repeats of one alert are thinned (every): the high closed alert once in 10 min, a failed login event once a minute
 // per account. Alerts that a captured bridge itself can raise (request_*: unknown key, no signature, replay,
 // junk) are always thinned: a row a minute per (code, mark), at most 10 rows a minute per code — else the bridge floods

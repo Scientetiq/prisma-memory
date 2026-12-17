@@ -1,10 +1,10 @@
 {
   "name": "@memory/connectors",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "type": "module",
-  "description": "Connector SDK and the registry of built-in connector kinds: types, manifest and config validation, item normalisation and hashing, the conformance kit. No database, settings or memory access of its own",
+  "description": "The connector SDK in src/sdk/ (Apache-2.0, see NOTICE: types, manifest and config validation, item normalisation and hashing, the conformance kit) and the product's modules that run connectors: the registry of built-in kinds, egress, secrets, diagnostics. No database, settings or memory access of its own",
   "exports": {
     ".": "./src/index.ts",
     "./testkit": "./src/sdk/testkit.ts"

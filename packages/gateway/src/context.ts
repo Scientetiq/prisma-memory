@@ -43,8 +43,8 @@ export interface Caller {
   /**
    * The program the client named itself — not the key's program `clientKind`: clientInfo from _meta
    * of the request, from initialize of an earlier revision or the first User-Agent token. Only for the log (`details.client`) and
-   * the morning report: rights, the record class, attrs and consent do not read it — only audit.ts, mcp.ts and auth.ts read it
-   * (pinned by a unit test). Not set for workplace sessions, the system key, preview and download links.
+   * the morning report: rights, the record class, attrs and consent do not read it — only audit.ts, mcp.ts and auth.ts read it.
+   * Not set for workplace sessions, the system key, preview and download links.
    */
   claimedClient?: ClaimedClient;
   expiresAt: Date | null;
@@ -81,13 +81,13 @@ export interface Caller {
   /**
    * The request channel (channel.ts): internal — from inside, agent — on the agents' address, external — on the
    * external agents' address (nothing is said there of closed records). Set by authenticate; undefined — internal (callers
-   * built outside authenticate: test sessions, jobs).
+   * built outside authenticate, such as jobs).
    */
   channel?: Channel;
   /**
    * An administrator on the admin listener: a mem_as_ session, and a panel session mem_adm_ and the system key while they are
-   * allowed (sessionId — null). The caller is then the system principal (principalType system), so the old code of the
-   * admin API and the log CHECK stay; audit() writes these into details (admin_person, admin_session, admin_role, admin_auth).
+   * allowed (sessionId — null). The caller is then the system principal (principalType system), and the admin API and
+   * the log CHECK treat it as such; audit() writes these into details (admin_person, admin_session, admin_role, admin_auth).
    */
   admin?: AdminCaller;
 }
@@ -138,12 +138,12 @@ export interface App {
   queue: JobQueue;
   /**
    * Keys for making records available to agents: consent fingerprints and the token signature — HKDF from the app secret, once at
-   * start (index.ts). Optional: without it despiteKeysOf derives the keys from appSecret (unit tests, an App built by hand).
+   * start (index.ts). Optional: without it despiteKeysOf derives the keys from appSecret (an App built by hand).
    */
   despiteKeys?: DespiteKeys;
   /**
    * Signing keys of links to originals from the files link-signing-key-<n> (index.ts). None or an empty set — signing and
-   * checking by the old setting access.link_signing_key, without rechecking rights at download (as before).
+   * checking by the old setting access.link_signing_key, without rechecking rights at download.
    */
   linkKeys?: LinkKeys;
   /** Which keys are still old-style (names; loadServiceSecrets) — for the secrets_source health check. */
@@ -156,7 +156,7 @@ export interface App {
   /**
    * The pool of memory_admin_plane for the alerts router of the LEGACY listener only (alerts list and
    * acknowledgement, `alertsRoutes(app, { alertsOnly: true })`). Set only when the administrator listener is not
-   * separate; adminDb() and adminPlaneConfigured() never see it, so every other reader behaves as before.
+   * separate; adminDb() and adminPlaneConfigured() never see it, so no other reader uses it.
    */
   alertsDb?: pg.Pool | null;
   /** The settings keyring loaded at start-up (index.ts); it also reads connector secrets. Absent — derived from appSecret. */

@@ -18,7 +18,7 @@ export const RESERVED_EXT_SYSTEMS = Object.freeze(["people", "memory", "person",
 export interface EntityKeyParts { key: string; kind: string; system: string; id: string }
 
 const PERSON_PREFIX = /^person:/i;
-// `.` of the former pattern `^person:(.+@.+)$`: any code unit except line terminators
+// any code unit except a line terminator
 const LINE_TERMINATOR = /[\n\r\u2028\u2029]/;
 const PROJECT = /^project:([a-z0-9][a-z0-9-]{1,62})$/;
 const EXT = /^ext:([a-z][a-z0-9_]{1,31}):(company|deal|contact|task|document|other):([A-Za-z0-9._@-]{1,128})$/;
@@ -26,7 +26,7 @@ const EXT = /^ext:([a-z][a-z0-9_]{1,31}):(company|deal|contact|task|document|oth
 /**
  * Parses an entity key of a call; anything else is null (the caller answers invalid_argument or not_found).
  * Order: person, project, `ext:`. No case folding and no Unicode normalisation except the person
- * login, which is lower-cased as before.
+ * login, which is lower-cased.
  */
 export function entityKeyParts(raw: string): EntityKeyParts | null {
   if (typeof raw !== "string") return null;

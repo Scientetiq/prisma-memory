@@ -1,12 +1,11 @@
-// Bridge pools to edge-pg: «revocation» — edge_writer, 2 connections, only revoke and watermark; «publication» —
-// edge_writer, 4; «logs» — edge_logship, 1. Revocation never waits for the publication pool: it has its own connections, and a hundred
-// heavy publication batches queue in their own pool (test relay.pg.test.ts: revoke with 100 concurrent trees —
-// under a second). Each call is one SELECT statement of one edge_* function (its own transaction); the bridge
+// Bridge pools to edge-pg: "revocation" — edge_writer, 2 connections, only revoke and watermark; "publication" —
+// edge_writer, 4; "logs" — edge_logship, 1. Revocation uses a separate connection pool and does not wait in the
+// publication-pool queue. Bridge operations call database functions, including the log functions; the bridge
 // writes no SQL against tables.
 //
 // Sign-in: socket (pg.host — a folder) — peer, no password; over the network — SCRAM, the role password is file pg-<role> in the keys folder.
 // TLS (pg.tls): the edge-pg CA, the client certificate of its role (pg_hba on the edge — hostssl … clientcert=verify-full: CN = role) and
-// the server certificate fingerprint from the anchors (bridge.edge_pg_cert_sha256) — a substituted edge-pg does not pass even with the «right» CA.
+// the server certificate fingerprint from the anchors (bridge.edge_pg_cert_sha256) — a substituted edge-pg does not pass even with the "right" CA.
 // Files: edge-pg-ca.crt, edge-pg-<role>.crt, edge-pg-<role>.key.
 //
 // Limits on data from the edge — one code for a bridge host and for a container on the memory server: next to the server
@@ -34,7 +33,7 @@ export const PG_TLS_FILES = {
   key: (role: BridgeDbRole) => `edge-pg-${role}.key`,
 } as const;
 
-/** What the bridge code needs from the database: one query in a lane. Tests substitute a fake. */
+/** What the bridge code needs from the database: one query in a lane. */
 export interface BridgeDb {
   query<R extends Record<string, unknown> = Record<string, unknown>>(lane: Lane, text: string, values?: readonly unknown[]): Promise<R[]>;
   /** How many calls wait for a connection in the lane (Health.queue_depth). */
@@ -100,7 +99,7 @@ export function makePools(cfg: BridgeConfig["pg"], credsDir: string, edgePgPin: 
   return poolDb(pools);
 }
 
-/** BridgeDb over ready pools (tests give their own pools with SET ROLE). */
+/** Constructs the database interface from existing pools. */
 export function poolDb(pools: Readonly<Record<Lane, pg.Pool>>): BridgeDb {
   return {
     async query<R extends Record<string, unknown>>(lane: Lane, text: string, values: readonly unknown[] = []): Promise<R[]> {

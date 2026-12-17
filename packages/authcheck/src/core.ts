@@ -1,5 +1,5 @@
-// Service core: deps and state shared by requests, socket and background passes. The clock is a seam: Date.now, in
-// tests the directory simulator's clock (AD window, budget and session terms compare on one clock). Time goes to DB
+// Service core: deps and state shared by requests, socket and background passes. The clock is injectable: Date.now by
+// default, or a given clock (AD window, budget and session terms compare on one clock). Time goes to DB
 // as a parameter, not DB now(), by that clock.
 import type { KeyObject } from "node:crypto";
 import type pg from "pg";
@@ -33,7 +33,7 @@ export interface CoreDeps {
   log: Logger;
   clock?: () => number;
   version?: string;
-  /** randomness for secrets (tests); live — randomBytes */
+  /** optional randomness source for secrets; default randomBytes */
   random?: (n: number) => Buffer;
 }
 

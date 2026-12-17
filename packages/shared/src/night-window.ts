@@ -10,8 +10,7 @@ export const DEFAULT_WINDOW: NightWindow = { weekdays: "21:00-06:00", weekends: 
  * The night window of the installation — the one reader of processing.night_window: hours from
  * the value, the seed default and DEFAULT_WINDOW (the merge of Settings.get); tz — the stored one, else the instance zone
  * (locale.timezone). A window without tz follows the installation; read past this function it would run in UTC, the zone
- * of the constant. A tz that is missing, null, empty or not a string names no zone and is the instance zone too (the code
- * of earlier versions read such a window in its fallback zone). A non-empty tz that is not a zone is kept as it is (not
+ * of the constant. A tz that is missing, null, empty or not a string names no zone and is the instance zone too. A non-empty tz that is not a zone is kept as it is (not
  * zoneFor): the window then stays broken the way the readers already handle it — a warning and the night work waits
  * (night-cap) — instead of silently moving to another zone.
  */

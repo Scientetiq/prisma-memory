@@ -81,8 +81,8 @@ export const M = defineMessages("shared.mail-alerts", {
   digestOpenRowRepeats: { en: "• {name} — {alerts}, {repeats} repeats, latest {time}", ru: "• {name} — {alerts}, повторов {repeats}, последняя {time}" },
   digestOpenMore: { en: "• and {count} more", ru: "• и ещё {count} видов" },
   digestHostFacts: {
-    en: "Host facts about the security mode (who is in the docker group, passwordless sudo, the runner, the bridge) were updated {time}: see the admin panel, section “Alerts”.",
-    ru: "Факты хоста о режиме (кто в группе docker, sudo без пароля, исполнитель выкладки, мост) обновлены {time} — смотрите в панели, раздел «Оповещения».",
+    en: "Time of the last host report processed by the alert worker: {time}. See the admin panel, section “Alerts”.",
+    ru: "Время последнего отчёта о хосте, обработанного службой тревог: {time}. Смотрите в панели, раздел «Оповещения».",
   },
 
   transportSubject: { en: "{product}: the mail transport for alerts is being changed", ru: "{product}: меняется транспорт почты тревог" },

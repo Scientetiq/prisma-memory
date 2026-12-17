@@ -5,7 +5,7 @@
 //   - the language tables packages/i18n/src/languages.ts and packages/admin/src/i18n/languages.ts.
 // Usage: node tools/i18n/gen-languages.mjs          write the files
 //        node tools/i18n/gen-languages.mjs --check  exit 1 and name every file that is not what the registry gives
-// No dependencies; the functions are exported for the staleness test.
+// No dependencies; the exported functions compute the expected generated content without writing it.
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,8 +76,8 @@ export function cookieBlock(reg) {
 
 /**
  * A language table module; coreImport is the specifier of the core in that package. The names stay out of the code: a
- * language's own name is the `name` of its catalog of the language switch (messages/language/<code>.ts), checked
- * against the registry by a test, so that no text of a language lives outside its catalogs.
+ * language's own name is the `name` of its catalog of the language switch (messages/language/<code>.ts), so that no
+ * text of a language lives outside its catalogs.
  */
 export function tableModule(reg, coreImport) {
   const rows = reg.languages.map((l) =>

@@ -12,7 +12,7 @@ import { breakerAfter, emptyBreaker, ensureGateRows, evalPermission, LLM_GATE_DE
          type BreakerState, type GateBlock, type GateTiming, type OutcomeKind } from "./llm-state.ts";
 
 export type { CallKind, GateBlock } from "./llm-state.ts";
-export const LLM_LOCK_NS = 0x6d656d6c;       // «meml», int4 > 0
+export const LLM_LOCK_NS = 0x6d656d6c;       // "meml", int4 > 0
 export const LLM_LOCK_KEY = 0;
 
 export interface SlotMeta { purpose: string; stage?: string; lane?: string; record_id?: string }

@@ -13,13 +13,13 @@ export default overlay<typeof SM_ADMIN>()({
   retireStale:
     "El documento de retirada se aplicó antes de esta solicitud, por lo que no se firmó para ella. Usa un documento de retirada nuevo con un número de serie mayor",
   retireUnverified:
-    "El documento de retirada de la base de datos es distinto del que la puerta de enlace comprobó por sus firmas. Recarga las anclas (memory-admin-cli anchors reload) e inténtalo de nuevo",
+    "El documento de retirada de la base de datos es distinto del que la puerta de enlace comprobó por sus firmas. Recarga las anclas (memory-admin anchors reload) e inténtalo de nuevo",
   retireUnconfirmed:
     "Los workers aún no han comprobado las firmas del documento de retirada. Reinicia los workers para que recarguen las anclas e inténtalo de nuevo en un minuto",
   anchorsUnverified:
-    "La base de datos tiene anclas internas más recientes que las que la puerta de enlace comprobó. Recarga las anclas (memory-admin-cli anchors reload) e inténtalo de nuevo",
+    "La base de datos tiene anclas internas más recientes que las que la puerta de enlace comprobó. Recarga las anclas (memory-admin anchors reload) e inténtalo de nuevo",
   anchorsDisabled:
-    "La marca de anclas desactivadas retiró las anclas internas. La puerta de enlace no comprobó las firmas de las anclas de la base de datos. Retira las anclas con un documento de retirada firmado por 2 de 3 firmantes (memory-admin-cli anchors draft --retire) e inténtalo de nuevo",
+    "La marca de anclas desactivadas retiró las anclas internas. La puerta de enlace no comprobó las firmas de las anclas de la base de datos. Retira las anclas con un documento de retirada firmado por 2 de 3 firmantes (memory-admin anchors draft --retire) e inténtalo de nuevo",
   rolesNotSplit:
     "{why}. No se escribe nada: el modo sigue siendo basic y no se revocan las claves del sistema ni las sesiones",
   reasonLength: "El motivo de la vuelta debe tener de {min} a 500 caracteres",
@@ -32,5 +32,5 @@ export default overlay<typeof SM_ADMIN>()({
   rolesNotSplitWhy:
     "advanced está cerrado en esta versión (roles_not_split): todavía no puede comprobar que cada servicio tenga su propia contraseña de base de datos; la puerta de enlace y los workers aún pueden derivar las suyas de la PG_APP_PASSWORD compartida y, en ese caso, los workers no pueden confirmar la fila de anclas con independencia de la puerta de enlace, de modo que un mínimo firmado advanced activaría advanced sin ese límite",
   rolesNotSplitWhyDb:
-    "advanced está cerrado en esta versión hasta que se incorpore la separación de roles: la base de datos todavía no puede comprobar que cada servicio tenga su propia contraseña de base de datos, por lo que los workers no podrían confirmar la fila de anclas con independencia de la puerta de enlace",
+    "advanced no está disponible en esta versión porque la base de datos no puede establecer que cada servicio tenga su propia contraseña de base de datos ni que los workers puedan confirmar las anclas con independencia de la puerta de enlace",
 });

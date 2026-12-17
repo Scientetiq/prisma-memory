@@ -869,7 +869,7 @@ function phoneOk(m: RegExpExecArray, text: string, memo: Memo): boolean {
     if (/^[78][ \t]+[3-9]\d\d[ \t]+\d{3}[ \t]+\d{2}[ \t]+\d{2}$/.test(s) || /^[78][ \t]+9\d\d[ \t]+\d{3}[ \t]+\d{4}$/.test(s)) return true;
     return near();
   }
-  if (/^\d{3}-\d{3}-\d{2}-\d{2}$/.test(s)) return true;                 // «NNN-NNN-NN-NN»
+  if (/^\d{3}-\d{3}-\d{2}-\d{2}$/.test(s)) return true;                 // "NNN-NNN-NN-NN"
   return near();
 }
 
@@ -3236,7 +3236,7 @@ function yoPattern(p: string): string {
 
 /**
  * The name under which a stored custom rule runs, or null when it does not run (a broken or dangerous pattern written to the
- * base past the panel's check). A rule saved by an earlier version under a name that a built-in rule took later (cloud_key,
+ * base past the panel's check). A stored rule under the name of a built-in rule (cloud_key,
  * high_entropy_secret, bank_account, national_id, phone_intl, date_of_birth) keeps running under
  * `<name>_custom` when that name is free in the list (`all`), otherwise `<name>_custom_<n>` for the first free n of
  * q, q + 1, q + 2, where q is the rule's position in the list (from 1, at least 2); when all four names are taken (a list

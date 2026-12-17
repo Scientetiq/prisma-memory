@@ -32,8 +32,8 @@ export default overlay<typeof ALERT>()({
   basicReturnCanceledCli:
     "Die Anfrage zur Rückkehr in den Modus basic wurde über die Befehlszeile des Servers abgebrochen",
   edgePreparedUnverified: {
-    one: "Das Gateway konnte die Markierung „Edge vorbereitet“ {count} Mal in Folge nicht prüfen. Bis die Prüfung besteht, muss eine Person die Warn-E-Mail mit ihrer eigenen Sitzung ausschalten",
-    other: "Das Gateway konnte die Markierung „Edge vorbereitet“ {count} Mal in Folge nicht prüfen. Bis die Prüfung besteht, muss eine Person die Warn-E-Mail mit ihrer eigenen Sitzung ausschalten",
+    one: "Das Gateway konnte die Markierung „Edge vorbereitet“ {count} Mal in Folge nicht prüfen. Solange das Prüfergebnis aussteht, behandelt das Gateway den Edge-Server als vorbereitet. Prüfen Sie seine Verbindungen zu beiden Datenbanken",
+    other: "Das Gateway konnte die Markierung „Edge vorbereitet“ {count} Mal in Folge nicht prüfen. Solange das Prüfergebnis aussteht, behandelt das Gateway den Edge-Server als vorbereitet. Prüfen Sie seine Verbindungen zu beiden Datenbanken",
   },
   routeWithoutClass:
     "Route der Admin-API ohne Klasse: {method} {path}",
@@ -102,7 +102,7 @@ export default overlay<typeof ALERT>()({
   approvalExecuted:
     "Anfrage zur Gegenzeichnung ({action}) ausgeführt, Antwort {status}",
   adminListenerAbsent:
-    "Das Gateway läuft nach der Einrichtung ohne seinen Admin-Listener (MEMORY_ADMIN_LISTEN ist nicht gesetzt). Persönliche Sitzungen sind nicht verfügbar, und die Gruppe „always“, die Warn-E-Mail und die Rollen „Nur Menschen“ sind nicht wirksam. Stellen Sie die Konfiguration mit dem Admin-Listener wieder her",
+    "Das Gateway hat keinen eigenen Admin-Listener. Es gibt Anzeichen für eine Vorbereitung. Prüfen Sie MEMORY_ADMIN_LISTEN",
   roleGrantedUnverified:
     "Die Rolle {role} wurde für {login} außerhalb einer persönlichen Sitzung der Administration oder vor der Audit-Protokollierung vergeben. Prüfen Sie sie und entziehen Sie die Rolle im Zweifel",
   localSignInWithoutFactor:

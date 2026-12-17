@@ -22,4 +22,5 @@ export const pageText = {
   program: "Agent",
   sourceTheProgramSuppliesItsOwn: (value0: string | number | null | undefined): string => `Source: ${value0}. The agent supplies its own name — this does not affect access.`,
   results: "Results",
+  quotedTitle: (value0: string | number | null | undefined): string => `“${value0}”`,
 };

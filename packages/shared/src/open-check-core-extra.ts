@@ -136,7 +136,7 @@ const WIDE: Readonly<Record<string, Wide>> = {
 /**
  * End of a wide body that starts its shortest part at the match, or -1: the body runs on over its characters to at most
  * `max`, and the character after it is not "~" and not one more body character — except a character the body may end
- * before ("+", "/", "=" for Sentry). The same as the former pattern `prefix[body]{min,max}(?![A-Za-z0-9_~-])`.
+ * before ("+", "/", "=" for Sentry). Equivalent to the pattern `prefix[body]{min,max}(?![A-Za-z0-9_~-])`.
  * A stretch of the text known to hold body characters only is kept in `scratch`: the next start inside it does not read it
  * again, so a run of starts ("-sntrys_-sntrys_…") costs one pass over the text.
  */

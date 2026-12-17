@@ -28,7 +28,7 @@ export interface LiveSession { id: string; personId: string; mfaLevel: MfaLevel;
 
 /**
  * Session by an authorize request's secret — not expired or revoked, person active, same instance. Else null.
- * A malformed secret — null (not an exception): it gets «did not work», like an unknown one.
+ * A malformed secret — null (not an exception): it gets "did not work", like an unknown one.
  */
 export async function liveSession(db: Queryable, instanceId: string, secret: string, now: number): Promise<LiveSession | null> {
   let hash: Buffer;

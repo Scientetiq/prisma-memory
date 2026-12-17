@@ -14,7 +14,7 @@ export const PHASE_TEXT: Messages<typeof en.PHASE_TEXT> = { uploading: "wird zum
 
 export const STAGE_TEXT: Messages<typeof en.STAGE_TEXT> = { done: "fertig", failed: "fehlgeschlagen", running: "läuft", pending: "wartet", skipped: "nicht nötig" };
 
-export const DC_TEXT: Messages<typeof en.DC_TEXT> = {
+export const CONVERTER_TEXT: Messages<typeof en.CONVERTER_TEXT> = {
   ACCEPTED: "angenommen", PROCESSING: "wird verarbeitet", VERIFYING: "wird geprüft", PASS_AUTOMATED: "fertig", PASS_WITH_REVIEW: "fertig",
   NEEDS_REVIEW: "fertig", REJECTED_AUTOMATED: "fertig (Entwurf)", CANCELLED: "abgebrochen", FAILED: "Fehler",
 };

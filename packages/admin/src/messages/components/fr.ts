@@ -13,7 +13,7 @@ export const ACTION_FORM_TEXT: Messages<typeof en.ACTION_FORM_TEXT> = {
 export const STEP_LABEL: Messages<typeof en.STEP_LABEL> = { ok: "réussie", fail: "en échec", warn: "avec avertissement", skip: "ignorée" } as const;
 
 export const ADMIN_PLANE_STUB_TEXT: Messages<typeof en.ADMIN_PLANE_STUB_TEXT> = {
-  stubText: "Cette rubrique sera disponible dans la prochaine version. Il n’y a encore rien à faire ici.",
+  stubText: "Cette rubrique n’est pas disponible dans cette version.",
 };
 
 export const AGENT_CARD_TEXT: Messages<typeof en.AGENT_CARD_TEXT> = {

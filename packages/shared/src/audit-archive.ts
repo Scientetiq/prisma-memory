@@ -4,8 +4,8 @@
 //
 // Readers that keep state in the journal (an event that proves a decision, read without a time bound) must not take "the event is
 // not there" for "it never happened" once older months are gone: auditArchivedBefore() tells them from when on the journal is
-// complete. Before the first drop it is null and nothing changes. A guard test
-// keeps the list of such readers reviewed.
+// complete. Before the first drop it is null and nothing changes. Archive-aware
+// readers use this boundary.
 
 /** observability.audit_archive_mode: off — nothing is archived; export — months are exported and verified, the base keeps them;
  *  export_and_drop — a verified month is detached and dropped inside the night window. */

@@ -13,7 +13,7 @@ LABEL org.opencontainers.image.title="prisma-memory-edge-front" \
 RUN setcap -r /usr/bin/caddy && mkdir -p /run/credentials/front
 COPY --chmod=0444 deploy/compose-edge/front/Caddyfile /etc/caddy/Caddyfile
 # the configuration must adapt (syntax, directives, matchers) or the image is not built; the full check with the
-# operator's certificate in place is `caddy validate` in the running container (test/scenario-one-server.sh, step front)
+# operator's certificate in place is `caddy validate` in the running container
 RUN EDGE_PUBLIC_HOST=edge.example.test caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null \
  && EDGE_PUBLIC_HOST=edge.example.test EDGE_TRUSTED_PROXIES="192.0.2.0/24 198.51.100.4/32" EDGE_PROXY_PROTOCOL_FROM="203.0.113.0/28 198.51.100.5/32" \
     caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null

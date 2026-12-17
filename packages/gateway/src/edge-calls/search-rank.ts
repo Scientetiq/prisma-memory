@@ -48,7 +48,7 @@ export type AgeVerdict = "ok" | "expired" | "future";
 export type SearchCallerOf = (q: Pick<pg.PoolClient, "query">) => Promise<{ ok: true; caller: Caller } | { ok: false; code: string }>;
 
 let running = 0;
-/** Searches of this kind running now in this process (tests). */
+/** Searches of this kind running now in this process. */
 export const searchRankRunning = (): number => running;
 
 /**

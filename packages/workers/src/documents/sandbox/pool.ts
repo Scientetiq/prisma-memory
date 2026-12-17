@@ -198,8 +198,7 @@ export function createParserPool(options: ParserPoolOptions) {
 }
 
 /**
- * Tests only: no file under packages/<package>/src imports this entry
- * (pinned by a unit test).
+ * A pool over a parser module given by its absolute path; no file under packages/<package>/src imports this entry.
  */
 export function createParserPoolForTests(options: ParserPoolTestOptions) {
   const { parser } = options;

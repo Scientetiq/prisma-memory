@@ -56,7 +56,7 @@ export const VIEW_TEXT = {
   withoutConsentTheServiceCannotReadOnYourBehalf: "without consent, the service cannot read on your behalf",
   value1WillStopReadingMemoryOnYourBehalf: (value1: string | number): string => `“${value1}” will stop reading memory on your behalf.`,
   consentRevokedTheServiceCanNoLongerReadOn: "Consent revoked: the service can no longer read on your behalf",
-  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Consent is currently optional: services with read access can read on behalf of colleagues as before. You can grant consent in advance for when an administrator makes it required.",
+  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Consent is currently optional: services with read access can read on behalf of colleagues without it. You can grant consent in advance for when an administrator makes it required.",
   noConsentWhileConsentIsOptionalTheServiceCan: "no consent — while consent is optional, the service can read without it",
   consentWillBeClosedUntilAnAdministratorRequiresConsent: (value1: string | number): string => `Consent will be closed. Until an administrator requires consent, “${value1}” can still read on behalf of colleagues without it.`,
   consentRevokedUntilAnAdministratorRequiresConsentTheService: "Consent revoked. Until an administrator requires consent, the service can still read on behalf of colleagues without it",

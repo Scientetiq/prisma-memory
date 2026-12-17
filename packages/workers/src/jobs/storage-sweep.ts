@@ -43,7 +43,7 @@ export type StorageSweepOutcome = StorageSweepResult | { skipped: "busy" | "rece
 
 /**
  * Cleanup pass. force — no once-a-day check (manual run-job); minAgeMs — file age (by default
- * a day; less only for a manual test run). One pass per instance: lock storage_sweep:<instance>, no waiting.
+ * a day; less only with run-job --min-age-min). One pass per instance: lock storage_sweep:<instance>, no waiting.
  */
 export async function storageSweep(ctx: PurgeCtx, o: { force?: boolean; minAgeMs?: number; max?: number; now?: Date } = {}): Promise<StorageSweepOutcome> {
   if (!CLASSES.some((c) => ctx.s3(c))) return { skipped: "no_storage" };

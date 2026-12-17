@@ -1,7 +1,7 @@
 // The memory-relay start settings file: /etc/memory-bridge/bridge.json — port, edge-pg address, the path to the canary
 // list; no secrets and no values from the panel (settings live in the settings table and reach the edge through
 // edge_meta). The file is required: without it the process does not start (config_invalid, problem missing, code 78) — as edge.json for
-// the edge processes. The key ceremony writes it (tools/release/edge-keys.mjs); test setups write their own.
+// the edge processes. The key ceremony writes it (tools/release/edge-keys.mjs).
 //
 //   {
 //     "format": "memory-bridge-config/1",
@@ -10,7 +10,7 @@
 //     "canaries_file": "/etc/memory-bridge/canaries.json"
 //   }
 //
-// pg.host with «/» — a socket folder (sign-in without a password); otherwise over the network, the role password is file pg-<role> in the keys folder.
+// pg.host with "/" — a socket folder (sign-in without a password); otherwise over the network, the role password is file pg-<role> in the keys folder.
 // pg.tls (default true): TLS to edge-pg with the role's client certificate and the server fingerprint from the anchors
 // (bridge.edge_pg_cert_sha256). false — only to a stand address (service edge-pg, localhost, *.localhost, *.test, 127.0.0.0/8,
 // ::1): on a stand the bridge-link network is internal. To any other address — refused config_invalid, problem pg_tls: a flag

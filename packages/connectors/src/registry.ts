@@ -1,7 +1,7 @@
 // The registry of connector kinds of this build. Connector code is compiled in (no runtime loading); optional packs
 // bring presets of built-in kinds and are offered only when their id is listed in integrations.connectors_packs.
 // A kind with an invalid manifest, declared outbound actions, methods that disagree with its capabilities or a name
-// used twice is refused — building the registry throws, so a bad kind fails at start-up and in tests, never at run time.
+// used twice is refused — building the registry throws, so a bad kind fails at start-up, never at run time.
 import { mcpSourceConnector } from "./builtin/mcp-source/index.ts";
 import { webhookConnector } from "./builtin/webhook/index.ts";
 import { BUILTIN_PACKS } from "./packs/index.ts";

@@ -19,7 +19,6 @@ function validPasswordField(value: unknown): value is string {
 }
 
 export function registerLocalPasswordChange(r: Hono<any>, app: App, seam?: { beforeStore?: (personId: string) => Promise<void> }): void {
-  // The OpenAPI validator reads route literals.
   r.post("/api/v1/me/local-password" satisfies typeof LOCAL_PASSWORD_PATH, async (c) => {
     const caller = c.get("caller") as Caller;
     if (!isHumanSession(caller)) {

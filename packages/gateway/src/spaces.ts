@@ -189,7 +189,7 @@ export function metaAfterUpdate(s: { name: string; description?: string | null; 
 
 /**
  * "More about the space" in the owner's metadata check (an edit, the switch to "and AI agents") — only with templates
- * on. Off — as before, without readme: the owner does not see a description saved earlier now and cannot
+ * on. Off — without readme: the owner does not see a description saved earlier now and cannot
  * fix it (no field in the card or in PATCH), and a finding in it must not lock the name and "what to write here". Such a
  * description is shown by the administrator's morning report (space_meta_findings).
  */
@@ -289,8 +289,8 @@ export async function createOwnedSpace(app: App, caller: Caller, a: OwnedSpaceIn
   // random suffix, whatever exists, and nothing below reads the spaces of that slug for it. The exact slug asked is never
   // created from outside, so a "never open" rule of kind space on it cannot be met and cannot be probed.
   const outside = caller.edgeCall !== undefined;
-  // spaces the caller reads now: a slug taken by one of them keeps the numbered suffix, as before; one taken by an
-  // archived space gets a random suffix — the safe side, and the map with archived spaces stays in its reviewed places (a guard test)
+  // spaces the caller reads now: a slug taken by one of them keeps the numbered suffix; one taken by an archived space
+  // gets a random suffix — the safe side, and the map with archived spaces is read only in its own places
   const readable = outside ? [] : [...(await readableSpaces(app, caller)).values()];
   const visible = readable.map((s) => s.id), visibleSlugs = new Set(readable.map((s) => s.slug));
   const out = await tx(app.db.control, async (q) => {
@@ -423,7 +423,7 @@ export async function managedSpace(app: App, caller: Caller, ref: string, o: { a
 /**
  * The "How we work" map mark in the space card: `guide_enabled: true` — the administrator turned on
  * the map (`access.space_guide_enabled`), and the workplace puts a "How we work" tab link at the project and team. Off
- * — no field, the card byte for byte as before (like readme of templates). Only an explicit true turns it on, not a panel typo.
+ * — no field, the rest of the card unchanged (like readme of templates). Only an explicit true turns it on, not a panel typo.
  * This is a memory setting, not space data: the mark does not say whether the space has a map.
  */
 export const guideCardFlag = (s: { get: <T>(key: string, fallback: T) => T }): { guide_enabled?: true } =>

@@ -1,12 +1,12 @@
 // Texts of the morning note card on the Overview, in the reader's language: the area catalogue
 // messages/ws-morning-note (en.ts is the source; another language is one more file there). The counting phrases are the
 // e-mail's own words (@memory/shared morning-note-text.ts — the panel image is built without packages/shared, so they are
-// copied in en.ts; a parity test compares the two). Slots in braces are filled by mnText(); a slot value is inserted as
+// copied in en.ts; the two definitions use the same phrases). Slots in braces are filled by mnText(); a slot value is inserted as
 // is, never as a pattern.
 import { cardText } from "../messages/ws-morning-note";
 import type * as en from "../messages/ws-morning-note/en";
 
-/** The English source of the card's texts (tests and the parity check with the e-mail read it). */
+/** The English source of the morning-note card's texts. */
 export { cardText as MORNING_NOTE_CARD_MESSAGES } from "../messages/ws-morning-note/en";
 export type MorningNoteCardMessage = keyof typeof en.cardText;
 

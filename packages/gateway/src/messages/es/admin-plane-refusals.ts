@@ -13,7 +13,7 @@ export default overlay<typeof ADMIN_PLANE_REFUSAL>()({
   grant_id_must_be_a: "grant_id debe ser el identificador de un permiso concedido",
   rotate_system_key_is_true: "rotate_system_key es true o no se indica",
   an_active_system_key_already:
-    "Ya existe una clave de sistema activa. Para sustituirla usa memory-admin-cli system-key rotate",
+    "Ya existe una clave de sistema activa. Para sustituirla usa memory-admin system-key rotate. Guarda su salida en un archivo privado nuevo",
   in_advanced_mode_a_system:
     "En el modo advanced no se puede emitir una clave de sistema. Solicita antes volver al modo basic",
   body_security_mode_min_basic:
@@ -76,9 +76,9 @@ export default overlay<typeof ADMIN_PLANE_REFUSAL>()({
     "El envío del historial de auditoría aún no se ha ejecutado. La primera pasada fijará el límite de los eventos anteriores. Inténtalo de nuevo en un minuto",
   history_done: "Los eventos anteriores ya se enviaron",
   anchors_floor_refused:
-    "security_mode_min advanced se rechaza: {why}. Redacta el documento sin el modo mínimo (security_mode_min=basic, memory-admin-cli anchors draft --floor basic)",
+    "security_mode_min advanced se rechaza: {why}. Redacta el documento sin el modo mínimo (security_mode_min=basic, memory-admin anchors draft --floor basic)",
   anchors_floor_implicit_refused:
-    "el borrador incluiría security_mode_min advanced (el modo o el modo mínimo vigente es advanced) y se rechaza: {why}. Redacta el documento sin el modo mínimo de forma explícita: security_mode_min=basic (memory-admin-cli anchors draft --floor basic)",
+    "el borrador incluiría security_mode_min advanced (el modo o el modo mínimo vigente es advanced) y se rechaza: {why}. Redacta el documento sin el modo mínimo de forma explícita: security_mode_min=basic (memory-admin anchors draft --floor basic)",
   webauthn_rp_id_unset: "el nombre del servidor del panel de administración no está definido",
   webauthn_no_origins: "no hay orígenes del panel de administración configurados",
   webauthn_origin_not_address: "«{origin}» no es una dirección",

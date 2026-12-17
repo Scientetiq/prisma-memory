@@ -348,8 +348,8 @@ async function publish(partial: string, final: string, own: Pick<Stats, "dev" | 
 }
 
 /**
- * The job export_instance: `run-job.ts export_instance --out <dir> [--space <slug>] [--no-originals]`. `deps` — for
- * tests: the allowed directory instead of MEMORY_EXPORT_DIR, a stop signal (run-job.ts wires SIGTERM and SIGINT), the
+ * The job export_instance: `run-job.ts export_instance --out <dir> [--space <slug>] [--no-originals]`. `deps` —
+ * optional: the allowed directory instead of MEMORY_EXPORT_DIR, a stop signal (run-job.ts wires SIGTERM and SIGINT), the
  * clock of the archive name.
  */
 export async function exportInstance(ctx: PurgeCtx, args: string[], deps: { exportDir?: string; signal?: AbortSignal; now?: () => Date } = {}): Promise<InstanceExportResult> {

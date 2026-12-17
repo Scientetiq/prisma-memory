@@ -1,7 +1,7 @@
 // edge-pg pool of ONE process role: edge-mcp — edge_mcp, edge-auth — edge_auth, edge-logpump — edge_logpump (it may only
 // call edge_egress_record, contracts/schema/edge/e01-replica.sql). The edge has one database (memory_edge)
-// and one role per process; there is no notion of «data class» here at all — the edge has no code that knows of the
-// closed database (pools.test.ts: the module exports nothing on classes or records).
+// and one role per process; there is no notion of "data class" here at all — the edge has no code that knows of the
+// closed database: the module exports nothing on classes or records.
 //
 // Login: peer over a socket (pg.host is the socket dir, no password); over the network — SCRAM, the role
 // password in $CREDENTIALS_DIRECTORY/pg-<role>. Network login, no file —
@@ -25,7 +25,7 @@ export class EdgeCredentialsError extends Error {
   }
 }
 
-/** The minimum edge code needs from a pool: a query and closing. Tests replace it with a fake. */
+/** The minimum edge code needs from a pool: a query and closing. */
 export interface EdgeQueryable {
   query<R extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: readonly unknown[]): Promise<{ rows: R[]; rowCount: number | null }>;
 }

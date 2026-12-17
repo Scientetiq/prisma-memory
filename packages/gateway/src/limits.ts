@@ -17,21 +17,21 @@ interface Window { start: number; count: number; refused?: number }
 // me_spaces — managing a space in the workplace (name, ownership transfer, directory groups)
 // handover — hand over to a project: an owner's action on someone else's readers, bucket owner_ops
 const OWNER_TOOLS = new Set(["memory_space_create", "memory_project_create", "memory_space_add_member", "memory_space_remove_member", "memory_promote", "memory_open", "memory_close", "memory_delete", "memory_apply", "me_spaces", "org_review_decide", "handover"]);
-// defaults of buckets added later: on a running instance the setting value was set earlier and has no new bucket.
+// defaults of buckets the stored setting value may lack: a value set on a running instance names only the buckets it was given.
 // spaces_view — the card, groups and members of a space on the project page: the owner's page asks for them at
-// every show and after every form action — on the memory_me bucket the owner hit the limit within a few minutes of work
+// every show and after every form action — on the memory_me bucket the owner would hit the limit within a few minutes of work
 // memory_correct — 30 a minute; corrections_view — corrections on the record page and the workplace's record edits page
 // org_review — the useful and wrong marks, the record check view and the shared knowledge check queue; curator decisions — owner_ops
 // handover_view — the hand-over form: choosing a project requests it again, the hand-over itself would hit owner_ops
 // Workplace service loads: session_me — the profile (memory_me, GET /me) that the workplace session
 // asks for on every page; me_keys_view — the lists of keys and agent connections by the session (overview,
-// the connect page polled every 15 s, the keys page); nav — the menu summary GET /me/nav. Before, they went to memory_me and
-// me_keys at 30 a minute, and the site hit the limit itself. Agents' memory_me, key issue and revoke as before. GET /me/access,
-// /me/trash (ME_LISTS) — still memory_me, also for a session: only the profile moves to session_me.
+// the connect page polled every 15 s, the keys page); nav — the menu summary GET /me/nav. In memory_me and
+// me_keys at 30 a minute the site would hit the limit itself. Agents' memory_me, key issue and revoke stay in memory_me and
+// me_keys. GET /me/access, /me/trash (ME_LISTS) — memory_me, also for a session: only the profile goes to session_me.
 // open_preview — make available to agents: what the check found and who will see the record. Each show checks the text of
 // the tree (up to 9 passes), so 30 a minute per person and not owner_ops: the preview does not eat the limit of the show itself.
 // show_anyway — the show switches of the record page (GET /me/show-anyway): asked at every show
-// of a record, as nav at every page; in memory_me (session_me for a session) they shared the window with the frame profile.
+// of a record, as nav at every page; in memory_me (session_me for a session) they would share the window with the frame profile.
 // export — space export in the workplace: each call streams a whole space, so 6 a minute per person.
 const BUCKET_DEFAULTS: Record<string, number> = { memory_plan: 20, plans_view: 120, directory: 30, deletion_requests: 120, meetings: 120, spaces_view: 120, memory_correct: 30, corrections_view: 120, org_review: 120,
                                                   handover_view: 120, session_me: 120, me_keys_view: 120, nav: 120, open_preview: 30, show_anyway: 120,
@@ -39,14 +39,14 @@ const BUCKET_DEFAULTS: Record<string, number> = { memory_plan: 20, plans_view: 1
 
 /**
  * The REST bucket name for GET /me/access and /me/trash: window and limit are memory_me for all (also a session), no own setting.
- * Needed so that the workplace session moves only the profile to session_me, while these lists stay at the old 30 a minute.
+ * Needed so that the workplace session moves only the profile to session_me, while these lists keep the window and limit of memory_me.
  */
 export const ME_LISTS = "me_lists";
 
 /**
  * The bucket of a call. A workplace session: the profile in its own session_me, not in the agents' memory_me.
- * Not a session (agent by key, service, preview): me_keys_view — the old me_keys, one window with issuing and revoking keys
- * — agent limits do not change. ME_LISTS — memory_me for all.
+ * Not a session (agent by key, service, preview): me_keys_view — me_keys, one window with issuing and revoking keys
+ * — the limits of me_keys. ME_LISTS — memory_me for all.
  */
 export function bucketOf(caller: Pick<Caller, "keyKind">, tool: string): string {
   if (tool === ME_LISTS) return "memory_me";
@@ -92,8 +92,7 @@ export class Limiter {
   get windowCount(): number { return this.windows.size; }
 
   /**
-   * A keyless limit: a signed link to an original is shown without Authorization, the window is counted by the signature itself
-   * (downloading originals was unlimited before); an identity provider sign-in — by the browser address.
+   * A keyless limit: a signed link to an original is shown without Authorization, the window is counted by the signature itself; an identity provider sign-in — by the browser address.
    */
   checkAnonymous(bucket: string, id: string, fallback = 120): void {
     const r = this.takeAnonymous(bucket, id, fallback);
@@ -208,7 +207,7 @@ async function noteDailyExceeded(app: App, caller: Caller, personId: string, day
   if (first.rows.length) await audit(app, caller, { event_type: "rate_limited", details: { code: "upload_daily_exceeded", reason: "upload_daily", kind } });
 }
 
-/** The last cleanup of old days — a test waits for it, an upload does not. */
+/** The last cleanup of old days (an upload does not wait for it). */
 let dailySweep: Promise<void> = Promise.resolve();
 
 /** Remove rows older than DAILY_KEEP_DAYS days — at most once an hour, in the background: it does not delay the upload. */
@@ -220,7 +219,7 @@ function sweepDaily(app: App, day: string): void {
     .then(() => undefined, (e: Error) => log.warn("upload_daily_sweep_failed", { error: logText(e, "message").slice(0, 160) }));
 }
 
-/** For tests: the next upload starts the cleanup of old days; done — wait for the cleanup it started. */
+/** reset — the next upload starts the cleanup of old days; done — the cleanup it started. */
 export const uploadDailySweepForTests = { reset(): void { dailySwept = 0; }, done: (): Promise<void> => dailySweep };
 
 // ------------------------------------------------------------------ stop of file intake by free space
@@ -269,7 +268,7 @@ function statfsOnce(path: string): Promise<StatFsResult> {
   return withTimeout(promise, STATFS_TIMEOUT_MS, "disk space");
 }
 
-/** For tests: replace statfs (null — the real one) and reset the cache, the alert marks and the statfs in flight. */
+/** Replaces statfs (null — the real one) and resets the cache, the alert marks and the statfs in flight. */
 export function setStatFsForTests(f: StatFs | null): void { statImpl = f ?? realStatFs; diskCache = null; alertsRaised.clear(); statfsInFlight.clear(); }
 
 /** Stop paths by space — from MEMORY_DISK_GUARD_PATHS (database and storage data, mounted into the gateway read-only). */

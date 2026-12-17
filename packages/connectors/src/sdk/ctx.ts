@@ -102,9 +102,9 @@ export function stateProblem(value: unknown): Problem | null {
 }
 
 /**
- * Problems of one log call by the former rule: the event is a dotted lowercase name (≤ 64), fields are ≤ 20 scalars with
- * short names. Since the runtime and the conformance kit project log calls by the closed schema of diag.ts; this
- * rule only remains behind redactFields (redact.ts) and its regressions.
+ * Problems of one log call by the open rule: the event is a dotted lowercase name (≤ 64), fields are ≤ 20 scalars with
+ * short names. The runtime and the conformance kit use the closed schema in log.ts; this rule serves redactFields
+ * (redact.ts).
  */
 export function logProblems(event: unknown, fields: unknown): Problem[] {
   const out: Problem[] = [];

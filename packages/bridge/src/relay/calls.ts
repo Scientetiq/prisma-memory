@@ -12,7 +12,7 @@
 // of @memory/wire (tools/edge/allowed-deps.json); only the constants of @memory/wire/common.
 // Who calls — by the CN from the anchors (inbox — memory-callexec); bodies — the strict contract schema and CALLS_BODY_LIMITS.
 // Dark launch: no password of role edge_calls in the keys folder — no lane, the four calls answer 503 calls_lane_off, the rest
-// of the bridge works as before (a relay_calls_lane_off line at start).
+// of the bridge keeps working (a relay_calls_lane_off line at start).
 // Limits on data from the edge: statement and query timeouts, the SCRAM limit and the protocol guard (edge-wire.ts) on the pool and
 // on the LISTEN connection. bytea comes as hex text, twice its size: an envelope row of 524 288 bytes is a server message of about
 // 1 MiB, so this lane's client has a message limit of its own (CALLS_WIRE_LIMITS); every other guard limit is the common one.

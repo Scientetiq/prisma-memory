@@ -477,23 +477,21 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION security_mode_setting(text) FROM PUBLIC;
 
--- Advanced is closed in this release until the role split is ported. Both the
--- floor advanced of the inner anchors and the switch to advanced promise that the workers confirm a row of the inner anchors
--- independently of the gateway, and that holds only when every service has its own database password; nothing checks
--- the split yet (the gateway and the workers may derive their passwords from one shared secret). So the database refuses both
--- by itself, whichever role writes: a new row of anchors_applied whose floor is above basic (the trigger
--- anchors_applied_advanced_closed, below) and security_mode_set(…, 'advanced', …). Rows written before stay and keep acting:
--- security_mode_floor() is not changed, an effective floor is never lowered. This function is the one source of the refusal in
--- the database (its twin in the processes is rolesSplitRefusal(), packages/shared/src/security-mode.ts): the refusal text, or
--- NULL when advanced may be switched on. replaces both by the real check of the split and removes the temporary
--- refusals: this function, the trigger anchors_applied_advanced_closed, the check in security_mode_set and the check of the
--- button (POST /api/v1/admin/security-mode).
+-- This release refuses a new advanced floor and a switch to advanced mode because it cannot establish that each service
+-- has independent database credentials. Both the floor advanced of the inner anchors and the switch to advanced promise
+-- that the workers confirm a row of the inner anchors independently of the gateway, and that holds only when every
+-- service has its own database password (the gateway and the workers may derive their passwords from one shared secret).
+-- So the database refuses both by itself, whichever role writes: a new row of anchors_applied whose floor is above basic
+-- (the trigger anchors_applied_advanced_closed, below) and security_mode_set(…, 'advanced', …). Existing floor values
+-- remain effective: security_mode_floor() is not changed, an effective floor is never lowered. This function is the one
+-- source of the refusal in the database (its twin in the processes is rolesSplitRefusal(),
+-- packages/shared/src/security-mode.ts): the refusal text, or NULL when advanced may be switched on. The button
+-- (POST /api/v1/admin/security-mode) refuses the switch as well.
 CREATE OR REPLACE FUNCTION roles_split_refusal() RETURNS text
 LANGUAGE plpgsql STABLE SET search_path = public, pg_temp AS $$
 BEGIN
-    RETURN 'roles_not_split: advanced is closed in this release until the role split is ported — the database cannot '
-        || 'check yet that every service has its own database password, so the workers could not confirm the anchors row '
-        || 'independently of the gateway';
+    RETURN 'roles_not_split: advanced is unavailable in this release because the database cannot establish that every '
+        || 'service has its own database password and that workers can confirm the anchors independently of the gateway';
 END $$;
 REVOKE ALL ON FUNCTION roles_split_refusal() FROM PUBLIC;
 
@@ -617,7 +615,7 @@ BEGIN
         IF NOT security_mode_is_admin(p_instance, p_person) THEN
             RAISE EXCEPTION 'security_mode_set: advanced is enabled by the memory administrator' USING ERRCODE = 'insufficient_privilege';
         END IF;
-        -- Switching to advanced is refused until the role split is ported (roles_split_refusal),
+        -- Switching to advanced is refused in this release (roles_split_refusal),
         -- before anything is written; switching away from advanced is not touched
         v_closed := roles_split_refusal();
         IF v_closed IS NOT NULL THEN

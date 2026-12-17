@@ -32,7 +32,7 @@ export default overlay<typeof M>()({
   chat_params:
     "Voreinstellung und Überschreibungen der Fähigkeiten der Chat-Verbindung, ein Objekt, zum Beispiel {\"preset\": \"openai\"}. Wird vollständig gespeichert: Ein entferntes Feld kommt nicht zurück",
   chat_provider:
-    "Verbindung des Chat-Modells: die Art der API – openai-compatible, anthropic oder gemini; none schaltet das Chat-Modell aus. Leer: das Plattform-Gateway aus models.gateway_base_url, models.gateway_api_key und models.llm_model, wie bisher",
+    "Verbindung des Chat-Modells: die Art der API – openai-compatible, anthropic oder gemini; none schaltet das Chat-Modell aus. Leer: das Plattform-Gateway aus models.gateway_base_url, models.gateway_api_key und models.llm_model",
   embeddings_api_key:
     "Erste Verbindung des Modells für semantische Suche: Schlüssel (verschlüsselt gespeichert); leer – der Schlüssel des Modell-Gateways für die Adresse des Gateways, sonst ein Server ohne Schlüssel",
   embeddings_b_api_key:
@@ -54,7 +54,7 @@ export default overlay<typeof M>()({
   embeddings_provider:
     "Erste Verbindung des Modells für semantische Suche (bei der Installation die einzige; jede der beiden Verbindungen kann das Suchmodell halten, die andere bereitet das nächste vor): Art der API – openai-compatible, voyage, cohere oder gemini; none – ausgeschaltet; leer – nicht gewählt (Adresse und Schlüssel des Modell-Gateways werden verwendet)",
   health_strict:
-    "Strenge Zustandsprüfung der Modelle: true – eine eingerichtete Modellverbindung, die nicht genutzt werden kann, hindert den Dienst daran, Anfragen zu beantworten, wie in früheren Versionen; false – der Dienst wird nur als eingeschränkt markiert, und ohne jedes Modell funktioniert die Suche per Text",
+    "Strenge Zustandsprüfung der Modelle: true – health wird fail_closed, wenn das Chat- oder Embedding-Modell weder einen eigenen Anbieter noch eine Adresse des Plattform-Gateways hat, wenn die Chat- oder Embedding-Rolle keinen eigenen Anbieter hat, nicht nutzbar ist und ein Wert des Plattform-Gateways leer ist (models.gateway_base_url, models.gateway_api_key oder das Modell der Rolle models.llm_model bzw. retrieval.embeddings_model) oder wenn das Plattform-Gateway das eingestellte Modell nicht bereitstellt; jedes andere Modellproblem (eine abgelehnte oder unvollständige eigene Verbindung, ein Anbieter ohne Adapter, ein nicht erreichbares Gateway, ein Paar weder in models.allow_closed noch in models.allow_open, ein nicht durch die Vertrauensanker fixierter Wert) markiert den Dienst nur als eingeschränkt; false – jedes Modellproblem markiert den Dienst nur als eingeschränkt, und ohne jedes Modell funktioniert die Suche per Text",
   prices:
     "Preise der Modelle, von der Administration eingetragen: eine Liste von Einträgen {\"model\": \"name\", \"input_per_mtok\": 0.15, \"output_per_mtok\": 0.6} mit optionalen Feldern \"endpoint\" (Host und Port der Basis-URL; ohne ihn – das Modell an jeder Adresse), \"cached_input_per_mtok\" und \"per_search_unit\"; Preise pro Million Tokens und pro Sucheinheit, alle in einer Währung. Die vom Anbieter mit der Antwort gemeldeten Kosten (OpenRouter meldet sie in seinen Credits) werden stattdessen verwendet. Leer: Die Nutzung wird nur in Tokens gezählt, nicht in Geld",
   rerank_api_key:
@@ -66,7 +66,7 @@ export default overlay<typeof M>()({
   rerank_params:
     "Voreinstellung und Überschreibungen der Fähigkeiten der Reranker-Verbindung, ein Objekt. Wird vollständig gespeichert: Ein entferntes Feld kommt nicht zurück",
   rerank_provider:
-    "Verbindung des Rerankers: die Art der API – cohere, voyage, jina, tei oder openrouter; none schaltet das Reranking aus (die Suche behält ihre zusammengeführte Reihenfolge). Leer: das Plattform-Gateway aus models.gateway_base_url, models.gateway_api_key und retrieval.rerank_model, wie bisher",
+    "Verbindung des Rerankers: die Art der API – cohere, voyage, jina, tei oder openrouter; none schaltet das Reranking aus (die Suche behält ihre zusammengeführte Reihenfolge). Leer: das Plattform-Gateway aus models.gateway_base_url, models.gateway_api_key und retrieval.rerank_model",
   usage_retention_days:
     "Wie viele Tage die tägliche Nutzung der Modelle aufbewahrt wird (1 bis 3.650); ältere Tage werden einmal am Tag gelöscht",
 });

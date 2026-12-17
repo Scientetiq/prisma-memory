@@ -2,11 +2,10 @@
   "format": "memory-enums/1",
   "$comment": [
     "Registry of the enumerations. The only source of the values of CHECK … IN (…) in DDL 09–16, edge/e0* and MAIL_KINDS (shared/src/enums.gen.ts, pnpm contracts:gen).",
-    "values — sections keyed by the names in stages: base — the core values, then one section per DDL section. A section is extended together with the memory_check_extend block of the same DDL section, in the same commit. Values are never removed.",
-    "The registry holds only the values the DDL allows: the schema test inserts a row for every value and compares the constraint in the database with the registry (equality).",
-    "uses — where the enumeration stands in the database: database, table, column, constraint name, the DDL section that creates the column (stage), and a probe for the schema test — inserting one row, {v} is replaced by the value in quotes. If the table does not exist yet, the probe is skipped.",
-    "x-probe-setup — preparation of the probes in each database (once, before the inserts).",
-    "Each section in values is its own line after an empty one: edits of neighboring sections merge without conflicts (the contract validator checks it).",
+    "values — sections keyed by the names in stages. Values are append-only and grouped by DDL section, starting with the base values. The registry holds only the values the DDL allows.",
+    "uses — where the enumeration stands in the database: the database, table, column, constraint and defining section (stage). In an insert template, {v} represents the quoted value. If the table does not exist yet, the insert is skipped.",
+    "x-probe-setup — preparation of the inserts in each database (once, before the inserts).",
+    "Adjacent sections are separated by a blank line.",
     "settings.category locale is added by 17-basic-tails.sql, which is applied after the main schema files, so it is listed in the last section, 5."
   ],
   "stages": ["base", "P0", "1a", "1b", "1c", "1d", "1e", "1f", "S2-3", "4", "E2", "5"],
@@ -1610,7 +1609,7 @@
       }
     },
     "edge_prepared.marked_via": {
-      "$comment": "Who set the “edge prepared” mark: the host before the first suitable host_mode_facts event, or the gateway at start-up from the log.",
+      "$comment": "Where the “edge prepared” mark came from: host_facts — written by the optional server-side check before its first suitable host_mode_facts event; gateway_start — recovered by the gateway at start-up from the log.",
       "uses": [
         { "db": "memory_control", "table": "edge_prepared", "column": "marked_via", "constraint": "edge_prepared_marked_via_check", "stage": "1a",
           "probe": "INSERT INTO edge_prepared (instance_id, marked_via) VALUES ('xs-' || {v}, {v})" }

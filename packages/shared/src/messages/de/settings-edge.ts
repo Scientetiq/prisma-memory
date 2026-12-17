@@ -16,7 +16,7 @@ export default overlay<typeof M>()({
   projection_refresh_sec:
     "Wie oft die Rechte von Personen am Edge vollständig aktualisiert werden, in Sekunden (60–3.600); eine Einschränkung von Rechten wird sofort gesendet",
   originals_max_mib:
-    "Größte Originaldatei, die an den Edge geht, in MiB (1–20); größere Dateien sind nur von innen verfügbar",
+    "Größte Originaldatei, die an den Edge geht, in MiB (1–20); größere Dateien sind nur von innen verfügbar. Gilt nur, wo der Exporter die gespeicherten Dateien lesen kann: Die Verbindung, die deploy/compose/setup edge-link einrichtet, exportiert keine Originale",
   max_concurrent_per_connection: "Wie viele Anfragen gleichzeitig der Edge von einer Agentenverbindung annimmt (1–8)",
   connection_expiry_warn_days: "Wie viele Tage vor dem Ablauf einer Verbindung der Edge die Person warnt (1–14)",
   bridge_url:
@@ -30,13 +30,13 @@ export default overlay<typeof M>()({
   max_new_connections_alert_day:
     "Warnmeldung, wenn eine Person an einem Tag mehr als diese Anzahl neuer Verbindungen von außen erhält (1–100)",
   geo_alert_enabled:
-    "Warnmeldung, wenn eine Verbindung von außen aus einem neuen Land oder Anbieternetz kommt; ohne Länderdatenbank – wenn sich das /16-Netz ändert. Das ist eine Warnmeldung, kein Verbot",
+    "Warnmeldung, wenn für eine aktive externe Verbindung nach einem anderen Präfix ein neues Netzpräfix erkannt wird (IPv4 /16, IPv6 /32). Die Verbindung wird nicht blockiert. Präfixe, die bei ausgeschalteter Warnmeldung verarbeitet wurden, lösen später keine Warnmeldung aus",
   probe_enabled:
     "Sonde für die externe Adresse: Ein Dienst im Inneren prüft nach Zeitplan von außen, dass der Edge antwortet und nichts Zusätzliches ausliefert. Wird erst eingeschaltet, wenn der Sondendienst als Systemdienst oder in einem Container läuft",
   probe_base_url:
     "Externe Adresse des Edge für die Sonde (https://…). Die synthetische Anmeldung sendet das Passwort und den Code eines Dienstkontos dorthin, deshalb geht die Sonde nur an den in den Ankern genannten Edge-Host. Eine Änderung der Adresse erfordert im Modus advanced eine Gegenzeichnung, im Modus basic eine Signatur mit einer dringenden Warnmeldung; leer – die Sonde geht nirgendwohin",
   probe_connect_addr:
-    "Externer Listener des gemeinsamen Proxys für die Sonde: Adresse und Port, eine IP oder ein Name. Die Sonde verbindet sich hierhin, sendet den Hostnamen des Edge in SNI und Host und prüft das Zertifikat dagegen: DNS auf dem Gedächtnis-Server muss sich nicht ändern, und eine falsche Adresse führt zu einer TLS-Ablehnung statt zur Übermittlung des Passworts. Außerhalb einer Testinstallation – weder eine interne Adresse noch die Adresse eines vertrauenswürdigen Proxys (access.trusted_proxies). Leer – der gemeinsame Proxy hat keine externe Adresse: Die Sonde ist aus, und Prüfungen von außen laufen von einem externen Rechner",
+    "Externer Listener des gemeinsamen Proxys für die Sonde: Adresse und Port, eine IP oder ein Name. Die Sonde verbindet sich hierhin, sendet den Hostnamen des Edge in SNI und Host und prüft das Zertifikat dagegen: DNS auf dem Gedächtnis-Server muss sich nicht ändern, und eine falsche Adresse führt zu einer TLS-Ablehnung statt zur Übermittlung des Passworts. Außerhalb einer Testinstallation – weder eine interne Adresse noch die Adresse eines vertrauenswürdigen Proxys (access.trusted_proxies). Ohne konfigurierte Adresse laufen weder die Sonde noch die synthetische Anmeldung",
   probe_inner_hosts:
     "Namen, die der externe Listener des gemeinsamen Proxys nicht ausliefern darf: interne Namen des Gedächtnisses, der Admin-Konsole, der Anmeldung für Beschäftigte und anderer Dienste (bis zu 20). Die Sonde sendet Anfragen mit diesen Namen in SNI und Host an die externe Adresse und erwartet das 404 des Proxys mit einer Markierung oder eine TLS-Ablehnung; ein weiterer Name ist ein zufälliger in der Edge-Domain. Leer – nur der zufällige Name",
   probe_interval_min: "Wie oft die Sonde die externe Adresse prüft, in Minuten (1–60)",
@@ -46,7 +46,7 @@ export default overlay<typeof M>()({
     "Dienstkonto der synthetischen Anmeldung (eine E-Mail-Adresse oder ein Benutzername); leer – keine synthetische Anmeldung. Eine Änderung erfordert im Modus advanced eine Gegenzeichnung, im Modus basic eine Signatur mit einer dringenden Warnmeldung",
   synthetic_login_interval_min: "Wie oft die synthetische Anmeldung läuft, in Minuten (15–1.440)",
   geoip_db_path:
-    "Datei der Länder- und Anbieternetz-Datenbank auf dem Server (ein vollständiger Pfad); leer – die Warnmeldung richtet sich nach einer Änderung des /16-Netzes",
+    "Reservierter Pfad zu einer Länder- und Anbieternetz-Datenbank (vollständiger Pfad). Diese Version liest die Einstellung, öffnet aber die Datenbank nicht. Netzwerk-Warnmeldungen verwenden IPv4-Präfixe /16 und IPv6-Präfixe /32",
   login_enabled:
     "Anmeldung am Gedächtnis aus dem Internet für alle, die „Externer Zugriff“ für sich eingeschaltet haben: Die Anmeldeseite des Edge prüft das Passwort im Verzeichnis über den Prüfdienst im Inneren. Aus – keine neuen Anmeldungen von außen; bereits ausgestellte Verbindungen funktionieren, bis sie ablaufen oder widerrufen werden. Das Einschalten erfordert eine Gegenzeichnung",
   login_groups:

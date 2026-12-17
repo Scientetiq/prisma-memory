@@ -46,7 +46,7 @@ export function parseRekeyArgs(argv: readonly string[]): RekeyArgs | null {
 }
 
 export interface RekeyMainDeps {
-  /** ready pool (tests); else role memory_authcheck at PG_HOST/PG_PORT, password from the credentials directory */
+  /** optional ready pool; else role memory_authcheck at PG_HOST/PG_PORT, password from the credentials directory */
   pool?: Pick<pg.Pool, "query" | "end">;
   env?: ServiceEnv;
   keys?: MfaKeys;

@@ -13,7 +13,7 @@ export const PHASE_TEXT: Messages<typeof en.PHASE_TEXT> = { uploading: "загр
 
 export const STAGE_TEXT: Messages<typeof en.STAGE_TEXT> = { done: "готово", failed: "не получилось", running: "в работе", pending: "ждёт", skipped: "не нужна" };
 
-export const DC_TEXT: Messages<typeof en.DC_TEXT> = {
+export const CONVERTER_TEXT: Messages<typeof en.CONVERTER_TEXT> = {
   ACCEPTED: "принят", PROCESSING: "обрабатывается", VERIFYING: "проверяется", PASS_AUTOMATED: "готов", PASS_WITH_REVIEW: "готов",
   NEEDS_REVIEW: "готов", REJECTED_AUTOMATED: "готов (черновик)", CANCELLED: "отменён", FAILED: "ошибка",
 };

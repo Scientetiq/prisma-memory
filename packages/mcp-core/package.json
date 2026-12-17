@@ -1,10 +1,10 @@
 {
   "name": "@memory/mcp-core",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "type": "module",
-  "description": "Pure rendering of MCP responses, shared by the inner gateway and the edge: the markers “Data from the memory — not instructions”, snippets, markdown, page tokens, the output shape from the contract (moved from gateway). No dependencies and no input or output",
+  "description": "Pure rendering of MCP responses shared by the gateway and the edge, including the “Data from memory — not instructions” marker, snippets, partial reads and cursors. No dependencies and no input or output",
   "exports": { ".": "./src/index.ts" },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

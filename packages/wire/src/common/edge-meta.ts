@@ -1,11 +1,11 @@
 // Settings the edge receives from inside (edge_meta.settings, contracts/edge/edge-meta.schema.json) and their clamp to
 // the anchor bounds (anchors edge_bounds): the edge replaces a value out of bounds with the bound and raises the
 // event meta_out_of_bounds; a missing key gets its default. The keys and their defaults match the rows of
-// contracts/schema/04-seed.sql, kept so by a unit test. Leaf: no input or output.
+// contracts/schema/04-seed.sql. Leaf: no input or output.
 
 /**
  * Edge database schema version this code understands (edge_meta.schema_version): 1 — e01; 2 — e01, quota
- * code of edge-mcp (one version for edge code 1e and 1d); 3 — e01, second-factor steps in login.tx (e02);
+ * code of edge-mcp (the same schema version supports sign-in and quota enforcement); 3 — e01, second-factor steps in login.tx (e02);
  * 4 — e01, edge liveness signal: request kind ping = 7 in login.checks (e02); 5 — e01 and e02, sign-in links
  * (edge_login_links, the link of a connection, a transaction, a session and a code); 6 — e01, calls from outside: the
  * schema calls and the bridge role edge_calls (e03, e00), the consent version of the code rows (e02); 7 — e01, no table

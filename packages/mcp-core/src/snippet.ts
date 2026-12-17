@@ -1,10 +1,10 @@
 // Snippet of a chunk in a memory_search hit — shared by the gateway and the edge.
 
-/** How the snippet window is placed: by match density (default) or at the earliest match (the earlier rule). */
+/** How the snippet window is placed: by match density (default) or at the earliest match. */
 export type SnippetWindow = "density" | "first";
 export const SNIPPET_WINDOWS: readonly SnippetWindow[] = Object.freeze(["density", "first"]);
 
-/** The window a value of the setting `search.snippet_window` asks for: "first" keeps the earlier one, anything else is "density". */
+/** The window a value of the setting `search.snippet_window` asks for: "first" is the window at the earliest match, anything else is "density". */
 export function snippetWindowOf(value: unknown): SnippetWindow {
   return value === "first" ? "first" : "density";
 }
@@ -23,7 +23,7 @@ export interface SnippetOptions {
   weights?: Readonly<Record<string, number>>;
   /**
    * "density" (default): the window with the largest sum of weights of distinct matched terms; "first": the window
-   * around the earliest match (the older rule).
+   * around the earliest match.
    */
   window?: SnippetWindow;
 }
@@ -55,13 +55,12 @@ export function snippetWords(query: string | undefined): string[] {
  *   its parts (full-text search finds "Beta-Plus" by "plus" alone), each part only at the start of a
  *   word and with a stem of at least 4 characters ("alp" of "Alpha-Test" must not match inside
  *   another word). A term found nowhere at a word start (Chinese or Japanese text, a compound, an identifier) is looked
- *   for anywhere, as the earlier window did. The window holds the largest sum of weights of distinct matched terms (ties:
+ *   for anywhere. The window holds the largest sum of weights of distinct matched terms (ties:
  *   the tighter group — up to the match by which every term of the window has appeared once —, then the earliest); the
  *   matched span stands a third of the window from its left edge (centred when it is long), the window starts at a word
  *   boundary and is moved left to fill up when it would run past the end. No match: the start of the text. The work is
  *   linear in the number of matches, which the text bounds.
- * - "first": the window starts a third of its length before the earliest match of any term (the older rule,
- *   byte for byte).
+ * - "first": the window starts a third of its length before the earliest match of any term.
  */
 export function snippetOf(text: string, query: string | undefined, tokens: number, opts: SnippetOptions = {}): string {
   const max = tokens * 4, flat = text.replace(/\s+/g, " ").trim();
@@ -77,7 +76,7 @@ export function snippetOf(text: string, query: string | undefined, tokens: numbe
   return (start > 0 ? "…" : "") + flat.slice(start, end) + (end < flat.length ? "…" : "");
 }
 
-/** The older rule: a third of the window before the earliest match (substring of the stem; hyphen parts at a word start). */
+/** Window "first": a third of the window before the earliest match (substring of the stem; hyphen parts at a word start). */
 function firstStart(flat: string, words: readonly string[], max: number): number {
   const lower = flat.toLowerCase();
   let at = -1;
@@ -136,7 +135,7 @@ function densityStart(flat: string, words: readonly string[], max: number, weigh
   const { lower, offsets } = lowerWithOffsets(flat);
   // Places of each term. A hyphenated term absent as a whole is looked for by its parts; a term found nowhere at a word
   // start (text without word spacing — Chinese, Japanese, Thai —, a compound, an identifier) by its stem
-  // anywhere, as the earlier window did. Terms with the same places (one stem) form one unit with the sum of their weights:
+  // anywhere. Terms with the same places (one stem) form one unit with the sum of their weights:
   // they are present in the same windows, and the work below grows with the places of the text, not with the terms.
   // Where a word may start: the start of the text and after every character that is not a letter, mark or digit.
   const starts: number[] = [0];

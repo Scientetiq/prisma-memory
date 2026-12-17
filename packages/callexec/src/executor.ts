@@ -32,7 +32,7 @@ export interface ExecutorDeps {
   answerRetryEveryMs?: number;
   /**
    * Writing from outside is on, read fresh: false — a call with a body goes to the gateway as the head alone, its body
-   * unread, and the gateway refuses it c2_off. Absent, or an error — the body is read and the gateway decides, as before.
+   * unread, and the gateway refuses it c2_off. Absent, or an error — the body is read and the gateway decides.
    */
   c2Enabled?: () => Promise<boolean>;
 }
@@ -115,7 +115,7 @@ async function c2On(d: ExecutorDeps): Promise<boolean> {
   catch { return true; }
 }
 
-/** One pulled row from the edge to its answer. Returns what happened, for the counters and the tests. */
+/** One pulled row from the edge to its answer. Returns what happened, for the counters. */
 export async function handleCall(d: ExecutorDeps, row: CallRow): Promise<"answered" | "no_answer"> {
   const now = (d.now ?? Date.now)();
   let opened: OpenedCall;
@@ -202,7 +202,7 @@ export class CallsPuller {
     await Promise.allSettled([...this.tasks]);
   }
 
-  /** places in use (tests, heartbeat) */
+  /** places in use (heartbeat) */
   get busy(): { calls: number; bodies: number } { return { calls: this.inflight, bodies: this.bodyInflight }; }
 
   private sleep(ms: number): Promise<void> {

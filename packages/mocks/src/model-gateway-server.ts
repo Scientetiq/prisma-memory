@@ -61,7 +61,7 @@
 //   • `recordToken` (launcher: `MOCK_MODEL_RECORD_TOKEN`, environment only) makes the caller's key a secret: every
 //     request outside `/health` and `/mock/admin` must present exactly it. The launcher refuses to start `record` on an
 //     address other than loopback without the token.
-// The other modes hold no key and answer as before, whatever the headers.
+// The other modes hold no key and answer whatever the headers.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -473,7 +473,7 @@ export class ModelGatewayMock {
     if (raw.length) {
       try { body = JSON.parse(raw.toString("utf8")) as Record<string, any>; }
       catch {
-        // a path of a strict protocol answers in its own envelope and in English; other paths — as before, by the launch protocol
+        // a path of a strict protocol answers in its own envelope and in English; other paths — by the launch protocol
         const named = pathProtocol(url.pathname), p = named && STRICT_PROTOCOLS[named] ? named : this.opts.protocol;
         return this.send(res, { status: 400, body: errorBody(p, "invalid_request_error", say(p, "the body is not JSON", "the body is not JSON"), undefined, 400) });
       }
@@ -515,7 +515,7 @@ export class ModelGatewayMock {
       this.send(res, r);
     };
 
-    // record: a bare `Bearer` is an empty key, not the key "Bearer"; generate and replay read it as before
+    // record: a bare `Bearer` is an empty key, not the key "Bearer"; generate and replay strip `Bearer` only with the whitespace after it
     const bearer = String(req.headers.authorization ?? "").replace(record ? /^Bearer(?:\s+|$)/i : /^Bearer\s+/i, "");
     const key = this.opts.keyHeader === "api-key" ? String(req.headers["api-key"] ?? "")
       : protocol === "anthropic" ? String(req.headers["x-api-key"] ?? "") || bearer

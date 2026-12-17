@@ -63,7 +63,7 @@ export default async function DeletionRequestsPage({ searchParams }: { searchPar
                           {facts ? <div className="cell-sub">{facts}</div> : null}
                           <div className="cell-sub">
                             {m.space ? <Link href={`/admin/spaces/${encodeURIComponent(m.space.slug)}`} prefetch={false}>{m.space.name}</Link> : PANEL_DELETION_REQUESTS_MESSAGES.spaceNotFound}
-                            {" · "}<span className="muted" title={PANEL_DELETION_REQUESTS_MESSAGES.meetingId(m.record_id)}>№ {m.record_id.slice(0, 8)}</span>
+                            {" · "}<span className="muted" title={PANEL_DELETION_REQUESTS_MESSAGES.meetingId(m.record_id)}>{PANEL_DELETION_REQUESTS_MESSAGES.meetingNo(m.record_id.slice(0, 8))}</span>
                             {" · "}<Link href={`/admin/audit?record=${encodeURIComponent(m.record_id)}#events`} prefetch={false}>{PANEL_DELETION_REQUESTS_MESSAGES.eventsInTheAuditLog}</Link>
                           </div>
                         </td>

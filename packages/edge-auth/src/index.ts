@@ -44,9 +44,9 @@ export { edgeAuthFetch, PROCESS } from "./http.ts";
 export interface MainDeps extends BootDeps {
   /** service key directory (default $CREDENTIALS_DIRECTORY; null — none) */
   credentialsDirectory?: string | null;
-  /** a ready database (tests) — then no pool is created */
+  /** optional ready database — then no pool is created */
   db?: PgPoolLike & { end?: () => Promise<void> };
-  /** port (tests: 0 — any free one) */
+  /** port (0 — any free one) */
   port?: number;
 }
 
@@ -55,7 +55,7 @@ export interface Running {
   core: AsCore;
   /** request signing keys from the service key directory */
   signers: readonly EdgeAuthSigner[];
-  /** the "sign-in check unhealthy" flag (process tests look at the reason) */
+  /** the "sign-in check unhealthy" flag, with the reason the check is unhealthy */
   health: CheckHealth;
   close(): Promise<void>;
 }

@@ -44,3 +44,12 @@ products or services of Licensee, or any third party.
 8. By copying, installing or otherwise using Python, Licensee
 agrees to be bound by the terms and conditions of this License
 Agreement.
+
+--------------------------------------------------------------------------------
+Summary of the changes made to Python (clause 3 above)
+--------------------------------------------------------------------------------
+
+Changes made to CPython 3.13: SequenceMatcher was ported to TypeScript for
+string elements without isjunk support
+(packages/shared/src/pipeline-text/difflib.ts). The float_divmod rule was
+implemented in TypeScript (packages/shared/src/pipeline-text/pytext.ts).

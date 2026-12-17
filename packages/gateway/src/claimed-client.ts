@@ -34,7 +34,7 @@ export function pickClient(meta: unknown, fallback: ClaimedClient | undefined, r
 
 /**
  * The initialize body is read only if 0 < Content-Length ≤ 4096 (chunked — no Content-Length — is not) and the header
- * Mcp-Method is absent or equals initialize: a test client sets Mcp-Method on any revision.
+ * Mcp-Method is absent or equals initialize: a client may set Mcp-Method on any revision.
  */
 export function initializeReadable(h: Headers): boolean {
   const len = Number(h.get("content-length") ?? NaN);

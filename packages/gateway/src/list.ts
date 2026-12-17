@@ -220,8 +220,7 @@ export const meetingsOnlySql = (e: string): string =>
 
 /**
  * Visible in the entity folder or its meetings folder (namedSql ∪ meetingsOnlySql) — the condition entityHasVisibleRecord.
- * Earlier the folder condition was here too (a link of any role, the record_people access list, the profile); the folder is now
- * built by namedSql/meetingsOnlySql, and "at least one record visible" is counted the same way as it.
+ * The folder is built by namedSql/meetingsOnlySql, and "at least one record visible" is counted the same way as it.
  */
 const entityLinked = (entityUuid: string) => (bind: Bind): string => {
   const e = bind(entityUuid);
@@ -263,10 +262,9 @@ export const archivedReadme = (s: Pick<SpaceAccess, "slug" | "archived_at">): st
   `Space archived on ${new Date(s.archived_at!).toISOString().slice(0, 10)}. Read-only. Search skips it by default. To search it, use filters.space: ${s.slug}.`;
 
 /**
- * A space readme line with the default class and the per-type record counts. The counts —
- * a function shared with the edge (@memory/mcp-core typeCountsLine) in arrival order (GROUP BY rows: byte for byte as before);
- * the edge has no class phrase — the differential test cuts it out with its strip pattern
- * and compares the type list without order (rule unordered), the rest byte for byte.
+ * A space readme line with the default class and the per-type record counts. Both servers use typeCountsLine
+ * (@memory/mcp-core): the gateway passes its grouped rows in arrival order (the order of the GROUP BY rows) and
+ * prepends the default class; the edge passes its own visible counts in record-type order.
  */
 export const spaceStatsLine = (defaultClass: string, counts: Iterable<readonly [string, number]>, texts: McpTexts): string =>
   `Default class: ${defaultClass}. ${typeCountsLine(counts, texts)}`;
@@ -339,7 +337,7 @@ export async function list(app: App, caller: Caller, a: { path?: string; limit?:
       for (const [t, n] of ownHidden) counts.set(t, (counts.get(t) ?? 0) + n);
       entries = RECORD_TYPES.filter((t) => counts.has(t)).map((t) => ({ path: `/spaces/${s.slug}/${t}`, kind: "folder", type: t, title: t, count: counts.get(t)! }));
       // the space readme is written by the head; the gateway adds the counts when answering. With description templates
-      // on — "What to write here" and "More about the space" both; off — the former rule byte for byte
+      // on — "What to write here" and "More about the space" both; off — `readme ?? description ?? name`
       // the "How we work" map — the first line, only the path of a map visible to the caller; off — no line.
       // In an archived space the first is the archive line (the agent repeats it to people), the map second
       readme = [s.archived_at ? archivedReadme(s) : "", await guideListLine(app, caller, s) ?? "", spaceAbout(s, readmeEnabled(app.settings)), spaceStatsLine(s.default_class, counts, texts),
@@ -436,7 +434,7 @@ export function listTextArgs(path: string, readme: string | null, entries: reado
   return [{ path, readme, entries: entries.map(view), next_cursor: next }, [hiddenClosed ? `Hidden by the closed class: ${hiddenClosed}` : ""]];
 }
 
-/** The memory_list answer text (pinned by golden files): path, readme, record lines in the data block; cursor and hidden count after. */
+/** The memory_list answer text: the path precedes the data block; the block contains the readme and record lines; the cursor and additional counts follow it when present. */
 export function listResultText(path: string, readme: string | null, entries: readonly Entry[], next: string | null, hiddenClosed: number | null, texts: McpTexts): string {
   return listText(...listTextArgs(path, readme, entries, next, hiddenClosed), texts);
 }

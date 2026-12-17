@@ -2,7 +2,7 @@
 // (POST /admin/maintenance/org-review) and by hand (run-job.ts org_review). Part return — returning unconfirmed records
 // of company knowledge by term to where they came from; part digest — the weekly mail to curators (only the mail queue,
 // @memory/shared org-digest.ts; a manual admin send: the gateway's POST /admin/org-review/digest).
-// The parts are apart: a test run wakes only the return, and no mail goes out then.
+// Returning expired records and sending mail are separate operations.
 // Switch access.org_review_enabled = false — the job does nothing. The term is the DB now() (DUE_RETURNS_SQL without Node
 // time); held Wrong marks are not returned by term. A busy record (class move, curator decision) — next time.
 // Overdue ones — in pages of 200 with a cursor (term, id), up to 10 pages per pass: records with nowhere to return

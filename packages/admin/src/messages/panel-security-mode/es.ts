@@ -12,7 +12,7 @@ export const ATTEST_OPTIONS: Messages<typeof en.ATTEST_OPTIONS> = [
     { value: "host_hardened", title: "Cuentas retiradas de los grupos «docker» y «sudo»" },
     { value: "bridge_vm", title: "El puente se ejecuta en su propio servidor, en un segmento de red independiente (TI: indicar como elemento el nombre del equipo que figura en la dirección del puente)" },
     { value: "edge_proxy_dedicated", title: "Hay un servidor intermediario dedicado al perímetro externo y el nombre principal apunta a él (TI)" },
-    { value: "release_signers_human", title: "Las versiones se firman con claves de personas y se rechaza la antigua firma de máquina" },
+    { value: "release_signers_human", title: "Las versiones se firman con claves de personas y se rechaza la firma de máquina del modo «basic»" },
     { value: "e5_hostile_bridge", title: "Comprobación del puente hostil superada (obligatoria para el inicio de sesión externo y las operaciones de escritura)" },
 ];
 

@@ -1,4 +1,4 @@
-// Second factor «app with codes»: the person's TOTP secret in mfa_factors (ciphertext
+// Second factor "app with codes": the person's TOTP secret in mfa_factors (ciphertext
 // with key mfa-key-<v>), recovery codes — recovery.ts, the wrong-code budget — budget.ts. Only memory-authcheck:
 // the gateway and edge have no rights on mfa_*; the gateway runs inside setup via the socket.
 //
@@ -19,11 +19,11 @@
 //
 // Setup (enrollStart, enrollConfirm): a pending row (activated_at empty, term edge.mfa_pending_ttl_min) — the secret
 // is shown once in otpauth:// and as text; the first right code in one transaction enables it, disables the earlier
-// factor (phone replacement) and issues a new set of recovery codes. The rules «fresh login», «first setup from the
-// office», «replacement with proof» and the setup mails are in enroll-api.ts, not here.
+// factor (phone replacement) and issues a new set of recovery codes. The rules "fresh login", "first setup from the
+// office", "replacement with proof" and the setup mails are in enroll-api.ts, not here.
 //
 // person_id and the pending setup id are taken only as uuid and made canonical (lowercase): the AAD of the
-// secret and the HMAC of recovery codes depend on it; not a uuid — «no factor» or «no person».
+// secret and the HMAC of recovery codes depend on it; not a uuid — "no factor" or "no person".
 import { commitOrThrow } from "@memory/shared/db-pool";   // a COMMIT answered with ROLLBACK is an error
 import { randomBytes, randomUUID } from "node:crypto";
 import type pg from "pg";
@@ -139,7 +139,7 @@ export class TotpProvider implements EnrollableProvider, CheckingProvider {
     }
   }
 
-  /** Whether the person has an active factor of THIS method (totp). «Any factor at all» — hasActiveFactor (registry.ts). */
+  /** Whether the person has an active factor of THIS method (totp). "Any factor at all" — hasActiveFactor (registry.ts). */
   async enrolled(personId: string): Promise<boolean> {
     const pid = canonicalUuid(personId);
     if (!pid) return false;

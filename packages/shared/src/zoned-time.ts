@@ -10,15 +10,14 @@ export function tzValid(tz: unknown): tz is string {
 /** The zone of an installation where nothing names one (no regional default). */
 export const INSTANCE_TZ_DEFAULT = "UTC";
 
-/** The last fallback of the instance zone: UTC, unless a test set another zone through the test-only setter. */
+/** The last fallback of the instance zone: UTC, unless setInstanceTzFallbackForTests set another zone. */
 export function fallbackTz(): string {
   return instanceTzFallbackForTests() ?? INSTANCE_TZ_DEFAULT;
 }
 
 /**
- * The time zone of the installation: a valid locale.timezone; else the zone of the night window,
- * which earlier versions used as the instance zone (processing.night_window.tz — an installation set up before the
- * setting existed and not seeded since); else UTC (fallbackTz). An invalid or empty value is skipped, never thrown.
+ * The time zone of the installation: a valid locale.timezone; else the zone of the night window
+ * (processing.night_window.tz — for an installation whose settings have no locale.timezone row); else UTC (fallbackTz). An invalid or empty value is skipped, never thrown.
  */
 export function instanceTz(settings: SettingsLike): string {
   const own = settings.get<unknown>("locale.timezone", null);
@@ -29,8 +28,8 @@ export function instanceTz(settings: SettingsLike): string {
 }
 
 /**
- * The zone of a stored object with an optional tz: its own valid tz, else the instance zone; absent tz means «follows the
- * installation». The curators' digest and the work hours of alerts apply the same rule in their parsers; the night window
+ * The zone of a stored object with an optional tz: its own valid tz, else the instance zone; absent tz means "follows the
+ * installation". The curators' digest and the work hours of alerts apply the same rule in their parsers; the night window
  * keeps a stored tz that is not a zone (nightWindowOf).
  */
 export function zoneFor(settings: SettingsLike, obj: unknown): string {
@@ -90,8 +89,8 @@ export function reversedRange(from: DateBound, to: DateBound): boolean {
 
 export const upperBoundOp = (b: DateBound): "<" | "<=" => (b.strict ? "<" : "<=");
 
-// Fallback zone a test may set; the product falls back to UTC. Test-only: the setter throws
-// unless process.env.VITEST is set at the moment of the call. State lives on globalThis (test files re-import modules).
+// Fallback zone set through setInstanceTzFallbackForTests; without it the fallback is UTC. The setter throws
+// unless process.env.VITEST is set at the moment of the call. State lives on globalThis (a module imported again shares it).
 const TZ_FALLBACK = Symbol.for("@memory/shared/tz-fallback/1");
 function tzFallbackBox(): { tz: string | null } {
   const g = globalThis as unknown as Record<symbol, { tz: string | null } | undefined>;
@@ -102,14 +101,14 @@ function tzFallbackBox(): { tz: string | null } {
   return box;
 }
 
-/** Tests only: the zone instanceTz falls back to under the legacy test profile; null — the product fallback. */
+/** Sets the zone instanceTz falls back to; null — UTC. Throws unless process.env.VITEST is set. */
 export function setInstanceTzFallbackForTests(tz: string | null): void {
   if (!process.env.VITEST) throw new Error("setInstanceTzFallbackForTests is for tests only (process.env.VITEST is not set)");
   if (tz !== null && !tzValid(tz)) throw new RangeError("setInstanceTzFallbackForTests: not an IANA time zone");
   tzFallbackBox().tz = tz;
 }
 
-/** The fallback zone set by the legacy test profile, or null. */
+/** The fallback zone set through setInstanceTzFallbackForTests, or null. */
 export function instanceTzFallbackForTests(): string | null {
   return tzFallbackBox().tz;
 }

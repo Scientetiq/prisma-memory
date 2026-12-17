@@ -1,5 +1,5 @@
 // German texts of the personal morning note e-mail (table ../morning-note.ts). The counting phrases and "Seit …" are the
-// words of the workspace card (admin area ws-morning-note/de.ts); a parity test compares them.
+// words of the workspace card (admin area ws-morning-note/de.ts): the mail and the card use the same phrases.
 import { overlay } from "../../i18n-overlay.ts";
 import type { MORNING_NOTE } from "../morning-note.ts";
 

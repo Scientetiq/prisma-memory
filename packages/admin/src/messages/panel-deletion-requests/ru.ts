@@ -39,6 +39,7 @@ export const PANEL_DELETION_REQUESTS_MESSAGES: Messages<typeof en.PANEL_DELETION
     closedPeopleOnlyAiAgents: "Закрытая: только люди, ИИ-агенты её не видят",
     spaceNotFound: "пространство не найдено",
     meetingId: (value1: string | number): string => `Номер встречи: ${value1}`,
+    meetingNo: (value0: string | number): string => `№\u00A0${value0}`,
     eventsInTheAuditLog: "события в журнале",
     statusAndDecision2: "Состояние и решение",
     keptBy: "оставил {value1}",

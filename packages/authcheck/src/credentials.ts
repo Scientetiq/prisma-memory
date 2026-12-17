@@ -6,7 +6,7 @@
 //   pg-memory_authcheck      password of role memory_authcheck (the installer puts it so; pg-password too);
 //   bridge-client.crt, .key  bridge client cert (CN memory-authcheck).
 // Read by the shared helper of @memory/shared/credentials — an empty file or a key shorter than 32 bytes is an error
-// with the file name, not an empty key. The directory is explicit (main and rekey use CREDENTIALS_DIRECTORY, tests own).
+// with the file name, not an empty key. The directory is explicit (main and rekey use CREDENTIALS_DIRECTORY unless given another).
 import type { KeyObject } from "node:crypto";
 import { credentialNames, credentialsDir, readCredential, readCredentialText } from "@memory/shared/credentials";
 import { credKid, ENC_KID, parseKey32, SETTINGS_KEY_PREFIX } from "@memory/shared/crypto";

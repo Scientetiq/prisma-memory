@@ -4,10 +4,10 @@
 //                                                  root at host setup; upgrades and the bridge keep it;
 //   /etc/memory-edge/anchors/trust-anchors.json    edge anchors document (memory-anchors/2);
 //   /etc/memory-edge/anchors/trust-anchors.json.sig.<n>   SSHSIG files (ssh-keygen -Y sign -n memory-anchors);
-//   /var/lib/memory-edge/anchors.serial            last accepted serial and document sha256: «<serial> <sha256>».
-// MEMORY_ANCHORS_DIR (contracts/env-allowlist.json, test setups) moves only the document folder. The trust root and the
-// state file always stay in place: whoever sets the unit's environment does not choose the signer keys. Tests
-// pass whole paths (GuardDeps.paths); in a container the trust root is mounted at /etc/memory-edge.
+//   /var/lib/memory-edge/anchors.serial            last accepted serial and document sha256: "<serial> <sha256>".
+// MEMORY_ANCHORS_DIR (contracts/env-allowlist.json) moves only the document folder. The trust root and the
+// state file always stay in place: whoever sets the unit's environment does not choose the signer keys. A caller
+// may pass whole paths (GuardDeps.paths); in a container the trust root is mounted at /etc/memory-edge.
 // The inner document (trust-anchors-inner.json) is never put on the edge — it is not read here.
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";

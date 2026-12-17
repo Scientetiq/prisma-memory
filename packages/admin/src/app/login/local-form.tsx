@@ -23,7 +23,7 @@ export function ClockHint({ serverTime }: { serverTime?: string }) {
   return skewed ? <p className="small">{LOCAL_FACTOR.checkClock}</p> : null;
 }
 
-/** The code field of the code step: six digits of the app, or a recovery code. Pure — the page test renders it. */
+/** The code field of the code step: six digits of the app, or a recovery code. Pure. */
 export function CodeField({ recovery, onRecovery, at }: { recovery: boolean; onRecovery: () => void; at: number }) {
   return (
     <>

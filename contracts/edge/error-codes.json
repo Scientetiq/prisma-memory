@@ -3,8 +3,8 @@
   "$comment": [
     "Refusal codes of the external access programme and the texts for a person (identical sign-in screens, /mcp refusals as text). A code is {code, where, http?, ascii?, text}: text is the English text, the default. The other interface languages, Russian among them, come from contracts/locales/<lang>/error-codes.json, with the same placeholders ({support}, {program}); a code a language lacks is shown in English.",
     "where: gateway — the internal gateway and the admin API; admin-plane — the admin listener; edge-auth, edge-mcp — the edge; relay — the bridge; authcheck — the sign-in check.",
-    "Sections keyed by x-stage; a section is edited on its own. A code is unique across the whole file.",
-    "Each section is on its own line after an empty one: edits of neighboring sections merge without conflicts."
+    "Sections are keyed by x-stage. A code is unique across the whole file.",
+    "Adjacent sections are separated by a blank line."
   ],
   "sections": [
     {
@@ -22,7 +22,7 @@
         { "code": "anchors_state", "where": "gateway", "text": "The gateway or the workers did not start: the applied anchors could not be written to the database" },
         { "code": "session_expired", "where": "admin-plane", "http": 401, "text": "The administrator session has ended. Sign in again" },
         { "code": "system_key_disabled", "where": "gateway", "http": 401, "text": "The system key is switched off (admin.system_key_admin). For maintenance use an administrator session or the CLI on the server" },
-        { "code": "system_key_removed", "where": "admin-plane", "http": 400, "text": "System keys are no longer issued; for maintenance use an administrator session or the CLI" },
+        { "code": "system_key_removed", "where": "admin-plane", "http": 400, "text": "This route does not issue system keys; for maintenance use an administrator session or the server command line (memory-admin), which issues and rotates the system key in basic mode" },
         { "code": "admin_login_denied", "where": "admin-plane", "http": 403, "text": "This account is not allowed to sign in as an administrator" },
         { "code": "admin_network_denied", "where": "admin-plane", "http": 403, "text": "The administrator panel opens only from the administrators' network" },
         { "code": "admin_identity_unconfirmed", "where": "admin-plane", "http": 403, "text": "Sign in to the memory workplace first" },
@@ -33,7 +33,7 @@
         { "code": "setting_anchored", "where": "admin-plane", "http": 403, "text": "This setting is pinned by the trust anchors: it changes only with a new signed anchor file" },
         { "code": "setting_not_whitelisted", "where": "admin-plane", "http": 403, "text": "This setting cannot be changed in the panel: it is not in the settings policy file" },
         { "code": "policy_mismatch", "where": "admin-plane", "http": 403, "text": "The settings policy file does not match the trust anchors: settings cannot be changed until the anchors are signed again" },
-        { "code": "readiness_failed", "where": "admin-plane", "http": 409, "text": "Cannot switch on: the «Readiness» checks did not pass" },
+        { "code": "readiness_failed", "where": "admin-plane", "http": 409, "text": "Cannot switch on: the “Readiness” checks did not pass" },
         { "code": "approval_required", "where": "admin-plane", "text": "The action waits for a second signature of another administrator or security auditor" },
         { "code": "approval_not_found", "where": "admin-plane", "http": 404, "text": "Request not found" },
         { "code": "approval_self", "where": "admin-plane", "http": 403, "text": "You cannot sign your own request: another person is needed" },
@@ -56,8 +56,8 @@
         { "code": "setup_mode_closed", "where": "admin-plane", "http": 409, "text": "Setup mode closed while the provisioning file was being applied: nothing more was written" },
         { "code": "downgrade_not_ready", "where": "admin-plane", "http": 409, "text": "The return to basic cannot be carried out yet: it needs the signature of another person and the end of the delay" },
         { "code": "attestation_stale", "where": "admin-plane", "http": 409, "text": "The value changed after you saw it: reload the page and confirm again" },
-        { "code": "floor_advanced", "where": "admin-plane", "http": 409, "text": "The internal anchors set the floor of the advanced mode: first a document signed by 2 of 3 with the floor basic, or a «leaving document»" },
-        { "code": "retire_missing", "where": "admin-plane", "http": 409, "text": "The last internal anchors applied are not a «leaving document»: sign it by 2 of 3 and apply it" },
+        { "code": "floor_advanced", "where": "admin-plane", "http": 409, "text": "The internal anchors set the floor of the advanced mode: first a document signed by 2 of 3 with the floor basic, or a “leaving document”" },
+        { "code": "retire_missing", "where": "admin-plane", "http": 409, "text": "The last internal anchors applied are not a “leaving document”: sign it by 2 of 3 and apply it" },
         { "code": "retire_stale", "where": "admin-plane", "http": 409, "text": "The leaving document was applied before the request: a new leaving document with a higher number is needed" },
         { "code": "retire_used", "where": "admin-plane", "http": 409, "text": "This leaving document has already signed another request: a new document with a higher number is needed" },
         { "code": "retire_not_needed", "where": "admin-plane", "http": 409, "text": "There is another memory administrator with a key: that person signs the request; a leaving document only when there is no second one" },
@@ -81,12 +81,12 @@
       ] },
 
     { "x-stage": "1c", "codes": [
-        { "code": "external_login_ldap_tls", "where": "gateway", "http": 400, "text": "The mode does not allow this channel to the directory while outside sign-in is on: in advanced only LDAPS; in basic an unencrypted channel only with the «I understand the risk» mark and with «LDAPS only» off. Fix the «Sign-in and LDAP» section or switch outside sign-in off" }
+        { "code": "external_login_ldap_tls", "where": "gateway", "http": 400, "text": "The mode does not allow this channel to the directory while outside sign-in is on: in advanced only LDAPS; in basic an unencrypted channel only with the “I understand the risk” mark and with “LDAPS only” off. Fix the “Sign-in and LDAP” section or switch outside sign-in off" }
     ] },
 
     { "x-stage": "1d", "codes": [
         { "code": "quota_exceeded", "where": "edge-mcp", "text": "The daily limit of requests to the memory from outside is used up. It renews at the start of the next day; if the limit gets in the way of your work, write to the memory administrator" },
-        { "code": "probe_no_connect_addr", "where": "gateway", "http": 400, "text": "No outside address of the shared proxy: the probe and the synthetic sign-in cannot be switched on (and the address cannot be cleared while they are on) until the «Outside listener of the shared proxy» is set. Without it, outside probes run from an outside machine" }
+        { "code": "probe_no_connect_addr", "where": "gateway", "http": 400, "text": "Set “Shared proxy’s external listener” before switching on the probe or the synthetic sign-in. The setting cannot be cleared while either is on" }
     ] },
 
     { "x-stage": "1e", "codes": [
@@ -139,7 +139,7 @@
         { "code": "code_expired", "where": "gateway", "http": 409, "text": "The time for the setup is over. Start again" },
         { "code": "factor_locked", "where": "gateway", "http": 429, "text": "Too many wrong codes. Try again later" },
         { "code": "factor_unavailable", "where": "gateway", "http": 503, "text": "The second factor is not available now. Try again later" },
-        { "code": "already_enrolled", "where": "gateway", "http": 409, "text": "The second factor is already set up. To change the phone, choose «Replace»" },
+        { "code": "already_enrolled", "where": "gateway", "http": 409, "text": "The second factor is already set up. To change the phone, choose “Replace”" },
         { "code": "reset_approval_invalid", "where": "gateway", "http": 409, "text": "The request to reset the second factor was not found, was not approved, has expired or was already used" },
         { "code": "factor_self_reset", "where": "gateway", "http": 403, "text": "You cannot reset your own second factor: another administrator does that. You can replace the phone yourself with a recovery code in the workplace" }
     ] },

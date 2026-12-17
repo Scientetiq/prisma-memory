@@ -7,7 +7,7 @@
 //
 // If even one sent fingerprint is missing from the file, the bridge list is stale (new canaries after they were recreated
 // or first switched on are not deployed to the bridge yet): 503 canaries_stale without a search, log line relay_canaries_missing
-// (problem stale — none present, partial — some missing). The answer «no hits» means that all sent markers were searched:
+// (problem stale — none present, partial — some missing). The answer "no hits" means that all sent markers were searched:
 // otherwise the reconciler would record a clean search in which the new canaries were not searched for. How to deploy the list —
 // docs/external-server.md, "Canaries".
 import { createHash } from "node:crypto";
@@ -22,7 +22,7 @@ const MAX_MARKERS = 256;
 const MARKER = /^[A-Za-z0-9_-]{8,128}$/;
 
 export type CanaryLoad = { ok: true; bySha: ReadonlyMap<string, string> } | { ok: false; problem: string };
-/** Where the bridge takes the markers from: a file (the process) or a given list (tests). */
+/** Where the bridge takes the markers from: a file (the process) or a given list. */
 export type CanarySource = () => CanaryLoad;
 
 export function parseCanaries(text: string): CanaryLoad {

@@ -1,6 +1,6 @@
 // Authorization server store: schema login (transactions, sessions, codes) and edge_connections / edge_tokens of the edge
-// database. The core (as/*) decides, the store only reads and writes: so the same core is tested both in memory (unit and
-// protocol tests) and on the real schema (*-pg.test.ts). Everything that must happen together runs inside tx(): the code exchange
+// database. The core (as/*) decides and depends only on this interface; the store only reads and writes, and PgAsStore
+// (store/pg.ts) implements it on the edge database. Everything that must happen together runs inside tx(): the code exchange
 // (code spent, connection, tokens, back channel event), refresh key rotation (the row locked until the end).
 // The store holds no secrets: cookies, codes and tokens only as SHA-256.
 import type { MfaLevel } from "@memory/wire/common";

@@ -21,7 +21,7 @@
 // the directory by directoryAccountByGuid, alerts by alertMailOff (smtp.admin_email is no recipient: mail goes only to
 // admin.alert_recipients), the last mail through the admin-plane pool, the log by auditShipStatus (the tail and freshness).
 // A ship state or a tail that could not be read — fail (the strict mode does not turn on blind); a measured
-// tail and the reception age — warn, as before.
+// tail and the reception age — warn.
 // Modes: "Readiness" shows the mode in force and the gates of the external perimeter
 // (gateReport); in basic the items only advanced needs are marked advanced_only (greyed in the panel: "needed for advanced");
 // in advanced — a standing security_admins check (fewer than two administrators with keys). ?target=advanced — two
@@ -82,9 +82,9 @@ export const STRICT_VALUES: ReadonlyArray<{ category: "admin"; key: string; valu
 export const ADVANCED_ONLY_CHECKS: ReadonlySet<string> = new Set(["admin_keys", "signers", "system_keys", "llm_gate_keys", "breakglass", "audit_ship", "flags",
   "external_flags", "would_require", "conditional", "networks", "ldaps", "bridge_vm", "edge_proxy_dedicated"]);
 
-// ---------------------------------------------------------------- test seams
+// ---------------------------------------------------------------- directory probe
 
-/** Directory probe by GUID: the real one is directoryAccountByGuid (the same as at admin sign-in); tests put in their own. */
+/** Directory probe by GUID: directoryAccountByGuid (the same as at admin sign-in) unless setDirectoryProbeForTests replaces it. */
 type DirectoryProbe = (app: App, guid: string) => Promise<"ok" | "not_found" | string>;
 const realProbe: DirectoryProbe = async (app, guid) => {
   try {
@@ -362,8 +362,8 @@ export async function readinessChecks(app: App, caller: Caller | null, o: { over
       sys.last_at ? tr(R.lastUsedUtc, { replace: new Date(sys.last_at).toISOString().slice(0, 16).replace("T", " "), value: sys.last_ip ? tr(R.addressSuffix, { ip: String(sys.last_ip) }) : "" }) : tr(R.neverUsed)));
 
   // narrow keys of the model arbiter: the strict mode does not revoke them (the arbiter needs admission after it too), so
-  // they are shown here — how many, of which services, bound to a network or not, when and from where used. They act only in
-  // advanced; none at all — a warning: after the strict mode the arbiter is left without the model gate
+  // they are shown here — how many, of which services, bound to a network or not, when and from where used. They act in
+  // both modes; none at all is a warning: after the strict mode the arbiter is left without the model gate
   type GateKey = { name: string; net_cidrs: string[] | null; last_used_at: Date | null; last_ip: string | null };
   const gk = await app.db.control.query(
     `SELECT s.name, k.net_cidrs::text[] AS net_cidrs, k.last_used_at, host(k.last_used_ip) AS last_ip
@@ -732,7 +732,7 @@ export function quotaCheck(get: (path: string) => unknown): ReadinessCheck {
  * maintenance_state (TOOL_SESSIONS_DECISION_MARK: written here when the event is seen, and by the archive job before it drops
  * the month that holds the event). The settings row is no proof: its updated_by is also set by admin@local linked to a person,
  * whose event says admin_auth "local". Accepted when the mark is older than the newest dropped month; its time,
- * otherwise null (also when the archive state or the mark cannot be read: the check then fails as before).
+ * otherwise null (also when the archive state or the mark cannot be read: the check then fails).
  */
 async function toolSessionsArchived(app: App): Promise<Date | null> {
   try {
@@ -753,7 +753,7 @@ async function keepToolSessionsDecision(app: App, at: Date, person: string | nul
     .catch((e: unknown) => log.warn("readiness_mark_failed", { mark: TOOL_SESSIONS_DECISION_MARK, error: (logText(e, "message") ?? "").slice(0, 160) }));
 }
 
-/** The last host_mode_facts event (from the host's mode-check job): when and what the host reported. None — null. */
+/** The last host_mode_facts event (optional server-side reporting): when and what the host reported. None — null. */
 export interface HostFacts { at: Date; details: Record<string, unknown> }
 /** Host facts older than a day — the hint is unchecked. */
 export const HOST_FACTS_FRESH_MS = 86_400_000;

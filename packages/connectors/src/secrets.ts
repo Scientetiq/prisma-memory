@@ -228,8 +228,8 @@ export async function deleteConnectorSecretIf(q: Queryable, connectorId: string,
  */
 export function secretFingerprint(keyring: SettingsKeyring, value: string): string {
   const mac = createHmac("sha256", keyring.current.key).update("connector-secret-fingerprint\u0000", "utf8");
-  // Well-formed text is hashed exactly as before, so the fingerprint of every value a row already stores never
-  // changes. A value that is not well-formed text (it holds a lone surrogate) would otherwise share the UTF-8 bytes
+  // Well-formed text is hashed as its UTF-8 bytes, so the fingerprint of every value a row already stores stays
+  // valid. A value that is not well-formed text (it holds a lone surrogate) would otherwise share the UTF-8 bytes
   // of the replacement character, so it is hashed with every lone surrogate kept as its own three-byte sequence.
   const utf8 = Buffer.from(value, "utf8");
   mac.update(utf8.toString("utf8") === value ? utf8 : loneSurrogateBytes(value));

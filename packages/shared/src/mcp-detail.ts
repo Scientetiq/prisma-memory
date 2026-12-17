@@ -23,7 +23,7 @@ export const MCP_RESPONSE_DETAIL_SETTING = "access.mcp_response_detail";
 export const mcpResponseDetail = (value: unknown): McpResponseDetail =>
   (MCP_RESPONSE_DETAILS as readonly unknown[]).includes(value) ? value as McpResponseDetail : "lean";
 
-/** The conditions of `kept_when` (the validator of the contract checks every entry against this list). */
+/** The conditions of `kept_when`: every entry of the contract names one of these. */
 export const LEAN_CONDITIONS = ["truncated", "range", "include:toc", "include:details", "restricted_by_source", "unfinished", "other_space"] as const;
 export type LeanCondition = (typeof LEAN_CONDITIONS)[number];
 /** Values of `include` of memory_read: what a lean answer leaves out and the call asks back. */

@@ -1,9 +1,7 @@
 // Read budget in estimated real tokens. A model's tokenizer spends very different numbers of tokens on one character
-// of English, Russian or Chinese text, so "4 characters = 1 token" let a default read of a Russian record return two to three
-// times the tokens it promised. The estimate here is a weighted count of code points by script class; the weights are
-// calibrated against real tokenizers (a test fixture: Anthropic count_tokens and OpenAI o200k_base, the
-// larger count is the reference) so that the estimate lies between 0.95 and 1.30 of the reference for at least 90 % of the
-// calibration documents. It deliberately errs on the high side: a part never costs the agent much more than it asked for.
+// of English, Russian or Chinese text, so "4 characters = 1 token" would let a default read of a Russian record return two
+// to three times the tokens it promised. The read budget estimates tokens using weighted Unicode code-point classes;
+// actual tokenizer counts vary by model and language. It deliberately errs on the high side: a part never costs the agent much more than it asked for.
 // Not a tokenizer: model-specific and wrong for the next model anyway. `estimateTokens` of @memory/shared (chars / 4) is a
 // different contract (the chunker's and records.token_count) and is not changed by this module.
 
@@ -16,10 +14,7 @@ export type TokenClass = (typeof TOKEN_CLASSES)[number];
  * latin — letters of the Latin script; digit — decimal digits (current tokenizers split numbers into single digits); space —
  * whitespace; punct — ASCII and general punctuation and symbols; cyrillic — Cyrillic letters; alphabet — Greek, Hebrew and
  * Arabic letters; cjk — Han, kana, CJK punctuation and full-width forms; hangul — Hangul syllables and jamo; other —
- * everything else (emoji, combining marks, control characters, scripts without calibration data: counted high on purpose).
- * Calibrated on 44 documents (Russian, English, mixed Russian/English prose and code, Chinese, Japanese, Korean,
- * Greek, Arabic): estimate / reference between 0.97 and 1.23 for every document. Latin-script languages other than English
- * (German, Polish, Vietnamese…) had no calibration document: their letters get the English weight and may be counted low.
+ * everything else (emoji, combining marks, control characters, other scripts: counted high on purpose).
  */
 export const TOKEN_WEIGHTS: Readonly<Record<TokenClass, number>> = Object.freeze({
   latin: 0.35, digit: 1.3, space: 0.3, punct: 0.8, cyrillic: 0.45, alphabet: 0.8, cjk: 1.1, hangul: 1.55, other: 1,
@@ -60,7 +55,7 @@ function classOf(cp: number): number {
 /** Rounded up; a sum a hair above a whole number from adding decimal weights is that whole number. */
 const ceilTokens = (s: number): number => (s > 1e-9 ? Math.ceil(s - 1e-9) : 0);
 
-/** Code points of `text` by class — what the calibration fixture records per document. */
+/** Code points of `text` by class — the input of the estimate. */
 export function tokenClassCounts(text: string): Record<TokenClass, number> {
   const n = TOKEN_CLASSES.map(() => 0);
   for (const ch of text) n[classOf(ch.codePointAt(0)!)]!++;

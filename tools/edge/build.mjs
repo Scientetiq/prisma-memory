@@ -90,8 +90,8 @@ export function esbuildOptions(t, { outfile, sha, absWorkingDir = ROOT }) {
 export async function buildRelease({ out = join(ROOT, "dist/release"), sha, dirty } = {}) {
   const info = sha ? { sha, dirty: !!dirty } : commitInfo();
   const name = releaseName(info);
-  // The edge bundles packages/edge-mcp/src/tools.gen.ts as written: a stale overlay of the contract or a tools.gen.ts the
-  // contracts no longer give stops the build before the release directory is touched — the check of
+  // The edge bundles packages/edge-mcp/src/tools.gen.ts as written: a stale overlay of the contract or a tools.gen.ts that
+  // differs from what the contracts give stops the build before the release directory is touched — the check of
   // gen-tools.mjs --check.
   const stale = staleProblem();
   if (stale !== null) throw new Error(stale);
@@ -135,8 +135,7 @@ export async function buildRelease({ out = join(ROOT, "dist/release"), sha, dirt
 }
 
 // Whether the file runs by itself: compared through the realpath of both paths, so that a run through a symbolic link
-// (a deployment directory, /var -> /private/var) still calls main instead of exiting silently with code 0
-// (tools/secrets/test/cli-entry.test.mjs).
+// (a deployment directory, /var -> /private/var) still calls main instead of exiting silently with code 0.
 const runAsMain = () => { try { return realpathSync(process.argv[1] ?? "") === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } };
 if (runAsMain()) {
   const arg = (k) => {

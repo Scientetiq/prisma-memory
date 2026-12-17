@@ -40,7 +40,7 @@ export const CATEGORY_HINTS: Record<string, string> = {
     access: "Memory URLs, trusted providers, signed links, roles, workspace server, trash, Company knowledge review, test cleanup and permanent deletion. Session duration and idle timeout are on “Sign-in and LDAP”; the workspace URL is on “Mail”. They are read-only here.",
     meetings: "Meeting participant consent: the text the sender confirms with a checkbox, and its version. A new version takes effect immediately; the previous version is no longer accepted.",
     oauth: "Connect MCP agents through your company’s identity provider (OpenID Connect): resource URL, allowed programs and connection lifetime. No client secret is needed. When enabled, “Connect an agent” opens company-account sign-in; Overview and “Keys and agents” link there too. A personal key remains available on the “With a personal key” tab. Turning this off returns to key-only connections.",
-    agent_auth: "Agent sign-in without a separate identity provider: the agent opens a browser, and you sign in to the workspace and approve the connection. Use external for the company’s identity provider (“Agent sign-in (OAuth)”), builtin for memory’s own sign-in, or off for personal keys only. This section also covers preregistered programs, Client ID Metadata Documents (CIMD) and Dynamic Client Registration (DCR). Built-in sign-in requires HTTPS for both the agent and workspace URLs.",
+    agent_auth: "Agent sign-in without a separate identity provider: the agent opens a browser, and you sign in to the workspace and approve the connection. Use external for the company’s identity provider (“Agent sign-in (OAuth)”), builtin for memory’s own sign-in, or off for personal keys only. This section also covers preregistered programs, Client ID Metadata Documents (CIMD) and Dynamic Client Registration (DCR).",
     observability: "OTLP collector, log level and search outcomes.",
     onboarding: "First steps for people and teams: space descriptions, Overview, “You can add”, folder uploads, progress steps and past meetings.",
     topics: "Space topics and how they are assigned. Empty for now.",
@@ -187,8 +187,8 @@ export const LABELS_TEXT = {
     deactivationEffects: (p: DeactivationPolicy): string => {
       if (p.personal === "delete") return DEACTIVATION_EFFECTS_DELETE;
       const meetings = p.meetings === "wait"
-        ? "The employee’s meetings stay with them as before: participants can see them, but they have no organiser."
-        : `${p.after_days > 0 ? `After ${formatCount(p.after_days)} ${pluralEn(p.after_days, "day", "days")}` : "Immediately after departure"} (access.dismissed_custody_after_days), the employee’s meetings with other participants pass to the custodian. The custodian becomes the organiser; participants see the meetings as before.`;
+        ? "The employee’s meetings stay with them: participants can see them, but they have no organiser."
+        : `${p.after_days > 0 ? `After ${formatCount(p.after_days)} ${pluralEn(p.after_days, "day", "days")}` : "Immediately after departure"} (access.dismissed_custody_after_days), the employee’s meetings with other participants pass to the custodian. The custodian becomes the organiser; participants still see the meetings.`;
       return "Space memberships are removed. All of the person’s keys are revoked permanently: reactivation requires new keys. "
         + "The employee’s personal space is frozen and retained indefinitely: nothing is deleted, including trash. "
         + "The custodian is the employee’s manager in the org table, then the department head if no manager is listed, or someone you assign in the person’s profile if neither is available. "

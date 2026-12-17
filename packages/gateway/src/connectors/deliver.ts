@@ -207,7 +207,7 @@ async function writeNote(app: App, caller: Caller, c: ConnectorRow, gate: Extrac
   await size.take(Buffer.byteLength(n.text, "utf8"));
   const ents = entityKeys(n.entities);
   const out = (await remember(app, caller, { text: n.text, title: n.title, space: gate.ref, kind: n.kind ?? "note", entities: ents.keys, occurred_at: n.occurred_at,
-                                             // «stated by a human, confirmed» only when an administrator switched it on for this connector
+                                             // "stated by a human, confirmed" only when an administrator switched it on for this connector
                                              origin: c.config?.human_authored === true ? "human" : "agent" })).result;
   return { kind: "delivered", recordId: out.id, cls: out.class, version: 1, adopted: out.already_known === true,
            reason: ents.dropped || out.entities_unresolved.length ? "entities_unresolved" : null };
@@ -360,7 +360,7 @@ async function finish(app: App, caller: Caller | null, c: ConnectorRow, it: Clai
 }
 
 export interface DeliveryHooks {
-  /** Test hook: runs after the write and before the item update; a throw leaves the row as it is (a simulated crash). */
+  /** Runs after the write and before the item update; a throw leaves the row as it is, as a crash at that point would. */
   afterWrite?: (itemId: string) => Promise<void>;
 }
 
@@ -434,7 +434,7 @@ async function deleteItem(app: App, it: Awaited<ReturnType<typeof claimDelete>> 
 
 /**
  * One round: claims up to `parallel` items of different connectors (at most DELIVERY_PARALLEL) and delivers them, then
- * up to `parallel` deletions at the source. `health` replaces the health state in tests.
+ * up to `parallel` deletions at the source. `health` replaces the health state read.
  */
 export async function deliverOnce(app: App, o: DeliveryHooks & { parallel?: number; health?: () => Promise<string> } = {}): Promise<{ claimed: number; outcomes: DeliveryResult[] }> {
   if (await idle(app, o.health)) return { claimed: 0, outcomes: [] };
@@ -494,7 +494,7 @@ export function wakeDelivery(): void {
   if (loop) setImmediate(() => void tick());
 }
 
-/** Stops the loop (tests, shutdown). */
+/** Stops the loop (at shutdown). */
 export function stopConnectorDelivery(): void {
   if (loop) clearInterval(loop.timer);
   loop = null;

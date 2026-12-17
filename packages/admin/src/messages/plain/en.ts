@@ -396,6 +396,7 @@ export const PROFILE_PLAIN = {
     clash: "Profile not saved: it changed while this page was open",
     clashLine: (items: readonly string[]) => `While you were editing, ${items.length === 1 ? "the following section changed:" : "the following sections changed:"} ${items.join(", ")}.`,
     clashWho: (src: "person" | "agent_on_behalf" | null) => (src === "agent_on_behalf" ? "saved by your AI agent" : src === "person" ? "edited by you in another tab" : "section cleared"),
+    clashItem: (title: string, who: string) => `“${title}” (${who})`,
     clashHint: "To see the new text, copy what you typed and refresh the page. To keep your text, select “Replace with my text” and save again.",
     overwrite: "Replace with my text",
     savedPublic: (titles: readonly string[]) => (titles.length ? `Colleagues can see: ${titles.map((t) => `“${t}”`).join(", ")}.` : "Colleagues cannot see your profile."),

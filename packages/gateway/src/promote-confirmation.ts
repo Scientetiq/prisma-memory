@@ -1,5 +1,5 @@
-// A person confirms what an agent asks to share. With access.promote_confirmation = human (the default; "off" keeps
-// the former behaviour) an agent's move of a record to a team, a project or the whole company does not move anything: it
+// A person confirms what an agent asks to share. With access.promote_confirmation = human (the default; with "off"
+// the move happens at once) an agent's move of a record to a team, a project or the whole company does not move anything: it
 // becomes a one-item plan that only a person applies in the workplace (plans.ts confirmationPlan). With
 // access.agent_member_add = workplace an agent's key does not add a member to a space either. A person in the workplace is
 // never gated. Any stored value except the exact "off" / "allow" — no row, NULL, a typo, another JSON type — gates (fail closed).
@@ -33,7 +33,7 @@ const where = (app: App, path: string, section: string): { url: string | null; t
 /**
  * Refusal for a caller that cannot own a request (a service on behalf of a person, a preview key, a space owner who does
  * not read the record) and for an agent adding a space member: only a person in the workplace does it. Given only after
- * the caller's rights are proven, so it reveals nothing the former answer did not.
+ * the caller's rights are proven, so it reveals nothing the rights check would not.
  */
 export function humanConfirmationRequired(app: App, path: string, section: string): MemoryError {
   const w = where(app, path, section);

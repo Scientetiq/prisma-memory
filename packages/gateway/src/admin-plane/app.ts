@@ -58,7 +58,8 @@ export function buildAdminPlane(app: App): Hono<AdminEnv> {
     } else if (bearer && (kindFromPrefix(bearer) === "system" || bearer.startsWith("mem_adm_"))) {
       admin = await authenticate(app, c.req.raw, remoteOf(c)).then((x) => x.principalType === "system", () => false);
     }
-    // an administrator session or the panel's session token reads the details in the panel's language; a key, as before
+    // an administrator session (a tool session too) or the panel's session token reads the details in the reader's
+    // language; a key reads them in the installation language
     const reader = admin && (bearer!.startsWith(ADMIN_SESSION_PREFIX) || bearer!.startsWith("mem_adm_"));
     const state = () => healthState(app, admin && c.req.query("force") === "1");
     const h = reader ? await inReaderLanguage(app, c.req.header("accept-language"), state) : await state();

@@ -38,7 +38,7 @@ export default overlay<typeof SM>()({
   internalAnchorsWithAnAdvancedSecurity: "Les ancres internes avec un plancher de sécurité advanced sont appliquées",
   securityFloorInTheAnchors: "plancher de sécurité dans les ancres",
   ofInternalAnchorsWithAnAdvanced: "les ancres internes 2 sur 3 avec un plancher de sécurité advanced n’ont pas été appliquées",
-  signTheDocumentOnTheInner: "Signez le document sur le périmètre interne avec security_mode_min: advanced (memory-admin-cli anchors draft --floor advanced), puis appliquez-le",
+  signTheDocumentOnTheInner: "Un plancher de sécurité advanced dans les ancres n’est pas disponible dans cette version (roles_not_split)",
   theTrustRootsForTheEdge: "Les racines de confiance du serveur externe, du pont, d’authcheck et d’edge-sync utilisent des clés détenues par des personnes",
   trustRoots: "racines de confiance",
   trustRootsHaveNotSwitchedTo: "Les racines de confiance n’ont pas basculé vers des clés détenues par des personnes",

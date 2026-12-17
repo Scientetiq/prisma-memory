@@ -180,9 +180,10 @@ and starts edge-mcp, edge-auth and the front. Every compose call uses `--pull ne
 
 ## Two hosts
 
-This is the production mode. The two-host mode was tested in this release: the install, an upgrade of both
-hosts, sign-in links and the uniform "not found" at the root through an upstream proxy. Writing from outside was exercised end to end on one host, not on two; the connectors of hosted assistants were
-not tried against the live services ([what is proven](../../docs/external-server.md#what-is-proven-in-this-release)).
+This is the production mode. This release's two-host coverage includes the install, an upgrade of both hosts,
+sign-in links and the uniform "not found" at the root through an upstream proxy. End-to-end coverage of writing from
+outside is limited to one host; the connectors of hosted assistants remain unverified against the live
+services ([what is proven](../../docs/external-server.md#what-is-proven-in-this-release)).
 
 With a kit made by `setup edge-link init --edge-address 192.0.2.10 [--edge-pg-port 5432]`, edge-pg is published on
 that address and port of the edge host, and on nothing else. It is the only member of its own network (bridge

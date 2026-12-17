@@ -41,7 +41,7 @@ const nextConfig = {
       { source: "/login", headers: [noStore] },
       { source: "/admin/login", headers: [noStore] },
       // The pages that show a sign-in link once, and "Connect an agent", which shows the company address and the person's
-      // own link (/external now only leads there; kept for an old bookmark).
+      // own link (/external only redirects there).
       { source: "/connect", headers: [noStore] },
       { source: "/external", headers: [noStore] },
       { source: "/admin/external", headers: [noStore] },

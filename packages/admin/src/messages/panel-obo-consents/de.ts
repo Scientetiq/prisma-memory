@@ -58,7 +58,7 @@ export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   withoutConsentTheServiceCannotReadOnYourBehalf: "ohne Einwilligung kann der Dienst nicht in Ihrem Auftrag lesen",
   value1WillStopReadingMemoryOnYourBehalf: (value1: string | number): string => `„${value1}“ liest das Gedächtnis nicht mehr in Ihrem Auftrag.`,
   consentRevokedTheServiceCanNoLongerReadOn: "Einwilligung widerrufen: Der Dienst kann nicht mehr in Ihrem Auftrag lesen",
-  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Die Einwilligung ist derzeit freiwillig: Dienste mit Lesezugriff können wie bisher im Auftrag von Personen lesen. Sie können die Einwilligung vorab erteilen, für den Fall, dass die Administration sie verpflichtend macht.",
+  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Die Einwilligung ist derzeit freiwillig: Dienste mit Lesezugriff können auch ohne sie im Auftrag von Personen lesen. Sie können die Einwilligung vorab erteilen, für den Fall, dass die Administration sie verpflichtend macht.",
   noConsentWhileConsentIsOptionalTheServiceCan: "keine Einwilligung – solange sie freiwillig ist, kann der Dienst auch ohne sie lesen",
   consentWillBeClosedUntilAnAdministratorRequiresConsent: (value1: string | number): string => `Die Einwilligung wird beendet. Solange die Administration sie nicht verpflichtend macht, kann „${value1}“ weiterhin ohne sie im Auftrag von Personen lesen.`,
   consentRevokedUntilAnAdministratorRequiresConsentTheService: "Einwilligung widerrufen. Solange die Administration sie nicht verpflichtend macht, kann der Dienst weiterhin ohne sie im Auftrag von Personen lesen",

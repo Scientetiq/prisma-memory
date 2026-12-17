@@ -686,8 +686,8 @@ export const R = defineMessages("gateway.readiness", {
     ru: "ИТ подтвердили, что сервер моста в отдельном сегменте сети",
   },
   bridgeHostHostFactsAreStale: {
-    en: "Bridge host: {host}. Host facts are stale, so the result is unverified",
-    ru: "Хост моста: {host}. Факты о хосте устарели, поэтому результат не проверен",
+    en: "Bridge host: {host}. No usable recent host report was available for this check",
+    ru: "Хост моста: {host}. Для этой проверки не было пригодного свежего отчёта о хосте",
   },
   bridgeAddressIsAnAddressOf: {
     en: "bridge address {host} is an address of this server (host_addrs)",
@@ -706,12 +706,12 @@ export const R = defineMessages("gateway.readiness", {
     ru: "каталог ключей моста — на этом сервере (relay_credentials)",
   },
   theHostFactsContradictTheConfirmation: {
-    en: "The host facts contradict the confirmation. The bridge is still on this server",
-    ru: "Факты о хосте противоречат подтверждению. Мост по-прежнему на этом сервере",
+    en: "The reported host facts conflict with the confirmation",
+    ru: "Сообщённые факты о хосте противоречат подтверждению",
   },
   itConfirmedTheBridgeVmIs2: {
-    en: "IT confirmed the bridge server is in a separate network segment. The host facts are consistent with the confirmation",
-    ru: "ИТ подтвердили, что сервер моста в отдельном сегменте сети. Факты о хосте согласуются с подтверждением",
+    en: "IT confirmed the bridge server is in a separate network segment. No conflicting bridge evidence was found in the available host facts",
+    ru: "ИТ подтвердили, что сервер моста в отдельном сегменте сети. В имеющихся фактах о хосте нет ничего, что этому противоречит",
   },
   bridgeHostHostFactsAsOf: {
     en: "Bridge host: {host}. Host facts as of {at}",
@@ -966,7 +966,7 @@ export const R = defineMessages("gateway.readiness", {
     ru: "Подтверждения от людей есть",
   },
   cannotSwitchOnTheReadinessChecks: {
-    en: "Cannot switch on: the «Readiness» checks did not pass",
+    en: "Cannot switch on: the “Readiness” checks did not pass",
     ru: "Включить нельзя: проверки «Готовности» не пройдены",
   },
   alertMailTransport: {

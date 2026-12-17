@@ -1,8 +1,8 @@
 // Preparation check of the settings restore of a built-in sign-in check session. The
 // session changes settings for a time and restores them from its snapshot through operator recovery (`recover`,
-// memory-admin-cli recover set) and the admin API (`put`, PUT /api/v1/admin/settings with the system key). Both paths run
+// memory-admin recover set) and the admin API (`put`, PUT /api/v1/admin/settings with the system key). Both paths run
 // Settings.validate on every value before anything else (recoverSettings in recovery.ts; PUT /settings in admin.ts, through
-// Settings.setMany). A value the installation saved under older rules that the running release no longer saves would be
+// Settings.setMany). A value the installation saved under older rules that the running release does not accept would be
 // refused in the middle of the restore, and the stop rule then holds every later batch. So before the session every restore
 // value goes through the CURRENT validators with the settings rows the installation has now — the body of
 // GET /api/v1/admin/settings (values and seed defaults; secrets only set or not): any refusal and the session does not start
@@ -102,13 +102,13 @@ export async function restoreCheck(body: unknown, o: RestoreCheckOptions = {}): 
       const it = byPath.get(key);
       if (!it) { stop(`${key} (${path}): no such setting in this installation — the plan does not fit this release`); continue; }
       // the path of its batch: one key outside recoveryKeys() refuses a whole recover batch (403 recovery_key_not_allowed);
-      // put does not change a key of the group «always»
+      // put does not change a key of the group "always"
       if (path === "recover" && !recovery.has(key)) { stop(`${key} (recover): not a key of operator recovery in this release — every key of its batch would be refused (403 recovery_key_not_allowed)`); continue; }
-      if (path === "put" && recovery.has(key)) { stop(`${key} (put): a key of operator recovery (group «always») in this release — put does not change it; the plan must restore it by recover`); continue; }
+      if (path === "put" && recovery.has(key)) { stop(`${key} (put): a key of operator recovery (group “always”) in this release — put does not change it; the plan must restore it by recover`); continue; }
       if (it.secret) {
         if (!it.isSet) { out.lines.push(`ok ${key} (${path}): secret, not set`); continue; }
         if (!(o.hiddenReady ?? []).includes(key)) {
-          stop(`${key} (${path}): the secret is set. To restore it, provide the source of the current value (--hidden ${key}:<source>) and confirm that the source is readable (--hidden-ready ${key}), or skip this restore step (--without-l5b)`);
+          stop(`${key} (${path}): the secret is set. To restore it, confirm that the source of its current value is readable (--hidden-ready ${key}), or skip this restore step (--without-l5b)`);
           continue;
         }
         out.lines.push(`ok ${key} (${path}): secret, set; its source is confirmed`);

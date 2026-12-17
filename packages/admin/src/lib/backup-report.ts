@@ -26,15 +26,22 @@ export function whenText(iso: string, now: Date, tz = instanceTz()): string {
 
 import { TIMER_OFF } from "../messages/backup-report";
 
-/** Whether the report shows the section: only after a backup job on the host has reported here (its last pruning or its last
- * nightly copy), or when the gateway could not read the section (null). The gateway answers with both empty when no such job
- * exists, as on an installation made with deploy/compose/setup: the section and its table-of-contents entry then stay hidden. */
-export const backupSectionShown = (b: BackupsReport | null | undefined): boolean =>
-  b !== undefined && (b === null || Boolean(b.last || b.daily));
+/** Whether the report shows the section. An omitted section is hidden. A failed read, an unavailable report and a
+ * partial report each remain visible. */
+export const backupSectionShown = (b: BackupsReport | null | undefined): boolean => b !== undefined;
+
+/** Neither half of the report is available: both the pruning report and the nightly report are null. */
+export const backupNoReport = (b: BackupsReport | null | undefined): boolean =>
+  b !== undefined && b !== null && !b.last && !b.daily;
+
+/** Exactly one half of the report is available. */
+export const backupPartialReport = (b: BackupsReport | null | undefined): boolean =>
+  b !== undefined && b !== null && !b.last !== !b.daily;
 
 export function backupView(b: BackupsReport | null | undefined, now: Date = new Date(), tz = instanceTz()): BackupView {
   if (b === undefined) return { lines: [], names: [], problems: 0 };
   if (b === null) return { lines: [{ text: backupText.couldNotReadBackupInformationOpenThe, tone: "warn" }], names: [], problems: 1 };
+  if (backupNoReport(b)) return { lines: [{ text: backupText.noUsableBackupReport, tone: "info" }], names: [], problems: 0 };
   const lines: BackupLine[] = [];
   const warn = (text: string) => lines.push({ text, tone: "warn" });
   const info = (text: string) => lines.push({ text, tone: "info" });
@@ -128,11 +135,10 @@ export function backupView(b: BackupsReport | null | undefined, now: Date = new 
     problems++;
     warn(backupText.noNightlyBackupHasBeenCreatedFor);
   }
+  if (l && !d) info(backupText.noNightlyBackupHasBeenCreatedYet);
   if (l && dailyOld && TIMER_OFF[l.timer]) {
     problems++;
     warn(TIMER_OFF[l.timer]!);
-  } else if (l && !d && l.timer === "unknown") {
-    info(backupText.noNightlyBackupHasBeenCreatedYet);
   }
 
   const names: BackupView["names"] = [];

@@ -13,9 +13,9 @@ import { originalUrl } from "../originals.ts";
 import { binder, estimateTokens, parsePath, recordPath } from "../util.ts";
 
 /**
- * Read limits of the edge in estimated tokens — the gateway's values before 0.27.0 (limits.read_default_tokens,
- * limits.read_max_tokens; settings do not reach the edge). The gateway's fresh default is 8,000; the edge keeps 24,000 (legacy
- * surface), and its input schema says so: input.set of contracts/edge/mcp-tools-edge.json (test/read-default.test.ts).
+ * Read limits of the edge in estimated tokens — fixed values, since settings (limits.read_default_tokens,
+ * limits.read_max_tokens) do not reach the edge. The gateway's default is 8,000; the edge uses 24,000, and its input
+ * schema says so: input.set of contracts/edge/mcp-tools-edge.json.
  */
 export const READ_DEFAULT_TOKENS = 24000;
 export const READ_MAX_TOKENS = 64000;

@@ -7,7 +7,7 @@ type FusionTuning = Pick<RetrievalTuning, "candidates" | "title_candidates" | "r
 /**
  * Tie-break step of the ranking without a reranker: it must stay below the smallest gap between two neighbouring
  * ranks of one list, w / ((k + n)(k + n + 1)) at the last rank n, so the boosts reorder only equal RRF values. It follows
- * retrieval.tuning (k, the longest list, the smallest weight); with the defaults it is the former 1 / (210 · 211).
+ * retrieval.tuning (k, the longest list, the smallest weight); with the defaults it is 1 / (210 · 211).
  */
 export function rrfTieStep(t: FusionTuning): number {
   const n = Math.max(t.candidates, t.title_candidates);
@@ -19,7 +19,7 @@ export const RRF_TIE_STEP = rrfTieStep(RETRIEVAL_TUNING_DEFAULT);
  * Reciprocal rank fusion of one data class (k and the weights from retrieval.tuning): the keyword and the vector
  * list add w / (k + rank) per chunk, a record is represented by its best chunk; a title hit adds w_title / (k + rank) to
  * the record itself (a record without a chunk in the two lists is represented by the title candidate). With weight 1 every
- * addend is the former 1 / (k + rank), bit for bit.
+ * addend is exactly 1 / (k + rank).
  */
 export function fuseCandidates<C extends { chunk_id: string; record_id: string }>(
   lists: { keyword: readonly C[]; vector: readonly C[]; title: readonly C[] }, t: Pick<RetrievalTuning, "rrf_k" | "w_keyword" | "w_vector" | "w_title">,
@@ -56,7 +56,7 @@ export interface Rankable {
   confirmed?: boolean;
   /**
    * The retelling factor D (`search.derivation_factor`): only with `search.derivation_order_enabled` on and
-   * only for a declared retelling; else no field (1) — scores and order are byte for byte as before.
+   * only for a declared retelling; else no field (1) — scores and order are exactly those without the factor.
    */
   derivationFactor?: number;
 }
@@ -75,7 +75,7 @@ export interface RankingOptions<T> {
   tieStep?: number;
 }
 
-/** The old generic boosts, with the time passed explicitly for reproducibility. */
+/** The generic boosts, with the time passed explicitly for reproducibility. */
 export function generic(s: Rankable, b: Boosts, words: readonly string[], me: string | null, nowMs: number): number {
   let m = 1;
   if (s.confirmed ?? !!s.rec.confirmed_at) m *= b.confirmed ?? 1;     // the "confirmed" boost does not apply to an unconfirmed org one
@@ -106,7 +106,7 @@ export const orgFactorOf = (s: Rankable): number => (typeof s.orgFactor === "num
 export const derivationFactorOf = (s: Rankable): number =>
   (typeof s.derivationFactor === "number" && s.derivationFactor >= 0.1 && s.derivationFactor <= 1 ? s.derivationFactor : 1);
 
-/** RRF×B×O picks the reranker pool (else an unconfirmed one takes top places equally); the old limit of derivatives of one root stays. */
+/** RRF×B×O picks the reranker pool (else an unconfirmed one takes top places equally); the limit of derivatives of one root (maxPerParent) applies. */
 export function rerankPool<T extends Rankable>(scored: readonly T[], options: { limit: number; maxPerParent: number; boost?: number }): RerankPool<T> {
   const top: T[] = [], rest: T[] = [], perRoot = new Map<string, number>();
   const boost = clampBoost(options.boost ?? 1);
@@ -133,7 +133,7 @@ export function finalScores<T extends Rankable>(scored: readonly T[], options: R
     return out.sort((x, y) => new Date(y.rec.occurred_at).getTime() - new Date(x.rec.occurred_at).getTime());
   }
   const boost = clampBoost(options.boost ?? 1);
-  // D (< 1) of a retelling — in the same product as O; without D (the switch off) — ×1, the scores as before
+  // D (< 1) of a retelling — in the same product as O; without D (the switch off) — ×1, the scores unchanged
   const factor = (s: T) => generic(s, options.boosts, options.words, options.me, options.nowMs) * spaceBoost(s, boost) * orgFactorOf(s) * derivationFactorOf(s);
   if (options.rerank) {
     const { top, rest, scores } = options.rerank;
@@ -147,10 +147,10 @@ export function finalScores<T extends Rankable>(scored: readonly T[], options: R
     const maxRest = rest.length ? Math.max(...rest.map(weight)) : 1;
     for (const s of rest) copies.get(s)!.score = floor * 0.999 * (weight(s) / maxRest);
   } else {
-    // Without a reranker B goes only into the old bounded correction,
-    // and does not multiply RRF. The common generic+current correction stays below the old RRF_TIE_STEP.
+    // Without a reranker B goes only into the bounded correction,
+    // and does not multiply RRF. The common generic+current correction stays below RRF_TIE_STEP.
     // O (< 1) only breaks ties: the normalization (f − fmin)/(fmax − fmin), fmin — the smallest O of the output; without O
-    // fmin = 1 and the formula is as before (different RRF values keep their order). D the same: fmin = min(1, min(O × D)).
+    // fmin = 1 and the normalization drops out (different RRF values keep their order). D the same: fmin = min(1, min(O × D)).
     const maxFactor = maxGeneric(options.boosts) * boost;
     const fmin = Math.min(1, ...out.map((s) => orgFactorOf(s) * derivationFactorOf(s)));
     const step = options.tieStep ?? RRF_TIE_STEP;

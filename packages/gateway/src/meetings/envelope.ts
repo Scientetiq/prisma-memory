@@ -116,7 +116,7 @@ export const PARTICIPANTS_RAW_MAX = 1000;
 /** Keep titles on one line: they appear outside the source data block in model input. */
 export const oneLineTitle = (v: unknown): string | null => String(v ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, 300) || null;
 
-/** Enable assistant marks only for transcriber ingest; upload tickets and MCP retain the old parsing rules. */
+/** Enable assistant marks only for transcriber ingest; upload tickets and MCP parse without them. */
 export function parseMeetingHead(b: any, o: { initiatorRequired: boolean; agentMarks?: boolean; documentRef?: true }): MeetingHead {
   if (!b || typeof b !== "object" || Array.isArray(b)) throw invalid("The request body must be a JSON object");
   for (const k of ["meeting_id", "started_at", ...(o.initiatorRequired ? ["initiator"] : [])])

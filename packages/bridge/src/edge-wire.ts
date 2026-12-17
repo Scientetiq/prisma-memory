@@ -24,17 +24,17 @@
 // emits as an error event on the client (_handleErrorEvent) — always, even when the queries are already rejected. On a connection taken
 // from a pool (pool.connect: claiming requests in a transaction), pg-pool removes its own error listener while the client is handed out, and an event without
 // a listener is an unhandled exception — the whole memory-relay went down. So EdgePgClient has its own
-// permanent listener: queries on such a connection are rejected (_errorAllQueries, then «not queryable»), the pool
+// permanent listener: queries on such a connection are rejected (_errorAllQueries, then "not queryable"), the pool
 // removes it by its own listener or on release, the LISTEN connection by its own.
 // Bytes on the wire are not memory yet: pg parses each row value by the type OID the server declared, right when
-// the row arrives, before any handler check. A captured edge will declare any column jsonb, and 1 MiB of «[{},{},…]»
+// the row arrives, before any handler check. A captured edge will declare any column jsonb, and 1 MiB of "[{},{},…]"
 // becomes tens of MiB of objects. So edge connections parse by their own type table EDGE_TYPES: by OID only
 // simple values (bool, integers, bytea, time); everything else, including json, jsonb and arrays, stays a string as is.
 // The handler parses JSON itself, only the expected columns and only after checking their length (jsonColumn in routes/types.ts).
 // A break is an EdgeWireLimit error (code EEDGE_REPLY_LIMIT, keyword — what is violated): the call gets 502 edge_reply_invalid,
 // the log gets a relay_edge_reply_invalid line {call, reason: keyword}, without values. pg itself rejects too many SCRAM
 // iterations (scramMaxIterations, default 100 000; set explicitly in pg.ts). pg does give a password on a cleartext
-// password request (checked by hostile-edge-pg.test.ts): it is the password of a role of that same edge database the attacker already owns,
+// password request: it is the password of a role of that same edge database the attacker already owns,
 // so no refusal is needed.
 import { EventEmitter } from "node:events";
 import type { Duplex } from "node:stream";
@@ -43,7 +43,7 @@ import pg from "pg";
 /** One server message — no more: an edge log line (detail up to 8 KiB) and a back channel event are much smaller. */
 export const EDGE_MSG_MAX_BYTES = 1024 * 1024;
 /** Rows in one reply — no more: the longest page of the contract is the inventory, 5000 rows; one over it so that
- *  the handler sees «more than asked» and answers 502 itself. */
+ *  the handler sees "more than asked" and answers 502 itself. */
 export const EDGE_ROWS_MAX = 5001;
 /** Bytes in one reply (from the query to ReadyForQuery) — no more: 1000 log rows of 8 KiB — about 8.5 MiB. */
 export const EDGE_REPLY_MAX_BYTES = 16 * 1024 * 1024;
@@ -151,7 +151,7 @@ export function checkMessage(m: Buffer, columnsMax: number): WireKeyword | null 
     case T_KEY_DATA:
       return ok(has(8));
     case T_ERROR:
-    case T_NOTICE: // fields «a kind byte, a zero-terminated string», the end is a zero byte; without it the parser would spin forever
+    case T_NOTICE: // fields "a kind byte, a zero-terminated string", the end is a zero byte; without it the parser would spin forever
       for (;;) {
         if (!has(1)) return "malformed";
         if (m[o - 1] === 0) return null;
@@ -282,12 +282,12 @@ export class EdgePgClient extends pg.Client {
   /** The guard limits of this client class: a lane with larger rows (the calls lane) sets its own in a subclass. */
   static wireLimits: Readonly<WireLimits> = EDGE_WIRE_LIMITS;
   constructor(config?: string | pg.ClientConfig) {
-    // a copy with all properties: the pg pool keeps the password non-enumerable (so it does not reach a log) — a «...» spread would lose it
+    // a copy with all properties: the pg pool keeps the password non-enumerable (so it does not reach a log) — a "..." spread would lose it
     const own: pg.ClientConfig = typeof config === "string" ? { connectionString: config }
       : Object.defineProperties({}, Object.getOwnPropertyDescriptors(config ?? {})) as pg.ClientConfig;
     own.types = EDGE_TYPES;
     super(own);
-    // the queries of this connection pg has already rejected (_errorAllQueries) or will reject («not queryable»); the pool and the LISTEN lane
+    // the queries of this connection pg has already rejected (_errorAllQueries) or will reject ("not queryable"); the pool and the LISTEN lane
     // set their own listeners next to it — this one only keeps an event without a listener from ending the process
     this.on("error", () => undefined);
     const conn = (this as unknown as { connection: ConnectionLike }).connection;

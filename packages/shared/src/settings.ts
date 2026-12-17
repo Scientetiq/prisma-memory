@@ -62,9 +62,9 @@ const TTL_MS = 60_000;
 const FAILED_RETRY_MS = 5_000;
 export const TEST_LEFTOVERS_SCOPES = ["off", "org", "all"] as const;
 export const TEST_PURGE_MODES = ["off", "auto"] as const;
-/** access.promote_confirmation: human — an agent's move to a team, a project or the organisation waits for a person; off — as before. */
+/** access.promote_confirmation: human — an agent's move to a team, a project or the organisation waits for a person; off — the agent moves it at once. */
 export const PROMOTE_CONFIRMATION_MODES = ["human", "off"] as const;
-/** access.agent_member_add: workplace — an agent's key does not add space members; allow — as before. */
+/** access.agent_member_add: workplace — an agent's key does not add space members; allow — the owner's agent adds members too. */
 export const AGENT_MEMBER_ADD_MODES = ["workplace", "allow"] as const;
 export const IMMUTABLE_SETTINGS: ReadonlySet<string> = new Set(["access.link_signing_key"]);
 const IMMUTABLE = IMMUTABLE_SETTINGS;
@@ -91,8 +91,7 @@ const isPlainObject = (v: unknown): v is Record<string, unknown> => jsonType(v) 
  * Settings whose stored object Settings.get returns whole — never merged with the seed default or the caller's fallback
  * (an object of another JSON type than the default still gives the default). oauth.allowed_clients and
  * agent_auth.dcr_limits are retired settings: their stored value is kept as it was saved and shown as stored, never merged
- * with the seed. futureSettings (gateway future-settings.ts) and the settings registry tools read these keys the same way;
- * a unit test compares them.
+ * with the seed. futureSettings (gateway future-settings.ts) reads these keys the same way.
  * models.embeddings_params and models.embeddings_b_params: overrides of the embedder profile — a removed override
  * must not come back from the seed.
  * models.chat_params, models.rerank_params: capability overrides of a model connection — a field removed by the

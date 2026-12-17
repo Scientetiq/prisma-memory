@@ -1,15 +1,15 @@
 // Locale of the current request and locale-aware dictionaries of the panel.
 //
-// Client-safe: no Node import, and no DOM types (the tests of other packages compile lib modules that import this layer
-// without the DOM library). On the server the locale comes from a request scope (an AsyncLocalStorage that the
+// Client-safe: no Node import, and no DOM types (the module has no DOM dependency and can be imported by server-side
+// code). On the server the locale comes from a request scope (an AsyncLocalStorage that the
 // preload module puts on globalThis[SCOPE_KEY]) and from the instance values (globalThis[INSTANCE_KEY], written by
 // setInstance); in the browser from <html lang>, <html data-tz> and <html data-product>. Everything that matters is kept
-// on globalThis, because Next evaluates a module more than once (server-component and SSR layers) and the tests
-// re-evaluate modules; module-level variables below are pure caches only. Nothing here logs, fetches or starts a timer:
+// on globalThis, because Next evaluates a module more than once (server-component and SSR layers);
+// module-level variables below are pure caches only. Nothing here logs, fetches or starts a timer:
 // on the server, reading the language or the zone only nudges the instance reader that instrumentation.ts installed.
 import { DEFAULT_LOCALE, isLocale, LOCALES, localeOf, type Locale, type Messages } from "./core";
 
-/** A locale of the request scope: a supported locale, or the pseudo-locale "xx" (tests only, never in production). */
+/** A locale of the request scope: a supported locale, or the pseudo-locale "xx" (never in production). */
 export type ScopeLocale = Locale | "xx";
 
 /** What the request scope holds: the locale cookie (already validated) and the locale a caller forced with withLocale. */
@@ -124,7 +124,7 @@ export function offeredOf(languages: unknown, instance: unknown = null): readonl
 }
 
 /**
- * The locale of a request: the first candidate that is exactly a registered locale, in the order test override,
+ * The locale of a request: the first candidate that is exactly a registered locale, in the order override (withLocale),
  * cookie, profile preference, instance setting; otherwise the default (English). Other case, region tags and
  * non-strings are skipped, not mapped. A cookie or a profile choice of a language the installation no longer offers
  * (offered) is skipped too, so it falls back to the installation language.
@@ -158,19 +158,19 @@ export function currentLocale(): Locale {
   return resolveLocale({ override: forced === "xx" ? "en" : forced, cookie: scope?.cookie, instance: inst.language, offered: inst.languages ?? undefined });
 }
 
-/** True while a test renders under the pseudo-locale (server side only; never in production). */
+/** True while the pseudo-locale "xx" is in force (server side only; never in production). */
 export function isPseudo(): boolean {
   return !inBrowser() && readScope()?.forced === "xx" && !isProduction();
 }
 
 /**
  * Runs fn with the locale forced to the given one (the cookie of the current scope is kept). "xx" renders English with
- * every string bracketed, for tests only. Needs the request scope of the preload module.
+ * every string bracketed and is refused in production. Needs the request scope of the preload module.
  */
 export function withLocale<R>(locale: ScopeLocale, fn: () => R): R {
   const raw: unknown = locale;
   if (!isLocale(raw) && raw !== "xx") throw new TypeError(`withLocale: unsupported locale ${typeof raw === "string" ? JSON.stringify(raw.slice(0, 20)) : typeof raw}`);
-  if (locale === "xx" && isProduction()) throw new TypeError("withLocale: the pseudo-locale is for tests only");
+  if (locale === "xx" && isProduction()) throw new TypeError("withLocale: the pseudo-locale is refused in production");
   const host = scopeHost();
   if (!host) throw new Error("withLocale: no request locale scope on globalThis (the preload module is not loaded)");
   const current = readScope();

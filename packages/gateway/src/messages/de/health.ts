@@ -88,7 +88,7 @@ export default overlay<typeof H>()({
   waitingForAClassMoveChunks: "warten auf einen Klassenwechsel: {waiting} Textabschnitte",
   vectorsOfAnOldSourceNot: "Vektoren einer alten Quelle, nicht neu berechnet: {stale} Textabschnitte",
   vectorIndexMissing: "Vektorindex fehlt",
-  toRecomputeThemPressRecomputeVectors: "um die Vektoren neu zu berechnen, wählen Sie auf der Admin-Seite „Vektoren neu berechnen“; solange die Seite das nicht anbietet, setzen Sie retrieval.reembed.recompute_stale auf true (einmalig: Die Einstellung schaltet sich selbst aus, sobald die Vektoren der aktuellen, sichtbaren Einträge neu berechnet sind)",
+  toRecomputeStaleVectors: "um veraltete Vektoren neu zu berechnen, setzen Sie retrieval.reembed.recompute_stale auf true (die Einstellung setzt sich automatisch zurück, sobald die Neuberechnung abgeschlossen ist)",
   ifItWasNotSetRetrieval: "war das nicht der Fall, setzen Sie retrieval.reembed.adoption_seen auf true, um diese Zeile auszublenden",
   sinceUtc: " seit {replace} UTC",
   anUnknownNumberOfVectors: "eine unbekannte Anzahl von Vektoren",

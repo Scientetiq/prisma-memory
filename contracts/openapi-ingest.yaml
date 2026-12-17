@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prisma Memory · Gateway REST API
-  version: 0.53.0
+  version: 0.54.0
   summary: 'Complete REST contract of the gateway: ingest, records, self-service, admin API, first start'
   description: |
     The same gateway that serves MCP on `/mcp` serves REST on `/api/v1/…`. The document describes **all** routes
@@ -33,8 +33,8 @@ info:
     The seventh is an **agent connection from outside**: an agent signed in through the external part of the installation
     (`contracts/edge/calls.md`), `key.kind: connection`, a person of tier T2, only open records within the usual rights. It reaches
     the gateway only as a sealed call on the `calls` listener, never as a `Bearer` token on these routes; a local revocation and a
-    person’s deactivation take effect on the next call. The gateway serves no agent sign-in of its own: a token of the former
-    inside sign-in (`mem_oat_…`, `mem_ort_…`, `mem_oac_…`) or a JSON Web Token gets `401`. The settings `oauth.*` and `agent_auth.*`
+    person’s deactivation take effect on the next call. The gateway serves no agent sign-in of its own: a token of the kinds
+    `mem_oat_…`, `mem_ort_…` and `mem_oac_…`, or a JSON Web Token, gets `401`. The settings `oauth.*` and `agent_auth.*`
     are retired (`retired: true` in `GET /api/v1/admin/settings`): they keep their stored values, nothing reads them, and a change is refused.
 
     **Route groups.** `me` routes (`/api/v1/me…`) are “about oneself” and are available under the operation `me`; the routes
@@ -53,13 +53,14 @@ info:
     memory is overloaded with requests (`details.reason: overloaded`: it did not get a database connection in time) — any route can
     answer so, including the `/mcp` entry before JSON-RPC; try again after `retry_after` seconds.
 
-    **Language of the answers**. `code`, `reason` and the keys of `details` are stable
-    identifiers, the same in every language; `message` and `hint` are text for a person. A REST request may send
-    `Accept-Language` (`en` or `ru`; parameter `AcceptLanguage` in `components`). Once the server message catalog serves
-    REST, an answer with localized text names its language in `Content-Language` and carries
-    `Vary: Accept-Language` (headers `ContentLanguage` and `VaryAcceptLanguage`); until then the header has no effect and
-    the texts are those of the code. `/mcp` never reads the header: tool answers follow `locale.mcp_language`. No body
-    field carries the language.
+    **Language of the answers**. `message` and `hint` are text for a person. For translated gateway messages, web
+    application sessions use a language offered by the installation and selected through `Accept-Language`, with
+    `locale.language` as fallback. This applies on REST and `/mcp`. Agent keys use `locale.mcp_language` regardless of
+    this header. A preview key follows the web application rule on REST and the agent rule on `/mcp`. The system key,
+    administrator command-line sessions and requests before authentication use the installation language. On the
+    administrator health route, verified administrator session tokens, tool sessions included, use the reader-language
+    rule for health details. The command-line provisioning run uses English. Codes, reasons and detail keys are
+    language-independent. No general response field identifies the language of `message` or `hint`. The gateway does not send `Content-Language` or `Vary: Accept-Language` in this release.
 
     **Open class check**: every record that goes into the open
     class — a note (including one in the personal open space), a document, a move of an open record to another space, “Show to
@@ -1067,12 +1068,12 @@ paths:
       summary: Gateway state and fail-closed checks
       description: |
         Without a key — only `{status, version, instance}`: check details would expose the configuration.
-        The full response with `checks` is for a **system key** `mem_sys_…` or an admin panel session `mem_adm_…`.
+        The full response with `checks` is for a **system key** `mem_sys_…` or an admin panel session token `mem_adm_…`; on the administrator listener also for a verified administrator session `mem_as_…`, a tool session too.
         On the **external agent address** — only `{status}`; the key is not parsed at all; the response code is the same.
 
         `status`: `ok` · `degraded` (the platform gateway or object storage is unavailable, or `access.origin_allowlist` contains `*`, or the thread that checks writes to the open class cannot start — `open_check`, or the audit outbox is not being drained, holds rejected rows or lost an event — `audit_outbox`) · `fail_closed` (required settings are not filled in, a database answers with the wrong class, the gateway role can delete records or read the audit log, there is no active embedder, or the gateway lacks the required models). HTTP: `200` for `ok` and `degraded`, `503` for `fail_closed`.
 
-        The state is cached for 15 seconds; `?force=1` recomputes it — **only together with a system key**.
+        The state is cached for 15 seconds; `?force=1` recomputes it — **only for a caller that gets the check details**.
 
         Check names: `settings`, `db_open`, `db_closed`, `audit_append_only`, `embedder`, `platform`, `storage`, `origin_allowlist` (protection against DNS rebinding), `t1_gate` (the service keys of tier T1, `access.t1_providers`: always `ok`; the detail says whether the list is empty or how many providers it has; it no longer reports model names — which model may receive records is set by the data policy `models.allow_closed` / `models.allow_open`), `database` (appears if the databases are unavailable altogether), `open_check` (threads that check writes to the open class), `group_sync` (reconciliation of the directory groups bound to spaces), `embedder_model` (the semantic search model), `oauth` (always `ok`, kept for clients of the answer: the inside agent sign-ins are removed, the detail is the text of the sign-in being off — personal keys only), `external_channel` (`access.trusted_proxies` is set but `access.external_hosts` or `access.agent_hosts` is empty, or in the last hour requests came through the proxy with names outside both lists (such requests count as external) — `ok: true, level: warn` with an explanation; the status does not change; `detail` holds the `Host` names that came through the trusted proxy in the last hour, with request counts: they show whether the proxy keeps the name of the external address), `audit_outbox` (the audit outbox in the control database — events the audit log refused wait there for the worker job `audit_outbox_drain`; `degraded` when the oldest waiting event is older than 10 minutes, when rows refused by the log stay marked rejected, or when this gateway process lost an event in the last hour (neither the log nor the outbox took it); `level: fail` when the outbox cannot be read; the detail holds counts and ages only), `local_admin_factor` (`ok: true, level: warn` while a local administrator has no active second factor and local sign-in is not off; it does not change the status).
 
@@ -1080,12 +1081,12 @@ paths:
 
         Group reconciliation (`group_sync`): the directory is connected and group bindings exist, but the last reconciliation failed or is older than three `ldap.group_sync_minutes` intervals — `degraded`: membership through groups does not change in the meantime (membership through directory groups is kept until `ldap.group_stale_hours` passes without a successful sync, then removed until the directory answers), and the administrator must see this. The directory is off (`ldap.enabled = false`) while group bindings exist — also `degraded`: membership through them stays in force and is not updated, and people who left the groups keep their access; the text gives the number of bindings and what to do (enable the directory or unbind the groups). With no bindings, and with `ldap.group_sync_minutes = 0` (button only), the age is not checked.
 
-        Open check (`open_check`): the check thread of the `short` or `long` lane cannot start and no running threads are left in that lane (`failing`) — `degraded`, not `fail_closed`: writes to the open class are refused in the meantime with `open_check` and `unchecked: busy` (“check server is busy. Try again in a minute”), while closed records, reading and search work — stopping the whole installation (503) because of a feature that already refuses safely would be worse. When the startup retry pause has elapsed (`retry_in_ms: 0`), `detail` says “the last check thread start failed; the next write will try again” (there is no immediate refusal any more); a failure of the `test` lane (“Test text” in the admin panel — not a write) does not degrade health, it appears only as a line in `detail` and in `lanes.test.failing`. The `open_check` field (for a system key only, like `checks`) is the state of the check threads of this process (the gateway): lanes, queues, startup failures (`OpenCheckRunnerState`); workers have their own threads, and their failures are in the worker log (`open_check_thread_unavailable`).
+        Open check (`open_check`): the check thread of the `short` or `long` lane cannot start and no running threads are left in that lane (`failing`) — `degraded`, not `fail_closed`: writes to the open class are refused in the meantime with `open_check` and `unchecked: busy` (“check server is busy. Try again in a minute”), while closed records, reading and search work — stopping the whole installation (503) because of a feature that already refuses safely would be worse. When the startup retry pause has elapsed (`retry_in_ms: 0`), `detail` says “the last check thread start failed; the next write will try again” (there is no immediate refusal any more); a failure of the `test` lane (“Test text” in the admin panel — not a write) does not degrade health, it appears only as a line in `detail` and in `lanes.test.failing`. The `open_check` field (only for the callers that get `checks`) is the state of the check threads of this process (the gateway): lanes, queues, startup failures (`OpenCheckRunnerState`); workers have their own threads, and their failures are in the worker log (`open_check_thread_unavailable`).
       security: []
       parameters:
         - name: force
           in: query
-          description: '`1` — recalculate state before the cache expires; works only with the system key'
+          description: '`1` — recalculate state before the cache expires; works only for the callers that get `checks`'
           schema: { type: string, enum: ['1'] }
       responses:
         '200':
@@ -1261,7 +1262,7 @@ paths:
 
         The version (`metadata.version` of the core), the files with their size and `sha256:` sum, `files_digest` (as in the lock `contracts/skills/prisma-memory.lock.json`) and the sum of the archive. The workspace takes the version and the sum of the archive from here for the installation phrase; the shape of the entries is as in SEP-2640 (`uri`, `digest`, `size`).
 
-        `GET /me/audit` has the parameter `exclude_auto` and the field `auto` (automatic lists of the workspace). The same files, sums and sizes are served by MCP — the methods `skills/list` and `skills/get` of the Skills extension (SEP-2640); the MCP prompt `install-skill` and the line “Skill archive: <address>” in the server instructions lead to this archive (`access.public_base_url` + `/api/v1/skill/prisma-memory.zip`), and the sum in the phrase is `archive.digest` from here. The Codex folder in the installation phrase is `~/.agents/skills` (the former `~/.codex/skills/prisma-memory` is removed, unless it is the same folder through a link). The prompt is for the person only, as is the line “Skill archive”.
+        `GET /me/audit` has the parameter `exclude_auto` and the field `auto` (automatic lists of the workspace). The same files, sums and sizes are served by MCP — the methods `skills/list` and `skills/get` of the Skills extension (SEP-2640); the MCP prompt `install-skill` and the line “Skill archive: <address>” in the server instructions lead to this archive (`access.public_base_url` + `/api/v1/skill/prisma-memory.zip`), and the sum in the phrase is `archive.digest` from here. The Codex folder in the installation phrase is `~/.agents/skills`; the phrase removes `~/.codex/skills/prisma-memory` unless it is the same folder through a link. The prompt is for the person only, as is the line “Skill archive”.
 
         The address of the archive in the line and in the prompt is the address of the memory for this key (`memory_me.public_base_url`): for a cloud agent — `access.cloud_agent_base_url`, if set; for a script key, an agent with extended access and when the setting is empty — `access.public_base_url`. The route is the same on both addresses.
       security: []
@@ -1356,11 +1357,11 @@ paths:
 
         `auto: true` — a list that the workspace loaded by itself (Overview, “My records”): `memory_search` by a workspace session in `recent` mode, without query text and with `space` as the only filter — the same rule as the `workplace_auto` channel of search outcomes; also an event about showing closed records in a list that a workspace page loaded by itself (`details.auto: true` only for a workspace session — “Meetings with me”, Trash, deletion requests, the meeting roster, the titles of derived records in the state of a record). The same lists requested by an agent or a service are ordinary actions without `auto` (every use of an extended key is visible). This is not an action of the person: `exclude_auto=true` removes such rows before `limit` (the page is full, the cursor skips them); `recent_actions` in `memory_me` and `GET /me` never contain them. Without `exclude_auto` the response holds every row, each with its `auto` mark.
 
-        Utility loads of the workspace also get `auto: true` (no version change) — the session’s profile read (`read`, `details.tool` `memory_me`) and the `rate_limited` refusals of its background reads (`memory_me` or `GET` over REST, `details.method`): `exclude_auto=true` and `recent_actions` remove these too. A refusal of a change (`POST`, `PATCH`, `DELETE`) and everything done with an agent key are ordinary actions. Everything is written to the log, as before.
+        Utility loads of the workspace also get `auto: true` — the session’s profile read (`read`, `details.tool` `memory_me`) and the `rate_limited` refusals of its background reads (`memory_me` or `GET` over REST, `details.method`): `exclude_auto=true` and `recent_actions` remove these too. A refusal of a change (`POST`, `PATCH`, `DELETE`) and everything done with an agent key are ordinary actions. Every one of these events is written to the log.
 
-        The “My actions” feed (additive, no version change): the `view` parameter — `main` (the main view: without utility loads and the automatic workspace lists, and without the person’s own reads, searches, browsing and “Who to invite?” suggestions in the workspace; what remains are the actions of agents and services, the person’s own changes and the actions of others on their records), `agents` (the keys of the person’s agents: not a workspace session, not a service, not a preview, not the memory), `me` (the person themselves in the workspace, without utility loads and without the “View as” preview), `all` (everything — the default, the response is as before); the filter is applied before `limit`, and the page is full. `event_type` also accepts several types separated by commas (`rate_limited,auth_failure`). The `via` field of an event tells who acted: `workplace`, `agent`, `service`, `system`, `other_person` (`actor` is as before). The `records` field holds the titles of the row’s records (the first 5 of `record_ids`): only on request (`titles=true` — the “My actions” feed sends it; without the parameter there is no field, no visibility checks and no event in the log), only for the person’s own workspace session (not for an agent key or a preview) and only for records visible to them right now (the same check by id as for reading); a deleted or inaccessible record has no element. The titles of closed records count as reading closed content: one `read` event with `details.op` `my_audit_titles` per page; it is a utility event — `auto: true`, removed by `exclude_auto=true` and `view=main`. `recent_actions` (`memory_me`, `GET /me`) has neither `via` nor `records`.
+        The “My actions” feed: the `view` parameter — `main` (the main view: without utility loads and the automatic workspace lists, and without the person’s own reads, searches, browsing and “Who to invite?” suggestions in the workspace; what remains are the actions of agents and services, the person’s own changes and the actions of others on their records), `agents` (the keys of the person’s agents: not a workspace session, not a service, not a preview, not the memory), `me` (the person themselves in the workspace, without utility loads and without the “View as” preview), `all` (everything — the default); the filter is applied before `limit`, and the page is full. `event_type` also accepts several types separated by commas (`rate_limited,auth_failure`). The `via` field of an event tells who acted: `workplace`, `agent`, `service`, `system`, `other_person`. The `records` field holds the titles of the row’s records (the first 5 of `record_ids`): only on request (`titles=true` — the “My actions” feed sends it; without the parameter there is no field, no visibility checks and no event in the log), only for the person’s own workspace session (not for an agent key or a preview) and only for records visible to them right now (the same check by id as for reading); a deleted or inaccessible record has no element. The titles of closed records count as reading closed content: one `read` event with `details.op` `my_audit_titles` per page; it is a utility event — `auto: true`, removed by `exclude_auto=true` and `view=main`. `recent_actions` (`memory_me`, `GET /me`) has neither `via` nor `records`.
 
-        Paging: `limit` 1…200 (default 50), `cursor` is the `next_cursor` value as it is: an opaque string (the time of the last item of the page with microseconds, and how many events of that time have already been shown). The order is time and event id, descending: events of the same millisecond and the same time at a page boundary are neither dropped nor repeated (before, the cursor was `at` with milliseconds and `at <`). The former cursor — an ISO time — is accepted as before; any other garbage — `400`. The cursor has no event id: for search it is `search_id` (so it is not a “time + id” pair, as in the admin panel log). `from` and `to` that are not an ISO date or time also give `400`.
+        Paging: `limit` 1…200 (default 50), `cursor` is the `next_cursor` value as it is: an opaque string (the time of the last item of the page with microseconds, and how many events of that time have already been shown). The order is time and event id, descending: events of the same millisecond and the same time at a page boundary are neither dropped nor repeated. A cursor that is an ISO time is also accepted; any other value — `400`. The cursor has no event id: for search it is `search_id` (so it is not a “time + id” pair, as in the admin panel log). `from` and `to` that are not an ISO date or time also give `400`.
       parameters:
         - $ref: '#/components/parameters/OnBehalfOf'
         - name: from
@@ -1377,7 +1378,7 @@ paths:
           in: query
           required: false
           schema: { type: string, enum: [main, agents, me, all], default: all }
-          description: '`main` — main actions, `agents` — agent actions, `me` — the person in the workspace, `all` — everything (default, as before); other values — `400`'
+          description: '`main` — main actions, `agents` — agent actions, `me` — the person in the workspace, `all` — everything (default); other values — `400`'
         - name: exclude_auto
           in: query
           required: false
@@ -1387,7 +1388,7 @@ paths:
           in: query
           required: false
           schema: { type: boolean, default: false }
-          description: '`true` — the rows have the field `records` (record titles; only for the person’s own workspace session, see above). Without the parameter the response is as before: no titles, and no reads of the closed class or `my_audit_titles` events either. Anything other than `false` or empty — `400`'
+          description: '`true` — the rows have the field `records` (record titles; only for the person’s own workspace session, see above). Without the parameter the rows have no `records` field, and no read of the closed class or `my_audit_titles` event is written. Anything other than `false` or empty — `400`'
         - $ref: '#/components/parameters/LimitAudit'
         - $ref: '#/components/parameters/CursorAudit'
       responses:
@@ -1408,7 +1409,7 @@ paths:
       operationId: getMyAccess
       summary: Basis for my access to each space
       description: |
-        An additive route of the role model: the spaces the caller reads, with the source of access (`via`) — personal, “Company knowledge” (`org`), manual membership, a department, a role assignment, a directory group linked to a space — and the list of current assignments with their basis and expiry. No record content.
+        A route of the role model: the spaces the caller reads, with the source of access (`via`) — personal, “Company knowledge” (`org`), manual membership, a department, a role assignment, a directory group linked to a space — and the list of current assignments with their basis and expiry. No record content.
 
         Rate bucket — `memory_me`, for the workspace session too: only the profile `GET /api/v1/me` goes to its `session_me`.
       parameters:
@@ -1439,11 +1440,11 @@ paths:
       operationId: listMyKeys
       summary: My personal keys
       description: |
-        Self-service: a person sees and revokes their own keys. Up to the 100 latest keys of the person, including revoked and expired ones; secrets are never in the response. The flag `current` marks the key used for this request (for a workspace session — none). `client_kind` — the program of the key; `null` — the key was issued before this field was introduced and counts as a cloud one.
+        Self-service: a person sees and revokes their own keys. Up to the 100 latest keys of the person, including revoked and expired ones; secrets are never in the response. The flag `current` marks the key used for this request (for a workspace session — none). `client_kind` — the program of the key; `null` — the key has no recorded program and counts as a cloud one.
 
         Only for the person themselves — by a workspace session, a personal or an extended key: a service key (including one with `X-On-Behalf-Of`) and a system key get `403`.
 
-        Rate bucket — `me_keys_view`: the workspace session has its own (the list is read by Overview, “Connect an agent” with polling, and “Keys and agents”); a personal and an extended key use the former `me_keys`, shared with issuing and revoking.
+        Rate bucket — `me_keys_view`: the workspace session has its own (the list is read by Overview, “Connect an agent” with polling, and “Keys and agents”); a personal and an extended key use the bucket `me_keys`, shared with issuing and revoking.
       responses:
         '200':
           description: Person’s keys
@@ -1694,7 +1695,7 @@ paths:
         right password gives no session: 403 `totp_setup_required` with a one-time `setup_ticket` (10 minutes) and its
         `expires_at`, for POST /api/v1/auth/local/factor/start. Answers with a ticket carry Cache-Control: no-store.
         Refusals of the code are auth_failure with details.result `bad_code`, `factor_locked` or `setup_required`. Without
-        an active factor and without the requirement `otp` is ignored and the sign-in is as before.
+        an active factor and without the requirement, `otp` is ignored and the right password alone signs in.
       security: []
       parameters:
         - { name: X-Memory-Client-Ip, in: header, required: false, schema: { type: string }, description: "Address of the person's browser" }
@@ -3083,7 +3084,7 @@ paths:
                 already_purged:
                   value: { code: not_found, message: "This item was already deleted forever", details: { reason: already_purged } }
         '409':
-          description: 'Transferred meeting of a former employee whose records are retained (U15 (c)): cannot be permanently deleted'
+          description: 'Transferred meeting of a former employee whose records are retained: cannot be permanently deleted'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -3144,7 +3145,7 @@ paths:
         Meetings where the caller is the organizer or a participant (in the meeting’s list of people): current versions only, without deleted ones, newest meeting date first, paginated. Each has the role, the organizer, the number of participants, the state of the summary and events, the processing lane and the reason for night processing (`model_busy`, `daytime_cap`, `night_cap`), and the mark `new` — the meeting was accepted within 30 days and the person has not opened it yet (there is no `read` event from them or on their behalf; if the log is unavailable — `new: false`). Only for a person in the workspace (session), otherwise `403`: an agent searches for meetings with `memory_search`. The rate-limit bucket is `meetings`.
         Titles and short contents of the closed meetings on the page are a read of closed content: before the response, one audit log event `list` (for an extended key, `extended_key_use`) is written with the ids of the closed records shown, `details.op: my_meetings` and (for a workspace session) `details.auto: true`; if the log does not accept it — `503 internal` (“The log is temporarily unavailable…”), and the list is not returned.
 
-        **Filters** (additive): `q` — the meeting title or its people (organizer and participants) by full name or e-mail, ignoring case and the e/yo distinction in Russian; `role` — `owner` (I am the organizer) or `participant` (I am a participant); `new=1` — only new meetings (by the `new` rule, from the latest 200 within 30 days). If the log is unavailable with `new=1` — an empty page and `new_unavailable: true`. Filters do not change who sees what. A row carries up to three participants by name (`participant_names`, except the organizer and the caller itself).
+        **Filters**: `q` — the meeting title or its people (organizer and participants) by full name or e-mail, ignoring case and the e/yo distinction in Russian; `role` — `owner` (I am the organizer) or `participant` (I am a participant); `new=1` — only new meetings (by the `new` rule, from the latest 200 within 30 days). If the log is unavailable with `new=1` — an empty page and `new_unavailable: true`. Filters do not change who sees what. A row carries up to three participants by name (`participant_names`, except the organizer and the caller itself).
         `projects` — the project labels of the meeting, up to three: the organizer’s mark “meeting for a project”, the meeting’s space, and the projects its decision was handed to; only projects that the caller can read and that are not archived. `space` — only meetings for this project (by the same relation); if the project cannot be read or it is not a project — an empty list and `project: null`. Who sees a meeting does not change: the list holds only “my” meetings. The `space` filter combines with `q`, `role` and `new`.
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -3389,7 +3390,7 @@ paths:
       operationId: myNavSummary
       summary: Workspace menu summary
       description: |
-        Additive, no version change. Everything the workspace shell shows in the menu and above the page, in one request instead of six or seven: the counter for “Meetings with me” (as `GET /me/meetings/summary`), for “Bulk changes” (as `pending` in `GET /me/plans`), for “Record edits” (as `GET /me/corrections/summary`), for “Company knowledge review” (as `GET /me/org-review/summary`; if not a curator — `null`), the caller’s own agent keys with 14 days or less left (without revoked ones and preview), whether there is an agent connection with a suitable expiry, and whether agent sign-in through the company account is on, and for how many former employees the caller is the custodian (“Handed over to me”). The workspace keeps the response for 30 seconds per session and resets it after a person’s action.
+        Everything the workspace shell shows in the menu and above the page, in one request instead of six or seven: the counter for “Meetings with me” (as `GET /me/meetings/summary`), for “Bulk changes” (as `pending` in `GET /me/plans`), for “Record edits” (as `GET /me/corrections/summary`), for “Company knowledge review” (as `GET /me/org-review/summary`; if not a curator — `null`), the caller’s own agent keys with 14 days or less left (without revoked ones and preview), whether there is an agent connection with a suitable expiry, and whether agent sign-in through the company account is on, and for how many former employees the caller is the custodian (“Handed over to me”). The workspace keeps the response for 30 seconds per session and resets it after a person’s action.
         Only for a person in the workspace: an agent key and preview — `403`. The rate-limit bucket is `nav`.
 
         The parts are computed independently: a failure of one (for example, of the records database for meetings) does not bring the summary down — that part gets its default value (`0`, `null`, `[]`, `false`), and its name goes into `incomplete`. For such parts the workspace shows the last known values and does not treat the summary as fresh.
@@ -3942,7 +3943,7 @@ paths:
       description: |
         The space owner (`view: owner`) sees who belongs to it: login, name, role, where the membership comes from (`org` — the org table, `grant` — a role assignment, `manual` — by hand, `group` — a directory group), the expiry, the department and the position. `groups` — the names (CN) of the bound groups the person belongs to according to the membership cache, on a row of any source: a person has one membership row (with several bases, the strongest role), and adding a group member by hand makes the row manual. `invited` — invitations for those who have not yet signed in to the memory: they wait `access.space_invite_days` days (90 by default) for the first sign-in, and expired ones are removed. There is no record content here.
         A member and a reader of a project or a team — `view: reader`: name, department and role, without e-mail, basis, expiry or invitations; if there is no name — “Colleague”. A department space — `view: count`: only the number (`count`), no list; “Company knowledge” — `view: count`, `count: null` (all employees see it).
-        For a non-owner all of this is only in the workspace (a person’s session or the panel preview): a member’s agent (personal and extended key, OAuth sign-in) and a service “on behalf of” — `403`, as before. An outsider — `404`. An archived space too: in the archive the membership only narrows, and the owner sees whom to remove.
+        For a non-owner all of this is only in the workspace (a person’s session or the panel preview): a member’s agent (personal and extended key, OAuth sign-in) and a service “on behalf of” — `403`. An outsider — `404`. An archived space too: in the archive the membership only narrows, and the owner sees whom to remove.
       parameters:
         - $ref: '#/components/parameters/SpaceSlug'
       responses:
@@ -4864,7 +4865,7 @@ paths:
         `pipeline_mentions`, `confidence`, `mentions`, `access`, `filename`, `meeting_id`, `participants`,
         `audio_object_key` are dropped; the rest (up to 50 keys) is saved in `attrs.source`.
 
-        **Participants** — a login (e-mail), `<system>:<external id>` (a verified link, as for `X-On-Behalf-Of`) or a full name (“Surname Name”, “Surname N.”, “N. P. Surname”). Order: login → link → full name among the memory’s people → the AD directory. Recognized people get access at once; “in AD but not in the memory” — when a profile appears (a people export or the first sign-in through the directory), together with the meeting’s derivatives; those not found go to `participants_unknown`. An inactive person, a demo persona and an unverified link are not found. If even one participant is ambiguous (people with the same surname), the response is `400` with a list of up to 5 candidates in `details.participants_ambiguous`, and the meeting is not accepted: ask the person and send the login. A participant is also ambiguous if exactly one match by full name or by a login without a domain is found in the memory, but the company directory has a namesake who has not yet signed in to the memory, or the directory did not return all matches (`truncated: true`; the candidates are the person from the memory and the namesakes; a namesake is a directory person with a different login, except an inactive profile and a demo persona); if the directory is switched off (no warning) or unavailable (`directory_unavailable`), the person from the memory is accepted, as before. Directory lookups per meeting — at most 20: a participant beyond the limit, found in the memory by full name or by a login without a domain, is ambiguous (`truncated: true`, the candidate is the person themselves; namesakes cannot be checked — send the e-mail), and one not found in the memory is “not found”.
+        **Participants** — a login (e-mail), `<system>:<external id>` (a verified link, as for `X-On-Behalf-Of`) or a full name (“Surname Name”, “Surname N.”, “N. P. Surname”). Order: login → link → full name among the memory’s people → the AD directory. Recognized people get access at once; “in AD but not in the memory” — when a profile appears (a people export or the first sign-in through the directory), together with the meeting’s derivatives; those not found go to `participants_unknown`. An inactive person, a demo persona and an unverified link are not found. If even one participant is ambiguous (people with the same surname), the response is `400` with a list of up to 5 candidates in `details.participants_ambiguous`, and the meeting is not accepted: ask the person and send the login. A participant is also ambiguous if exactly one match by full name or by a login without a domain is found in the memory, but the company directory has a namesake who has not yet signed in to the memory, or the directory did not return all matches (`truncated: true`; the candidates are the person from the memory and the namesakes; a namesake is a directory person with a different login, except an inactive profile and a demo persona); if the directory is switched off (no warning) or unavailable (`directory_unavailable`), the person from the memory is accepted. Directory lookups per meeting — at most 20: a participant beyond the limit, found in the memory by full name or by a login without a domain, is ambiguous (`truncated: true`, the candidate is the person themselves; namesakes cannot be checked — send the e-mail), and one not found in the memory is “not found”.
 
         **Consent of the participants** — the sender’s mandatory checkbox: `consent: {accepted: true,
         version}` with the current version of the text (`GET /api/v1/meetings/consent`). Without it, with `accepted` not `true`, or with an old version, the response is `400` “ask the person” and the current text in `details.consent`; the same text — verbatim, in “…”, in `message` (MCP clients give the model only the error text; there is no text in the panel — `message` says so): the agent shows it to the person and repeats with their consent, and does not tick the box itself. Who (the meeting owner), when (server time), with which key and client — in the record (`metadata.consent` of `memory_read`) and in the `write` event of the log (`consent_version`).
@@ -4962,7 +4963,7 @@ paths:
       operationId: setIngestAccess
       summary: Source reports new readers for its object
       description: |
-        An additive route of the role model: the transcriber (or another source) sends the meeting’s current list of readers, and the memory applies it to the **whole tree** of the record — the record itself and all derivatives (summary, events): `audience` becomes `people`, the `record_people` list is replaced entirely, `attrs.access.acl_version` increases.
+        A route of the role model: the transcriber (or another source) sends the meeting’s current list of readers, and the memory applies it to the **whole tree** of the record — the record itself and all derivatives (summary, events): `audience` becomes `people`, the `record_people` list is replaced entirely, `attrs.access.acl_version` increases.
 
         **The source outranks the owner**: the restriction also applies to records that the owner has already promoted from the personal space into team spaces. Such records are marked `attrs.access.restricted_by_source = true` and are counted in the response field `promoted_restricted` and in the log; a member of the target space who is not in the readers list gets `not_found` for them. The whole tree, wherever it lies (in the owner’s personal space and in Trash too), gets the flag `attrs.access.narrowed_by_source = true`, and a new version of the meeting inherits it: “Available to add” (`GET /me/spaces/{slug}/addable`) does not offer such meetings. The flag does not appear in responses.
 
@@ -5064,10 +5065,10 @@ paths:
 
         **Open check**: a document into an open project or org space is checked after the check of the right to write and before the original is saved — the title, file name, source, entity names and text (markdown and text — at once,
         `422 open_check`; a text file with a UTF-16 byte-order mark is decoded as UTF-16; legacy text that cannot be read as UTF-8 is decoded using locale.legacy_charset, which defaults to windows-1252). Placing an already known document in another open space widens the circle of readers — its texts are checked by the current rules. The PDF text appears after the converter — the worker checks it: on a finding or empty text (a scan without a text layer; the converter itself marked “no text extracted” — `extraction_state: unavailable`), and also when some of the pages are scans or pictures (`extraction_state: partial`, `unchecked: partial_text`: they cannot be checked, and the whole original would go to agents) the text is not written into the memory, the original is deleted from the open storage, the `converted` stage is
-        `failed` with no retries, `attrs.conversion.error_kind: open_check` (the record is visible in “Unprocessed”). Until the conversion ends, the original of an open-class document is not served (`original.url: null`, `GET …/original` — `404`); for an open-class document not recognized from all pages (`extraction_state: partial` — accepted before the decision, or `unavailable` — accepted while the check was off), it is never served to agents: with no key and in any state of the check (the recognized text stays); to a person in the workspace (session) it is served. A document without an `extraction_state` mark (parsed before the mark was introduced) is served as before.
+        `failed` with no retries, `attrs.conversion.error_kind: open_check` (the record is visible in “Unprocessed”). Until the conversion ends, the original of an open-class document is not served (`original.url: null`, `GET …/original` — `404`); for an open-class document not recognized from all pages (`extraction_state: partial` — accepted before the decision, or `unavailable` — accepted while the check was off), it is never served to agents: with no key and in any state of the check (the recognized text stays); to a person in the workspace (session) it is served. A document without an `extraction_state` mark (parsed by an earlier version) is served as a fully recognized one.
         A closed document is not checked.
 
-        **“Make available to agents”**: a person in the workspace (session) uploads a file into an open team or project, and the finding is one that the author may show to agents “despite” (personal data other than a passport, a national ID number and a card, a contract number, an amount; for a PDF, also scans of some of the pages) — this is not a refusal: the document is saved as closed in the same space (`201`, `class: closed`, `open_check` with the findings; a PDF — after conversion, the original is not deleted), the people of the space see it in the workspace, agents do not; the author can show it to agents with the “Make available to agents” button (`POST /records/{id}/open/preview`). The same file into the same place again gives `already_known` with the same record, without a second copy. A secret, a strict NDA, the administrator’s own rules, “never open”, a passport, a national ID number, a card — the former refusal `422 open_check`, nothing saved; in the text of a PDF they, like a file without text or scans while showing scans is off, get the former refusal by the worker after conversion. For agents’ keys — the former refusal.
+        **“Make available to agents”**: a person in the workspace (session) uploads a file into an open team or project, and the finding is one that the author may show to agents “despite” (personal data other than a passport, a national ID number and a card, a contract number, an amount; for a PDF, also scans of some of the pages) — this is not a refusal: the document is saved as closed in the same space (`201`, `class: closed`, `open_check` with the findings; a PDF — after conversion, the original is not deleted), the people of the space see it in the workspace, agents do not; the author can show it to agents with the “Make available to agents” button (`POST /records/{id}/open/preview`). The same file into the same place again gives `already_known` with the same record, without a second copy. A secret, a strict NDA, the administrator’s own rules, “never open”, a passport, a national ID number, a card — the refusal `422 open_check`, nothing saved; in the text of a PDF they, like a file without text or scans while showing scans is off, get the worker’s refusal after conversion (`failed`, `error_kind: open_check`). For agents’ keys — the refusal `422 open_check`.
 
         **Personal open**: a document of a personal T2 key into its owner’s personal space is checked the same way, but a finding is not a refusal. A finding in the title, file name, entities or markdown text — the document is saved as closed (`201`, `class: closed`, `open_check.result: closed`), the original goes at once into the closed storage, the open one is not touched. Clean markdown is open (`open_check.result: passed`). A PDF is open with `open_check.result: pending`: the original lies in the open storage but is not served until the text is converted and checked; on a finding in the text after the converter, the worker, under the record lock, starts a move to closed (`class_moves.via: open_check_fallback`, the requester is the owner), the converter’s text is written only to the closed database, with the event `processing` with `details.op: open_check_fallback`. A PDF without a text layer is closed too (`openable: false`), and so is a PDF in which some of the pages are scans (`unchecked: partial_text`). A move that failed `processing.retries.limit` times in a row makes the `converted` stage `failed` terminal (`open_check_fallback_failed`), and the original is not served. If the check server is busy or did not finish in time — `422 open_check` with no findings, nothing saved.
         A script key and switched-off agent records — closed without a check. Closed documents uploaded earlier are not rechecked.
@@ -5303,7 +5304,7 @@ paths:
       description: |
         The stages from `record_stages`, the position in the “now” lane, the derived records (summary, events) and the flag of restriction by the source. Requires the operation `status`. Another person’s, forgotten or nonexistent record — `404`; an identifier that is not a UUID — also `404`, not 500.
 
-        **A service on behalf of a person without the operation `read`** (the transcriber: reading on behalf is switched off, `obo_read`) sees the state only of records it accepted itself (`attrs.access.asserted_by` — the service name, as in `PUT /api/v1/ingest/access`): for its own meeting the response is as before, with `derived` and their titles; a record accepted by an agent, a person or another service — `404`, as if nonexistent: the titles of summaries and decisions of another’s record, including a closed one, are not revealed by its number. In the batch `GET /api/v1/records/status` such identifiers are silently skipped.
+        **A service on behalf of a person without the operation `read`** (the transcriber: reading on behalf is switched off, `obo_read`) sees the state only of records it accepted itself (`attrs.access.asserted_by` — the service name, as in `PUT /api/v1/ingest/access`): for its own meeting the response is the full state, with `derived` and their titles; a record accepted by an agent, a person or another service — `404`, as if nonexistent: the titles of summaries and decisions of another’s record, including a closed one, are not revealed by its number. In the batch `GET /api/v1/records/status` such identifiers are silently skipped.
 
         `access.restricted_by_source: true` — the owner promoted the record, but the set of readers is set by the source (`PUT /api/v1/ingest/access`), and membership in the space gives no access.
 
@@ -5348,9 +5349,9 @@ paths:
         invalid_argument`, `details.reason: derived` (a correction record — `correction_note`) and `details.root_id`: the original record is opened as a whole. The rules “never open” (`409 never_open` with the reason) and the content are checked with fresh settings: the title, text, summary, source, file name, text original, the names of linked entities and the derivatives (summaries, events — `field: derived`), together with the deleted rows of the tree — the move copies them too; the move worker checks the same texts. A finding gives `422 open_check`, the record stays closed, and the move is not started. A document that is still being converted, was not converted, or has no text is not opened — `422 open_check` with no findings (`unchecked`). The move goes in the background: `202` and `status: in_progress`; a record that is already of the open class gives `200` and `status: done` (a repeat is idempotent).
         In the log — the event `open` with `confirmation: human_workplace`. Irreversible: an open record is read by external models and open services.
 
-        “Make available to agents” (formerly “Show to agents despite a finding”): the body `{"despite_findings": true, "consent": "<token>"}` — only a workspace session and only the author of the record, in a personal space, a team or a project; not in “Company knowledge”, not placed there, not a meeting and not what is derived from one. `consent` is a token from `POST /records/{id}/open/preview` (15 minutes): consent to a VERSION — the content of the tree (texts, titles, colleagues’ “wrong/outdated” marks, deleted rows, entity names), the circle of readers (spaces, placements, readers) and the space of the root. Before the move the gateway checks the token (signature, author, key, expiry), the space and the scope, the content and the circle, and makes one check with the accepted rules switched off; under the record lock it checks that there was no move and that the circle is the same; the worker checks all of this once more on the copy (`open_check:gate=…`). Personal data, a contract number and an amount can be accepted — the rule as a whole, all such findings in the record and in the records extracted from it, as they are now; a passport, a national ID number and a card number — only where the record is seen by the author alone. A secret, a customer from the strict NDA list, the administrator’s own rule or “never open” gives `422
+        “Make available to agents”: the body `{"despite_findings": true, "consent": "<token>"}` — only a workspace session and only the author of the record, in a personal space, a team or a project; not in “Company knowledge”, not placed there, not a meeting and not what is derived from one. `consent` is a token from `POST /records/{id}/open/preview` (15 minutes): consent to a VERSION — the content of the tree (texts, titles, colleagues’ “wrong/outdated” marks, deleted rows, entity names), the circle of readers (spaces, placements, readers) and the space of the root. Before the move the gateway checks the token (signature, author, key, expiry), the space and the scope, the content and the circle, and makes one check with the accepted rules switched off; under the record lock it checks that there was no move and that the circle is the same; the worker checks all of this once more on the copy (`open_check:gate=…`). Personal data, a contract number and an amount can be accepted — the rule as a whole, all such findings in the record and in the records extracted from it, as they are now; a passport, a national ID number and a card number — only where the record is seen by the author alone. A secret, a customer from the strict NDA list, the administrator’s own rule or “never open” gives `422
         open_check` with `never_by_word: true`. A PDF in which some of the pages are scans is shown “text only” (`OpenResult.text_only`): agents get the recognized, checked text, and the file stays in the closed storage and is never given to agents. The panel’s switches: `open_check.despite_enabled`, `despite_projects` (teams, projects and personal records that others see too), `despite_scans_text`. In the log — `open` with `confirmation:
-        human_workplace`, `accepted_rules`, `despite`, `scope`, `space_kind`, `audience_total`, `text_only`; in “My actions” — “shown to agents despite a finding”. Without a body (or with an empty body, or `false`) — the former behavior: any finding gives `422`. A body that is not JSON, not an object, has an extra field, a `despite_findings` that is not boolean, or a `consent` that is not a string of up to 4096 characters gives `400 invalid_argument`; `despite_findings: true` without `consent` gives `400` with `details.reason:
+        human_workplace`, `accepted_rules`, `despite`, `scope`, `space_kind`, `audience_total`, `text_only`; in “My actions” — “shown to agents despite a finding”. Without a body (or with an empty body, or `false`) — any finding gives `422`. A body that is not JSON, not an object, has an extra field, a `despite_findings` that is not boolean, or a `consent` that is not a string of up to 4096 characters gives `400 invalid_argument`; `despite_findings: true` without `consent` gives `400` with `details.reason:
         consent_required`, and a forged or foreign token gives `consent_invalid`.
 
         A record in an archived space gives `403 class_denied` with `details.archived`: opening widens the circle of the archive’s readers. The exception is a record closed after archiving (cancellation of an agent’s action): a person opens it.
@@ -5558,7 +5559,7 @@ paths:
       summary: Meeting membership
       description: |
         Organizer, participants with a memory profile, “in the directory, awaiting a profile” (`pending`) and those not found at intake (`unresolved`); `can_edit` — the caller is the organizer in the workspace. Whoever reads the meeting sees it; otherwise `404`. Not a whole meeting (a derived record, a document) — `400`. The operation `read` is required: if it is missing from the key’s allow-list or the service has no right to read on behalf of a person (`obo_read`) — `403` before any access to the record (the meeting-recording service does not learn who is in its own meeting).
-        For the organizer (additively) also `left` (left by themselves) and `not_invited` (spoke or are named as assignees but were not invited).
+        For the organizer also `left` (left by themselves) and `not_invited` (spoke or are named as assignees but were not invited).
         The people of a closed meeting count as reading the closed: before the response, one `list` event is written to the audit log (for an extended key — `extended_key_use`) with the ids of the closed ones shown, `details.op: participants` and (for a workspace session) `details.auto: true`; if the log did not accept it — `503 internal` (“The audit log is temporarily unavailable…”), the list is not returned.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5975,7 +5976,7 @@ paths:
                   held: { type: boolean }
                   state: { type: string, enum: [held, kept, on_restore] }
                   why: { type: [string, 'null'], enum: [nda, rules, unchecked, busy, null] }
-                  reason: { type: string, enum: [added, full, manual, held, nfd], description: 'Run trigger: list expanded (added), deployment full pass (full), “Check everything again” (manual), “Recheck hidden records” (held), Mac character pass (nfd)' }
+                  reason: { type: string, enum: [added, full, manual, held, nfd], description: 'Run trigger: list expanded (added), full pass started by the worker command (full), “Check everything again” (manual), “Recheck hidden records” (held), Mac character pass (nfd)' }
                   held_at: { type: [string, 'null'], format: date-time }
                   text: { type: string, description: 'Card line: “Hidden from agents: …”' }
                   can_keep: { type: boolean, description: 'Whether the “Keep hidden” button exists' }
@@ -6243,7 +6244,7 @@ paths:
       summary: People in the installation
       description: |
         Paginated. Returns rows of the table `people` and the slug of the personal space; there is no record content.
-        Without `active` — all, active and disabled (as tests and tools expect); the panel asks for `active=true` by default, and disabled people (the “archive” of people) are shown with the filter `active=false`.
+        Without `active` — all, active and disabled; the panel asks for `active=true` by default, and disabled people (the “archive” of people) are shown with the filter `active=false`.
       parameters:
         - name: q
           in: query
@@ -6290,7 +6291,7 @@ paths:
         * `org_owner_login` assigns the owner of `org` **only if there is no owner yet**: the administrator’s explicit choice (`PUT /admin/spaces/org`) is not overridden by the export. The result is in `org_owner.source`: `export` | `kept` | `none`;
         * rebuilds membership in spaces (`access`).
 
-        **One person — one row**: a login (no spaces at the ends, lower case) written several times in a batch — the last row applies, the earlier ones are skipped before any change, with `row_warnings` for each (“the login is repeated in the upload — row M applies, this one is skipped”); one employee number under different logins is an error of each of its rows. The role in a department (`attrs.unit_relation`) is set only by the row itself: without the field the earlier role is removed (the other `attrs` are supplemented, as before). With `deactivate_missing: true`, for those who left, the org table’s links with departments and the role in the department are removed at once; a manager without an explicit mark is derived only from those who work. Departments touched by the upload that have neither a working manager nor an assigned owner go to `warnings[]`.
+        **One person — one row**: a login (no spaces at the ends, lower case) written several times in a batch — the last row applies, the earlier ones are skipped before any change, with `row_warnings` for each (“the login is repeated in the upload — row M applies, this one is skipped”); one employee number under different logins is an error of each of its rows. The role in a department (`attrs.unit_relation`) is set only by the row itself: without the field the earlier role is removed (the other `attrs` are supplemented). With `deactivate_missing: true`, for those who left, the org table’s links with departments and the role in the department are removed at once; a manager without an explicit mark is derived only from those who work. Departments touched by the upload that have neither a working manager nor an assigned owner go to `warnings[]`.
 
         **The batch is rejected whole** (nothing is changed): if `access.require_department_code = true` (the default) and the export has active rows with `department` but without `department_code` — `400` with `details.departments[{department, logins, rows}]`; if `deactivate_missing: true` and there are rows with errors — `400` with `details.errors[{row, login, message}]`. `row` is the number of the row in the upload (an element of `people`, from 1): the panel shows the errors of the HR file row by row. With `access.require_department_code = false` the code is derived from the name, and `warnings[]` is added to the response.
 
@@ -6897,7 +6898,7 @@ paths:
 
         A person’s key (`personal`) is issued by the administrator only as a preview key for a demo persona or to a **test person** (active, `attrs.test`, not a demo, with no valid directory link, login on a test domain); otherwise `400` “A person’s key is issued only by that person in the workspace (‘Keys and agents’); the administrator issues a key only to a test person, for checks”. `extended` — also only to a test person and **with a binding**: `net_cidrs` is required and does not contain `/0`. A key for a service with `obo_allowed` — only when `access.obo_service_keys = true`, with a binding, and if the service has `obo_read` — with `expires_at` no later than 30 days. `net_cidrs` of any key is checked before issue: up to 20 rows, each a CIDR; otherwise `400`, not `500`. A system key works only from the addresses in `access.system_key_networks`.
 
-        **Key client program**: `client_kind` — only for `personal` and `extended`, optional (without it the key is a cloud one, like those issued earlier); the panel form requires it for a person’s key. For `service` and `system` any value except `null` is `400`; a preview key gets no program. In the log `key_issue` — `client_kind`.
+        **Key client program**: `client_kind` — only for `personal` and `extended`, optional (without it the key is a cloud one); the panel form requires it for a person’s key. For `service` and `system` any value except `null` is `400`; a preview key gets no program. In the log `key_issue` — `client_kind`.
 
         **Writing to open**: an extended key does not write to open by default (`open_write: false`). `open_write: true` — only for `extended` and only with a basis `open_write_basis` (3–500 characters, only into the log); for another kind, for a preview, without a basis, or a basis without `open_write: true` — `400` before issue. In the log `key_issue` — `open_write` (and the basis with `set_by` when it is switched on), for a person’s key — `author`: the issue is visible to them in “My actions” (without the basis).
       requestBody:
@@ -7144,7 +7145,7 @@ paths:
       description: |
         There is no physical deletion: `archived_at` is set — the space leaves the default list (in `GET /admin/spaces` — with the filter `status=archived` or `all`), the records stay in place (“the memory does not forget silently”).
 
-        **Without the parameter** — as before: a team space and a project space are archived only when empty; live records — `409 not_empty` with their number. **`with_records=true`** — a project and a team space without a department go to the archive together with the records: read-only (you cannot write, move records in or out, open or restore from Trash — `403 class_denied` with `details.archived`), outside the agents’ search by default (an explicit filter finds them). The archive is read by its members; the membership by directory groups only narrows until the space is returned from the archive (reconciliation: those who left a group are removed, new ones are not added). An empty space is archived at once — the membership by groups in it is removed in the same transaction (how many and whom — in the event `space_archive`). To return it — `POST …/unarchive`.
+        **Without the parameter**: a team space and a project space are archived only when empty; live records — `409 not_empty` with their number. **`with_records=true`** — a project and a team space without a department go to the archive together with the records: read-only (you cannot write, move records in or out, open or restore from Trash — `403 class_denied` with `details.archived`), outside the agents’ search by default (an explicit filter finds them). The archive is read by its members; the membership by directory groups only narrows until the space is returned from the archive (reconciliation: those who left a group are removed, new ones are not added). An empty space is archived at once — the membership by groups in it is removed in the same transaction (how many and whom — in the event `space_archive`). To return it — `POST …/unarchive`.
 
         Refusals: a department space with records — `409 invalid_argument` (it is run by the org table; an empty one is archived); “Company knowledge” (`org`) and a personal space — `409 invalid_argument` (there is one org per installation, a personal space belongs to a person; after a dismissal it is kept and passed to the custodian); `with_records` not `true`/`false` — `400`. Already archived or nonexistent — `404`. In the log — `admin` with `details.op: space_archive` (`slug`, `via: admin`, `records` — the number of live records, `with_records`, for an empty one — `members_removed` and the people).
       parameters:
@@ -7472,7 +7473,7 @@ paths:
         check-queue arbiter, the installation’s backoff after “busy”, “slow” or a configuration failure, and the model waiters across both
         record databases. `can_call_now` and `blocked_by` are the same check the worker makes before a call. No cache: after the response
         to `PUT …/hold` the next `GET` sees the hold. No titles or record content — counters, codes and times.
-        The gateway does not call the model and does not need the permission.
+        Reading this status does not call a model or require a lease. An arbiter is a client of these routes. No arbiter program is supplied in this repository.
       responses:
         '200':
           description: Status
@@ -7542,8 +7543,8 @@ paths:
       summary: Leased model authorization for a party
       description: |
         A side with `MEMORY_LLM_REQUIRE_FLOOR=1` (test or check installation) calls the model only while this
-        permission is valid. It is issued by the check-queue arbiter of the maintainers' test runs — only in a tick where it renewed the hold
-        of the main installation. A live permission of another owner — `409 conflict`. The event `llm_lease_granted` — for a new
+        permission is valid. The route grants or renews the model lease for the named owner. A live lease held by another
+        owner gives `409 conflict`. The event `llm_lease_granted` — for a new
         owner or after expiry.
       requestBody:
         required: true
@@ -7922,7 +7923,7 @@ paths:
         The panel, a system key and a personal key with the role `security_auditor`. Paginated: `limit` 1…200 (default 50),
         `cursor` — the value of `next_cursor` as is: an opaque string “time with microseconds + id” of the last item of the
         page; the order is time and id descending, events of the same millisecond at a page boundary are not dropped.
-        The former cursor — an ISO time — is accepted as before; junk — `400`.
+        A cursor that is an ISO time is also accepted; any other value — `400`.
 
         **The text of search queries is not returned**: instead there is the flag `has_query_text` — the query history is closed
         by default. The identifiers of people, services and spaces are replaced by their names (`actor`,
@@ -8027,13 +8028,13 @@ paths:
       x-admin-listener: true
       summary: Test workspace session (test runs only)
       description: |
-        An acceptance test hook: until human sign-in through AD is connected, the “people only” actions
-        are checked with a session issued here. The hook is off by default (`access.test_sessions`; `403` while it is off);
-        when it is on, health is `degraded` (the check `test_hooks`), and switching it off ends all sessions it issued. The session lasts
-        an hour and is only for a test person: active, `attrs.test = true`, not a demo persona, with no link to AD
-        (`person_identities` of the system `ad`), otherwise `403`; an unknown login — `404`. The response has the session identifier
-        (once) and the address from which the gateway sees the caller (a test run adds it to `access.workplace_peers` for the time of the
-        block). The audit log has `admin` with `details.op: test_session`, no secret.
+        Issues a one-hour workspace session without an AD sign-in for an active test account (`attrs.test = true`) that
+        is neither a demo account nor linked to an active AD identity (`person_identities` of the system `ad`), otherwise
+        `403`; an unknown login — `404`. The route requires `access.test_sessions` (off by default). While the setting is
+        off, the route returns `403` and the gateway rejects an existing test session on use. Enabling this setting makes
+        the `test_hooks` check fail; health is `degraded` unless a hard failure makes it `fail_closed`. The response includes the session token (once) and the caller address seen
+        by the gateway. The normal workplace-listener and peer rules apply. The audit log has `admin` with
+        `details.op: test_session`, no secret.
       requestBody:
         required: true
         content:
@@ -8289,7 +8290,7 @@ paths:
                   oauth_connections_revoked: { type: integer, const: 0, description: 'Always `0`: no save revokes agent connections (the inside agent sign-ins are removed; kept for clients of the answer)' }
                   also_changed: { type: array, minItems: 1, items: { type: string }, description: 'The settings (`category.key`) the product saved together with the batch: a batch that opened sign-in from outside while writing from outside was never set up also opens writing (`edge.c2_actions` — the default actions, `edge.quota_mode` — `enforce` when it was `observe`, `edge.c2_enabled`; contracts/edge/calls.md 12.1). Absent — nothing was added' }
                   writing_not_opened: { type: array, minItems: 1, items: { type: object, required: [code, title], additionalProperties: false, properties: { code: { type: string }, title: { type: string, description: 'In the language of the caller' } } }, description: 'This save opened sign-in from outside and writing from outside could not be opened with it: one entry per unmet condition (the reason codes of the external gate, `external_profile_unconfirmed`, `human_session_required`, `second_signature`, `writing_state_changed`). Absent — nothing to say' }
-                  advice: { type: array, minItems: 1, items: { type: object, required: [code, title, keys], additionalProperties: false, properties: { code: { type: string, enum: [setting_c2_quota_enforce, setting_c2_pause, setting_spray_auto_pause, external_profile_unconfirmed] }, title: { type: string, description: 'What is weaker, what that means, where to change it — in the language of the caller; never a value' }, keys: { type: array, items: { type: string } } } }, description: 'Mode basic: the save went through although a reason of the advice kind is present (contracts/edge/calls.md 12.2) — one entry per reason, with the settings behind it. The audit record `settings_update` carries the same codes and keys. Absent — nothing to say; in advanced these reasons refuse the save as before' }
+                  advice: { type: array, minItems: 1, items: { type: object, required: [code, title, keys], additionalProperties: false, properties: { code: { type: string, enum: [setting_c2_quota_enforce, setting_c2_pause, setting_spray_auto_pause, external_profile_unconfirmed] }, title: { type: string, description: 'What is weaker, what that means, where to change it — in the language of the caller; never a value' }, keys: { type: array, items: { type: string } } } }, description: 'Mode basic: the save went through although a reason of the advice kind is present (contracts/edge/calls.md 12.2) — one entry per reason, with the settings behind it. The audit record `settings_update` carries the same codes and keys. Absent — nothing to say; in advanced these reasons refuse the save' }
         '400':
           description: 'No `category`/`key`/`value`, a setting repeated in the batch, an unknown setting, the type does not match the default, the setting cannot be changed through the API, the rules of the section are broken (`details.problems`, including a secret without a change of the anchor), a value of `open_check.*` fails the check, a set required setting is cleared without `confirm_clear: true`, `access.cloud_agent_base_url` is not `https://name` without a path, query and login, or is not in canonical form (capital letters in the name, the default port), a write would change a retired setting (`agent_auth.*`, `oauth.*`)'
           content:
@@ -8391,7 +8392,7 @@ paths:
                 found:
                   value:
                     enabled: true
-                    findings: [{ rule: phone, kind: pii, reason: "phone number", field: text, at: 30 }]
+                    findings: [{ rule: phone, kind: pii, reason: "phone number", field: text, at: 24 }]
                 clean:
                   value: { enabled: false, findings: [] }
                 timeout:
@@ -8421,7 +8422,7 @@ paths:
         with strict NDA with the one already checked and checks open records only for the new names, without the model;
         it closes a finding with the regular move (`class_moves.via: nda_recheck`) on behalf of the author. Here: the switch
         (`open_check.recheck_on_nda_change`), the batch (`open_check.recheck_batch`), `baseline_known` (the job has already stored the
-        list; the first run after deployment only stores it — a full pass is a deployment step, `run-job open_recheck --all`),
+        list; when there is no baseline, the automatic comparison stores the current list without starting a recheck. The worker can also process a recheck already requested. With a nonempty list and no recheck running, POST to this path with `action: all` starts a full pass. The workers command also supports `open_recheck --all`),
         the run in progress with counters, the result of the last one (`last`), the hold counters and, page by page, the records that the
         recheck hid: id, space, author, when, state (`held` — awaiting review, `kept` — kept
         hidden, `on_restore` — in the Trash, will be restored closed, `failed` — the move failed). `report` — the spaces
@@ -9529,10 +9530,13 @@ paths:
       x-admin-listener: true
       summary: Host mode facts (latest host_mode_facts event)
       description: |
-        Administrator and security auditor only. The latest ops event `host_mode_facts`: who is in the group
-        docker, the passwordless sudo rules, the runner, the bridge on this server (relay_*), the server addresses — only the keys detail_keys of the code in
-        contracts/edge/audit-codes.json. A hint for “Readiness” and “Alerts”, not proof. The source is the audit log
-        (`memory_audit`); no event — `at: null`, `facts: {}`.
+        Administrator and security auditor only. The route returns the latest available `host_mode_facts` event from
+        the audit log (`memory_audit`), including retained or restored history: who is in the group docker, the
+        passwordless sudo rules, the runner, the bridge on this server (relay_*), the server addresses — only the keys
+        detail_keys of the code in contracts/edge/audit-codes.json. Optional server-side reporting supplies these
+        events. With no event, `at` is null and `facts` is empty. The route applies no age limit. Only supported facts
+        and values are returned, so an event can have an empty `facts` object. A hint for “Readiness” and “Alerts”,
+        not proof.
       security: [{ ApiKey: [] }]
       responses:
         '200':
@@ -9547,7 +9551,7 @@ paths:
                   at: { type: [string, 'null'], format: date-time }
                   facts:
                     type: object
-                    additionalProperties: { type: [string, integer, boolean] }
+                    additionalProperties: { type: [string, number, boolean] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
@@ -10107,7 +10111,7 @@ paths:
       operationId: getRecordDerivationSources
       summary: Retelling sources for the “Based on” block
       description: |
-        The “Based on” block of the record page — for everyone who reads the record (the former `…/derivation` — the author only). Workspace
+        The “Based on” block of the record page — for everyone who reads the record (`…/derivation` is for the author only). Workspace
         session only (for keys, “on behalf of” and preview — `403` with a link), bucket `memory_read`. The record is one that
         the person reads by id (`loadReadable`), otherwise `404`. `kind` — `retelling` | `synthesis` | `echo` | `null` (the record is not
         a retelling); `sources` — up to 20 sources that the person reads by id themselves (first those the record was made from,
@@ -10272,7 +10276,7 @@ paths:
         `derived_from` to the decision is `confirmed`, `stated_by_human` (agents do not see it: they do not read both ends). The mark
         `attrs.widened_by_human {person, at, via: handover}` is set only if the record in the project will be seen by those who do not see the
         meeting (a wider class or a wider circle; the gate is computed, and the outcome “wider” is not a refusal but a mark); otherwise there is no mark.
-        The meeting and the decision do not change: the class, the space and the list of people stay as before. Into an open project — the open check
+        The meeting and the decision do not change: the class, the space and the list of people stay as they are. Into an open project — the open check
         (strict, `via: handover`, title and text). A repeat of the same text into the same project (person × project × hash;
         a double click waits until the first one finishes and gets the repeat — the queue “same record”, shared with
         `memory_remember` of the same text with `kind: decision` into this project; `409 in_progress` — only if it did not
@@ -10581,12 +10585,12 @@ paths:
       x-admin-listener: true
       summary: Recalculate search outcomes now
       description: |
-        Wakes the worker job `outcomes_build` (it already runs every 15 minutes); the log gets an `admin` event with
+        Requests an immediate run of `search_outcomes`, which also runs every 15 minutes. The response reports whether
+        the request was queued and whether a run was already active; the log gets an `admin` event with
         `op: search_outcomes_now`. The body takes effect only on a test installation with test hooks (`MEMORY_TEST_HOOKS=1`), otherwise it is silently
         ignored: `settle_sec` — the build delay instead of the usual one (rows built before the windows close are rebuilt by the job
         when the windows close), `since` — move the cursor to the start of the series (sessions from that time
-        are rebuilt), `current_week` — compute the current week too. A test run wakes the job once — after all
-        its own actions.
+        are rebuilt), `current_week` — compute the current week too.
       requestBody:
         required: false
         content:
@@ -10734,7 +10738,7 @@ paths:
       summary: Email “Company knowledge” curators now
       description: |
         The panel button “Send email to curators now”. Only the mail queue (`mail_outbox`, kind
-        `curator_digest`): to each curator with an e-mail as login (to test people too — the test looks at the e-mail in a mock SMTP), the counts
+        `curator_digest`): to each curator with an e-mail as login (including test accounts), the counts
         and a link to “Company knowledge review” — no titles, no text, no record identifiers. A repeat within the same hour does not
         queue a second e-mail (`queued: 0`, `repeat: true`). Ignores the schedule conditions and the switch `access.org_review_digest.enabled`.
         409 `conflict` with `details.reason`: `smtp_disabled` — mail is off; `nothing_to_review` — nothing to review;
@@ -10779,7 +10783,7 @@ paths:
         Once an hour the worker returns the “Company knowledge” records not confirmed by curators whose period (`access.org_review_days`) has expired to where they came from (those marked “Wrong, not for everyone” are not returned: they wait for a curator),
         and in the window of the weekly e-mail it queues e-mails to the curators. The `return` part also picks up records under review whose circle of readers was narrowed (the scope “participants only”) if they could not be returned right at the narrowing (they were busy): they
         go to where they came from by a decision of the memory. The parts are separate:
-        `return` — only the return (tests), `digest` — only the e-mail, `all` — both (default). When the switch
+        `return` — only the return, `digest` — only the e-mail, `all` — both (default). When the switch
         `access.org_review_enabled` is off, the job does nothing. The result — `maintenance_state` key `org_review` and the report.
       requestBody:
         required: false
@@ -10811,7 +10815,7 @@ paths:
       x-admin-listener: true
       summary: Test hook — the review period of one record has expired now
       description: |
-        A test checks the return by period on one record without changing the setting of the period for everyone. Only a test person’s record (`attrs.test`) in the state “unconfirmed”: the period
+        This operation changes the review deadline of one eligible record without changing the installation-wide review period. Only a test person’s record (`attrs.test`) in the state “unconfirmed”: the period
         (`return_after`) is set to the database’s `now()`; the next pass of the job returns it (`POST /admin/maintenance/org-review` with
         `part: return`). An `admin` event `op: org_review_expire`.
       parameters:
@@ -11958,7 +11962,7 @@ paths:
         Anchors in force: the document holds the pins in force. Keys whose value in the database differs from
         the pin (or has no pin) are named in the header `X-Memory-Anchors-Changed-In-Db`, and the value from the database
         enters the document only on an explicit `accept` — a value substituted in the database is not silently made legitimate by re-signing. A new
-        value of a pinned key (`set`) only by a command on the machine (`memory-admin-cli anchors draft --set`); its keys are named in
+        value of a pinned key (`set`) only by a command on the machine (`memory-admin anchors draft --set <name>[=JSON]`); its keys are named in
         the header `X-Memory-Anchors-Proposed`. An empty `admin.networks` — `409`: such anchors would lock everyone out of signing in.
         A log event `admin` op `anchors_draft` (`serial`, `changed_in_db`, `accepted`, `proposed`).
 
@@ -12019,7 +12023,7 @@ paths:
       operationId: enableStrictMode
       x-admin-listener: true
       summary: Enable strict mode with one button (alias for POST /api/v1/admin/security-mode for one release)
-      description: 'An alias for turning on advanced, for one release: the same as `POST /api/v1/admin/security-mode` — a memory administrator in a personal session with a fresh touch, “Readiness” before the button (`?target=advanced`) without red, otherwise `409 readiness_failed`; one transaction: advanced mode, strict flags and sessions 60/15, revocation of system keys and of other administrator and tool sessions. The narrow keys of the model arbiter (`llm_gate`) are not revoked'
+      description: 'An alias for turning on advanced, for one release: the same as `POST /api/v1/admin/security-mode` — a memory administrator in a personal session with a fresh touch, “Readiness” before the button (`?target=advanced`) with every applicable item `ok`, including items that can return a warning; an item that is not `ok` gives `409 readiness_failed`, and passing readiness does not override `roles_not_split`; one transaction: advanced mode, strict flags and sessions 60/15, revocation of system keys and of other administrator and tool sessions. The narrow keys of the model arbiter (`llm_gate`) are not revoked'
       responses:
         '200':
           description: Enabled
@@ -12125,7 +12129,7 @@ paths:
       operationId: enableAdvancedMode
       x-admin-listener: true
       summary: Turn on advanced in one transaction
-      description: 'A memory administrator in a personal session with a fresh touch; “Readiness” before the button (`?target=advanced`) without red, otherwise `409 readiness_failed`. The “Before the button” items that are decided by settings alone and the authcheck heartbeat (12 `username_form`, 13 `quota`, 16 `ldaps`) are repeated by the transaction under the exclusive lock of the mode change on its own settings: a basic settings batch saved between “Readiness” and the lock spoiled them — also `409 readiness_failed`, nothing is written. One transaction: advanced mode, strict flags and sessions 60/15, revocation of system keys, revocation of other administrator and tool sessions, `pg_notify(security_mode)`'
+      description: 'A memory administrator in a personal session with a fresh touch; “Readiness” before the button (`?target=advanced`) with every applicable item `ok`, including items that can return a warning; an item that is not `ok` gives `409 readiness_failed`, and passing readiness does not override `roles_not_split`. The “Before the button” items that are decided by settings alone and the authcheck heartbeat (12 `username_form`, 13 `quota`, 16 `ldaps`) are repeated by the transaction under the exclusive lock of the mode change on its own settings: a basic settings batch saved between “Readiness” and the lock spoiled them — also `409 readiness_failed`, nothing is written. One transaction: advanced mode, strict flags and sessions 60/15, revocation of system keys, revocation of other administrator and tool sessions, `pg_notify(security_mode)`'
       requestBody:
         required: false
         content:
@@ -12205,7 +12209,7 @@ paths:
       operationId: approveBasicModeByRetire
       x-admin-listener: true
       summary: "Sign a downgrade with a “retirement document” (step 2)"
-      description: 'No second administrator with keys: signature replaced by applied 2-of-3 internal anchors document with `retire: {target: basic}` (`memory-admin-cli anchors draft --retire`). Signed by requesting memory administrator in personal session with fresh touch. Only if no other memory administrator has a device-bound key (otherwise that person signs; same condition as `security_admins_short`). Gateway loader verifies retirement signatures and passes serial/hash; database (`security_mode_approve_downgrade_retire`) checks latest-serial internal anchors row is this retirement document, applied no earlier than request, serial never signed another request. Delay, alerts, execution as human signature. Event `security_mode_downgrade_approve`, `via: retire`, `anchors_serial`.'
+      description: 'No second administrator with keys: signature replaced by applied 2-of-3 internal anchors document with `retire: {target: basic}` (`memory-admin anchors draft --retire`). Signed by requesting memory administrator in personal session with fresh touch. Only if no other memory administrator has a device-bound key (otherwise that person signs; same condition as `security_admins_short`). Gateway loader verifies retirement signatures and passes serial/hash; database (`security_mode_approve_downgrade_retire`) checks latest-serial internal anchors row is this retirement document, applied no earlier than request, serial never signed another request. Delay, alerts, execution as human signature. Event `security_mode_downgrade_approve`, `via: retire`, `anchors_serial`.'
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -12388,7 +12392,7 @@ paths:
       summary: Active panel sessions of administrators
       description: >-
         The sessions of the panel of this instance that are neither revoked nor expired, newest first, for the list
-        on the «Administrators» page. Role `memory_admin`, like `POST /api/v1/admin/sessions/revoke`. Every call writes the
+        on the “Administrators” page. Role `memory_admin`, like `POST /api/v1/admin/sessions/revoke`. Every call writes the
         audit event `admin` op `admin_sessions_list`. Never returns a token or its hash. `person_id` or `local_login` narrows
         the list to one administrator. `current: true` marks the session that made the call.
       parameters:
@@ -12696,7 +12700,7 @@ paths:
         them are one row (an acknowledged row is not raised again by the same merge key: it is not removed while the state
         holds); a restore that brings back the journal together with the settings leaves no trace and raises
         nothing. Alerts of level `medium` and `metric` are
-        acknowledged as before by any caller the route admits.
+        acknowledged by any caller the route admits.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -12770,8 +12774,8 @@ paths:
         A client that disconnects, or a storage that fails in the middle of a download, without an established mismatch is
         not reported as one. The alert is a one-off, one per download (not a standing alert; two bad downloads — two rows):
         its row follows the rule of every alert, 180 days after `last_at`. Its default text is the English `title` and
-        `hint` of the code in `contracts/edge/audit-codes.json` («Downloaded audit archive bytes differ from the recorded
-        hash»; the download named by `download_event_id` failed — do not restore its bytes, check the closed-data bucket and
+        `hint` of the code in `contracts/edge/audit-codes.json` (“Downloaded audit archive bytes differ from the recorded
+        hash”; the download named by `download_event_id` failed — do not restore its bytes, check the closed-data bucket and
         compare the manifest with `audit_archive_runs` before retrying); the title and hint in every other language, Russian
         included, come from `contracts/locales/<lang>/audit-codes.json`, and a language that lacks the code shows English.
       parameters:
@@ -12932,7 +12936,7 @@ paths:
       operationId: setAdminPlaneTestClock
       x-admin-listener: true
       summary: Admin-plane test clock (MEMORY_TEST_HOOKS=1 only)
-      description: 'Session/request clock shift for tests (`gateway/src/admin-plane/test-clock.ts`). Without test hooks — `404`'
+      description: 'Session/request clock shift of the admin plane (`gateway/src/admin-plane/test-clock.ts`), served only with test hooks. Without test hooks — `404`'
       requestBody:
         required: true
         content:
@@ -13351,7 +13355,7 @@ components:
       name: Accept-Language
       in: header
       required: false
-      description: 'Language of `message` and `hint` in REST answers: `en` or `ru`. It has no effect until the server message catalog serves REST; `/mcp` ignores it. `code`, `reason` and `details` keys never change with it'
+      description: 'Language of `message` and `hint` in REST answers. Web application sessions use this header on REST and `/mcp`, with the installation language as fallback. A preview key uses it on REST. Agent keys and a preview key on `/mcp` use `locale.mcp_language`. Codes, reasons and detail keys are language-independent'
       schema: { type: string }
     OnBehalfOf:
       name: X-On-Behalf-Of
@@ -13408,7 +13412,7 @@ components:
     CursorAudit:
       name: cursor
       in: query
-      description: 'The `next_cursor` value of the previous page as is — an opaque string. The former cursor, an ISO time `at`, is accepted as before'
+      description: 'The `next_cursor` value of the previous page as is — an opaque string. A cursor that is an ISO time `at` is also accepted'
       schema: { type: string, maxLength: 512 }
     StatusDerived:
       name: derived
@@ -13424,7 +13428,7 @@ components:
 
   headers:
     ContentLanguage:
-      description: 'Language of the text fields of the answer (`en` or `ru`), on answers with localized text once the server message catalog serves REST'
+      description: 'Reserved response header for the language of answer text. The gateway does not send this header in this release: the language of an answer follows the caller (see “Language of the answers”)'
       schema: { type: string, enum: [en, ru] }
     VaryAcceptLanguage:
       description: '`Accept-Language` — the answer depends on the language asked for (with `Content-Language`)'
@@ -13651,7 +13655,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     NotImplemented:
-      description: 'Feature not yet enabled in this release (a stub that a later release fills)'
+      description: 'Feature unavailable in this release.'
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -13871,7 +13875,7 @@ components:
                 description: 'Flag profile keys weaker than the reference without a person’s confirmation: what is to be confirmed and who changed the key last'
                 items: { $ref: '#/components/schemas/ProfileUnconfirmedKey' }
         target: { type: string, enum: [advanced] }
-        before: { type: array, items: { $ref: '#/components/schemas/ReadinessCheckItem' }, description: '“Before button” with ?target=advanced; refuses enablement while any item not `ok` (including `warn`). Last — `ldaps`: `ldap.tls_mode = ldaps` and `edge.ldap_require_ldaps = true`, otherwise `fail`; fresh memory-authcheck heartbeat with `detail.ldap_channel` not `ldaps` or `closed_reason = tls_none` — `fail`; absent `detail.ldap_channel` — `warn` “sign-in check service did not confirm channel”; no heartbeat — `ok` from settings; heartbeat query failure — `fail`. Enablement rechecks items 12/13/16 under mode-change lock against own transaction settings: changed — `409 readiness_failed`. Item 17 `bridge_vm` — IT `bridge_vm` attestation; `edge.bridge_url` host `memory-relay`, `bridge`, `localhost`, `*.localhost` or loopback — always `fail`; fresh (≤1 day) `host_mode_facts` with bridge address in `host_addrs`, `relay_local`, `relay_egress_rule` or `relay_credentials` — `fail`; stale facts — `ok`, explanation “host facts stale — hint not checked”. Item 18 `edge_proxy_dedicated` — IT attestation `edge_proxy_dedicated`: main-name cutover day complete. Both gray in basic `checks` (`advanced_only`)' }
+        before: { type: array, items: { $ref: '#/components/schemas/ReadinessCheckItem' }, description: '“Before button” with ?target=advanced; refuses enablement while any item not `ok` (including `warn`). Last — `ldaps`: `ldap.tls_mode = ldaps` and `edge.ldap_require_ldaps = true`, otherwise `fail`; fresh memory-authcheck heartbeat with `detail.ldap_channel` not `ldaps` or `closed_reason = tls_none` — `fail`; absent `detail.ldap_channel` — `warn` “sign-in check service did not confirm channel”; no heartbeat — `ok` from settings; heartbeat query failure — `fail`. Enablement rechecks items 12/13/16 under mode-change lock against own transaction settings: changed — `409 readiness_failed`. Item 17 `bridge_vm` — IT `bridge_vm` attestation; `edge.bridge_url` host `memory-relay`, `bridge`, `localhost`, `*.localhost` or loopback — always `fail`; after the address and confirmation checks pass, a `host_mode_facts` report at most one day old contradicts the confirmation if `host_addrs` includes the bridge address or `relay_local`, `relay_egress_rule` or `relay_credentials` is true — `fail`; otherwise this evidence does not block the item; missing, unreadable or older evidence leaves the item `ok` with the explanation that no usable recent host report was available. Item 18 `edge_proxy_dedicated` — IT attestation `edge_proxy_dedicated`: main-name cutover day complete. Both gray in basic `checks` (`advanced_only`)' }
         completion: { type: array, items: { $ref: '#/components/schemas/ReadinessCheckItem' }, description: '“Completion” with ?target=advanced, five items: `inner_anchors` (advanced floor in latest internal anchors, `security_mode_floor()`), `roots`, `machine_keys`, `host`, `release_signers` (`release_signers_human` attestation)' }
         dry_run: { type: object, description: 'Dry run: flags before/after, keys/sessions to revoke, 30-day actions, weakened keys' }
     ProfileUnconfirmedKey:
@@ -15003,7 +15007,7 @@ components:
         move_id: { type: string, format: uuid, description: 'Class move (GET /admin/class-moves)' }
         accepted:
           type: object
-          description: '“Make available to agents” (formerly “Show to agents despite the finding”; `despite_findings`): the open check rules accepted by the author — in full, for the record and the records extracted from it, as they are now; their kinds and reasons in words. For sharing “text only” without findings — empty lists'
+          description: '“Make available to agents” (`despite_findings`): the open check rules accepted by the author — in full, for the record and the records extracted from it, as they are now; their kinds and reasons in words. For sharing “text only” without findings — empty lists'
           required: [rules, kinds, reasons]
           additionalProperties: false
           properties:
@@ -15268,9 +15272,9 @@ components:
         The common error format (`packages/shared/src/errors.ts`); the codes are the same as for MCP tools,
         plus `unauthorized`, `forbidden`, `internal` and `conflict` (409: the model gate is held by another owner) for REST, and the failure codes `ldap_*` of the company directory
         (`LdapFailureCode`, `packages/shared/src/ldap.ts`) — for sign-in through the directory and for directory groups in spaces.
-        Language: `code`, `reason` and the keys of `details` are stable in every language; `message` and `hint` are text
-        for a person and follow the language of the answer once the server message catalog serves REST (until
-        then they are the texts of the code) — see “Language of the answers” in the description of this document.
+        Language: `message` and `hint` are text for a person. The gateway selects the language of translated messages
+        and hints by caller and listener, as described in “Language of the answers” in the description of this
+        document. Codes, reasons and detail keys are language-independent.
       required: [code, message]
       additionalProperties: false
       properties:
@@ -15301,7 +15305,7 @@ components:
             reset of a local account and the reset of its second factor are refused in security mode advanced.
             “External access”: `external_not_allowed` (`403`) — the person cannot switch access on (not in the access group, or
             switched off by someone else). `fresh_login_required`, `first_confirm_required`, `factor_required` and `external_unavailable`
-            are no longer returned by switching access on (access comes with the access group); the codes stay reserved.
+            are not returned by switching access on (access comes with the access group); the codes stay reserved.
             Hardening: `external_login_ldap_tls` (`400`) — the channel to the directory is not allowed by the mode while sign-in from outside is on (in advanced mode — not LDAPS; in basic mode — unencrypted without “I understand the risk”, or not LDAPS when `edge.ldap_require_ldaps` is set). Second factor: `factor_fresh_login_required` (`409`) — sign in again to set up the factor;
             `factor_first_confirm_required` (`409`) — the first setup must be made from the office or with support confirmation;
             `proof_required` (`409`) — confirm with a code; `bad_code` (`400`) — the code did not match;
@@ -15434,7 +15438,7 @@ components:
         instance: { type: string }
         checks:
           type: object
-          description: 'Check name → state. System key or panel session only. The row `deploy_profile` is informational: `detail` is the deploy profile of the gateway process — `internet` (the default when `MEMORY_DEPLOY_PROFILE` is unset), `internal-http` or `development`; it never changes `status`'
+          description: 'Check name → state. Only for the callers that get `checks` (the description of the operation names them). The row `deploy_profile` is informational: `detail` is the deploy profile of the gateway process — `internet` (the default when `MEMORY_DEPLOY_PROFILE` is unset), `internal-http` or `development`; it never changes `status`'
           additionalProperties:
             type: object
             required: [ok]
@@ -15456,7 +15460,7 @@ components:
             strict: { type: boolean }
         open_check:
           $ref: '#/components/schemas/OpenCheckRunnerState'
-          description: 'Gateway process open class write-check threads; system key/panel session only, as `checks`'
+          description: 'Gateway process open class write-check threads; only for the callers that get `checks`'
 
     Stage:
       type: object
@@ -15695,7 +15699,7 @@ components:
         queue: { $ref: '#/components/schemas/Queue' }
         open_check:
           $ref: '#/components/schemas/OpenCheckOutcome'
-          description: 'Only for a document of a personal key into its own personal space (open personal), and only for the author. Also for a document of a person from the workspace (a session) into an open team or project: a finding that the author may share with agents “despite” (a phone number, an e-mail next to a full name, a tax ID, a contract number, an amount) — `result: closed` with the reasons and `by_word: false`, the document is saved closed in the same space (a repeat of the same file — `already_known` with the same mark); a secret, a strict NDA, a custom rule, a passport, a national insurance number, a card number and “never open” — the former `open_check` refusal. PDF: the text is checked after conversion (a finding there moves the document to closed in the same space), and a finding in the title or the file name is the former refusal: unchecked text is not stored closed in a shared space'
+          description: 'Only for a document of a personal key into its own personal space (open personal), and only for the author. Also for a document of a person from the workspace (a session) into an open team or project: a finding that the author may share with agents “despite” (a phone number, an e-mail next to a full name, a tax ID, a contract number, an amount) — `result: closed` with the reasons and `by_word: false`, the document is saved closed in the same space (a repeat of the same file — `already_known` with the same mark); a secret, a strict NDA, a custom rule, a passport, a national insurance number, a card number and “never open” — the refusal `422 open_check`. PDF: the text is checked after conversion (a finding there moves the document to closed in the same space), and a finding in the title or the file name is the refusal `422 open_check`: unchecked text is not stored closed in a shared space'
         extended_write:
           const: true
           description: 'Document uploaded open by extended key under administrator permission: record marked, action logged. Field absent — normal upload'
@@ -16227,7 +16231,7 @@ components:
       type: array
       description: >-
         `details.participants_ambiguous` of the 400 `invalid_argument` answer: the ambiguous participants and up to 5
-        candidates of each. This key is the machine signal of the refusal «a participant matches more than one person»
+        candidates of each. This key is the machine signal of the refusal “a participant cannot be resolved uniquely, including when the candidate search is incomplete”
         and lets a client tell this refusal from other `invalid_argument` answers by the presence of the key,
         never by the wording of `message`, which changes with the language.
       items:
@@ -16261,9 +16265,8 @@ components:
         is_agent:
           type: boolean
           description: |
-            An utterance of an AI assistant (the meeting bot) — groundwork for later. It is accepted and stored in `attrs.segments` as sent;
-            it does not change the meeting’s processing, participants or circle of readers. The memory will start using it only after an
-            agreement with the transcriber. Only for transcriber intake
+            An utterance of an AI assistant (the meeting bot). An assistant utterance is accepted and stored in `attrs.segments`.
+            It does not change the meeting’s processing, participants or circle of readers. Only for transcriber intake
             (`POST /api/v1/ingest/transcripts`); other inputs do not read the field
 
     TranscriptIngest:
@@ -16766,7 +16769,7 @@ components:
             `details.why`; actor “memory”); `open` — `open`, `open_relayed` (shown to agents
             on your word through an agent — `memory_open`; also the earlier events `confirmation: agent_word`),
             `open_despite` (the author showed the record with the “Make available to agents” button in the workspace — in a personal space, a team or
-            a project; formerly “Show to agents despite a finding”), `open_word_denied` (an agent asked to show the record to
+            a project), `open_word_denied` (an agent asked to show the record to
             agents — `memory_open` refused at the gates: not your own personal space (`gate: workplace` — a team or project record,
             no check and no findings), no mark, agent records are switched off, the check is switched off; a person can show it to agents in the workspace); `processing` — `open_refused` (not shown to
             agents: a move on a word, or showing with “Make available to agents”, was refused by the recheck or by the worker’s gates — `gate` `changed`, `audience`,
@@ -16875,7 +16878,7 @@ components:
     ClaimedClientKind:
       type: string
       enum: [claude_code, codex, cursor, cloud_other, script, transport, internal]
-      description: '`claude_code`, `codex`, `cursor`, `cloud_other` — cloud agents; `script` — definite script (`python-httpx`, `curl`, Python MCP SDK `mcp` …); `transport` — HTTP library also used by agents (`node`, `undici`, `reqwest` …), not mismatch; `internal` — memory checks/workspace (`memory-acceptance`, `memory-workspace`)'
+      description: '`claude_code`, `codex`, `cursor`, `cloud_other` — cloud agents; `script` — definite script (`python-httpx`, `curl`, Python MCP SDK `mcp` …); `transport` — HTTP library also used by agents (`node`, `undici`, `reqwest` …), not mismatch; `internal` — the workspace (`memory-workspace`) and the reserved name `memory-acceptance`. `memory-acceptance` is kept for compatibility and diagnostics: a client that sends it is classed `internal` and is never reported as a mismatch; do not use it for your own clients'
 
     ClaimedClient:
       type: object
@@ -16944,7 +16947,7 @@ components:
               created_at: { type: [string, 'null'], format: date-time }
               deleted: { type: boolean }
               title: { type: [string, 'null'], description: 'Open record only; `null` — open despite finding (title failed check) or untitled' }
-        details: { type: object, description: 'Event details without record content; for a change plan: `plan_id`, `plan_op`, counts, no titles or query; `op` / `action` / `reason`, counts, filters. The action codes (delete, restore, delete permanently, close, open, own key, “on behalf of” refusal, key pause) are the values of `action`. `client` — the program that the client of a person’s or service key claimed to be (schema `ClaimedClient`). Search linkage: for a `search` event its `id` is the `search_id` of the `memory_search` response, and `details` holds `limit` (how many results were requested), `excluded` (how many records were excluded by the parameter `exclude_ids`, without the ids themselves — paging), `rerank` (the order was given by the reranker; `false` — it was not called or it failed, including a single result and the modes `keyword`/`recent`), `rerank_failed` (only when the reranker fails: `busy`, `policy_denied` — the data policy refused the call before anything was sent: the pair “base URL + model” of the reranker or embedder connection is not in `models.allow_closed` (closed class) or in neither list (open class), and search keeps its merged order or full text, with a note (events written before that change carry `t1_gate_closed`), `error` …), `archive` (the archive mode of the results: `exclude` — default, `include` — `filters.archived` or `filters.space` set to an archived space; for `list` it is the same, and an explicit archive path gives `include`); for `read` and `extended_key_use` with a given `search_id` — `search_id` and `rank` (the position of the record in that result list, from 1; `null` — the record was not in it: a parent or a continuation of a result), or `search_id_ignored: true` (it is not a UUIDv7, is older than a day, belongs to someone else — another key, person or “on behalf of” — or was not found; the given text itself is not written), or `search_id` and `search_link: unverified` (the log did not answer in time or is unavailable — timeout, connection, sign-in or permission error: the link was not checked, the id is written as given and may turn out to be someone else’s; in a long failure every read with a `search_id` in UUIDv7 form is written this way — the gateway log has `search_link_unavailable`). `t1_fallback` — a call to a model endpoint that is not in `models.allow_closed`, allowed or refused; details, no record content: `alias` (the model name; the old field name is kept), `purpose` (`chat` | `embed` | `rerank`), `stage` (workers only; may be null), `allowed` (boolean), `role` (`chat` | `embeddings` | `rerank`), `endpoint` (the host of the base URL only: no scheme, port, path or key), `reason` (`allow_open` — an open-only pair and an open call, allowed; `open_only` — an open-only pair and a closed call, refused; `not_listed` — the pair is in neither list, refused); the field `gate_open` is gone' }
+        details: { type: object, description: 'Event details without record content; for a change plan: `plan_id`, `plan_op`, counts, no titles or query; `op` / `action` / `reason`, counts, filters. The action codes (delete, restore, delete permanently, close, open, own key, “on behalf of” refusal, key pause) are the values of `action`. `client` — the program that the client of a person’s or service key claimed to be (schema `ClaimedClient`). Search linkage: for a `search` event its `id` is the `search_id` of the `memory_search` response, and `details` holds `limit` (how many results were requested), `excluded` (how many records were excluded by the parameter `exclude_ids`, without the ids themselves — paging), `rerank` (the order was given by the reranker; `false` — it was not called or it failed, including a single result and the modes `keyword`/`recent`), `rerank_failed` (only when the reranker fails: `busy`, `policy_denied` — the data policy refused the call before anything was sent: the pair “base URL + model” of the reranker or embedder connection is not in `models.allow_closed` (closed class) or in neither list (open class), and search keeps its merged order or full text, with a note (events written before that change carry `t1_gate_closed`), `error` …), `archive` (the archive mode of the results: `exclude` — default, `include` — `filters.archived` or `filters.space` set to an archived space; for `list` it is the same, and an explicit archive path gives `include`); for `read` and `extended_key_use` with a given `search_id` — `search_id` and `rank` (the position of the record in that result list, from 1; `null` — the record was not in it: a parent or a continuation of a result), or `search_id_ignored: true` (it is not a UUIDv7, is older than a day, belongs to someone else — another key, person or “on behalf of” — or was not found; the given text itself is not written), or `search_id` and `search_link: unverified` (the log did not answer in time or is unavailable — timeout, connection, sign-in or permission error: the link was not checked, the id is written as given and may turn out to be someone else’s; in a long failure every read with a `search_id` in UUIDv7 form is written this way — the gateway log has `search_link_unavailable`). `t1_fallback` — a call to a model endpoint that is not in `models.allow_closed`, allowed or refused; details, no record content: `alias` (the model name), `purpose` (`chat` | `embed` | `rerank`), `stage` (workers only; may be null), `allowed` (boolean), `role` (`chat` | `embeddings` | `rerank`), `endpoint` (the host of the base URL only: no scheme, port, path or key), `reason` (`allow_open` — an open-only pair and an open call, allowed; `open_only` — an open-only pair and a closed call, refused; `not_listed` — the pair is in neither list, refused); the field `gate_open` is gone' }
 
     AdminAuditPage:
       type: object
@@ -17335,7 +17338,7 @@ components:
             client_kind:
               type: [string, 'null']
               enum: [claude_code, codex, cursor, cloud_other, script, null]
-              description: 'Key program; connection uses signed azp and oauth.allowed_clients. `null` — unspecified older key, session or service'
+              description: 'The recorded program of a personal or extended key. `null` — no program was specified, or the caller is a workplace session or a service key'
             personal_class:
               type: string
               enum: [open, closed]
@@ -17573,7 +17576,7 @@ components:
             Where to turn if signing in does not work — the setting
             `access.support_contact`: the contact of the support service (an e-mail or a phone number), one line up to 300 characters. The workspace sign-in page
             shows it under “Having trouble signing in?” and in the refusal “not in the access group”. Visible without signing in.
-            `null` — not set: the page says “contact your company’s support”. Additive, no version change.
+            `null` — not set: the page says “contact your company’s support”.
         locale: { $ref: '#/components/schemas/UiLocale' }
     LdapLoginOk:
       type: object
@@ -17719,7 +17722,7 @@ components:
         id: { type: string, format: uuid }
         kind: { type: string, enum: [test, approval, meeting_delete, curator_digest, meeting_new, custody, alert, identity_change, external, security, morning_note] }
         to_address: { type: string }
-        subject: { type: string, description: 'The mail subject; for mails about meetings (`meeting_delete`, `meeting_new`) — a common subject by kind of mail, without the meeting title: “<name>: request to delete a meeting”, “<name>: new meeting — you are a participant”; for mails about retention (`custody`: to the new custodian and the former one) — “<name>: keeping a former employee’s records”, without a person''s name. <name> is the name of the system (`locale.product_name`, else Prisma Memory); the common subject is in the language of the reader of the journal. In the mail itself the subject is as before' }
+        subject: { type: string, description: 'The mail subject; for mails about meetings (`meeting_delete`, `meeting_new`) — a common subject by kind of mail, without the meeting title: “<name>: request to delete a meeting”, “<name>: new meeting — you are a participant”; for mails about retention (`custody`: to the new custodian and the former one) — “<name>: keeping a former employee’s records”, without a person''s name. <name> is the name of the system (`locale.product_name`, else Prisma Memory); the common subject is in the language of the reader of the journal. The mail itself carries its own subject, with the meeting title or the person’s name' }
         status: { type: string, enum: [pending, sending, sent, failed, cancelled] }
         attempts: { type: integer, minimum: 0 }
         next_attempt_at: { type: string, format: date-time }
@@ -18504,7 +18507,7 @@ components:
         `llm_gate` — the narrow key of the model arbiter: a service key whose only operation this is opens only the model gates on the
         admin listener (`GET /admin/llm-gate`, holds, leases, the arbiter; not `probe`) and nothing on the main one.
         Strict mode does not revoke such a key. Together with other operations, or for a service “on behalf of”, it has no effect. It works
-        only in advanced mode (in basic the arbiter uses the system key), only through the admin listener socket or with a binding
+        in both security modes (in basic the arbiter may use the system key instead), only through the admin listener socket or with a binding
         to a network (`net_cidrs`), and only for its own owners `floor:…`; it sets a hold only with `reason: floor` (otherwise 403).
       enum: [search, read, list, me, remember, upload, process_now, ingest_transcripts, ingest_documents, status, original, directory, correct, llm_gate]
 
@@ -18530,7 +18533,8 @@ components:
       type: object
       description: |
         The response of PATCH /admin/services/{id}: the fields of `Service` and `keys_revoked`. A separate closed schema, not `allOf` with `Service`:
-        `additionalProperties: false` of a branch sees only its own fields and would reject `keys_revoked` (the maintainers' contract checks).
+        `additionalProperties: false` of a branch sees only its own fields and would reject `keys_revoked`; this schema
+        lists every allowed property itself.
       required: [id, name, kind, obo_allowed, obo_read, allowed_ops, tier, active]
       additionalProperties: false
       properties:
@@ -18702,7 +18706,7 @@ components:
       required: [kind]
       additionalProperties: false
       properties:
-        kind: { type: string, enum: [personal, service, extended], description: '`system` is no longer issued: `400 system_key_removed`' }
+        kind: { type: string, enum: [personal, service, extended], description: '`system` is not issued: `400 system_key_removed`' }
         principal: { type: [string, 'null'], description: 'Login (`personal`, `extended`) or service name (`service`)' }
         key_sha256: { type: string, pattern: '^[0-9a-f]{64}$', description: '`service` only: fingerprint registration, sha256 of secret generated by service operator (`tools/keys/gen-service-key.mjs`); server neither generates nor returns secret. Always for service “on behalf of”, and all services with `admin.service_keys_by_fingerprint`' }
         key_prefix: { type: string, pattern: '^mem_s_[a-z2-7]{2}$', description: 'First 8 secret characters, together with `key_sha256`' }
@@ -18932,7 +18936,7 @@ components:
         name: { type: string }
         description: { type: [string, 'null'], description: '“What to save here”, complete text (`memory_me` shows the first 300 characters)' }
         readme: { type: [string, 'null'], maxLength: 6000, description: '“About this space”: a document with sections, read by the members’ agents in `memory_list /spaces/<slug>`. The field is present only when the switch `onboarding.readme_templates_enabled` is on; `null` — not filled in (the workspace highlights this for the owner)' }
-        guide_enabled: { type: boolean, const: true, description: 'The “How we work” guide is switched on by the administrator (`access.space_guide_enabled`): the workspace puts a tab with a link to the guide page on a project and a team. The field is present only when the guide is switched on; when off there is no field and the card is as before. This is a memory setting: it does not say whether the space has a guide — the guide is read with `GET /api/v1/me/spaces/{slug}/guide`' }
+        guide_enabled: { type: boolean, const: true, description: 'The “How we work” guide is switched on by the administrator (`access.space_guide_enabled`): the workspace puts a tab with a link to the guide page on a project and a team. The field is present only when the guide is switched on; when off there is no field and the card has no guide tab. This is a memory setting: it does not say whether the space has a guide — the guide is read with `GET /api/v1/me/spaces/{slug}/guide`' }
         kind: { type: string, enum: [personal, team, org, project] }
         default_class: { type: string, enum: [open, closed] }
         role: { type: string, enum: [owner, member, reader], description: 'My role: `owner` manages membership, groups and name; `reader` only reads' }
@@ -20626,7 +20630,7 @@ components:
               description: 'Result of the last run: `at`, `removed` (copies removed), `deleted_synced` (deletion marks carried over), `orphans` (rows only in the other database — a person sorts them out), `unhidden` (rows of an abandoned closing shown again), `reclosed` (what was shown to agents as “not only to you”, then hidden without a move while showing is switched off, is closed again on behalf of the author rather than shown: an interrupted restore from the Trash), `marks_synced`, `skipped_locked` (groups of rows left until the next pass: the record’s lock is taken or a move is in progress), `locators_restored` (the locator lost in a failure between the databases is added back to a correction result), `space_repaired` (the locator is brought to the row’s space after an interrupted move), `links` (counters of link cleanup, without content); empty until the reconciler has run'
         obo:
           type: object
-          description: 'Work “on behalf of”: refusals over the window by reason, paused keys, “on behalf of” service keys without an address binding; also old keys that the new issuance rules would no longer have allowed'
+          description: 'Work “on behalf of”: refusals over the window by reason, paused keys, “on behalf of” service keys without an address binding; also keys issued earlier that the current issuance rules would refuse'
           required: [denials, paused_keys, unbound_obo_keys]
           additionalProperties: false
           properties:
@@ -20702,31 +20706,17 @@ components:
     BackupsReport:
       type: object
       description: |
-        Database backups on the server, independent of the report window.
-        The backups are taken by hand, before a deployment as the procedure says — the deployment itself does not take a backup. The
-        cleaning of old backups and the nightly backup are done by an optional host job, when one is installed. The cleaning runs after every
-        successful backup, at deployment and at night — backups older than the retention period are deleted, but the three latest verified ones (`consistent.txt`, the dumps and `manifest.txt`
-        with their sizes) and those marked by a person (`keep.txt`, `marked`) are never deleted; a backup without `manifest.txt` (taken before manifests were written) is not
-        verified and, when older than the retention period, is deleted only when there are three verified backups newer than it (`waiting`). Unverified backups
-        count as good (`consistent`, `newest_consistent_at`, `stale`, `no_fresh_consistent`) only while there is not a single verified one
-        — the day of a deployment. If something in a backup cannot be read (permissions, a disk error), the backup is left alone and named in
-        `unreadable` (alert `backup_prune_failed`, `plan_failed`). Nothing is deleted if
-        there is no consistent backup younger than the retention period while old ones exist (`blocked: no_fresh_consistent`, alert `backup_prune_failed`),
-        if the retention period is not set in the database or is invalid (`blocked: invalid_setting`), or if there is a hold mark
-        of the host (`held`; the first cleaning on an installation also sets it until a person has looked at the plan). `timer` — the state of that host job (`unknown` — the session had no
-        systemd bus). `retention_days` — the current setting `storage.backup_retention_days` (as in the cleaning: above 3650 —
-        3650, invalid — 30). `last` — the result of the last cleaning
-        (`maintenance_state.backup_prune`), null — no cleaning has run yet; `daily` — the last nightly backup
-        (`maintenance_state.backup_daily`), null — there has been none yet; `reason` — why it was not taken (`deploy_busy` — a deployment held
-        the lock for more than an hour, `disk_low` — there would not be enough space, `dump_failed` — a failure of the backup command), `encrypted` — whether
-        a good backup is encrypted with `age`. The names of backups are deployment labels
-        (`pre-<commit>-<time>`, `daily-<time>`), not data; the lists hold up to 50 names, the numbers are complete. `unknown_age` — the age
-        is determined neither by `created.txt`, nor by `consistent.txt`, nor by the timestamp in the name, or the time of the backup is in the future: such
-        backups are not deleted and not counted as fresh, a person decides; `skipped` — owned by someone else, a symbolic link, a backup
-        of the compose service `backup` (`compose/<time>`) or an entry that cannot be read (no permission to enter, a disk error; then
-        also the alert `backup_prune_failed`, `plan_failed`): left alone; `skipped_overdue` — how many of them are older than the retention period. `stale` — there is no consistent backup
-        younger than 7 days (alert `backup_stale`). `traces` — traces of the move to compose (a full copy of the databases in plain text):
-        the script does not delete them, `traces_overdue` — they have lain longer than the retention period after the move mark.
+        The gateway reads optional server-side reports of backup pruning and nightly backups, independently of the
+        selected period. `last` (`maintenance_state.backup_prune`) and `daily` (`maintenance_state.backup_daily`) are
+        null when their report is absent or unusable: both need a time that parses, and `daily` also needs a Boolean
+        `ok`. A read failure makes the whole section null. These results do not establish which backups exist or can
+        be restored. `retention_days` at the section level is the current setting `storage.backup_retention_days`;
+        the value in `last` belongs to the reported operation. Both retention values are normalized. Missing or
+        invalid values default to 30 days, and accepted values above 3650 are capped at 3650. Missing or unrecognized
+        `by` and `timer` values become `manual` and `unknown`. Missing or invalid scalar counts default to zero. Name
+        lists retain up to 50 strings of at most 120 UTF-16 code units each. Their totals are at least the number of
+        names retained. Optional groups can be absent. At most three recognized migration traces are returned. The
+        field descriptions name what a report said; they do not prescribe how a report is produced.
       required: [retention_days, last, daily]
       additionalProperties: false
       properties:
@@ -20739,10 +20729,10 @@ components:
           additionalProperties: false
           properties:
             at: { type: string, format: date-time }
-            by: { type: string, enum: [db-dump, deploy, daily, manual], description: 'Started by: after a new backup, deployment, nightly timer, person' }
-            retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'Retention period used for this cleanup' }
-            copies: { type: integer, minimum: 0, description: 'Backups in the directory before cleanup' }
-            consistent: { type: integer, minimum: 0, description: 'Eligible remaining backups: verified (consistent.txt, verify.txt with ok, dumps, manifest.txt with sizes); while none verified, older backups without manifest.txt (count unverified_count)' }
+            by: { type: string, enum: [db-dump, deploy, daily, manual], description: 'Reported trigger: after a new backup (db-dump), deployment (deploy), nightly run (daily), person (manual); a missing or unrecognized value reads as manual' }
+            retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'Retention period for the reported operation, normalized as described above' }
+            copies: { type: integer, minimum: 0, description: 'Reported number of backups before the operation' }
+            consistent: { type: integer, minimum: 0, description: 'Reported number of remaining backups that the report counts as consistent; it can include backups without a manifest (unverified_count)' }
             removed: { type: array, maxItems: 50, items: { type: string } }
             removed_count: { type: integer, minimum: 0 }
             freed_bytes: { type: integer, minimum: 0 }
@@ -20751,16 +20741,16 @@ components:
             unknown_age_count: { type: integer, minimum: 0 }
             skipped: { type: array, maxItems: 50, items: { type: string } }
             skipped_count: { type: integer, minimum: 0 }
-            skipped_overdue: { type: integer, minimum: 0, description: 'Untouched backups (another owner, compose service) older than retention: delete manually' }
-            marked: { type: array, maxItems: 50, items: { type: string }, description: 'Marked “keep” by a person (keep.txt): not deleted' }
+            skipped_overdue: { type: integer, minimum: 0, description: 'Reported number of untouched entries older than retention' }
+            marked: { type: array, maxItems: 50, items: { type: string }, description: 'Reported as marked “keep”' }
             marked_count: { type: integer, minimum: 0 }
-            failed: { type: array, maxItems: 50, items: { type: string }, description: 'Could not delete (permissions, nested different filesystem)' }
+            failed: { type: array, maxItems: 50, items: { type: string }, description: 'Reported as not deleted after an attempt' }
             failed_count: { type: integer, minimum: 0 }
-            newest_consistent_at: { type: [string, 'null'], format: date-time, description: 'Latest valid backup time, using the same rule as consistent' }
+            newest_consistent_at: { type: [string, 'null'], format: date-time, description: 'Reported time of the latest backup counted as consistent' }
             oldest_kept_days: { type: [integer, 'null'], minimum: 0 }
-            blocked: { type: [string, 'null'], enum: [no_fresh_consistent, invalid_setting, null], description: 'Why nothing was deleted: no consistent backup newer than retention, or missing/invalid retention setting' }
-            held: { type: boolean, description: 'Hold mark of the host present: plan only' }
-            timer: { type: string, enum: [enabled, disabled, missing, unknown], description: 'Host memory-backup-prune timer: enabled, disabled, not installed, unknown' }
+            blocked: { type: [string, 'null'], enum: [no_fresh_consistent, invalid_setting, null], description: 'Reported reason why nothing was deleted' }
+            held: { type: boolean, description: 'Reported hold: the operation only planned; false when the report does not say' }
+            timer: { type: string, enum: [enabled, disabled, missing, unknown], description: 'Reported state of the nightly schedule: enabled, disabled, missing, unknown; unknown also stands for a missing or unrecognized value' }
             stale: { type: boolean }
             traces:
               type: array
@@ -20771,13 +20761,13 @@ components:
                 additionalProperties: false
                 properties:
                   path: { type: string, enum: [state/pg-userspace.sql, state/pg-userspace.counts, data/pg.userspace] }
-                  days: { type: [integer, 'null'], minimum: 0, description: 'Days since the .migrated move marker; null if absent (move incomplete)' }
+                  days: { type: [integer, 'null'], minimum: 0, description: 'Reported number of days for this path; null when the report gives none' }
             traces_overdue: { type: boolean }
-            unverified_count: { type: integer, minimum: 0, description: 'Remaining backups without manifest.txt (“unverified”: taken without an inventory, or the inventory was lost)' }
-            waiting: { type: array, maxItems: 50, items: { type: string }, description: 'Expired backups without manifest.txt retained until three newer verified copies exist, then automatically removed without another plan review' }
+            unverified_count: { type: integer, minimum: 0, description: 'Reported number of remaining backups without a manifest' }
+            waiting: { type: array, maxItems: 50, items: { type: string }, description: 'Reported as past retention, without a manifest and awaiting three newer verified backups' }
             waiting_count: { type: integer, minimum: 0 }
-            waiting_bytes: { type: integer, minimum: 0, description: 'Space occupied by backups in waiting' }
-            unreadable: { type: array, maxItems: 50, items: { type: string }, description: 'Unreadable backups/directory entries (permissions after sudo, disk error): untouched, incomplete plan — backup_prune_failed alert (plan_failed); directory entries also in skipped' }
+            waiting_bytes: { type: integer, minimum: 0, description: 'Reported size of the backups in waiting' }
+            unreadable: { type: array, maxItems: 50, items: { type: string }, description: 'Reported as unreadable entries' }
             unreadable_count: { type: integer, minimum: 0 }
         daily:
           type: [object, 'null']
@@ -20785,9 +20775,9 @@ components:
           additionalProperties: false
           properties:
             at: { type: string, format: date-time }
-            ok: { type: boolean, description: 'Nightly backup is consistent and readable (the backup command exited with code 0)' }
-            reason: { type: [string, 'null'], enum: [deploy_busy, disk_low, dump_failed, null], description: 'Why not taken (only when ok: false)' }
-            encrypted: { type: [boolean, 'null'], description: 'Valid backup encrypted with age; null if no backup' }
+            ok: { type: boolean, description: 'Reported outcome of the nightly backup' }
+            reason: { type: [string, 'null'], enum: [deploy_busy, disk_low, dump_failed, null], description: 'Recognized failure reason, or null on success or when no recognized reason was reported' }
+            encrypted: { type: [boolean, 'null'], description: 'Reported encryption status for a successful backup, or null on failure or when no Boolean status was reported' }
 
     SettingCategory:
       type: string

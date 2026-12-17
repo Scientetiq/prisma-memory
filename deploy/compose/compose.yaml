@@ -18,11 +18,11 @@
 # mount of this clone, no Docker socket. Secrets: one directory per service, read-only at /run/credentials; no secret
 # value is in this file, in `.env`, in an environment variable or in an image.
 # Every service: read-only root, all capabilities dropped, no-new-privileges, tmpfs /tmp, pids and memory limits,
-# json-file logs 20m × 5, one uid:gid (the installing user). Exceptions, each checked by
-# the configuration check of the source tree: db — shm_size; migrate — restart "no", network_mode none.
-# The rules of this file are judged on the resolved configuration:
+# json-file logs 20m × 5, one uid:gid (the installing user). Exceptions: db — shm_size; migrate — restart "no",
+# network_mode none.
+# The rules of this file hold for the resolved configuration:
 #   docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml --env-file deploy/compose/.env \
-#     config --format json   (judged by the configuration check of the source tree, not shipped in the release)
+#     config --format json
 name: prisma-memory-${MEMORY_INSTANCE_ID:?run deploy/compose/setup first}
 
 x-hardening: &hardening

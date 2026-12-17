@@ -404,9 +404,9 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
     versionable ? recordVersions(session.key, m.id) : null,
     asMeetingAsked ? asMeetingView(session.key, m.id) : null,
   ]);
-  // an old gateway without the route, or a failure: no offer, the times are shown as before
+  // a gateway without the route, or a failure: no offer, the times are shown without it
   const asMeeting = asMeetingRes?.ok ? asMeetingRes.data : null;
-  // an old gateway without the route, or a failure: no block, the page works as before
+  // a gateway without the route, or a failure: no block, the rest of the page is shown
   const versions = versionsRes?.ok ? versionsRes.data.items : null;
   const versionPending = ownPending(versions, m.id);
   const versionPendingOf = versionPending ? versions?.find((x) => x.id !== m.id && x.is_current && !x.pending)?.id ?? null : null;

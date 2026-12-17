@@ -74,7 +74,7 @@
       }
     },
     "clients": {
-      "description": "Allowed OAuth clients and their return URLs. dpop_required is for a later stage.",
+      "description": "Allowed OAuth clients and their return URLs. dpop_required is reserved: it marks a client that must use DPoP-bound tokens; no component enforces it in this release.",
       "type": "array",
       "items": {
         "type": "object",
@@ -280,7 +280,7 @@
       ]
     },
     "password_source": {
-      "description": "Where the password typed on the external sign-in page is checked: directory — the directory account (Active Directory), agents — the password for agents that the memory generates for each person and shows in the workplace. Absent means directory: a document without the field behaves exactly as before. Only the key ceremony writes it; no setting selects it.",
+      "description": "Where the password typed on the external sign-in page is checked: directory — the directory account (Active Directory), agents — the password for agents that the memory generates for each person and shows in the workplace. Absent means directory. Only the key ceremony writes it; no setting selects it.",
       "enum": [
         "directory",
         "agents"
@@ -394,12 +394,12 @@
     },
     "passkey": {
       "x-stage": "5",
-      "description": "Placeholder for a later stage: passkey parameters on the sign-in page; the fields are defined later.",
+      "description": "Reserved: passkey parameters of the sign-in page. No field is defined in this release.",
       "type": "object"
     },
     "cimd": {
       "x-stage": "5",
-      "description": "Placeholder for a later stage: pinned list of clients by metadata document (CIMD); the fields are defined later.",
+      "description": "Reserved: a pinned list of clients identified by their metadata document (CIMD). Its fields are not used in this release.",
       "type": "object",
       "properties": {
         "clients": {

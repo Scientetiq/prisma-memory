@@ -11,7 +11,7 @@ export const ATTEST_OPTIONS: Messages<typeof en.ATTEST_OPTIONS> = [
     { value: "host_hardened", title: "Учётные записи выведены из docker и sudo" },
     { value: "bridge_vm", title: "Мост работает на отдельном сервере в своём сегменте сети (ИТ; предмет — хост сервера моста, как в адресе моста)" },
     { value: "edge_proxy_dedicated", title: "Отдельный прокси ребра работает, основное имя указывает на него (ИТ)" },
-    { value: "release_signers_human", title: "Выпуск подписывают ключи людей, старая машинная подпись отвергается" },
+    { value: "release_signers_human", title: "Выпуск подписывают ключи людей, машинная подпись basic отвергается" },
     { value: "e5_hostile_bridge", title: "проверка враждебного моста пройдена (условие входа и записи извне)" },
 ];
 

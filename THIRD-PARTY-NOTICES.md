@@ -252,7 +252,9 @@ Copyright (c) 2001-2024 Python Software Foundation; All Rights Reserved.
 CPython 3.13. Summary of the changes made to Python: ported to TypeScript; elements are strings; `isjunk` is not
 supported. `packages/shared/src/pipeline-text/pytext.ts` follows CPython's `float_divmod` rule for `divmod` of two
 floating-point numbers (the quotient rounded down, the remainder with the sign of the divisor), written in TypeScript.
-The same licence text is in [third_party_licenses/Python-PSF-2.0.txt](third_party_licenses/Python-PSF-2.0.txt).
+The same licence text is in
+[third_party_licenses/Python-PSF-2.0.txt](third_party_licenses/Python-PSF-2.0.txt), followed there by a summary of
+the same changes in its own words.
 
 ```text
 PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2
@@ -306,12 +308,15 @@ Agreement.
 ## Installed by the build from the lock file
 
 The build on your server installs the packages pinned in `pnpm-lock.yaml` from the public npm registry; this
-repository does not include them. The production set is 144 packages: MIT 117, Apache-2.0 AND MIT 4, ISC 8,
-Apache-2.0 5, BSD-3-Clause 4, MIT-0 2, CC-BY-4.0 1 (`caniuse-lite`), BlueOak-1.0.0 1, 0BSD 1, MIT OR CC0-1.0 1
-(`type-fest`, used under MIT). The full list, with the licence of each package, is in
-[third_party_licenses/npm-production-packages.md](third_party_licenses/npm-production-packages.md). Each package keeps
-its own licence text and notices. The build stages of the images also install the development tools that the lock file
-pins for them, to build the code; the images that run do not keep them.
+repository does not include them. The lock file covers all supported platforms; each installation downloads the
+subset that applies to its system and processor (the build binaries of one platform, for example). The production set
+is 144 packages: MIT 117, Apache-2.0 AND MIT 4, ISC 8, Apache-2.0 5, BSD-3-Clause 4, MIT-0 2, CC-BY-4.0 1
+(`caniuse-lite`), BlueOak-1.0.0 1, 0BSD 1, MIT OR CC0-1.0 1 (`type-fest`, used under MIT). The full list, with the
+licence of each package, is in
+[third_party_licenses/npm-production-packages.md](third_party_licenses/npm-production-packages.md). The generated list
+records package-level licences. Additional notices for material incorporated into individual packages follow. The build
+stages of the images also install the development tools that the lock file pins for them, to build the code; the images
+that run do not keep them.
 
 The package `next` contains, as published, compiled parts under the Mozilla Public License 2.0 that the product does
 not use: the folder `dist/compiled/@vercel/og` (`@vercel/og` with satori and `resvg.wasm`, the MPL-2.0 text beside
@@ -319,6 +324,59 @@ them, and the Geist font, which states the SIL Open Font License 1.1). The `@nex
 lightningcss library, which its authors publish under MPL-2.0. `next` also contains, as published, compiled copies of
 `postcss-preset-env` and `string-hash` (`dist/compiled/`), whose package files state CC0-1.0. pnpm installs these
 packages on your server as they are published; Prisma Memory neither changes nor redistributes them.
+
+### fflate and sax
+
+The product uses `fflate` at run time for ZIP archives: it checks Office files before conversion, unpacks the archives
+the document converter returns and writes skill packages. `sax` is not a direct dependency: it arrives through the S3
+client, as `minio` 8.0.7 depends on `xml2js` 0.6.2, which depends on `sax` 1.6.1. The notices below cover both packages
+and the material they incorporate.
+
+#### fflate 0.8.3
+
+Copyright (c) 2026 Arjun Barrett
+
+Licensed under the MIT License. The full text is in
+[third_party_licenses/fflate-MIT.txt](third_party_licenses/fflate-MIT.txt).
+
+fflate incorporates portions derived from UZIP.js, including Huffman tree construction and code-length limiting.
+
+Copyright (c) 2018 Photopea
+
+Licensed under the MIT License. The full text is in
+[third_party_licenses/UZIP-MIT.txt](third_party_licenses/UZIP-MIT.txt).
+
+#### sax 1.6.1
+
+sax 1.6.1 by Isaac Z. Schlueter and contributors
+
+Distributed under the [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0). A copy is in
+[third_party_licenses/sax-BlueOak-1.0.0.txt](third_party_licenses/sax-BlueOak-1.0.0.txt).
+
+The String.fromCodePoint polyfill identified as v0.1.0 in `lib/sax.js` is by Mathias Bynens.
+
+Copyright Mathias Bynens <http://mathiasbynens.be/>
+
+Licensed under the MIT License. The full text is in
+[third_party_licenses/String.fromCodePoint-MIT.txt](third_party_licenses/String.fromCodePoint-MIT.txt).
+
+The HTML entity mappings and initialization code in `lib/sax.js` were adapted from the `ent` module.
+
+Copyright (c) 2011 James Halliday and contributors
+
+The MIT licence for the ent contributions is in [third_party_licenses/ent-MIT.txt](third_party_licenses/ent-MIT.txt).
+
+The HTML entity mappings in sax were adapted from the ent module, which derived its original table from
+HTML::Entities 3.68.
+
+Copyright 1995-2006 Gisle Aas. All rights reserved.
+
+The original Perl module was distributed under the same terms as Perl itself.
+
+The parser implements character and name rules from
+[Extensible Markup Language (XML) 1.0, Fifth Edition](https://www.w3.org/TR/REC-xml/), W3C Recommendation of
+26 November 2008, and namespace rules from [Namespaces in XML 1.0, Third Edition](https://www.w3.org/TR/REC-xml-names/),
+W3C Recommendation of 8 December 2009.
 
 ## Pulled by the build on your server
 

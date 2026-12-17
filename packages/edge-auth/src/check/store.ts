@@ -1,6 +1,6 @@
 // What the sign-in check client needs from the edge database: login.checks — sealed requests and answers,
-// the untaken queue and the copy age (dead man's switch) — for the "unhealthy" flag, cleanup. Implementations: PgAsStore (role
-// edge_auth) and the in-memory store of the tests. The client does not wait for answers here but by LISTEN login_answer (pending.ts).
+// the untaken queue and the copy age (dead man's switch) — for the "unhealthy" flag, cleanup. Implementation: PgAsStore (role
+// edge_auth). The client does not wait for answers here but by LISTEN login_answer (pending.ts).
 
 /** Snapshot for the "unhealthy" flag: untaken requests and the effective age of the edge copy (null — no watermark yet). */
 export interface CheckHealthSample { queue: number; ageMs: number | null }

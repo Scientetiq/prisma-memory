@@ -1,5 +1,5 @@
 // The schemas of the versioned contract `connectors` (contracts/connectors/schemas), compiled once by Ajv in strict mode —
-// the same settings as the contract test of packages/shared, so the SDK and the receiver read the schemas alike.
+// the same Ajv settings as packages/shared, so the SDK and the receiver read the schemas alike.
 // The contracts folder is found the way packages/shared finds it: MEMORY_CONTRACTS_DIR, else <repository>/contracts
 // (the gateway and workers images copy contracts/ next to the packages).
 import { readdirSync, readFileSync } from "node:fs";

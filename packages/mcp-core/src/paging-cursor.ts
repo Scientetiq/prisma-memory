@@ -1,20 +1,20 @@
-// «Time + id» cursor in MCP answers (next_cursor of memory_list) — shared by gateway and edge (moved from
-// gateway/src/paging.ts). Strings and Buffer only, no I/O.
+// "Time + id" cursor in MCP answers (next_cursor of memory_list): the gateway and edge share the timestamp-and-ID
+// cursor. Strings and Buffer only, no I/O.
 import { invalid } from "./errors.ts";
 
-/** UUID in a path: «not a uuid» is not_found, not a 500 on a type cast in SQL. */
+/** UUID in a path: "not a uuid" is not_found, not a 500 on a type cast in SQL. */
 export const isUuidParam = (raw: string | undefined | null): boolean => typeof raw === "string" && /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(raw);
 
 /**
- * «Timestamp + id» cursor: an opaque base64url string, a stable order for equal timestamps. The string (a timestamp
+ * "Timestamp + id" cursor: an opaque base64url string, a stable order for equal timestamps. The string (a timestamp
  * with microseconds from SQL) is kept as is.
  */
 export const encodeKeyset = (at: Date | string, id: string): string =>
   Buffer.from(`${typeof at === "string" ? at : at.toISOString()}|${id}`).toString("base64url");
 
 /**
- * Parse of a «time + id» cursor. The id is checked as a whole uuid (isUuidParam), not as «36 digits and hyphens»: a forged
- * cursor of 36 hyphens reached `::uuid` and gave 500 instead of 400 — in all keyset lists.
+ * Parse of a "time + id" cursor. The ID must be a complete UUID (isUuidParam), not "36 digits and hyphens": a forged
+ * cursor answers 400 in all keyset lists, never a failed `::uuid` cast.
  */
 export function decodeKeyset(raw: string | undefined | null): { at: string; id: string } | null {
   if (raw === undefined || raw === null || raw === "") return null;

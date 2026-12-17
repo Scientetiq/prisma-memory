@@ -41,8 +41,8 @@ export function oidcConfig(s: Pick<Settings, "get">): OidcConfig {
   const secret = s.get<unknown>("oidc.client_secret", "");
   return {
     enabled: s.get<unknown>("oidc.enabled", false) === true,
-    // the issuer is an exact string (OpenID Connect Discovery 1.0 §4.3, RFC 8414 §3.3): Keycloak publishes «…/realms/name»,
-    // Auth0 «https://tenant/» — kept as written, only surrounding whitespace trimmed
+    // the issuer is an exact string (OpenID Connect Discovery 1.0 §4.3, RFC 8414 §3.3): Keycloak publishes "…/realms/name",
+    // Auth0 "https://tenant/" — kept as written, only surrounding whitespace trimmed
     issuer: str("issuer"),
     client_id: str("client_id"), client_secret: typeof secret === "string" ? secret : "", redirect_uri: str("redirect_uri"),
     scopes: [...new Set(str("scopes", OIDC_DEFAULT_SCOPES).split(/\s+/).filter(Boolean))], ca_cert: str("ca_cert"), login_groups: listOf(s.get<unknown>("oidc.login_groups", [])),
@@ -217,7 +217,7 @@ export function oidcAddressRefusal(ip: string, policy: OidcNetPolicy = {}): stri
 
 const addressBlocked = (where: string, why: string): Error => Object.assign(new Error(`${where}: ${why}`), { code: "OIDC_ADDRESS_BLOCKED" });
 type Resolve = (hostname: string, options: LookupAllOptions, callback: (err: NodeJS.ErrnoException | null, addresses: LookupAddress[]) => void) => void;
-/** The DNS step oidcLookup checks (dns.lookup with all: true); tests pass their own answers (a mixed answer). */
+/** The DNS step oidcLookup checks (dns.lookup with all: true); a caller may pass its own resolver. */
 export type OidcResolve = Resolve;
 const systemResolve: Resolve = (hostname, options, callback) => dnsLookup(hostname, options, callback);
 
@@ -247,7 +247,7 @@ export interface HttpReply { status: number; contentType: string; text: string; 
  * onLookup — told of every DNS lookup of this request when it starts, with a promise that settles when the resolver has
  * really answered (the system resolver cannot be cancelled, a deadline ends the request but not its
  * lookup — the client metadata fetcher holds its download slot until the lookup is over); a transport without DNS of its
- * own (a stand-in of tests) never calls it.
+ * own never calls it.
  */
 export interface OidcRequestOptions { method: "GET" | "POST"; headers?: Record<string, string>; body?: string; ca?: string; timeoutMs: number; privateNetworks?: readonly string[]; maxBytes?: number;
   onLookup?: (settled: Promise<void>) => void }
@@ -255,7 +255,7 @@ export interface OidcTransport {
   request(url: URL, o: OidcRequestOptions): Promise<HttpReply>;
 }
 const MAX_BODY = 1_000_000;
-// the default limit keeps its former error text; a custom limit names itself
+// the default limit has its own error text; a custom limit names itself
 const bodyTooLarge = (limit: number): Error =>
   Object.assign(new Error(limit === MAX_BODY ? "provider response exceeds 1 MB" : `response body is larger than ${limit} bytes`), { bodyLimit: limit });
 const timeoutError = (ms: number): Error => Object.assign(new Error(`no response within ${Math.round(ms / 1000)} s`), { code: "OIDC_TIMEOUT" });
@@ -289,7 +289,7 @@ export function makeSystemHttp(opts: { allowLoopback?: boolean; resolve?: OidcRe
           const chunks: Buffer[] = [];
           let size = 0;
           // Over the limit: reject at once. When the overflowing chunk is also the last one, "end" fires before the error of
-          // destroy() arrives, and a reply without that chunk used to resolve (a truncated body); "end" after an overflow
+          // destroy() arrives, and a reply without that chunk would resolve as a truncated body; "end" after an overflow
           // therefore resolves nothing.
           res.on("data", (c: Buffer) => {
             if (size > limit) return;
@@ -365,14 +365,14 @@ const strList = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((x
 const optStr = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
 /**
- * Metadata address of an issuer (OpenID Connect Discovery 1.0 §4.1): any terminating «/» removed, then
- * «/.well-known/openid-configuration» appended — «https://tenant/» and «https://tenant» are read from one address, without a
+ * Metadata address of an issuer (OpenID Connect Discovery 1.0 §4.1): any terminating "/" removed, then
+ * "/.well-known/openid-configuration" appended — "https://tenant/" and "https://tenant" are read from one address, without a
  * double slash. The issuer itself stays exact: the metadata must name it byte for byte (discoveryProblems).
  */
 export const oidcDiscoveryUrl = (issuer: string): string => `${issuer.replace(/\/+$/, "")}/.well-known/openid-configuration`;
 
 /**
- * Hint for an issuer that differs from the published one only by the trailing «/» (both are read from one metadata address):
+ * Hint for an issuer that differs from the published one only by the trailing "/" (both are read from one metadata address):
  * the value to write, first — health cuts the joined problems at 300 characters (gateway/src/health.ts). Other
  * differences — empty string.
  */
@@ -598,7 +598,7 @@ export async function verifyIdToken(cfg: OidcConfig, d: OidcDiscovery, idToken: 
   if (c.iss !== cfg.issuer) bad(`token issuer “${cleanText(c.iss).slice(0, 200)}” ≠ “${cfg.issuer}”`);
   const aud = Array.isArray(c.aud) ? c.aud : [c.aud];
   if (!aud.includes(cfg.client_id)) bad(`token was not issued for ${cfg.client_id} (aud: ${cleanText(JSON.stringify(c.aud)).slice(0, 200)})`);
-  if (c.azp !== undefined && c.azp !== cfg.client_id) bad(`azp «${cleanText(c.azp).slice(0, 100)}» ≠ ${cfg.client_id}`);
+  if (c.azp !== undefined && c.azp !== cfg.client_id) bad(`azp “${cleanText(c.azp).slice(0, 100)}” ≠ ${cfg.client_id}`);
   if (aud.length > 1 && c.azp === undefined) bad("multiple audiences without azp");
   if (typeof c.exp !== "number" || c.exp + OIDC_CLOCK_SKEW_SEC < nowSec) bad("token expired");
   if (typeof c.iat !== "number" || c.iat - OIDC_CLOCK_SKEW_SEC > nowSec) bad("token was issued “in the future”. Check the clocks on the memory server and the identity provider");

@@ -64,15 +64,15 @@ export interface FactorKit {
 const kits = new WeakMap<Core, FactorKit>();
 
 /**
- * The outside account key of a person for code budgets, code locks and the account lock of a reset (status file
- * «Directory assumptions»): people.ts accountKey; without a directory never null — a person with a directory identity
+ * The outside account key of a person for code budgets, code locks and the account lock of a reset: people.ts
+ * accountKey; without a directory never null — a person with a directory identity
  * cannot sign in from outside there anyway, and the key is still never the person id (the workplace's budget key).
  */
 export async function outsideAccountKey(core: Core, q: Pick<pg.Pool, "query">, personId: string): Promise<string | null> {
   return (await accountKey(core, personId, q)) ?? (isAgents(core) ? outsideKey(core.instanceId, personId) : null);
 }
 
-/** Attach the factor core (index.ts at start; tests use their own core). */
+/** Attach the factor core to a service core (index.ts at start). */
 export function attachFactors(core: Core, kit: FactorKit): void { kits.set(core, kit); }
 export function factorsOf(core: Core): FactorKit | null { return kits.get(core) ?? null; }
 

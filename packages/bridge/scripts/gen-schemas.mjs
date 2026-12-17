@@ -7,8 +7,8 @@
 //                                         query and header parameters).
 // Replies are checked by the same check as requests: the bridge does not pass on an edge database reply outside the contract.
 // Descriptions, examples and x-* fields do not go into code: the bridge needs only the check rules. Bodies the contract
-// does not describe yet (x-stage) get body kind "stage", the bridge answers «not implemented».
-// packages/bridge/test/gen.test.ts (and --check here) keeps it equal to the contract.
+// does not describe (x-stage) get body kind "stage", the bridge answers "not implemented".
+// The output follows the contract; --check fails on any difference.
 // Run: node packages/bridge/scripts/gen-schemas.mjs [--check]. With --check it writes nothing and fails on a difference.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

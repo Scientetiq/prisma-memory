@@ -64,7 +64,7 @@ export function auditOutboxDrain(ctx: OutboxCtx, o: { now?: () => number } = {})
   return running;
 }
 
-/** For tests: report the missing table again. */
+/** Reset the once-per-process note: the missing table is reported again. */
 export function resetAuditOutboxState(): void { missingLogged = false; }
 
 const isMissing = (e: unknown): boolean => (e as { code?: string } | null)?.code === "42P01";

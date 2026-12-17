@@ -24,7 +24,7 @@
       "text": "Der Systemschlüssel ist ausgeschaltet (admin.system_key_admin). Verwenden Sie für die Wartung eine Sitzung der Administration oder die CLI auf dem Server"
     },
     "system_key_removed": {
-      "text": "Systemschlüssel werden nicht mehr ausgestellt; verwenden Sie für die Wartung eine Sitzung der Administration oder die CLI"
+      "text": "Diese Route stellt keine Systemschlüssel aus; verwenden Sie für die Wartung eine Sitzung der Administration oder die Befehlszeile des Servers (memory-admin), die im Modus basic den Systemschlüssel ausstellt und ersetzt"
     },
     "admin_login_denied": {
       "text": "Dieses Konto darf sich nicht als Administration anmelden"
@@ -171,7 +171,7 @@
       "text": "Das Tageslimit für Anfragen von außen an das Gedächtnis ist ausgeschöpft. Es wird zu Beginn des nächsten Tages erneuert; wenn das Limit Ihre Arbeit behindert, schreiben Sie an die Administration des Gedächtnisses"
     },
     "probe_no_connect_addr": {
-      "text": "Keine Außenadresse des gemeinsamen Proxys: Die Sonde und die synthetische Anmeldung lassen sich nicht einschalten (und die Adresse lässt sich nicht leeren, solange sie eingeschaltet sind), bis der „Außen-Listener des gemeinsamen Proxys“ gesetzt ist. Ohne ihn laufen Außensonden von einem externen Rechner"
+      "text": "Legen Sie „Externer Listener des gemeinsamen Proxys“ fest, bevor Sie die Sonde oder die synthetische Anmeldung einschalten. Die Einstellung lässt sich nicht leeren, solange eine von beiden eingeschaltet ist"
     },
     "login_fail": {
       "text": "Anmeldung nicht möglich. Prüfen Sie Ihre E-Mail-Adresse und Ihr Passwort. Wenn es weiterhin nicht klappt – {support}"

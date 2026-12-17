@@ -398,6 +398,7 @@ export const PROFILE_PLAIN: Messages<typeof en.PROFILE_PLAIN> = {
     clash: "No se guardó el perfil porque cambió mientras esta página estaba abierta",
     clashLine: (items: readonly string[]) => `Mientras editabas el perfil, ${items.length === 1 ? "cambió esta sección:" : "cambiaron estas secciones:"} ${items.join(", ")}.`,
     clashWho: (src: "person" | "agent_on_behalf" | null) => (src === "agent_on_behalf" ? "tu agente de IA guardó los cambios" : src === "person" ? "hiciste cambios en otra pestaña" : "se borró la sección"),
+    clashItem: (title: string, who: string) => `«${title}» (${who})`,
     clashHint: "Para ver el texto nuevo, copia lo que escribiste y actualiza la página. Para conservar tu texto, elige «Reemplazar por mi texto» y vuelve a guardar.",
     overwrite: "Reemplazar por mi texto",
     savedPublic: (titles: readonly string[]) => (titles.length ? `Tus colegas pueden ver: ${titles.map((t) => `«${t}»`).join(", ")}.` : "Tus colegas no pueden ver tu perfil."),

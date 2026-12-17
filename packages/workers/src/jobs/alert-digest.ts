@@ -1,22 +1,22 @@
 // Alert mails to administrators: any service writes an alert with raiseAlert (shared/src/alerts.ts), mails
 // are queued only by the worker — here. Recipients — alertRecipients (only admin.alert_recipients: a set list and
 // mails switched on, a dark launch). Mail off or no recipients — no mails are queued, the alert stays in the
-// panel; mailed_at and digest_at mean «mail queued» (read by «Readiness»).
+// panel; mailed_at and digest_at mean "mail queued" (read by "Readiness").
 //   alert_mail (every 15 s) — high alerts with no mail, at most a day old: a mail per recipient (kind alert, retry
 //     key alert:<alert>:<address>), mark mailed_at. High ones older than a day (up to ALERT_CATCHUP_DAYS) that did not go
 //     while mails were off — in one catch-up mail (key alert_catchup:<first alert>:<address>): turning mail off
 //     in settings, acting on a high alert and turning mail on a day later is no way to hide an alert;
 //   alert_digest (hourly) — at admin.alert_digest_hour, instance zone: a digest of the week's undigested medium alerts
-//     (key alert_digest:<day>:<first alert of the digest>:<address>: a second pass the same day — e.g. «digest now»
+//     (key alert_digest:<day>:<first alert of the digest>:<address>: a second pass the same day — e.g. "digest now"
 //     from run-job — sends its own mail on new alerts, not quenched by the first key), mark digest_at.
 // Rows are taken FOR UPDATE SKIP LOCKED: two processes never send one alert twice.
 // A mail about a change of the alert channel (smtp.*, admin.alert_recipients) goes to the union of the former and new
-// recipients: the former list comes from the «before» record of that change (details.recipients_before), not only
+// recipients: the former list comes from the "before" record of that change (details.recipients_before), not only
 // the list at sending time. Else whoever changed the recipients would hide the mail about it. Also when the recipients
 // were wiped (mail on), the change mail goes to the former ones; other high alerts wait for recipients (catch-up).
 // Level page (wakes the person on duty) — also mailed at once, like high.
 // Also:
-//   - high «daytime only» codes (work_hours_only in contracts/edge/audit-codes.json: silent service, cert expiry) out of
+//   - high "daytime only" codes (work_hours_only in contracts/edge/audit-codes.json: silent service, cert expiry) out of
 //     admin.alert_work_hours wait for the window — as a single mail and in catch-up; their single-mail window is
 //     WORK_HOURS_WAIT_HOURS (no weekend catch-up for them);
 //   - repeat of an open alert (detector merge: count grew after the mail) — new mail at most every admin.alert_cooldown_min
@@ -24,13 +24,12 @@
 //   - digest: medium ones without a digest and open medium ones repeated after it; a reminder of unhandled high
 //     security and mode alerts (securityAlertCodes: mode codes, high bridge and edge-logpump codes) and the time
 //     of the host's last facts. No medium ones but some unhandled — the digest goes anyway (key
-//     alert_digest:<day>:open:<address>, one a day; via «Build digest now» — on every press, the key holds the id
-//     of the job: the admin checks delivery, and the answer «mails queued: N» must not lie).
+//     alert_digest:<day>:open:<address>, one a day; via "Build digest now" — on every press, the key holds the id
+//     of the job: the admin checks delivery, and the answer "mails queued: N" must not lie).
 // Urgent mails go before high ones (a captured edge with a stream of high ones won't delay urgent ones); a digest takes
 // at most DIGEST_BATCH medium ones at a time, the rest — as a number and in the next digest; a repeat mail has the last time.
-// Former recipients from the «before» record get the same cleaning as current ones (trim, lower case, MAIL_RE,
-// no repeats), and an address the queue still refuses (smtp_rejected) is skipped with a log line: before, one
-// such address rolled back the pass transaction every 15 seconds, and for up to 30 days no high mail left.
+// Former recipients from the "before" record get the same cleaning as current ones (trim, lower case, MAIL_RE,
+// no repeats), and an address the queue still refuses (smtp_rejected) is skipped with a log line.
 import { ALERT_CATCHUP_DAYS, ALERT_DIGEST_WINDOW_DAYS, ALERT_MAIL_WINDOW_HOURS, alertCatchupMail, alertDigestDay, alertDigestMail, alertMail, alertMailOff, alertRecipients, enqueueMail,
          inWorkHours, instanceTz, log, MAIL_RE, panelOrigin, securityAlertCodes, SmtpFailure, tx, workHoursCodes, workHoursOf, type AlertForMail,
          type MailMessage, type OpenSecurityLine } from "@memory/shared";
@@ -43,7 +42,7 @@ export const ALERT_MAIL_BATCH = 50;
 export const ALERT_CATCHUP_BATCH = 500;
 /** How many medium alerts one digest takes (the rest — counted in the mail and next digest). */
 export const DIGEST_BATCH = 1000;
-/** Single-mail window for «daytime only» codes: a Friday evening alert goes out on Monday as a mail, not in catch-up. */
+/** Single-mail window for "daytime only" codes: a Friday evening alert goes out on Monday as a mail, not in catch-up. */
 export const WORK_HOURS_WAIT_HOURS = 96;
 /** Pause between repeat mails of one alert, minutes: default and bounds of admin.alert_cooldown_min. */
 export const ALERT_COOLDOWN_DEFAULT_MIN = 30;
@@ -54,7 +53,7 @@ export function alertCooldownMin(ctx: DbCtx): number {
   return Number.isFinite(v) ? Math.min(1440, Math.max(5, Math.trunc(v))) : ALERT_COOLDOWN_DEFAULT_MIN;
 }
 
-/** «Daytime only» codes and those waiting now (outside work hours). */
+/** "Daytime only" codes and those waiting now (outside work hours). */
 export function workHoursState(ctx: DbCtx, now = new Date()): { codes: string[]; waiting: string[] } {
   const codes = workHoursCodes();
   return { codes, waiting: inWorkHours(workHoursOf(ctx.settings), now) ? [] : codes };
@@ -88,7 +87,7 @@ async function wakeMail(ctx: DbCtx): Promise<void> {
 }
 
 /**
- * Recipients of alert mail: current and former (the «before» record, details.recipients_before), no repeats. Former —
+ * Recipients of alert mail: current and former (the "before" record, details.recipients_before), no repeats. Former —
  * as alertRecipients: trim, lowercase, only addresses by MAIL_RE (the queue accepts them), at most 254.
  */
 export function recipientsFor(now: readonly string[], before: unknown): string[] {
@@ -103,7 +102,7 @@ export function recipientsFor(now: readonly string[], before: unknown): string[]
 
 /**
  * Queue an alert mail to one address. An address the queue won't accept (smtp_rejected) — to the log and on: one
- * bad address neither rolls back the pass nor delays mails to the others. Other errors — as before.
+ * bad address neither rolls back the pass nor delays mails to the others. Other errors are thrown.
  */
 export async function enqueueAlert(q: Parameters<typeof enqueueMail>[0], instanceId: string, m: MailMessage & { dedupeKey: string }): Promise<boolean> {
   try {
@@ -118,7 +117,7 @@ export async function enqueueAlert(q: Parameters<typeof enqueueMail>[0], instanc
 const MAIL_COLS = "id::text AS id, at, level, code, summary, count, first_at, last_at, subject, details->'recipients_before' AS recipients_before";
 type MailRow = AlertForMail & { recipients_before?: unknown };
 
-/** Pass alert_mail: high alerts with no mail, repeats after the pause, catch-up. now — for tests (work hours). */
+/** Pass alert_mail: high alerts with no mail, repeats after the pause, catch-up. now — the clock of the pass (work hours), default the current time. */
 export async function alertMailPass(ctx: DbCtx, o: { now?: Date } = {}): Promise<AlertMailResult> {
   const b = highBlocked(ctx);
   if ("skipped" in b) return { alerts: 0, letters: 0, skipped: b.skipped };
@@ -127,7 +126,7 @@ export async function alertMailPass(ctx: DbCtx, o: { now?: Date } = {}): Promise
   const wh = workHoursState(ctx, o.now);
   const cooldown = alertCooldownMin(ctx);
   const out = await tx(ctx.db.control, async (q) => {
-    // $2 — day window, $3 — «daytime only» codes (WORK_HOURS_WAIT_HOURS), $4 — codes now waiting
+    // $2 — day window, $3 — "daytime only" codes (WORK_HOURS_WAIT_HOURS), $4 — codes now waiting
     const rows = (await q.query(
       `SELECT ${MAIL_COLS} FROM admin_alerts
         WHERE instance_id = $1 AND level IN ('high', 'page') AND mailed_at IS NULL
@@ -158,7 +157,7 @@ export async function alertMailPass(ctx: DbCtx, o: { now?: Date } = {}): Promise
         if (await enqueueAlert(q, ctx.instanceId, { to, subject: m.subject, text: m.text, dedupeKey: `alert:${a.id}:${a.count}:${to}` })) letters++;
     }
     if (again.length) await q.query("UPDATE admin_alerts SET mailed_at = now() WHERE id = ANY($1::uuid[])", [again.map((r) => r.id)]);
-    // catch-up: high ones over a day old unsent while mails were off — in one mail («daytime only» codes in their
+    // catch-up: high ones over a day old unsent while mails were off — in one mail ("daytime only" codes in their
     // window await a single mail)
     const oldRows = (await q.query(
       `SELECT ${MAIL_COLS} FROM admin_alerts
@@ -202,8 +201,8 @@ async function hostFactsAt(ctx: DbCtx): Promise<string | null> {
 
 /**
  * Pass alert_digest: at admin.alert_digest_hour — a digest of medium alerts and a reminder of unhandled security
- * alerts. force — with no hour check (run-job, «Build digest now», tests); runKey — the job id of the button «Build
- * digest now»: a reminder without medium ones goes on every press (key with runKey), not once a day.
+ * alerts. force — with no hour check (run-job and "Build digest now"); runKey — the job id of the button "Build
+ * digest now": a reminder without medium ones goes on every press (key with runKey), not once a day.
  */
 export async function alertDigestPass(ctx: DbCtx, o: { force?: boolean; now?: Date; runKey?: string } = {}): Promise<AlertMailResult> {
   const tz = instanceTz(ctx.settings);

@@ -146,7 +146,7 @@ export async function gateSnapshot(app: Pick<App, "db" | "instanceId">): Promise
 }
 export const resetGateSnapshot = (): void => { snap = null; };
 
-/** Time of day for the health texts, in the installation's zone: «14:30». */
+/** Time of day for the health texts, in the installation's zone: "14:30". */
 const hhmm = (at: string | Date, tz: string): string => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
 
 export function llmHealth(v: Pick<LlmGateView, "breaker" | "holds" | "paused_until" | "lease" | "floor_required" | "stub" | "waiting"> & Partial<Pick<LlmGateView, "chat_block" | "model_problems">>, now: Date,
@@ -170,7 +170,7 @@ function llmGateHealth(v: Pick<LlmGateView, "breaker" | "holds" | "paused_until"
   // "the model answers, but always with an error": the breaker stays closed for answers, the streak tells it
   // only while it is fresh: the streak counts record-specific answers too (refusal, context overflow), so five of
   // them at the end of a batch and then a quiet day are not a fault of the model; the time of the last answer is
-  // last_success_at (an answer with an error sets it as well); none known — alert, as before
+  // last_success_at (an answer with an error sets it as well); none known — alert
   const lastAnswer = v.breaker.last_success_at ? Date.parse(v.breaker.last_success_at) : NaN;
   const streakFresh = !Number.isFinite(lastAnswer) || now.getTime() - lastAnswer <= cfg.waiting_alert_hours * 3600_000;
   if (answeredErrorStreakAlert(v.breaker) && streakFresh)

@@ -146,8 +146,8 @@ export const SM = defineMessages("shared.security-mode", {
     ru: "Якоря внутреннего контура «2 из 3» с нижней планкой безопасности advanced не применены",
   },
   signTheDocumentOnTheInner: {
-    en: "Sign the document on the inner perimeter with security_mode_min: advanced (memory-admin-cli anchors draft --floor advanced) and apply it",
-    ru: "Подпишите документ на внутреннем контуре с security_mode_min: advanced (memory-admin-cli anchors draft --floor advanced) и примените его",
+    en: "An advanced anchors floor is unavailable in this release (roles_not_split)",
+    ru: "Нижняя планка безопасности advanced в якорях в этом выпуске недоступна (roles_not_split)",
   },
   theTrustRootsForTheEdge: {
     en: "The trust roots for the edge, bridge, authcheck and edge-sync use human-held keys",

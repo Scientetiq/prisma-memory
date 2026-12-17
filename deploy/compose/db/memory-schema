@@ -14,7 +14,7 @@
 #   compares it with its own copy of the schema files) → exit 0.
 # --dry-run validates, takes the lock and runs the probes, prints one line per row (apply|skip <db> <file>), writes nothing.
 #
-# Inputs: /schema (fixed; tests mount another folder there), the socket folder /var/run/postgresql (user postgres,
+# Inputs: /schema (a fixed path: the folder mounted there), the socket folder /var/run/postgresql (user postgres,
 # `trust` on the socket only), CREDENTIALS_DIRECTORY with pg-memory_gateway, pg-memory_worker, pg-memory_audit_reader,
 # pg-memory_audit_maint and pg-memory_admin_plane (no superuser password: there is none to read here),
 # MEMORY_INSTANCE_ID (required), MEMORY_INSTANCE_NAME (default "Prisma Memory"), MEMORY_SCHEMA_PROFILE (empty: only the

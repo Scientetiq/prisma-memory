@@ -1,6 +1,6 @@
 // Small edge-mcp helpers without I/O: ids, tokens, memory paths, filter dates. Paths and the token estimate follow the same
 // rules as the gateway (packages/shared/src/ids.ts): @memory/shared is forbidden on the edge (tools/edge/allowed-deps.json),
-// so the rules are repeated here, and tests keep them the same (test/util.test.ts has the gateway's examples).
+// so the rules are repeated here and give the same results as the gateway's.
 import { createHash, randomBytes } from "node:crypto";
 import { invalid } from "@memory/mcp-core";
 
@@ -114,7 +114,7 @@ export const reversedRange = (from: DateBound, to: DateBound): boolean =>
 export function dateFilter(f: { from?: string; to?: string }): { from?: Date; to?: DateBound } {
   const from = f.from ? parseDateBound(f.from, "from") : undefined, to = f.to ? parseDateBound(f.to, "to") : undefined;
   if (from === null || to === null) throw invalid("Invalid date in the filter");
-  if (from && to && reversedRange(from, to)) throw invalid("The date «to» is earlier than «from»");
+  if (from && to && reversedRange(from, to)) throw invalid("The date “to” is earlier than “from”");
   return { from: from?.at, to };
 }
 

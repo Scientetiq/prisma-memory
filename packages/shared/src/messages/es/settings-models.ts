@@ -31,7 +31,7 @@ export default overlay<typeof M>()({
   chat_params:
     "Preajuste e invalidaciones de capacidades de la conexión de chat, en un solo objeto, por ejemplo {\"preset\": \"openai\"}. Se guarda completo: un campo que se quita no vuelve",
   chat_provider:
-    "Conexión del modelo de chat: el tipo de API (openai-compatible, anthropic o gemini); none desactiva el modelo de chat. Vacío: la puerta de enlace de la plataforma con models.gateway_base_url, models.gateway_api_key y models.llm_model, como hasta ahora",
+    "Conexión del modelo de chat: el tipo de API (openai-compatible, anthropic o gemini); none desactiva el modelo de chat. Vacío: la puerta de enlace de la plataforma con models.gateway_base_url, models.gateway_api_key y models.llm_model",
   embeddings_api_key:
     "Primera conexión del modelo de búsqueda semántica: clave (se guarda cifrada); vacío: la clave de la puerta de enlace de modelos si la dirección es la de la puerta de enlace, y en caso contrario un servidor sin clave",
   embeddings_b_api_key:
@@ -53,7 +53,7 @@ export default overlay<typeof M>()({
   embeddings_provider:
     "Primera conexión del modelo de búsqueda semántica (la única al instalar; cualquiera de las dos conexiones puede alojar el modelo de búsqueda y la otra prepara el siguiente): tipo de API (openai-compatible, voyage, cohere o gemini); none: desactivada; vacío: sin elegir (se usan la dirección y la clave de la puerta de enlace de modelos)",
   health_strict:
-    "Comprobación estricta del estado de salud de los modelos: true: una conexión de modelo configurada que no se puede usar impide que el servicio responda a las peticiones, como en versiones anteriores; false: solo marca el servicio como degradado y, sin ningún modelo, la búsqueda funciona por texto",
+    "Comprobación estricta del estado de salud de los modelos: true: health pasa a fail_closed cuando el modelo de chat o de embeddings no tiene ni proveedor propio ni dirección de la pasarela de la plataforma, cuando el rol de chat o de embeddings no tiene proveedor propio, no se puede usar y un valor de la pasarela de la plataforma está vacío (models.gateway_base_url, models.gateway_api_key o el modelo del rol, models.llm_model o retrieval.embeddings_model) o cuando la pasarela de la plataforma no sirve el modelo configurado; cualquier otro problema de modelo (una conexión propia rechazada o incompleta, un proveedor sin adaptador, una pasarela inaccesible, un par que no está ni en models.allow_closed ni en models.allow_open, un valor no fijado por los anclajes) solo marca el servicio como degradado; false: cualquier problema de modelo solo marca el servicio como degradado y, sin ningún modelo, la búsqueda funciona por texto",
   prices:
     "Precios de los modelos, introducidos por la administración: una lista de entradas {\"model\": \"name\", \"input_per_mtok\": 0.15, \"output_per_mtok\": 0.6} con \"endpoint\" opcional (servidor y puerto de la dirección base; sin él, el modelo en cualquier dirección), \"cached_input_per_mtok\" y \"per_search_unit\"; precios por millón de tokens y por unidad de búsqueda, todos en una misma moneda. Se usa en su lugar el coste que el proveedor informa con la respuesta (OpenRouter lo informa en sus créditos). Vacío: el uso se contabiliza solo en tokens, no en dinero",
   rerank_api_key:
@@ -65,7 +65,7 @@ export default overlay<typeof M>()({
   rerank_params:
     "Preajuste e invalidaciones de capacidades de la conexión del modelo de reordenación, en un solo objeto. Se guarda completo: un campo que se quita no vuelve",
   rerank_provider:
-    "Conexión del modelo de reordenación: el tipo de API (cohere, voyage, jina, tei u openrouter); none desactiva la reordenación (la búsqueda conserva su orden combinado). Vacío: la puerta de enlace de la plataforma con models.gateway_base_url, models.gateway_api_key y retrieval.rerank_model, como hasta ahora",
+    "Conexión del modelo de reordenación: el tipo de API (cohere, voyage, jina, tei u openrouter); none desactiva la reordenación (la búsqueda conserva su orden combinado). Vacío: la puerta de enlace de la plataforma con models.gateway_base_url, models.gateway_api_key y retrieval.rerank_model",
   usage_retention_days:
     "Cuántos días se conserva el uso diario de los modelos (de 1 a 3650); los días más antiguos se eliminan una vez al día",
 });

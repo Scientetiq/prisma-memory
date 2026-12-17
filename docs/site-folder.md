@@ -6,7 +6,7 @@ applies to every installation, a script that notifies a team after an upgrade. T
 for them. It lives **outside the clone**, so a new release never touches it and the version of the installation never
 becomes `-dirty` because of a local edit to a tracked file.
 
-Without a site folder `deploy/compose/setup` behaves exactly as before; nothing on this page applies.
+Without a site folder nothing on this page applies to `deploy/compose/setup`.
 
 ## Name it once
 

@@ -1,4 +1,4 @@
-// Refusals of the admin listener a person reads (the admin panel, its sign-in and session pages, memory-admin-cli):
+// Refusals of the admin listener a person reads (the admin panel, its sign-in and session pages, memory-admin):
 // rendered per request — the reader's language for the web app, the installation language for a key, the command line
 // or a request without a signed-in person (the rule of the sign-in failure tables).
 import { defineMessages } from "./define.ts";
@@ -41,8 +41,8 @@ export const ADMIN_PLANE_REFUSAL = defineMessages("gateway.admin-plane-refusals"
     ru: "rotate_system_key равно true или не указано",
   },
   an_active_system_key_already: {
-    en: "An active system key already exists. Use memory-admin-cli system-key rotate to replace it",
-    ru: "Действующий системный ключ уже есть. Чтобы заменить его, используйте memory-admin-cli system-key rotate",
+    en: "An active system key already exists. Use memory-admin system-key rotate to replace it. Save its output in a new private file",
+    ru: "Действующий системный ключ уже есть. Чтобы заменить его, используйте memory-admin system-key rotate. Сохраните вывод команды в новом закрытом файле",
   },
   in_advanced_mode_a_system: {
     en: "In advanced mode, a system key cannot be issued. Request a return to basic first",
@@ -198,13 +198,13 @@ export const ADMIN_PLANE_REFUSAL = defineMessages("gateway.admin-plane-refusals"
   },
   /** {why} — the roles_not_split reason (security-mode-admin rolesNotSplitWhy) */
   anchors_floor_refused: {
-    en: "security_mode_min advanced is refused \u2014 {why}. Draft the document without the floor (security_mode_min=basic, memory-admin-cli anchors draft --floor basic)",
-    ru: "security_mode_min advanced отклонён — {why}. Составьте документ без нижней планки (security_mode_min=basic, memory-admin-cli anchors draft --floor basic)",
+    en: "security_mode_min advanced is refused \u2014 {why}. Draft the document without the floor (security_mode_min=basic, memory-admin anchors draft --floor basic)",
+    ru: "security_mode_min advanced отклонён — {why}. Составьте документ без нижней планки (security_mode_min=basic, memory-admin anchors draft --floor basic)",
   },
   /** {why} — the roles_not_split reason (security-mode-admin rolesNotSplitWhy) */
   anchors_floor_implicit_refused: {
-    en: "the draft would carry security_mode_min advanced (the mode or the floor in force is advanced), and it is refused — {why}. Draft the document without the floor explicitly: security_mode_min=basic (memory-admin-cli anchors draft --floor basic)",
-    ru: "черновик нёс бы security_mode_min advanced (действует режим или нижняя планка advanced), и он отклонён — {why}. Составьте документ без нижней планки явно: security_mode_min=basic (memory-admin-cli anchors draft --floor basic)",
+    en: "the draft would carry security_mode_min advanced (the mode or the floor in force is advanced), and it is refused — {why}. Draft the document without the floor explicitly: security_mode_min=basic (memory-admin anchors draft --floor basic)",
+    ru: "черновик нёс бы security_mode_min advanced (действует режим или нижняя планка advanced), и он отклонён — {why}. Составьте документ без нижней планки явно: security_mode_min=basic (memory-admin anchors draft --floor basic)",
   },
   /** The configuration problems of WebAuthn (webauthnProblems): each follows its setting key, "admin.webauthn_rp_id: …". */
   webauthn_rp_id_unset: {

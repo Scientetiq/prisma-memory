@@ -18,7 +18,7 @@ import { confidenceOf, entityReadableById, entityUuid, personIdByLogin } from ".
 import { extendedWriteView } from "./extended-open.ts";
 import { ftsSql, ftsTermsSql, ftsTitleSql, originOf, RANK_NORM, snippetOf, snippetWindowOf, snippetWords } from "@memory/mcp-core";
 
-// the hit snippet — @memory/mcp-core (shared with the edge); the old import address stays for the tests
+// the hit snippet — @memory/mcp-core (shared with the edge), also exported from this module
 export { snippetOf };
 
 /** An unknown login or entity in a filter: an id that matches nothing — an empty answer without disclosure. */
@@ -52,7 +52,7 @@ export interface Prefilter { spaceIds: string[]; placedRecordIds: string[]; dire
                              from?: Date; to?: DateBound; onlyRecordIds?: string[]; excludeIds: string[] }
 
 // The candidate counts, the RRF constant and the channel weights are retrieval.tuning (@memory/shared).
-// The mode recent has no fusion: its candidates are the freshest records, scored by the former 1 / (60 + rank).
+// The mode recent has no fusion: its candidates are the freshest records, scored by 1 / (60 + rank).
 const RECENT_CANDIDATES = 400, RECENT_RANK_K = 60;
 
 /**
@@ -120,11 +120,10 @@ export const hnswSupport = { iterativeScan: true };
 /**
  * HNSW tuning for the vector search transaction. `hnsw.iterative_scan` exists only in pgvector ≥ 0.8;
  * in 0.7, after the library loads, the `hnsw` prefix is reserved, a SET of an unknown parameter fails and breaks
- * the transaction. The old `.catch(() => undefined)` swallowed the error, the next SELECT got "current transaction is aborted" —
- * memory_search answered Internal error on every call except the first on a connection. So SET runs inside a save
- * point: a refusal rolls back to it and the transaction lives on. It is remembered per process (the extension version does not
+ * the transaction: a swallowed error would leave the next SELECT with "current transaction is aborted". So SET runs
+ * inside a save point: a refusal rolls back to it and the transaction lives on. It is remembered per process (the extension version does not
  * change without a restart), so as not to pour errors into the Postgres log on every search; ef_search is raised instead.
- * Part of the PgvectorIndex adapter; a separate function — for the unit test.
+ * Part of the PgvectorIndex adapter.
  */
 export async function tuneHnsw(c: Pick<pg.PoolClient, "query">, support = hnswSupport,
                                t: Pick<RetrievalTuning, "ef_search" | "ef_search_no_iterative" | "max_scan_tuples"> = RETRIEVAL_TUNING_DEFAULT): Promise<TraceHnsw> {
@@ -150,11 +149,11 @@ export async function tuneHnsw(c: Pick<pg.PoolClient, "query">, support = hnswSu
   return { iterative_scan: false, ef_search: efNoIterative, max_scan_tuples: null };
 }
 
-/** The index adapter: the only place where full-text and vector SQL lives. Exported for the Postgres test. */
+/** The PostgreSQL index adapter of the gateway: full-text and vector candidate retrieval. */
 export class PgvectorIndex {
   /** HNSW parameters of the last vector query of this adapter (the search trace). */
   lastHnsw: TraceHnsw | null = null;
-  /** `tuning` — retrieval.tuning of the search (defaults when absent); `vectorTimeoutMs` overrides its timeout (tests). */
+  /** `tuning` — retrieval.tuning of the search (defaults when absent); `vectorTimeoutMs`, when given, overrides its timeout. */
   constructor(private readonly db: pg.Pool, private readonly opts: { vectorTimeoutMs?: number; tuning?: RetrievalTuning } = {}) {}
 
   private static readonly COLS = "c.id AS chunk_id, c.record_id, c.text, c.ordinal, c.section_path, c.page_from, c.page_to, c.time_from_sec, c.time_to_sec";
@@ -211,7 +210,7 @@ export class PgvectorIndex {
    * The vector query: the column has no fixed dimension, so the order is by the expression of the embedder's
    * index, (embedding::halfvec(N)), and the id is a literal — the planner proves the partial index predicate only from
    * the value itself. On a column that still has a fixed dimension of the same N the cast folds to the plain column and
-   * the earlier plain index is used. The rights prefilter stays before ORDER BY … LIMIT. $1 is the query vector.
+   * the plain index of that column is used. The rights prefilter stays before ORDER BY … LIMIT. $1 is the query vector.
    */
   static semanticSql(e: EmbedderRef, where: string, k: number): string {
     const { idLiteral, cast } = embedderSql(e);
@@ -281,8 +280,7 @@ export function searchAuditDetails(o: { mode: string; limit: number; excludeIds?
 
 /**
  * The reranker call class (the alias gate): it gets both chunks and the query — the strictest of the query class (as for
- * the embedder: closed if the caller reads closed) and the pool chunk classes. Before, only the pool counted, and a closed
- * query with an open answer went to a model outside T0.
+ * the embedder: closed if the caller reads closed) and the pool chunk classes.
  */
 export function rerankClassOf(queryClass: DataClass, pool: ReadonlyArray<{ cls: DataClass }>): DataClass {
   return queryClass === "closed" || pool.some((s) => s.cls === "closed") ? "closed" : "open";
@@ -356,8 +354,8 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   const A = new Set(await archivedSpaceIds(app));
   // The context is resolved by the full access map, not by filters.space; the candidate set is not widened.
   // An archived current_space — no boost and `current_space: null` (read only; to search it — filters.space). The hint
-  // "in archive" — only to an archived one with live records (A: hints — by A ∩ S_all); an empty archive — as before
-  // archives: "not found", the same answer as about a missing and an unreadable one
+  // "in archive" — only to an archived one with live records (A: hints — by A ∩ S_all); an empty archive —
+  // "not found", the same answer as about a missing and an unreadable one
   const resolved = a.current_space === undefined ? undefined : await resolveSpace(app, caller, a.current_space, all);
   const archivedCurrent = resolved?.archived_at && A.has(resolved.id) ? resolved : null;
   const current = resolved?.archived_at ? null : resolved;
@@ -530,10 +528,10 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   /** The prefilter of each class of this answer (a mixed-in source passes it whole); a class without a filter is not here. */
   const prefilters = new Map<DataClass, Prefilter>();
   // The snippet window is placed by the query words without the stop words of the class database's full-text
-  // configurations, in the density window. Not for a caller of the external channel: its answers are compared with the edge byte
-  // for byte, and the edge cuts snippets by the plain query words until its mirror moves
-  // to the configurations too.
-  // "first" is the window of the earlier rule byte for byte, so it keeps the plain words too.
+  // configurations, in the density window. Not for a caller of the external channel: its answers match the edge's byte
+  // for byte, and the edge cuts snippets by the plain query words.
+  // "first" places the window by the earliest match of the plain words,
+  // so it keeps the plain words too.
   const snippetTermsOn = !!query && !isExternal(caller) && snippetWindowOf(app.settings.get<unknown>("search.snippet_window", "density")) === "density";
   const queryWords = snippetTermsOn ? snippetWords(query) : [];
   const termsByClass = new Map<DataClass, string[]>();
@@ -713,7 +711,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   const total = scored.length;
 
   // The "source → retelling" reordering, the D factor and mixing in a source — only with the switch on and not in
-  // recent (it builds the workplace auto lists); off — not a single derivationFactor field: scores and order as before
+  // recent (it builds the workplace auto lists); off — not a single derivationFactor field: scores and order unchanged
   const derivationOn = mode !== "recent" && app.settings.get<unknown>(DERIVATION_ORDER_SETTING, false) === true;
   // D — for hits with derivation: a declared retelling (attrs) and an echo with a visible source (by the same rule as
   // the mark: an echo of a hidden record is not lowered) — before ranking, over all candidates; echo links are written apart, so
@@ -729,7 +727,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   const b = app.settings.get<Record<string, number>>("search.boosts", { confirmed: 1.1, own_space: 1.05, title_match: 1.15, recency_weight: 0.1, recency_half_life_days: 180 });
   const words = (query ?? "").toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter((w) => w.length >= 4);
   const ranking: RankingOptions<Scored> = { mode, boosts: b, words, me: me ?? null, nowMs: Date.now(), boost, tieStep: rrfTieStep(tuning) };
-  // RRF×B picks the pool, then the reranker score × generic × B. On a refusal — the old tie correction.
+  // RRF×B picks the pool, then the reranker score × generic × B. On a refusal — the bounded tie correction.
   const useRerank = query && (mode === "hybrid" || mode === "semantic") && app.platform.roleState("rerank").state === "ready";
   let reranked = false, rerankError: unknown;
   if (useRerank && scored.length > 1) {
@@ -746,7 +744,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
       trace.timings_ms.rerank = since(tRerank);
       ranking.rerank = { ...pool, scores: res };
       reranked = true;
-      // what was sent, as sizes only (the same passage rule as the call above; a test compares it with the reranker's input)
+      // what was sent, as sizes only (the passage-size calculation follows the same passage rule as the request above)
       const chars = top.reduce((n, s) => n + [s.rec.title, s.cand?.text ?? s.rec.summary_line ?? ""].filter(Boolean).join("\n").slice(0, 2000).length, 0);
       trace.rerank = { texts: top.length, input_chars: chars, tokens_estimate: Math.ceil(chars / 4), calibration: "identity",
                        scores: res.filter((r) => top[r.index]).map((r) => ({ record_id: top[r.index]!.rec.id, raw: r.score, calibrated: r.score })) };
@@ -776,7 +774,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
     if (moved.injected.length)
       for (const [id, m] of await derivationFor(app, caller, moved.injected.map((s) => ({ id: s.rec.id, cls: s.cls, attrs: s.rec.attrs })), { spaces: all })) marks.set(id, m);
   }
-  // where the snippet window stands: "density" by default, "first" — the earlier rule; the words are the query
+  // where the snippet window stands: "density" by default, "first" — by the earliest match; the words are the query
   // words without the stop words of the hit's class database (absent — the plain query words, as the edge)
   const snippetWindow = snippetWindowOf(app.settings.get<unknown>("search.snippet_window", "density"));
   const hits = await Promise.all(page.map(async (s) => {
@@ -813,12 +811,12 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   // To the external agents' address — not a line: closed is not spoken of there
   if (caller.person && !caller.scope.classes.includes("closed") && !isExternal(caller)) {
     // closed by the open check (personal open) — a line apart: they have their own advice — the reason in memory_read,
-    // open on the person's explicit answer (memory_open) or remove what was found; the old line — about the other closed ones
+    // open on the person's explicit answer (memory_open) or remove what was found; the other line — about the other closed ones
     const rows = (await app.db.control.query(
       "SELECT space_id, count(*) FILTER (WHERE open_check IS NULL)::int AS n, count(*) FILTER (WHERE open_check IS NOT NULL)::int AS m FROM record_locations WHERE owner_id = $1 AND class = 'closed' AND NOT deleted GROUP BY space_id",
       [caller.person.id])).rows as Array<{ space_id: string; n: number; m: number }>;
     const own = rows.reduce((t, r) => t + r.n, 0), marked = rows.reduce((t, r) => t + r.m, 0);
-    // where they are — by space, one's own (the agent used to take the total count for the current project, and
+    // where they are — by space, one's own (not the total count for the current project; and
     // hidden_closed in memory_me also counts others' closed ones). A space is named by slug (the [a-z0-9-] pattern, not people's
     // text — the note stands outside the data markers), only one the caller reads; the rest — one number without a name
     const bySpace = rows.filter((r) => r.n > 0).map((r) => ({ slug: all.get(r.space_id)?.slug, n: r.n }));

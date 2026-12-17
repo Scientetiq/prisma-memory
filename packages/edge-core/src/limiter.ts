@@ -248,7 +248,7 @@ export class EdgeLimiter {
     };
   }
 
-  /** Count an address failure without a slot (tests, one-off cases): as settle("failed") after authAdmit. */
+  /** Count an address failure without a slot (one-off cases): as settle("failed") after authAdmit. */
   authFailed(client: Pick<EdgeClient, "ip">): void {
     const t = this.now();
     for (const k of this.keysOf(client.ip)) this.open(k.key, k.limit, t).n++;
@@ -289,12 +289,12 @@ export class EdgeLimiter {
     };
   }
 
-  /** How many operations of a person run now (tests, log). */
+  /** How many operations of a person run now. */
   personInFlight(personId: string): number {
     return this.inFlight.get(personId) ?? 0;
   }
 
-  /** Keys the limiter holds (tests: memory does not grow). */
+  /** Keys the limiter holds, per table. */
   get size(): { auth: number; searches: number; inFlight: number; good: number } {
     return { auth: this.auth.size, searches: this.searches.size, inFlight: this.inFlight.size, good: this.good.size };
   }

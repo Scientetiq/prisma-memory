@@ -15,7 +15,7 @@
 // The bridge server checks who calls by the CN from the anchors (login_checks calls — memory-authcheck, backchannel —
 // memory-intake); bodies — the strict contract schema and the BODY_LIMITS limits (an extra field — 400, a body over the limit — 413).
 // Dark launch: no password of role edge_backchannel in the keys folder — no lane, the calls answer 503
-// login_lane_off, the rest of the bridge works as before (a relay_login_lane_off line at start).
+// login_lane_off, the rest of the bridge keeps working (a relay_login_lane_off line at start).
 // Limits on data from the edge — as for the other pools: query_timeout, the SCRAM limit and the protocol guard (edge-wire.ts) on
 // the pool and on the LISTEN connection (a NOTIFY flood breaks the connection — the lane goes on in poll steps); no more rows than asked,
 // a request blob up to 4096 bytes; a back channel event body up to 64 KiB (as the table CHECK on the edge), a scalar field up to
@@ -71,7 +71,7 @@ export const BACKCHANNEL_TAKE_MAX = 200;
  * The largest request kind number comes from the kind registry (LOGIN_KINDS, @memory/wire/common; source — login-check.md and
  * enums.json login.checks.kind), not from a number in the code: otherwise a new kind (ping — 7) the bridge would silently drop,
  * and the edge would take the check path as broken. The bridge reply schema (bridge-api.yaml, LoginChecksPullResult) holds the same
- * bound — the maintainers' contract checks compare them.
+ * bound: the bounds match the bridge contract.
  */
 export const LOGIN_KIND_MAX = Math.max(...LOGIN_KINDS.map((k) => k.id));
 
@@ -83,7 +83,7 @@ export interface LoginLane {
   query<R extends Record<string, unknown> = Record<string, unknown>>(text: string, values?: readonly unknown[]): Promise<R[]>;
   /**
    * Take requests in one transaction: if gone() by its end — the poll client left — rollback, the requests stay untaken and go
-   * to the next poll. Without it the poll takes requests with a plain query (tests on a fake lane).
+   * to the next poll. Without it the poll takes requests with a plain query.
    */
   take?(max: number, gone: () => boolean): Promise<Record<string, unknown>[]>;
   /** counter of arrived NOTIFY login_check */
@@ -188,7 +188,7 @@ export function poolTake(pool: Pick<pg.Pool, "connect">, takeSql: string = TAKE_
 
 type Wakeup = { after: number; resolve: () => void };
 
-/** A lane over a query function and a LISTEN connection factory (tests put their own); take — the transactional take (poolTake);
+/** A lane over a given query function and LISTEN connection factory; take — the transactional take (poolTake);
  *  channel — the NOTIFY channel it listens on (login_check; call_queued for the calls lane). */
 export function listenLane(q: (text: string, values?: readonly unknown[]) => Promise<Record<string, unknown>[]>, client: () => pg.Client,
                            end: () => Promise<void> = async () => undefined, take?: LoginLane["take"], channel = "login_check"): LoginLane {

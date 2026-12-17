@@ -26,4 +26,5 @@ export const pageText: Messages<typeof en.pageText> = {
   program: "Agente",
   sourceTheProgramSuppliesItsOwn: (value0: string | number | null | undefined): string => `Fuente: ${value0}. El agente indica su propio nombre. Esto no afecta al acceso.`,
   results: "Resultados",
+  quotedTitle: (value0: string | number | null | undefined): string => `«${value0}»`,
 };

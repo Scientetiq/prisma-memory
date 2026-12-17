@@ -116,10 +116,6 @@ A table per language (areas with a file, texts covered out of the English total,
 language the areas without a file, the files that do not load and the count of each rule. A text is a string, a
 function or a plural object of `en.ts`.
 
-## Tests
-
-The tests of these tools and their fixtures stay with the maintainers and are not part of this repository.
-
 ## check-sources.mjs
 
 ```

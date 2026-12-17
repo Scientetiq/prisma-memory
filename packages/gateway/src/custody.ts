@@ -10,8 +10,7 @@
 // a demo persona; access.dismissed_custody ≠ off. Otherwise —
 // not_found (not the keeper, grace not over, another keeps it); off — not_found with details.reason custody_off (the setting
 // is shared and says nothing of records); P works again — 409 invalid_argument with the "works again" text, only to the one
-// who was their keeper when P returned (the admin event {op: custody_end, reason: reactivated, previous: they}; before,
-// it went to the whole chain of heads, and the head of an employee who never left read a false "works again"; to the rest —
+// who was their keeper when P returned (the admin event {op: custody_end, reason: reactivated, previous: they}; to the rest —
 // not_found, as always).
 //
 // What is visible: the "top rows" of personal P — no parent, or a parent the keeper will not open here: not in personal P
@@ -23,7 +22,7 @@
 // participants (transcriber roots: record_people not P or pending invites; the family by source_ref as in the job, and the rest
 // of a handover already begun), and all derived from them, wherever it lies, are seen neither in the list, counts nor by id
 // (the keeper reads meetings without other participants): the organizer runs them,
-// and while a meeting waits for handover (grace period, match, busy, wait mode) the keeper does not read it here, as before
+// and while a meeting waits for handover (grace period, match, busy, wait mode) the keeper does not read it here
 // (participants read it as participants — record_people). One deleted by the employee is in the deleted list.
 // Closed ones ("for myself") — with
 // dismissed_custody = all and the closed class in the session: in the list — a list event, the text only by POST after
@@ -90,7 +89,7 @@ const IN_P = (r = "r") => `${r}.space_id = $1 AND ${r}.is_current AND ${r}.hidde
  * current, not hidden and not deleted — the keeper opens such a one from the live list, and its "What came of it" holds it.
  * The parent non-current (replaced by the employee's own text — own_note or extraction_error; the old version's children stay
  * current), hidden or deleted — the derived record is a live row of its own, in search and counts: otherwise a "wrong" or
- * "stale" correction to the old version could not be found without an id, and it was in no count. Mirror of UNDER_DELETED_PARENT.
+ * "stale" correction to the old version could not be found without an id, and it would be in no count. Mirror of UNDER_DELETED_PARENT.
  */
 const UNDER_PARENT = (r = "r") =>
   `(${r}.parent_id IS NULL OR NOT EXISTS (SELECT 1 FROM records pr WHERE pr.id = ${r}.parent_id AND pr.space_id = ${r}.space_id
@@ -167,7 +166,7 @@ async function heldBeforeReturn(app: App, spaceId: string, me: string): Promise<
  * who was their keeper when P returned (heldBeforeReturn); to the rest — not_found. The org-table world (custodyWorld) is not
  * here: the personal address can be guessed, and each such request must not read all people and departments. The keeper's
  * row is only of this dismissal (custodyCurrentSql): an earlier keeper by a row that survived
- * a rollback (brought back, moved to another head and dismissed again under the old code) — not_found until the pass replaces it.
+ * a rollback (brought back, moved to another head and dismissed again) — not_found until the pass replaces it.
  */
 export async function custodyOf(app: App, caller: Caller, slug: string, policy: CustodyPolicy): Promise<Held> {
   const me = caller.person!.id;

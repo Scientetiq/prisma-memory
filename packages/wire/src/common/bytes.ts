@@ -23,11 +23,11 @@ export function i2osp(value: number | bigint, n: number): Buffer {
 /** UTF-8 of a string. */
 export const utf8 = (s: string): Buffer => Buffer.from(s, "utf8");
 
-/** base64url without «=» (RFC 4648 §5). */
+/** base64url without "=" (RFC 4648 §5). */
 export const b64u = (b: Uint8Array): string => Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString("base64url");
 
 const B64U = /^[A-Za-z0-9_-]*$/;
-/** Strict base64url parse: base64url alphabet only, no «=», exact length in bytes (if given). */
+/** Strict base64url parse: base64url alphabet only, no "=", exact length in bytes (if given). */
 export function fromB64u(s: string, bytes?: number): Buffer | null {
   if (typeof s !== "string" || !B64U.test(s) || s.length % 4 === 1) return null;
   const b = Buffer.from(s, "base64url");

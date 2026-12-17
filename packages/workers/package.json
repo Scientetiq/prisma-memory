@@ -1,6 +1,6 @@
 {
   "name": "@memory/workers",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "type": "module",
@@ -13,6 +13,7 @@
     "@memory/shared": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",
     "minio": "^8.0.5",
+    "pg": "^8.23.0",
     "pg-boss": "^12.33.0",
     "tsx": "^4.20.0"
   },

@@ -1,11 +1,11 @@
 // Next's internal hop: a Server Action that ends in redirect() renders the target with fetch() to this
 // same server (next/dist/server/app-render/action-handler.js, createRedirectRenderResult: origin of initURL, i.e.
 // http://localhost:<port>) and forwards the original request headers, x-memory-peer included. Overwriting it with that
-// loopback socket made the panel send X-Memory-Client-Peer: 127.0.0.1, and the gateway revoked the fresh admin session as
-// ip_changed (admin-plane/session.ts). So every request also gets x-memory-peer-proof: an HMAC over the stamp time and
+// loopback socket would make the panel send X-Memory-Client-Peer: 127.0.0.1, and the gateway would revoke the fresh admin
+// session as ip_changed (admin-plane/session.ts). So every request also gets x-memory-peer-proof: an HMAC over the stamp time and
 // the stamped peer, under a random key that never leaves this process. A request from a loopback socket keeps the
 // forwarded peer only if its proof verifies and is fresh; anything else (a peer or proof sent by the client, a proof on a
-// non-loopback socket, an altered or stale proof) is replaced by the socket address, as before. The loopback address
+// non-loopback socket, an altered or stale proof) is replaced by the socket address. The loopback address
 // alone proves nothing: a reverse proxy on the same host connects from 127.0.0.1 too.
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import http from "node:http";

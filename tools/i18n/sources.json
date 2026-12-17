@@ -79,7 +79,7 @@
     },
     {
       "path": "packages/mocks/**",
-      "reason": "stand-ins of outside services for tests and the demo stand; nobody reads their texts"
+      "reason": "stand-ins of outside services for the demo stand; nobody reads their texts"
     },
     {
       "path": "packages/shared/src/due-words.ts",
@@ -87,7 +87,7 @@
     },
     {
       "path": "packages/connectors/src/run-codes.ts",
-      "reason": "the stored English form of the run error codes: the panel explains a code from its own catalogue connectorErrors (packages/admin/src/messages/connectors, every language; admin/test/connectors.test.ts fails when a code lacks an entry); no page, mail or answer reads this table"
+      "reason": "the stored English form of the run error codes: the panel explains a code from its own catalogue connectorErrors (packages/admin/src/messages/connectors, every language, with an entry for every code); no page, mail or answer reads this table"
     },
     {
       "path": "packages/connectors/src/delivery-codes.ts",
@@ -95,7 +95,7 @@
     },
     {
       "path": "packages/connectors/src/builtin/webhook/index.ts",
-      "reason": "the manifest of a built-in kind: the panel shows its title, description, field texts and secret titles from the area panel-connector-kinds in the reader's language (lib/connector-kind-text.ts); connectors/test/builtin-kind-texts.test.ts fails when a shown text leaves the catalogue; nested field texts are never shown"
+      "reason": "the manifest of a built-in kind: the panel shows its title, description, field texts and secret titles from the area panel-connector-kinds in the reader's language (lib/connector-kind-text.ts), and every shown text is in that catalogue; nested field texts are never shown"
     },
     {
       "path": "packages/connectors/src/builtin/mcp-source/index.ts",
@@ -108,7 +108,7 @@
     {
       "path": "packages/gateway/src/admin-plane/provision.ts",
       "rules": ["request-answer", "reader-refusal"],
-      "reason": "the answer to the installer's own provisioning run (memory-admin provision, POST /cli/provision of admin-plane/cli.ts), printed on the operator's terminal like the rest of the installer's output; cli.ts runs it in English as a whole (withLocale), setting problems and object reports included; no page of the web app calls a /cli/ route (no /cli/ path in packages/admin/src; gateway/test/provision-english.test.ts)"
+      "reason": "the answer to the installer's own provisioning run (memory-admin provision, POST /cli/provision of admin-plane/cli.ts), printed on the operator's terminal like the rest of the installer's output; cli.ts runs it in English as a whole (withLocale), setting problems and object reports included; no page of the web app calls a /cli/ route (no /cli/ path in packages/admin/src)"
     }
   ],
   "pending": {},
@@ -336,7 +336,7 @@
     {"path": "packages/shared/src/open-check-texts.ts", "functions": ["builtinRuleReason"]}
   ],
   "check_detail_allowed": [
-    {"path": "packages/gateway/src/health-schema.ts", "text": "the schema is from another release: run `setup upgrade`", "reason": "SCHEMA_UPGRADE_HINT is kept for the tests that name the English; the check renders H.schemaUpgradeHint"},
+    {"path": "packages/gateway/src/health-schema.ts", "text": "the schema is from another release: run `setup upgrade`", "reason": "SCHEMA_UPGRADE_HINT is the English text; the check renders H.schemaUpgradeHint"},
     {"path": "packages/gateway/src/limits.ts", "text": "disk space", "reason": "the label of the statfs timeout; its error becomes the reason unreadable, whose text is H.diskPathUnreadable"},
     {"path": "packages/gateway/src/limits.ts", "text": "disk space", "reason": "the label of the statfs timeout (the path's first statfs); its error becomes the reason unreadable"},
     {"path": "packages/gateway/src/limits.ts", "text": "statfs has not returned for the path yet", "reason": "an error that becomes the reason unreadable; its message is not shown"},

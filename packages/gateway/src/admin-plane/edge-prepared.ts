@@ -4,10 +4,10 @@
 // database, not the log: the perimeter lock (externalContourLock) is an advisory lock of its own database; the log is elsewhere.
 // Source: the first ops event host_mode_facts with a date in edge_tls_not_after or ca_edge_tls not none in pki_roots_not_after
 // (issuing certificates of the bridge roles; relay_credentials is no sign). Set by:
-//   - the host's ops event job — before writing such an event, as superuser, under the same lock (the main path in a deployment);
-//   - the gateway at every start (markEdgePreparedAtStart) if such an event is already in the log: a preparation from before,
-//     a restored old copy of the control database. The gateway reads the log with the log read pool (memory_gateway has only
-//     INSERT on audit_events); the mark is set by the function edge_prepared_mark, under the perimeter lock.
+//   - an optional server-side check, not part of this repository, before it writes such an event;
+//   - the gateway at startup, if the mark is absent and a qualifying event is already in the log,
+//     including restored history. The gateway reads the log with the log read pool and sets the mark
+//     through edge_prepared_mark under the perimeter lock.
 // Read by: saving PUT /settings in its transaction after the perimeter lock (contourCheck), cancelling a letter (mail-admin.ts),
 // recovery on the server (cli.ts).
 // The start check gave no definite outcome (the log or the database did not answer) —
@@ -25,20 +25,21 @@ export const EDGE_PREPARED_RETRY_MS = 60_000;
 export const EDGE_PREPARED_ALERT_AFTER = 5;
 
 /**
- * The outcome of the start check: idle — the check did not run (tests, CLI without the gateway: the table is read as before);
+ * The outcome of the start check: idle — the check did not run (a process without the gateway start, such as the CLI: each call reads the mark);
  * unknown — it ran, no outcome (the strict side); known — the mark was read, set or surely not needed.
  */
 let startState: "idle" | "unknown" | "known" = "idle";
 let retryTimer: ReturnType<typeof setTimeout> | null = null;
 let failures = 0;
 
-/** The outcome of the mark check at gateway start (for tests and process facts). */
+/** The outcome of the mark check at gateway start (for process facts). */
 export function edgePreparedStartState(): "idle" | "unknown" | "known" {
   return startState;
 }
 
 /** The perimeter lock key: saving PUT /settings, the edge-prepared mark, cancelling an alert letter and recovery
- * on the server take pg_advisory_xact_lock(hashtextextended(key, 0)) — the same as the host's ops event job. */
+ * on the server take pg_advisory_xact_lock(hashtextextended(key, 0)) — the same lock as the optional server-side
+ * check takes. */
 export const externalContourLock = (app: Pick<App, "instanceId">): string => `external-contour:${app.instanceId}`;
 
 /** The host_mode_facts event says that the edge is prepared (as the certStep sign of the worker ops-alerts.ts). */
@@ -123,7 +124,7 @@ export async function retryEdgePreparedUntilKnown(app: Pick<App, "db" | "instanc
   return marked;
 }
 
-/** For tests: forget the start check outcome and stop the repeat. */
+/** Forgets the start check outcome and stops the repeat. */
 export function resetEdgePreparedStateForTests(): void {
   if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
   startState = "idle";

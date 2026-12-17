@@ -3,14 +3,14 @@
 // locale.language and locale.product_name — the installation language and the name of the system of the e-mails the
 // service queues; the name, marked " (agents)", is also the authenticator label while edge.mfa_issuer_label is empty).
 // Re-read every 60 s. Of secrets the view has only the ldap.bind_password ciphertext, opened by the key of its kid
-// from the service secrets dir (decryptSettingWithKey): settings-key-<n> — kid cred-<n> after the secrets move
-// (written by the installer), settings-key — the earlier app-v1. The service has no shared app secret.
+// from the service secrets dir (decryptSettingWithKey): settings-key-<n> — kid cred-<n>
+// (written by the installer), settings-key — the legacy kid app-v1. The service has no shared app secret.
 //
 // A value out of bounds (edge-settings.ts — the same rules as the panel's) is not used, and the log gets
 // setting_out_of_range (once per key per read). Instead — the strict side, not the seed default (a default can be
-// softer than the broken value): flags and modes — «closed» (login off, factor required, threshold and window unknown),
+// softer than the broken value): flags and modes — "closed" (login off, factor required, threshold and window unknown),
 // numbers — the panel bound's strict edge (fewer attempts and terms, more margin and window). A broken protection list
-// (access and deny groups, decoys, disabled programs) is not «empty»: the service closes (settings_invalid), the
+// (access and deny groups, decoys, disabled programs) is not "empty": the service closes (settings_invalid), the
 // sweep turns no one off. A DB edit past the panel widens no budget and lifts no protection.
 //
 // What was read: by the same query as the rows — a fingerprint of the readiness keys' content (readinessDigestSql,
@@ -21,11 +21,11 @@
 //
 // Secrets without a key (an installation without a directory holds no settings key): a secret row whose
 // ciphertext the service cannot open is UNREADABLE, not empty — secretState says so, and get() gives the caller's fallback
-// as before (nothing is guessed). The value is never in the log; the log gets the key name once per read.
+// (nothing is guessed). The value is never in the log; the log gets the key name once per read.
 //
 // Directory channel: on each read the service learns the active mode (securityModeOf of its instance: not read —
 // advanced) and picks the channel by one shared rule, externalLdapChannel. Without encryption the service goes to
-// the directory only when the rule says «allowed, with a warning» (basic, insecure_ack, «LDAPS only»
+// the directory only when the rule says "allowed, with a warning" (basic, insecure_ack, "LDAPS only"
 // off): ldap() then carries plain_allowed: true, else ldap-account.ts refuses before connecting.
 import { createHash } from "node:crypto";
 import { ENC_KID, type EncryptedValue } from "@memory/shared/crypto";
@@ -72,7 +72,7 @@ export interface EdgeSettings {
   disabled_clients: string[];
   /** bridge address (edge.bridge_url); empty — requests are not taken */
   bridge_url: string;
-  /** «LDAPS only» for checking passwords from outside: no row or out of bounds — true, the strict side */
+  /** "LDAPS only" for checking passwords from outside: no row or out of bounds — true, the strict side */
   ldap_require_ldaps: boolean;
 }
 
@@ -84,7 +84,7 @@ export const EDGE_DEFAULTS: Readonly<EdgeSettings> = Object.freeze({
   login_session_hours_no_mfa: 4, grant_ttl_min: 10, disabled_clients: [], bridge_url: "", ldap_require_ldaps: true,
 });
 
-/** Protection lists: out of bounds — the service closes (settings_invalid), not «list empty». */
+/** Protection lists: out of bounds — the service closes (settings_invalid), not "list empty". */
 export const PROTECTION_LISTS = ["login_groups", "deny_groups", "decoy_guids", "disabled_clients"] as const;
 export type ProtectionList = (typeof PROTECTION_LISTS)[number];
 
@@ -123,7 +123,7 @@ export type SecretState = "absent" | "empty" | "readable" | "unreadable";
 
 /** Keys of other categories it reads (admin WebAuthn rule, stand sweep on request). */
 export interface OtherSettings {
-  /** admin.webauthn_required; no row — false: then a memory admin does not log in from outside at all («closed») */
+  /** admin.webauthn_required; no row — false: then a memory admin does not log in from outside at all ("closed") */
   webauthn_required: boolean;
   /** admin.webauthn_min_keys; no row — 1, outside 1…10 — 10 (the strict side) */
   webauthn_min_keys: number;
@@ -145,18 +145,18 @@ export class AuthcheckSettings {
   private secrets = new Map<string, Exclude<SecretState, "absent">>();
   private loaded = false;
   loadedAt = 0;
-  /** active mode by the last read; before a read and on error — advanced (doubt goes to «closed») */
+  /** active mode by the last read; before a read and on error — advanced (doubt goes to "closed") */
   mode: "basic" | "advanced" = "advanced";
   /**
    * Fingerprint of readiness keys (authcheckReadinessKey — ldap.*, edge.ad_pdc, threshold, window, margin, limits,
-   * «LDAPS only») in the read snapshot; null — not read. The heartbeat carries it (settings_digest), the login gate
+   * "LDAPS only") in the read snapshot; null — not read. The heartbeat carries it (settings_digest), the login gate
    * compares it with the same rows' fingerprint in the DB.
    */
   readinessDigest: string | null = null;
   /** Version of the saved password of the service account — fingerprint of the row's ciphertext (never leaves); null — no row. */
   private passwordRev: string | null = null;
 
-  /** Settings keys by kid (cred-<n> after the secrets move, app-v1 — the old one); Buffer — one app-v1 key, as before. */
+  /** Settings keys by kid (cred-<n>, and the legacy app-v1); Buffer — one app-v1 key. */
   private readonly keys: ReadonlyMap<string, Buffer>;
 
   constructor(private readonly db: Queryable, readonly instanceId: string, settingsKey: Buffer | ReadonlyMap<string, Buffer> | null, private readonly log: Logger) {
@@ -223,7 +223,7 @@ export class AuthcheckSettings {
   private decrypt(r: Row): unknown {
     if (r.value === null || r.value === "") return null;
     if (!this.keys.size) { this.log.warn("setting_secret_no_key", { key: `${r.category}.${r.key}` }); return null; }
-    // a row is opened by the key of its kid: the service has none such — «wrong kid», no value is guessed
+    // a row is opened by the key of its kid: the service has none such — "wrong kid", no value is guessed
     const key = this.keys.get(r.enc_kid ?? ENC_KID);
     if (!key) { this.log.warn("setting_secret_kid", { key: `${r.category}.${r.key}` }); return null; }
     try {

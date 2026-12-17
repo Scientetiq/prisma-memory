@@ -25,9 +25,9 @@ export default overlay<typeof SP_EDGE>()({
   nonemptyName: "nombre no vacío",
   noColonsOrControlCharacters: "sin dos puntos ni caracteres de control",
   theSharedProxyHasNoExternal:
-    "El servidor intermediario compartido no tiene dirección externa. No se puede borrar su dirección mientras la sonda o el inicio de sesión de prueba automático estén activados. Desactívalos primero",
+    "No se puede borrar esta dirección mientras la sonda o el inicio de sesión de prueba automático estén activados. Desactívalos primero",
   theSharedProxyHasNoExternal2:
-    "El servidor intermediario compartido no tiene dirección externa. Indica «Punto de escucha externo del servidor intermediario compartido» (fila 13 de la lista de TI) para activar la sonda y el inicio de sesión de prueba automático. Sin ella, ejecuta las sondas desde un equipo externo",
+    "Indica «Punto de escucha externo del servidor intermediario compartido» para activar la sonda y el inicio de sesión de prueba automático",
   theModeCannotBeLowerThan:
     "el modo no puede ser inferior a {value}. Las anclas firmadas del perímetro externo fijan ese mínimo",
   alertMailRefused:

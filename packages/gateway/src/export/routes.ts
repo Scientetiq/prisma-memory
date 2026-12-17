@@ -1,7 +1,6 @@
 // REST routes of the space export: POST /api/v1/me/spaces/:slug/export (a streamed tar.gz) and
 // GET /api/v1/me/spaces/:slug/export/preview (numbers of what would be exported). Workplace session only; the external
-// agents' address does not route /api/v1/me/* at all (channel.ts EXTERNAL_PATHS). The OpenAPI contract describes them
-// later; until then these routes are additive and nothing validates them against the contract.
+// agents' address does not route /api/v1/me/* at all (channel.ts EXTERNAL_PATHS).
 import { Readable, Transform, pipeline } from "node:stream";
 import type { Hono } from "hono";
 import { archiveFileName, EXPORT_FORMAT, ExportAbort, exportArchive, exportMessage, log, type ExportResult } from "@memory/shared";

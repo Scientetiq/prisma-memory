@@ -26,7 +26,7 @@ export interface AnchorsPaths { anchorsDir: string; signersFile: string; serialF
 export const INNER_ETC = "/etc/memory";
 export const AUTHCHECK_STATE = "/var/lib/memory-authcheck";
 
-/** Default paths; anchorsDir — the document folder of a test setup (MEMORY_ANCHORS_DIR via readServiceEnv). */
+/** Default paths; anchorsDir — the document folder set by MEMORY_ANCHORS_DIR (via readServiceEnv). */
 export function authcheckAnchorsPaths(anchorsDir: string | null): AnchorsPaths {
   return { anchorsDir: anchorsDir ?? join(INNER_ETC, "anchors"), signersFile: join(INNER_ETC, "anchor-signers.pub"), serialFile: join(AUTHCHECK_STATE, "anchors.serial") };
 }

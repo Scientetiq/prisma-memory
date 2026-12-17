@@ -12,9 +12,9 @@
 //      fallback's own conditions. Any other — the same refusal. The link store did not answer — 503 for every path that
 //      names a link (linkStoreDown: no product word);
 //      with respond — the route's reply;
-//   5. Origin: set, not «null», not the host resource's origin — 403 (as originAllowed of the gateway);
+//   5. Origin: set, not "null", not the host resource's origin — 403 (as originAllowed of the gateway);
 //   6. body — within the route limit (Content-Length and the actual bytes), else 413; a route without a body forbids one;
-//      body: query routes — the limit is the query length without «?», as the shared proxy ($args); over it — 414;
+//      body: query routes — the limit is the query length without "?", as the shared proxy ($args); over it — 414;
 //      body: octet routes (an upload) are NOT read here: a declared Content-Length over the limit is 413 at once, and the
 //      body goes on as the stream it is — the handler reads it piece by piece and counts the bytes against its own limit.
 //   At the root (no link yet) every refusal of 5 and 6 is the uniform "not found" too: nothing tells a root route apart
@@ -193,7 +193,7 @@ export async function hygiene(raw: Request, peer: string | null, o: HygieneOptio
   // GET and HEAD never carry a body (GET of a form route shows the page): a body there is as on a bodiless route
   if (route.body === "none" || route.body === "query" || method === "GET" || method === "HEAD") {
     if ((headers.get("content-length") ?? "0") !== "0" || headers.has("transfer-encoding")) return deny(tooLarge);
-    // the query string is counted without «?»; over the limit — 414, as at the shared proxy ($args, see the proxy pack
+    // the query string is counted without "?"; over the limit — 414, as at the shared proxy ($args, see the proxy pack
     // probes): else an /oauth/authorize exactly at the proxy limit would pass the proxy but be refused at the edge
     if (route.body === "query" && url.search.slice(1).length > bodyLimit(route, o.toolClass)) return deny(uriTooLong);
   } else if (route.body === "octet") {

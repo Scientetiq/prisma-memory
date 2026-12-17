@@ -126,7 +126,7 @@ export async function securityModeWatch(ctx: DbCtx, o: { now?: Date } = {}): Pro
  * only a row without floor or a leave document that the workers confirmed (confirming their own row — number, sha256, write
  * time); rows with a floor after it by number or written after its confirmation — the streak. An unconfirmed row without
  * floor (the gateway may have put it) does not end the streak: else the floor holds and days stay 0. No confirmations
- * table (older schema) — lowering is any row without a floor, as before. Both sources apply — the earlier is taken.
+ * table (older schema) — lowering is any row without a floor. Both sources apply — the earlier is taken.
  */
 async function advancedSince(ctx: DbCtx, o: { setting: boolean; floor: boolean }): Promise<Date | null | "failed"> {
   const ctl = ctx.db.control;

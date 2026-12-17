@@ -14,13 +14,13 @@ export default overlay<typeof SM_ADMIN>()({
   retireStale:
     "Das Außerbetriebnahme-Dokument wurde vor dieser Anfrage angewendet und ist daher nicht für diese Anfrage signiert. Verwenden Sie ein neues Außerbetriebnahme-Dokument mit einer höheren Seriennummer",
   retireUnverified:
-    "Das Außerbetriebnahme-Dokument in der Datenbank weicht von dem ab, dessen Signaturen das Gateway geprüft hat. Laden Sie die Anker neu (memory-admin-cli anchors reload) und versuchen Sie es erneut",
+    "Das Außerbetriebnahme-Dokument in der Datenbank weicht von dem ab, dessen Signaturen das Gateway geprüft hat. Laden Sie die Anker neu (memory-admin anchors reload) und versuchen Sie es erneut",
   retireUnconfirmed:
     "Die Worker haben die Signaturen des Außerbetriebnahme-Dokuments noch nicht geprüft. Starten Sie die Worker neu, damit sie die Anker neu laden, und versuchen Sie es in einer Minute erneut",
   anchorsUnverified:
-    "Die Datenbank enthält neuere interne Anker, als das Gateway geprüft hat. Laden Sie die Anker neu (memory-admin-cli anchors reload) und versuchen Sie es erneut",
+    "Die Datenbank enthält neuere interne Anker, als das Gateway geprüft hat. Laden Sie die Anker neu (memory-admin anchors reload) und versuchen Sie es erneut",
   anchorsDisabled:
-    "Die Marke „Anker ausgeschaltet“ hat die internen Anker entfernt. Das Gateway hat die Signaturen der Anker in der Datenbank nicht geprüft. Nehmen Sie die Anker mit einem Außerbetriebnahme-Dokument außer Betrieb, das zwei von drei Unterzeichnern signiert haben (memory-admin-cli anchors draft --retire), und versuchen Sie es erneut",
+    "Die Marke „Anker ausgeschaltet“ hat die internen Anker entfernt. Das Gateway hat die Signaturen der Anker in der Datenbank nicht geprüft. Nehmen Sie die Anker mit einem Außerbetriebnahme-Dokument außer Betrieb, das zwei von drei Unterzeichnern signiert haben (memory-admin anchors draft --retire), und versuchen Sie es erneut",
   rolesNotSplit:
     "Nicht möglich, Grund: {why}. Es wird nichts geschrieben: Der Modus bleibt basic, Systemschlüssel und Sitzungen werden nicht widerrufen",
   reasonLength: "Der Grund für die Rückkehr muss {min} bis 500 Zeichen lang sein",
@@ -32,5 +32,5 @@ export default overlay<typeof SM_ADMIN>()({
   rolesNotSplitWhy:
     "advanced ist in dieser Version gesperrt (roles_not_split): Es lässt sich noch nicht prüfen, ob jeder Dienst ein eigenes Datenbankpasswort hat – das Gateway und die Worker leiten ihre Passwörter unter Umständen noch vom gemeinsamen PG_APP_PASSWORD ab, und dann können die Worker die Zeile der Anker nicht unabhängig vom Gateway bestätigen; eine signierte Untergrenze advanced würde advanced also ohne diese Trennung einschalten",
   rolesNotSplitWhyDb:
-    "advanced ist in dieser Version gesperrt, bis die Rollentrennung übernommen ist – die Datenbank kann noch nicht prüfen, ob jeder Dienst ein eigenes Datenbankpasswort hat, deshalb könnten die Worker die Zeile der Anker nicht unabhängig vom Gateway bestätigen",
+    "advanced ist in dieser Version nicht verfügbar, weil die Datenbank nicht feststellen kann, dass jeder Dienst ein eigenes Datenbankpasswort hat und die Worker die Anker unabhängig vom Gateway bestätigen können",
 });

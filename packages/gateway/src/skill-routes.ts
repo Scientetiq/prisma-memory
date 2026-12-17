@@ -5,7 +5,7 @@
 // browser script cannot read them; the gateway Origin gate applies). The request path is joined to nothing. Other
 // /api/v1/skill/* go on to the key check: 401 without a key, 404 with a key.
 // The four paths are fixed when the routes are registered, from the skill name of the package description
-// (contracts/skills/bundle.json via SKILL_NAME); the OpenAPI completeness check reads `${SKILL_NAME}` in them as that name.
+// (contracts/skills/bundle.json via SKILL_NAME).
 import type { Context, Hono } from "hono";
 import { notFound, rateLimited, SKILL_NAME, skillFile, skillManifest, skillManifestBytes, skillSignature, skillVersion, skillZip } from "@memory/shared";
 import { createHash } from "node:crypto";

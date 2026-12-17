@@ -2,7 +2,7 @@
 
 The contract of the sealed request that the external server (`edge-auth`) puts into `login.checks`, that the bridge carries inside as an opaque `blob`, and that `memory-authcheck` opens with its private key. The sections of later stages are headed `## [stage]`.
 
-The registries below are the only source. `@memory/wire/common/login-kinds.ts` is generated from them, and `contracts/schema/enums.json` repeats their values (`login.checks.kind`, `mfa_level`); the maintainers' contract check compares all three places. A new request kind or factor level is added **only by a row here and in `enums.json`**, in the same commit.
+The registries below are the only source. `@memory/wire/common/login-kinds.ts` is generated from them, and `contracts/schema/enums.json` repeats their values (`login.checks.kind`, `mfa_level`). The three places hold the same values: every request kind and factor level has **a row here and a value in `enums.json`**.
 
 ## Request kind registry
 
@@ -33,7 +33,7 @@ Where it is stored: `edge_connections.mfa_level` (`e01-replica.sql`), `login.ses
 
 ## Algorithms and keys
 
-HPKE RFC 9180, mode base: KEM `DHKEM(X25519, HKDF-SHA256)` (0x0020), KDF `HKDF-SHA256` (0x0001), AEAD `AES-256-GCM` (0x0002). The implementation and the RFC 9180 vectors are in `@memory/wire` (on `node:crypto`, no extra dependency).
+HPKE RFC 9180, mode base: KEM `DHKEM(X25519, HKDF-SHA256)` (0x0020), KDF `HKDF-SHA256` (0x0001), AEAD `AES-256-GCM` (0x0002). The implementation is in `@memory/wire` (on `node:crypto`, no extra dependency).
 
 - X25519 key pairs of `memory-authcheck` with a number `kid` (uint16). The public keys are in the anchors (`authcheck_keys[]`, up to two during a rotation), the private ones are `LoadCredential=authcheck-x25519-<kid>`.
 - The edge encrypts to the key with the highest `kid` whose `not_after` is in the future.
@@ -54,7 +54,7 @@ json = UTF-8 JSON (the plaintext below)
 - The signing key is `LoadCredential=edge-auth-sign-<skid>`; only the `edge-auth` process reads it. The public keys are in the public anchors document: `edge_auth_sign_keys[] = {skid (1…65535), pub (32 bytes, base64url), not_after}`, up to two during a rotation (`anchors.schema.json`).
 - **The signing key during a rotation.** `edge-auth` signs with the key of the highest `skid` in `edge_auth_sign_keys` whose `not_after` is in the future, for which the credential `edge-auth-sign-<skid>` exists and whose public key equals `pub` in the anchors (`pickEdgeAuthSigner`, `@memory/wire/login-edge`). If there is none, the request is not sealed and the sign-in check on the edge is closed ("try again later"), instead of going out with a signature authcheck will not accept: otherwise a typo in the configuration would look like a "hostile bridge" (`request_unsigned`). Rotation order: the new key goes into the anchors, then the credential onto the edge, then the old key leaves the anchors.
 - The signed bytes are `"memory-authcheck request sig v1" ‖ aad ‖ enc ‖ json`: the label string without a terminating zero, `aad` and `enc` are the same bytes as in the HPKE of this request, `json` is exactly the bytes that follow the signature in `pt`. The signature is bound to the `login.checks` row (id and kind in `aad`) and to the one-time HPKE key (`enc`): it cannot be moved to another request.
-- Ed25519 is deterministic: the signature takes no random bytes, the vectors are reproducible.
+- Ed25519 is deterministic: the signature takes no random bytes, the same input gives the same signature.
 - HPKE Auth is not used: if the private authcheck key leaked, it would allow impersonating the edge (KCI).
 
 The plaintext:
@@ -84,15 +84,17 @@ aad  = id(16) ‖ tx_id ‖ nonce
 
 The HPKE sender context lives in the memory of `edge-auth` only until the answer (≤ `edge.login_check_timeout_sec`); a process restart → the waiting requests get `retry`.
 
-### Byte details (from the vectors)
+### Byte details
 
-The implementation is `@memory/wire` (`packages/wire/src/common/login-check.ts`); the maintainers' test vectors cover every kind 1–7 (they are not part of this repository).
+The implementation is `@memory/wire` (`packages/wire/src/common/login-check.ts`). The wire implementation recognises all
+seven registered kind numbers. It has kind-specific field rules for `password`, `authorize`, `code` and `ping`; the
+other kinds are reserved.
 
 - `id` in the AAD of the request and the answer is the 16 bytes of the uuid of the `login.checks` row; a uuid is accepted only in canonical form: lower-case hexadecimal with hyphens.
 - The answer AAD = `id(16) ‖ UTF-8(tx_id) ‖ nonce(16 raw bytes)`: `nonce` is the 16 bytes themselves, not the base64url text from the request plaintext.
 - `tx_id` is `[A-Za-z0-9_-]{16,128}`. The ends of the AAD concatenation have a fixed length, so it is unambiguous.
 - The plaintext is JSON in the field order of the contract. An unknown field is refused; the error text holds only `unknown_field`, without the key name.
-- `sealLoginCheck` takes random bytes in order: first `nonce` (16), then `ikmE` (32) — so the vectors are reproducible. The Ed25519 signature takes no random bytes.
+- `sealLoginCheck` takes random bytes in order: first `nonce` (16), then `ikmE` (32) — so with identical request fields, timestamp, keys and random bytes, sealing produces the same output. The Ed25519 signature takes no random bytes.
 
 ## Deadlines and check order at `memory-authcheck`
 
@@ -112,13 +114,13 @@ The password sign-in, the second revision of the request. The byte layout is abo
 
 ### Request fields by kind
 
-The plaintext is strict: an unknown field, a field of another kind or a value outside a limit → the request is rejected without an answer, with an alert. The schema is `login-check.request.schema.json`; the check in code is `validateRequestPayload` (`@memory/wire`); both are compared through the vectors.
+The plaintext is strict: an unknown field, a field of another kind or a value outside a limit → the request is rejected without an answer, with an alert. The schema is `login-check.request.schema.json`; `validateRequestPayload` (`@memory/wire`) implements the request checks in TypeScript.
 
 | Field | `password` | `authorize` | Limit |
 |---|---|---|---|
 | `v` = 1, `kind`, `tx_id`, `client_id`, `ip`, `ts` (ms), `nonce` (16 bytes base64url), `host` | yes | yes | `tx_id` — `[A-Za-z0-9_-]{16,128}`; `client_id` — as in the anchors (≤ 64); `host` ≤ 253 plus port |
-| `login` | yes, normalized (below) | no | ≤ 254 |
-| `secret` | yes, the password as the person typed it | no | 1…1024 bytes of UTF-8: the edge cuts the form at 1024 bytes and does not send an empty password; inside, more than 256 characters → `fail` without an AD bind |
+| `login` | required on a team link, forbidden on a personal link; normalized (below) | no | ≤ 254 |
+| `secret` | yes, the password as the person typed it | no | 1…1024 bytes of UTF-8: the edge refuses an empty password or one over 1024 UTF-8 bytes; inside, more than 256 characters → `fail` without an AD bind |
 | `purpose` | yes: `login` \| `account` | no | — |
 | `ticket` | optional (second factor) | no | printable ASCII ≤ 512 |
 | `session` | no | yes: the secret of the cookie `__Host-mls` | 43 characters base64url (32 bytes) |
@@ -158,21 +160,18 @@ Inside, not the secrets but their SHA-256 are stored — of the **ASCII bytes of
 - `grant_id` — 16 random bytes, base64url without "=" (22 characters) → `edge_grants.grant_hash`, `oauth_connections.grant_hash`; `edge_accept_connection` (`09-external-access.sql`) computes it the same way from the `grant_id` of the event `connection_created`;
 - the sign-in session secret (`session.secret`, cookie `__Host-mls`) — 32 random bytes, base64url (43 characters) → `login_sessions.secret_hash`; authcheck finds the session of an `authorize` request by it.
 
-### Vectors
+### Signature checks
 
-- One vector for every kind 1–7 (`ping`: see "Liveness signal"), now with a signature.
-- Requests and answers of the password sign-in: `password` (sign-in: `ok`, `fail`, `retry` for all; `account`: `ok`), `authorize` (`ok`, `retry` for one request).
-- Requests authcheck rejects at the signature step: no signature (sealed with the public key from the anchors, bypassing the edge), a foreign signing key, an unknown and an expired `skid`, a signature from another request.
-
-All keys are `TEST ONLY`: the authcheck X25519 key is `DeriveKeyPair(sha256("TEST ONLY authcheck kid 7"))`, the `edge-auth` Ed25519 key has the seed `sha256("TEST ONLY edge-auth sign skid 5")`. The vectors and their generator belong to the maintainers' tests of `@memory/wire` and are not part of this repository.
+The request signature covers the ordered request fields. The receiver rejects an absent or invalid signature and an
+unknown or expired signing key.
 
 ## [1f]
 
-The second factor. The byte layout and the signature are unchanged; added: the request field `step`, the code-step ticket and `next: "login"` in the answer. The schemas are the same files.
+The second factor uses the same byte layout, signature and schema files as the other kinds; its own parts are the request field `step`, the code-step ticket and `next: "login"` in the answer.
 
 ### Step order
 
-The code is asked **before** the password: e-mail → code → password. A wrong code never reaches the password check in the directory, so it does not spend the AD lockout attempts. The earlier order ("code by the ticket of the password step") is replaced by this section. The test vector of the kind `code` is a code-step request: `step: "code"`, the login and the code, no ticket.
+The code is asked **before** the password: e-mail → code → password. A wrong code never reaches the password check in the directory, so it does not spend the AD lockout attempts. A code-step request carries `step: "code"` and the code in `secret`; a team link also requires `login`, a personal link omits it; the request has no ticket.
 
 | Mode of `mfa_policy()` inside | Edge steps | Requests |
 |---|---|---|
@@ -182,21 +181,21 @@ The code is asked **before** the password: e-mail → code → password. A wrong
 
 The mode on the edge is `strongerMode(edge_meta.settings.mfa.mode, the anchors' mfa_mode_min)`. Inside, `memory-authcheck` takes `strongerMfa(mfa_policy(instance).mode, the mfa_mode_min of the anchors the service checked itself)`; no anchors or the field could not be read — the bound is `required` (as for the password step, `core.ts` `mfaMode()`). `mfa_policy()` (`09-external-access.sql`) uses the bound from the table of applied anchors `anchors_applied`; while there is no row (the anchors are not applied yet, the application failed, a new instance), its bound is `off`, so for the sign-in check it is only a hint: the panel, the exporter and the gateway see the mode through it, while the bound from the service's own anchors file keeps sign-in closed. A mismatch between the step and the mode inside (for example `password` with `required`) is a `fail` without a password check, the same as for any e-mail (a deviation from the step table: `retry` would reach only people who enabled "Access from outside", the edge cuts off the others itself, and the screen would reveal whose e-mail it is), and the event `mfa_step_mismatch` if the mismatch lasts longer than 5 minutes (an honest edge learns a new mode within 1–4 minutes; an episode ends after 15 minutes without mismatches).
 
-The kind `code` requires `step`, `login` and `secret` and forbids `ticket`, `session`, `resource`, `challenge_hash`, `purpose`. `@memory/wire` neither seals nor opens a request without a step or with fields of other kinds (`login_payload`), and `memory-authcheck` does not answer it (`request_bad_payload`). The field `step` comes right after `kind` in the plaintext (the order of `REQUEST_FIELDS`).
+The kind `code` requires `step: "code"` and `secret`, requires `login` only on a team link (a personal link forbids it), and forbids `ticket`, `session`, `resource`, `challenge_hash`, `purpose`. `@memory/wire` neither seals nor opens a request without a step or with fields of other kinds (`login_payload`), and `memory-authcheck` does not answer it (`request_bad_payload`). The field `step` comes right after `kind` in the plaintext (the order of `REQUEST_FIELDS`).
 
 ### Request fields
 
 | Field | `code` | `password` | Limit |
 |---|---|---|---|
 | `step` | `code` | `password`, `password_ticket`, `password_unenrolled`; no field — `password` | other kinds have no such field |
-| `login` | yes, normalized | yes | as for the password step |
+| `login` | required on a team link, forbidden on a personal link; normalized | required on a team link, forbidden on a personal link | as for the password step |
 | `secret` | the code from the app (6 digits) or a recovery code | the password | as for the password step |
 | `ticket` | no | only with `password_ticket`, and required with it | printable ASCII ≤ 512 |
 
 ### Answer
 
 - A correct code: `{verdict: "ok", next: "password", ticket}` — without `person_id` and a session. The ticket is 32 random bytes (base64url); inside its SHA-256 is stored (`login_tickets.ticket_hash`, the same method as for the sign-in secrets); it lives 5 minutes, is single use, and is bound to the `tx_id` of the request **and to the person** whose code was checked (`login_tickets.person_id`).
-- A password with a ticket (`password_ticket`): first the account by the request's `login` — with the same lookup as the password step, without a bind; then the live ticket of this request is looked up without spending it (none — `fail` without a bind), and it is spent by the function `login_ticket_take(ticket_hash, tx_id, person_id)` (`09-external-access.sql`) — only the ticket of this person — under the account lock right before the password bind: refusals and `retry` before the bind (a pause, the shared limit, the directory unreachable, the lock busy) spend neither the ticket nor the code. The service has no direct `UPDATE` on the ticket table. The function's answer:
+- A password with a ticket (`password_ticket`): first the account, from the personal link or from the login on a team link — with the same lookup as the password step, without a bind; then the live ticket of this request is looked up without spending it (none — `fail` without a bind), and it is spent by the function `login_ticket_take(ticket_hash, tx_id, person_id)` (`09-external-access.sql`) — only the ticket of this person — under the account lock right before the password bind: refusals and `retry` before the bind (a pause, the shared limit, the directory unreachable, the lock busy) spend neither the ticket nor the code. The service has no direct `UPDATE` on the ticket table. The function's answer:
   - `ok` — the password bind and a session with the ticket's `mfa_level` (`totp` or `recovery`); the session lifetime is `edge.login_session_hours`, without a factor `edge.login_session_hours_no_mfa`;
   - `none` — no ticket, it was spent, expired or belongs to another request: `fail` without a bind;
   - `other_person` — the ticket was issued to another person (the code of one account, the password of another): the ticket is spent at once (even before the lock), `fail` without a bind and the high alert `mfa_ticket_person` (`person_id` — whose password came): the edge sign-in pages never do this. Otherwise one's own code and another person's password would give a session with a factor to a person who never showed one.
@@ -217,7 +216,7 @@ The kind `code` requires `step`, `login` and `secret` and forbids `ticket`, `ses
 
 - The code of account A, then `password_ticket` with the same `tx_id`, the login and the password of account B — `fail`, 0 binds, the ticket spent, the alert `mfa_ticket_person`.
 - An anchors file with `mfa_mode_min: required`, `anchors_applied` empty, the setting `off` — `step: password` gets `fail`, 0 binds, the mismatch is in the service log (the event `mfa_step_mismatch` if it lasts longer than 5 minutes).
-- The kind `code` without `step`, with `ticket` or without `login` — `request_bad_payload`, no answer.
+- The kind `code` without `step`, with `ticket`, without `login` on a team link, or with `login` on a personal link — `request_bad_payload`, no answer.
 
 ### Liveness signal (kind `ping`)
 
@@ -232,7 +231,7 @@ The edge learns about a failure of the check path (the bridge, `memory-authcheck
   - `fail`, or `ok` with fields of people — `answer_bad`;
   - the `ping` was not written to `login.checks` (a database without kind 7, read only) — `store`, until the next `ping` is written: a probe write with kind 1 does not clear this sign; the event `oauth_store_failed` is raised on a change, not on every signal.
   While a sign is set, every sign-in step gets "try again later", whether the person enabled access or not.
-- Known limit: a failure that starts between two signals is noticed by the edge within 3 s plus the floor. An unreachable directory is learned by `ping` from the first password request of a person who enabled access, or from the probe: that first request during the failure is distinguishable, after that sign-in is closed for everyone until the PDC answers the probe. If the directory answers the service bind and the role but reading the account still fails, the first request after each successful probe (at most once every 30 s) is distinguishable again, as it was before the liveness signal.
+- Known limit: a failure that starts between two signals is noticed by the edge within 3 s plus the floor. An unreachable directory is learned by `ping` from the first password request of a person who enabled access, or from the probe: that first request during the failure is distinguishable, after that sign-in is closed for everyone until the PDC answers the probe. If the directory answers the service bind and the role but reading the account still fails, the first request after each successful probe (at most once every 30 s) is distinguishable again.
 
 ## [S2-3]
 
@@ -246,10 +245,10 @@ The consent version of an `authorize` request (`calls.md`, "Consent version 2").
 |---|---|---|---|
 | `consent` | no | optional: the consent version the person was shown — `1` reading, `2` reading and writing | the integer `1` or `2` |
 
-- The field stands after `challenge_hash` in the field order (`REQUEST_FIELDS`). Absent — version 1, as before.
+- The field stands after `challenge_hash` in the field order (`REQUEST_FIELDS`). Absent — version 1.
 - `memory-authcheck` writes the version on the one-time grant (`edge_grants.consent_version`) and refuses version 2 while writing from outside is off inside; the connection takes its version from the grant, never from the edge's event.
 - On any other kind the field is a field of another kind: `login_payload` / `request_bad_payload`, no answer.
-- Vector: `login-check-1e-authorize.json`, `authorize_consent_2`.
+- An `authorize` request with `consent: 2` requests consent for reading and writing.
 
 ## [5]
 
@@ -267,7 +266,7 @@ Every external route lives under a secret link (`links.md`). The requests of the
 
 - Both fields are required on `password`, `code` and `authorize` and forbidden on `ping`. With
   `link_kind: "personal"` the kinds `password` and `code` carry no `login` (the person is the link's); with `team` they
-  carry it as before. The fields follow `host` in the plaintext order (`REQUEST_FIELDS`).
+  carry the normalized login. The fields follow `host` in the plaintext order (`REQUEST_FIELDS`).
 - The wire schema and `validateRequestPayload` refuse a `password`, `code` or `authorize` request without the two
   fields (`login_payload`), on the edge before sealing and inside after opening. `memory-authcheck` also answers
   `fail` to such a request, with no directory read and no budget spent.
@@ -277,8 +276,8 @@ Every external route lives under a secret link (`links.md`). The requests of the
   by the request's `client_id`) equals the client kind of the link. Otherwise `fail`: no directory read, no budget,
   no slot of the shared directory limit, nothing counted for spray detection; a kind or client mismatch also raises
   the high alert `link_binding` (an honest edge never sends one).
-- Personal link: the person is the link's; the request's account is that person's directory account. Team link: the
-  login as before.
+- Personal link: the person is the link's; the request's account is that person's directory account. A team link uses
+  the submitted login.
 - Through a team link the edge does not refuse a typed login itself: every `password` and `code` request whose login
   has a valid shape goes inside, also for a login the edge's copy does not know or a person without "Access from
   outside", after the edge's own address and login limits and its waiting slot. Inside, such a login is refused with

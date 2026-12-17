@@ -27,15 +27,15 @@ export const CLEANUP_EVERY_MS = 600_000;
 export const FIRST_SWEEP_AFTER_MS = 60_000;
 
 export interface ServiceOptions {
-  /** socket path; null — no socket (tests) */
+  /** socket path; null — no socket */
   socketPath: string | null;
   anchorsPaths: AnchorsPaths;
   /** bridge client certificate and key from the secrets dir; none — no requests taken */
   bridgeCert: Buffer | null;
   bridgeKey: Buffer | null;
-  /** bridge client stand-in (tests: a fake bridge) */
+  /** optional bridge client */
   bridge?: () => BridgeClient | null;
-  /** turn off the background pass timers (tests call the passes) */
+  /** controls the background pass timers (false: no timers) */
   timers?: boolean;
 }
 
@@ -43,10 +43,10 @@ export interface ServiceOptions {
 export const nextSweepDelay = (sweepMin: number, elapsedMs: number): number => Math.max(0, sweepMin * 60_000 - elapsedMs);
 
 /**
- * An earlier sweep after a settings re-read: edge.ad_sweep_min got smaller, and the term «start of the last sweep +
- * new period» comes before the timer already set — a new pause to the sweep (0 if the term passed); else null (leave the
- * timer). Without this a period cut from 15 to 1 minute took effect only after the earlier 15-minute
- * timer (a test run never saw the sweep). No first sweep yet — null.
+ * An earlier sweep after a settings re-read: edge.ad_sweep_min got smaller, and the term "start of the last sweep +
+ * new period" comes before the timer already set — a new pause to the sweep (0 if the term passed); else null (leave the
+ * timer). A shorter period thus takes effect at once: cut from 15 to 1 minute, it does not wait for the 15-minute timer
+ * already set. No first sweep yet — null.
  */
 export const sooner = (lastStartMs: number | null, dueAtMs: number, sweepMin: number, nowMs: number): number | null => {
   if (lastStartMs === null) return null;
@@ -142,7 +142,7 @@ export class Service {
     this.sweepTimer.unref();
   }
 
-  /** Settings re-read: the sweep period was cut — the timer moves to «start of the last + new period» (sooner). */
+  /** Settings re-read: the sweep period was cut — the timer moves to "start of the last + new period" (sooner). */
   sweepSooner(): void {
     if (!this.sweepTimer || this.sweeping || this.stopped) return;
     const ms = sooner(this.lastSweepStart, this.sweepDueAt, this.core.settings.edge().ad_sweep_min, Date.now());

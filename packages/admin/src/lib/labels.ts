@@ -173,7 +173,7 @@ export function graceTitle(minutes: number): string { return LABELS_TEXT.graceTi
 
 export const OPEN_CHECK_EXTRA_KINDS = ["secret", "pii", "money", "contract", "custom"] as const;
 
-// The contract validator reads the declared code keys here. Request-time getters supply all display text.
+// The declared keys are the contract codes. Request-time getters supply all display text.
 export const OPEN_CHECK_VIA_TITLES: Record<string, string> = {
   remember: "",
   upload: "",

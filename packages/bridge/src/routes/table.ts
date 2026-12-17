@@ -1,6 +1,6 @@
 // The bridge call table: a contract route (BRIDGE_ROUTES from @memory/wire/common) → body limit, lane,
 // the publication flag (refused with a foreign edge schema version) and the handler. Routes whose bodies are not implemented in this build are in the table but have
-// no handler — «not implemented». Sign-in check calls (requests, the back channel) are in relay/login-checks.ts, calls from outside
+// no handler — "not implemented". Sign-in check calls (requests, the back channel) are in relay/login-checks.ts, calls from outside
 // (inbox) in relay/calls.ts.
 import { BRIDGE_ROUTES, type BridgeCall, type BridgeRoute } from "@memory/wire/common";
 import { canaryScan } from "../canary-scan.ts";
@@ -113,7 +113,7 @@ export const ROUTES: readonly RouteEntry[] = BRIDGE_ROUTES.map(compile);
 
 export type Match = { kind: "ok"; entry: RouteEntry; values: Record<string, string> } | { kind: "method"; call: BridgeCall } | { kind: "none" };
 
-/** Find a route by method and path (without the query). The path exists, the method does not — «method». */
+/** Find a route by method and path (without the query). The path exists, the method does not — "method". */
 export function match(method: string, pathname: string): Match {
   const segs = pathname.split("/").slice(1);
   let pathOnly: BridgeCall | null = null;

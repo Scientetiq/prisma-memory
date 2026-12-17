@@ -76,7 +76,7 @@ export default overlay<typeof ADMIN_REFUSAL>()({
   login_e_mail_address_and:
     "login (dirección de correo electrónico) y display_name son obligatorios",
   system_key_removed:
-    "Ya no se emiten claves de sistema; para el mantenimiento usa una sesión de administración o la línea de comandos",
+    "Esta ruta no emite claves de sistema; para el mantenimiento usa una sesión de administración o la línea de comandos del servidor (memory-admin), que en el modo basic emite y renueva la clave de sistema",
   credentials_too_long:
     "El nombre de usuario puede tener hasta {login_max} caracteres y la contraseña hasta {password_max}",
   otp_shape:

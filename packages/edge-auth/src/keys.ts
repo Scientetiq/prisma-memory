@@ -18,7 +18,7 @@ export interface RtKeys {
   kids: readonly number[];
 }
 
-/** Keys from ready bytes (tests and directory parsing). Empty — null. */
+/** Keys from ready bytes (directory parsing uses it). Empty — null. */
 export function rtKeys(entries: ReadonlyArray<[number, Uint8Array]>): RtKeys | null {
   const map = new Map<number, Buffer>();
   for (const [kid, key] of entries) {

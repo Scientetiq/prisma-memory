@@ -4,7 +4,7 @@ import type { M } from "../settings-admin.ts";
 
 export default overlay<typeof M>()({
   sso_login_enabled:
-    "Anmeldung der Administration an der Admin-Konsole über den Identitätsanbieter (OpenID Connect), mit Prüfung des Kontos gegen das Verzeichnis und die Rolle. Aus – die Anmeldung an der Admin-Konsole bleibt wie bisher (admin@local). Das Ausschalten ist eine Abschwächung: eine Warnmeldung im Modus basic, eine Gegenzeichnung im Modus advanced",
+    "Anmeldung der Administration an der Admin-Konsole über den Identitätsanbieter (OpenID Connect), mit Prüfung des Kontos gegen das Verzeichnis und die Rolle. Aus – die Admin-Konsole nutzt ihre eigene Anmeldung (admin@local). Das Ausschalten ist eine Abschwächung: eine Warnmeldung im Modus basic, eine Gegenzeichnung im Modus advanced",
   oidc_client_id:
     "OIDC-Client für die Admin-Konsole: im Modus basic kann es der Client des Arbeitsplatzes sein (mit einer eigenen exakten Weiterleitungsadresse der Admin-Konsole und demselben Geheimnis); im Modus advanced – ein eigener Client für die Admin-Konsole",
   oidc_client_secret: "Geheimnis des OIDC-Clients der Admin-Konsole (verschlüsselt gespeichert)",
@@ -15,7 +15,7 @@ export default overlay<typeof M>()({
   oidc_username_form:
     "In welcher Form der Anbieter den Namen des Admin-Kontos übergibt (preferred_username): any – der Kurzname oder der vollständige UPN mit Domain, beides; account – nur der Kurzname (sAMAccountName); upn – nur der vollständige UPN. Ein Name ohne Domain wird nie mit einem UPN abgeglichen",
   networks:
-    "Netze, aus denen die Admin-Konsole erreichbar ist (CIDR, bis zu 20, für IPv4 höchstens /16 breit und für IPv6 höchstens /48). Leer – jedes Netz (wie bisher)",
+    "Netze, aus denen die Admin-Konsole erreichbar ist (CIDR, bis zu 20, für IPv4 höchstens /16 breit und für IPv6 höchstens /48). Leer – jedes Netz",
   webauthn_rp_id: "Name der Admin-Konsole für WebAuthn-Schlüssel (RP ID) – der Hostname der Admin-Konsole ohne Port",
   webauthn_origins:
     "Exakte Origins der Admin-Konsole für WebAuthn-Schlüssel (https://name[:port]); bei einer Testinstallation – http://localhost:18083",
@@ -37,11 +37,11 @@ export default overlay<typeof M>()({
     "Die Gegenzeichnung bestimmt der Sicherheitsmodus (security.mode): Im Modus basic gibt es keine – Aktionen wirken sofort, das Audit-Protokoll vermerkt, dass eine Gegenzeichnung nötig gewesen wäre, und Abschwächungen des externen Perimeters lösen eine Warnmeldung aus; im Modus advanced ist sie immer eingeschaltet. Der Wert selbst wird im Modus basic nicht gelesen",
   second_signature_ttl_hours: "Wie viele Stunden eine Anfrage auf Gegenzeichnung auf eine Entscheidung wartet (1–72)",
   system_key_admin:
-    "Der Systemschlüssel öffnet die Admin-API (wie bisher). Aus – jeder Systemschlüssel wird mit einer Warnmeldung abgelehnt; die Wartung läuft über eine Sitzung der Administration oder die CLI auf dem Server",
+    "Der Systemschlüssel öffnet die Admin-API. Aus – jeder Systemschlüssel wird mit einer Warnmeldung abgelehnt; die Wartung läuft über eine Sitzung der Administration oder die CLI auf dem Server",
   local_login:
-    "Anmeldung als admin@local: open – wie bisher; breakglass – nur, solange ein Fenster für den Notfallzugriff offen ist; off – geschlossen",
+    "Anmeldung als admin@local: open – erlaubt; breakglass – nur, solange ein Fenster für den Notfallzugriff offen ist; off – geschlossen",
   auditor_key_access:
-    "Das Sicherheitsaudit liest das Audit-Protokoll, den Bericht und „Suchqualität“ mit einem persönlichen Agentenschlüssel (wie bisher). Aus – nur mit einer Sitzung in der Admin-Konsole",
+    "Das Sicherheitsaudit liest das Audit-Protokoll, den Bericht und „Suchqualität“ mit einem persönlichen Agentenschlüssel. Aus – nur mit einer Sitzung in der Admin-Konsole",
   service_keys_by_fingerprint:
     "Dienstschlüssel nur per Fingerabdruck: Der Betrieb des Dienstes erzeugt das Geheimnis auf seiner Seite, und die Admin-Konsole sieht es nie. Bei Diensten „im Auftrag von“ immer so",
   breakglass_max_hours: "Wie viele Stunden ein Fenster für den Notfallzugriff offen bleibt (1–2)",
@@ -60,5 +60,5 @@ export default overlay<typeof M>()({
     "Arbeitszeiten für Warnmeldungen „nur tagsüber“: Wochentage von–bis, mit einer optionalen Zeitzone tz (sonst die Zone der Installation). Außerhalb des Zeitfensters warten solche Warnmeldungen, bis es beginnt",
   alert_cooldown_min: "Pause zwischen wiederholten E-Mails zur selben Warnmeldung, in Minuten (5–1.440)",
   local_totp_required:
-    "Jedes lokale Admin-Konto (admin_users) muss sich mit einem zweiten Faktor anmelden: einem Code aus einer Authenticator-App oder einem Wiederherstellungscode. Kann nur eingeschaltet werden, wenn jedes aktivierte lokale Admin-Konto einen eingerichtet hat (Punkt local_admin_factor der Betriebsbereitschaft); das Einschalten beendet die ohne Faktor ausgestellten Sitzungen. Aus – ein Konto mit Faktor wird weiterhin danach gefragt, eines ohne meldet sich mit dem Passwort an (wie bisher)",
+    "Jedes lokale Admin-Konto (admin_users) muss sich mit einem zweiten Faktor anmelden: einem Code aus einer Authenticator-App oder einem Wiederherstellungscode. Kann nur eingeschaltet werden, wenn jedes aktivierte lokale Admin-Konto einen eingerichtet hat (Punkt local_admin_factor der Betriebsbereitschaft); das Einschalten beendet die ohne Faktor ausgestellten Sitzungen. Aus – ein Konto mit Faktor wird weiterhin danach gefragt, eines ohne meldet sich mit dem Passwort an",
 });

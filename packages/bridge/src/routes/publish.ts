@@ -1,4 +1,4 @@
-// The publication lane (pool «publication», 4 connections): record trees, removal without narrowing, links, reference lists, the projection,
+// The publication lane (pool "publication", 4 connections): record trees, removal without narrowing, links, reference lists, the projection,
 // originals, edge settings. Each call is one edge_* function (e01) in one statement; a repeated batch
 // with the same batch_id the edge answers with the previous result and changes nothing.
 import { createHash } from "node:crypto";

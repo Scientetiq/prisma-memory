@@ -37,7 +37,7 @@ export const LDAP_GROUPS: Array<{ title: string; hint?: string; fields: LdapFiel
     { title: "Space membership through groups", hint: "A project owner binds a directory group: its members become members of the space. When the directory cannot verify a group for the expiry below (directory unreachable or switched off, group deleted), its members lose that membership until the next successful sync; the failure shows in the report and health.", fields: [
             { key: "group_sync_minutes", kind: "number", label: "Group verification interval, minutes", hint: "0–1440: joining a group adds membership; leaving removes it. 0 checks only on sign-in or with the button." },
             { key: "group_stale_hours", kind: "number", label: "Membership expires without verification, hours",
-                hint: "0–720, at least two sync periods plus an hour; 0 — never (as before). While the periodic sync is off (0 above) and the directory is on, nothing expires and Readiness warns." },
+                hint: "0–720, at least two sync periods plus an hour; 0 — never. While the periodic sync is off (0 above) and the directory is on, nothing expires and Readiness warns." },
             { key: "group_max_members", kind: "number", label: "Maximum group size", hint: "1–5000 active accounts. Larger groups cannot be bound. A bound group that grows beyond the limit is not verified; membership is frozen." },
             { key: "project_groups_base", kind: "text", label: "Group branch for spaces", placeholder: "OU=Projects,DC=corp,DC=example",
                 hint: "Empty allows any group under base DN. Groups outside this branch cannot be found or bound." },

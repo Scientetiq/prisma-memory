@@ -24,6 +24,11 @@ system key and with provisioning files, close setup mode, verify — and says wh
 Run everything on the server, as the account that owns the installation. `<home>` is the `Home:` line of the summary
 that `setup` prints. The examples use `curl` and `jq`.
 
+These steps use the system key: they need the setting `admin.system_key_admin` on, and a new installation has it on.
+With the setting off, first-run creates the administrator without a system key, and the steps after step 2 cannot
+be followed as written: an administrator signed in to the panel then completes the setup
+([What you see after the first sign-in](./installation.md#what-you-see-after-the-first-sign-in)).
+
 ### 1. Install
 
 ```bash
@@ -40,32 +45,74 @@ socket of the home directory.
 ```bash
 umask 077
 SOCK=<home>/run/admin/api.sock
-jq -n --rawfile code <home>/secrets/gateway/first-run-code --rawfile password ~/first-admin-password \
-  '{code: ($code | rtrimstr("\n")), login: "admin@local", password: ($password | rtrimstr("\n"))}' > ~/first-run.json
-curl -sS -o ~/first-run-answer.json -w '%{http_code}\n' --unix-socket "$SOCK" \
-  -H 'Content-Type: application/json' -X POST http://admin/api/v1/first-run --data @"$HOME/first-run.json"
-rm ~/first-run.json
+first_run() {
+  KEYS=$(mktemp -d "$HOME/memory-key.XXXXXXXX") && [ -d "$KEYS" ] || { echo "no private folder" >&2; return 1; }
+  rc=0 cleanup=0 http=
+  jq -n --rawfile code <home>/secrets/gateway/first-run-code --rawfile password ~/first-admin-password \
+    '{code: ($code | rtrimstr("\n")), login: "admin@local", password: ($password | rtrimstr("\n"))}' \
+    > "$KEYS/first-run.json" &&
+  http=$(curl -sS -o "$KEYS/first-run-answer.json" -w '%{http_code}' --unix-socket "$SOCK" \
+    -H 'Content-Type: application/json' -X POST http://admin/api/v1/first-run --data @"$KEYS/first-run.json") &&
+  [ "$http" = 201 ] || rc=1
+  rm -f -- "$KEYS/first-run.json" || cleanup=1
+  [ "$cleanup" -eq 0 ] ||
+    echo "Could not remove $KEYS/first-run.json, which may contain the password and the install code:" \
+      "remove it by hand" >&2
+  [ "$rc" -eq 0 ] || {
+    echo "No usable first-run success response (HTTP status: ${http:-none}). See $KEYS" >&2
+    return 1
+  }
+  if jq -se '
+    length == 1 and
+    (.[0] | type == "object" and
+      .login == "admin@local" and
+      (.note | type == "string") and
+      (has("system_key") | not))
+  ' "$KEYS/first-run-answer.json" > /dev/null 2>&1; then
+    echo "Administrator created, but the response holds no system key (admin.system_key_admin is off); see $KEYS" >&2
+    return 1
+  fi
+  jq -ser 'select(length == 1) | .[0] | select(type == "object") | .system_key |
+    select(type == "string" and length > 0 and (explode | all(. > 32 and . < 127))) | "Authorization: Bearer " + .' \
+    "$KEYS/first-run-answer.json" > "$KEYS/admin-header" || {
+    echo "Administrator created, but no usable header was written. Keep the response in" \
+      "$KEYS/first-run-answer.json and check the response and file permissions." >&2
+    return 1
+  }
+  return "$cleanup"
+}
+first_run
 ```
 
-`~/first-admin-password` is a file you made with a password of at least 12 characters; reading the code may need
-`sudo`. The command prints `201`. First-run works once per installation: after its first administrator was created it
-answers `403` for good, also when no administrator is left later. An installation that lost its administrators is
-recovered on the server with `recover grant` (see [Recovery from the server](./installation.md#recovery-from-the-server)).
-Without a directory, the administrator who changes protected settings in the panel is confirmed on the server too, with
+`~/first-admin-password` is a file you made with a password of at least 12 characters; reading the code may need `sudo`.
+On success, `first_run` leaves the first-run answer and the authorization header in a new private folder, `KEYS`. Step 4
+uses a second private folder for the replacement key. On failure the function returns 1 and prints a diagnostic. If the
+request was sent and the response was lost, could not be saved or reported a server error, the administrator may already
+have been created. Check the first-run state before trying again. `GET /api/v1/first-run` returns `needed` for the local
+administrator procedure. If it is false, do not repeat the request. Check whether you can sign in as the administrator.
+If the only failure was removal of the request file, the administrator was created and the header file was written.
+Delete `$KEYS/first-run.json` by hand, keep `$KEYS/admin-header` and continue without repeating the first-run request.
+If the function reports that `admin.system_key_admin` is off, the steps after this one cannot be followed as written: an
+administrator signed in to the panel completes the setup. If the administrator was created but the header could not be
+written, keep the first-run answer. Correct the cause of the failure, remove any incomplete header file by hand and
+repeat only the final `jq -ser` command of `first_run`, using the saved answer in `$KEYS`. Do not repeat the first-run
+request. If the answer has no usable key, complete the setup through the panel as described above. First-run works once
+per installation: after its first administrator was created it answers `403` for good, also when no administrator is
+left later. An installation that lost its administrators is recovered on the server with `recover grant` (see
+[Recovery from the server](./installation.md#recovery-from-the-server)). Without a directory, the administrator who
+changes protected settings in the panel is confirmed on the server too, with
 `deploy/bin/memory-admin personal-admin confirm --login <login>` (see
 [How people sign in](./installation.md#how-people-sign-in)); nothing confirms one by itself, setup mode included.
-The answer file holds the system key (`system_key`, shown only this once) and the state of setup mode:
+With `admin.system_key_admin` on, the answer file holds the system key (`system_key`, shown only this once) and,
+when first-run opened setup mode, the state of setup mode:
 
 ```json
 {"system_key": "mem_sys_…", "note": "The system key is shown only once", "setup_mode": {"open": true, "until": "2030-01-04T09:00:00.000Z"}}
 ```
 
-Keep the key in a file only you can read, and pass it to curl from that file, so that it never appears in the shell
-history or in the process list:
-
-```bash
-jq -r '"Authorization: Bearer " + .system_key' ~/first-run-answer.json > ~/admin-header
-```
+After a success the function has written the header file `$KEYS/admin-header` from the key. Pass the key to curl
+from that file, so that it never appears in the shell history or in the process list. Go on to step 3 only after the
+administrator has been created, the header has been written successfully and the request file has been removed.
 
 ### 3. Configure
 
@@ -78,7 +125,7 @@ settings; `prisma-provision/2` holds settings and objects:
 {
   "format": "prisma-provision/2",
   "items": [
-    {"category": "locale", "key": "timezone", "value": "Europe/Berlin"},
+    {"category": "locale", "key": "timezone", "value": "UTC"},
     {"category": "smtp", "key": "host", "value": "smtp.example.com"}
   ],
   "objects": [
@@ -154,10 +201,13 @@ How a file is applied:
 **The admin API** takes the same changes from the system key on the admin socket:
 
 ```bash
-curl -sS --unix-socket "$SOCK" -H @"$HOME/admin-header" -H 'Content-Type: application/json' \
+curl -fsS --unix-socket "$SOCK" -H @"$KEYS/admin-header" -H 'Content-Type: application/json' \
   -X PUT http://admin/api/v1/admin/settings \
   --data '{"items":[{"category":"oidc","key":"issuer","value":"https://id.example.com/realms/company"}]}'
 ```
+
+With `-f` the command fails when the gateway refuses the request. Stop then and find the reason before you go on: the
+next steps assume that the settings were written.
 
 The REST contract is [`contracts/openapi-ingest.yaml`](../contracts/openapi-ingest.yaml).
 
@@ -167,35 +217,67 @@ The recommended last step closes setup mode and replaces the system key in one t
 
 ```bash
 umask 077
-deploy/bin/memory-admin setup-mode close --rotate-system-key > ~/system-key.json
-jq -r '"Authorization: Bearer " + .system_key' ~/system-key.json > ~/admin-header
-rm -f ~/first-run-answer.json
+NEW=$(mktemp -d "$HOME/memory-key.XXXXXXXX") &&
+deploy/bin/memory-admin setup-mode close --rotate-system-key > "$NEW/system-key.json" &&
+jq -ser 'select(length == 1) | .[0] | select(type == "object") | .system_key |
+  select(type == "string" and length > 0 and (explode | all(. > 32 and . < 127))) | "Authorization: Bearer " + .' \
+  "$NEW/system-key.json" > "$NEW/admin-header" &&
+curl -fsS --unix-socket "$SOCK" -H @"$NEW/admin-header" http://admin/api/v1/admin/readiness > /dev/null &&
+OLD=$KEYS &&
+KEYS=$NEW &&
+echo "previous key folder: $OLD"
 ```
 
-Every copy of the old key — in the first-run answer, in header files, in your agent's context and logs — stops
-working at once. The new key is in the field `system_key` of `~/system-key.json`, and the second line writes the
-header file of step 2 again from it, for the new key. The command prints the key only into a pipe or a file, never to
-a terminal. Keep both files where only you can read them, or delete them after step 5 if nothing needs the admin API
-(`rm -f ~/system-key.json ~/admin-header`).
+Run the block in the same shell as step 2: it uses `SOCK` and `KEYS`. Each line runs only when the one before it
+succeeded, so `KEYS` names the new folder only after the new key has answered a request. Every copy of the old key —
+in the first-run answer, in header files, in your agent's context and logs — stops working when the command
+succeeds. After the block the new key is in the field `system_key` of `$KEYS/system-key.json`, and
+`$KEYS/admin-header` is the header file for it. The command returns the key only on its standard output and refuses
+a terminal there.
+
+The block ends by printing the folder of step 2. That folder holds a revoked key and the first-run answer, and
+nothing in this guide reads it again: you may delete it by hand once you have looked at what is in it. Keep the new
+folder where only you can read it; after step 5 you may delete it by hand as well if nothing needs the admin API.
+
+If the rotation succeeded and either of the next two commands fails (the header extraction or the readiness
+request), setup mode is closed and the old key no longer works. If the replacement response contains a key, correct
+the cause of the failure and repeat the header extraction and readiness request using the saved response in `$NEW`.
+Set `KEYS=$NEW` only after both succeed. Keep the previous files until then. If the readiness request is refused
+although the response contains a key, check whether `admin.system_key_admin` is still on, and check setup status and
+health on the server; with the setting off the remaining steps cannot be followed as written, and an administrator
+signed in to the panel inspects readiness. A refused readiness request alone is no reason to rotate again.
+
+A terminal refusal by the launcher happens before the command runs. If the command started but returned a server
+error, or its answer was lost or could not be saved, check `deploy/bin/memory-admin setup-mode status`. The change may
+already have committed. If you cannot establish the status, stop. If setup is still open, correct the cause of the
+failure and repeat the close-and-rotate block with a new private folder. If setup is closed and the replacement key
+is unavailable, in basic mode run `deploy/bin/memory-admin system-key rotate` with its output redirected into another
+new private folder. Use `system-key issue` only when there is no active system key. After a separate issue or
+rotation, extract the header and make the readiness request from that folder. Set `KEYS` to it only after both
+succeed.
 
 Other ways to close: `deploy/bin/memory-admin setup-mode close` (keeps the key); the system key with
 `POST /api/v1/admin/setup-mode/close` — with `{"revoke_system_keys": true}` it revokes every system key, its own
-included, and a new one is then issued on the server with `deploy/bin/memory-admin system-key issue` (the admin API
-never hands out a system key); or **Finish setup** in the panel, the last step of the launch list on the home page or
-the **Security mode** page. If nobody closes it, it closes by itself when its time is over.
+included, and a new one is then issued on the server with `deploy/bin/memory-admin system-key issue`, its output
+redirected to a file in a new private folder and checked as in the block above (the admin API never hands out a system
+key); or **Finish setup** in the panel, the last step of the launch list on the home page or the **Security mode** page.
+If nobody closes it, it closes by itself when its time is over.
 
 ### 5. Verify
 
-In the same shell as the earlier steps (`SOCK` is set in step 2), with the header file of step 4:
+In the same shell as the earlier steps (`SOCK` and `KEYS` are set in steps 2 and 4), with the header file of step 4:
 
 ```bash
-deploy/bin/memory-admin setup-mode status
-deploy/bin/memory-admin health
-curl -sS --unix-socket "$SOCK" -H @"$HOME/admin-header" http://admin/api/v1/admin/readiness
+deploy/bin/memory-admin setup-mode status &&
+deploy/bin/memory-admin health &&
+curl -fsS --unix-socket "$SOCK" -H @"$KEYS/admin-header" http://admin/api/v1/admin/readiness
 ```
 
-`setup-mode status` must say that it is closed. The readiness answer lists an open setup mode as a warning (`setup_mode`),
-and its detail names the alerts raised during the last window.
+The commands stop at the first one that fails, but a command that succeeds can still report a problem: read the three
+answers. The health answer gives the state of the gateway in `status`. The readiness answer lists every item with its
+own status, and it answers successfully also when single items fail. `setup-mode status` must say that it is closed. The
+readiness answer lists an open setup mode as a warning (`setup_mode`), and its detail names the alerts raised during the
+last window.
 In the audit log, every change that was accepted only because setup mode was open carries `setup_mode: true`.
 
 ## What setup mode allows
@@ -209,16 +291,20 @@ For the system key and for provisioning, and for nobody else, while it is open:
 | Granting and revoking the roles `memory_admin` and `security_auditor` | Only an administrator signed in through the identity provider; from the server, `recover grant` |
 | Writing a setting again that provisioning or the system key wrote | Kept |
 
-The settings of the former inside sign-in of agents (`agent_auth.*`, `oauth.*`) are retired, setup mode or not:
+The settings of agent sign-in inside the network (`agent_auth.*`, `oauth.*`) are retired, setup mode or not:
 nothing reads them, and a change to one is refused. People's agents sign in only through the
 [external part](./external-server.md).
 
-Once the external sign-in is prepared — the host has marked it, or external sign-in or export is switched on — setup
-mode stops lifting what it had lifted among the settings that sign-in reads: the directory's address and trust
-(`ldap.servers`, `ldap.port`, `ldap.ca_cert`, `ldap.tls_server_name`, `ldap.base_dn`), `edge.ad_pdc` and
+Once the external sign-in counts as prepared — the mark `edge_prepared` is present, or external sign-in or export is
+switched on — setup mode stops lifting what it had lifted among the settings that sign-in reads: the directory's address
+and trust (`ldap.servers`, `ldap.port`, `ldap.ca_cert`, `ldap.tls_server_name`, `ldap.base_dn`), `edge.ad_pdc` and
 `admin.webauthn_required`. These need a person again. The other directory and `edge.*` settings it reads (for example
-`ldap.bind_dn`, `ldap.user_filter`, `ldap.login_groups`) never needed a person: the system key writes them as before,
-with or without setup mode, under the checks they always had.
+`ldap.bind_dn`, `ldap.user_filter`, `ldap.login_groups`) never need a person: the system key writes them with or without
+setup mode, under their usual checks.
+
+The gateway can record the mark at start from qualifying events in the audit log, including restored history. An
+installation made from this repository does not produce those events. The external sign-in and export settings also
+affect the decision. While the start check has no outcome, the gateway treats the edge as prepared.
 
 Sessions are not affected: the local administrator account, a tool session and emergency access follow the usual
 rules whether setup mode is open or not.
@@ -279,7 +365,7 @@ answers `setup_mode_extend_refused`. Close setup mode first; a person can then o
 
 There is no command and no API call for the system key that opens it. The local administrator account, a tool
 session and emergency access cannot open it either. The recovery commands of the server command line
-(`recover set`, `recover grant`) work as before and do not depend on setup mode.
+(`recover set`, `recover grant`) do not depend on setup mode.
 
 ## Security: what an open setup mode exposes
 

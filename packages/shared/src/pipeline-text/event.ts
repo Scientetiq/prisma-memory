@@ -13,7 +13,7 @@ export interface RenderableEvent {
   actorsRole?: string | null;
 }
 
-// The same words as the reference implementation of the renderer.
+// Fixed labels for rendered event kinds.
 const EVENT_KINDS: Readonly<Record<string, string>> = Object.freeze({
   decision: "Decision", action: "Action", question_risk: "Question / risk", fact: "Fact",
 });

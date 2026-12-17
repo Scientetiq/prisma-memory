@@ -175,7 +175,7 @@ export class LinkRefusals {
     return build404(this.proc);
   }
 
-  /** Counts so far (tests, the flush). */
+  /** Counts so far, before the next flush. */
   snapshot(): Record<string, number> {
     return Object.fromEntries(this.counts);
   }

@@ -4,8 +4,10 @@ One glossary for every English text of the product: server messages (`packages/*
 descriptions, e-mails and the interface. Terms marked **fixed** are labels that people, the agents' skill or the MCP
 contract quote literally: use them exactly as written. The Russian locale has its own words for these terms.
 
-The first table is the interface glossary of the admin package (`packages/admin/src/messages/GLOSSARY.md`), repeated
-here so that server texts name things the way the interface does; change both files in one commit.
+The first table covers terms shared by the interface and the server, following the interface glossary of the admin
+package (`packages/admin/src/messages/GLOSSARY.md`) so that server texts name things the way the interface does. The
+interface glossary also defines the terms for sign-in links and describes "AI agent" from the side of the person who
+connects one.
 
 ## Interface terms
 

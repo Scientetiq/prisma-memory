@@ -10,7 +10,7 @@
 //                       protected-resource metadata (RFC 9728 path insertion) with the link's resource and issuer. If it
 //                       fails the pass ends: the other checks would prove nothing;
 //   - forbidden_paths — paths proxy.explicit_404 of contracts/edge/routes.yaml → the uniform "not found" (both hosts);
-//   - old_idp_paths   — paths of the former identity provider (/realms/, /admin/) → the uniform "not found";
+//   - old_idp_paths   — paths of a separate identity provider (/realms/, /admin/) → the uniform "not found";
 //   - mcp_get         — GET /mcp → the uniform "not found"; with the link, GET <link>/mcp → the edge 401;
 //   - mcp_anonymous   — POST /mcp → the uniform "not found"; with the link, POST <link>/mcp → the edge 401 naming the
 //                       link's metadata address, body code unauthorized;
@@ -35,12 +35,12 @@ import { SKILL_NAME, skillRoutePaths } from "@memory/shared";
 import { separateMcp, type AnchoredHost, type EdgeTarget } from "./anchors.ts";
 import { failCode, header, ProbeHttpError, type HttpResponse, type Transport, type TransportFor } from "./http.ts";
 
-/** = proxy.explicit_404 in contracts/edge/routes.yaml (a test compares). */
+/** = proxy.explicit_404 in contracts/edge/routes.yaml: the explicit paths match the route contract. */
 export const EXPLICIT_404 = ["/api/v1/health"] as const;
-/** Paths of the former identity provider: the proxy must route them nowhere. */
+/** Paths of a separate identity provider: the proxy must route them nowhere. */
 export const OLD_IDP_PATHS = ["/realms/", "/realms/master/protocol/openid-connect/auth", "/admin/", "/admin/master/console/"] as const;
 /** The uniform "not found" of the edge processes (edge-core build404; contracts/edge/links.md, section 6): these exact bytes and
- * no marker header — the built-in front answers the same, so nothing in it names the product (a test compares). */
+ * no marker header — the built-in front answers the same, so nothing in it names the product. */
 export const BUILD_404_BODY = "Not Found\n";
 export const BUILD_404_TYPE = "text/plain; charset=utf-8";
 /** The only headers the uniform "not found" may carry (the processes' build404 and the front's no_route, plus what
@@ -130,7 +130,7 @@ export function linkOf(text: string | null, target: Pick<EdgeTarget, "mcp">): Pr
 }
 
 /**
- * The edge 401 (packages/edge-mcp/src/text.ts, unauthorized): WWW-Authenticate «Bearer resource_metadata="…"» with this
+ * The edge 401 (packages/edge-mcp/src/text.ts, unauthorized): WWW-Authenticate `Bearer resource_metadata="…"` with this
  * metadata address (and the edge's scope, if any), body JSON with code unauthorized.
  */
 export function edge401Problem(r: HttpResponse, prmUrl: string): string | null {

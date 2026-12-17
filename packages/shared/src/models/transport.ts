@@ -141,8 +141,8 @@ export class ModelTransport {
     if (c.provider === "anthropic" && caps?.api_version) headers["anthropic-version"] = caps.api_version;
     const init: RequestInit = { method: r.method, signal: r.signal, headers, redirect: "manual" };
     if (r.method === "POST") init.body = JSON.stringify(r.body);
-    // Keep fetch's existing wire/test seam and response decoding. Its dispatcher opens the socket through the same
-    // pinned connector as the probe; it never asks DNS again, even when this check came from the host cache.
+    // An injected sender (o.send) gets no dispatcher; fetch keeps its response decoding, and its dispatcher opens the socket
+    // through the same pinned connector as the probe; it never asks DNS again, even when this check came from the host cache.
     if (!this.fetcher) Object.assign(init, { dispatcher: pinnedModelDispatcher(c.endpoint.host, checked.addresses, url, init, { role: c.role }) });
     // the data policy of this moment, for exactly this request: the last step before the write, no await in between
     const release = r.method === "POST" ? await r.beforeDispatch?.() : undefined;

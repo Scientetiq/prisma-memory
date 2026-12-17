@@ -139,7 +139,6 @@ export function registerLocalFactorRoutes(r: Hono<any>, app: App, seam?: { now?:
   const passwordChanged = (c: Context) => c.json({ code: "current_password_wrong", message: localLoginMessage("factor_wrong_password") }, 400);
   const sessionEnded = (c: Context) => c.json({ code: "unauthorized", message: AUTH_FAILED_TEXT }, 401);
 
-  // The OpenAPI validator reads route literals.
   r.get("/api/v1/me/local-factor" satisfies typeof LOCAL_FACTOR_PATH, async (c) => {
     const caller = begin(c);
     if (caller instanceof Response) return caller;

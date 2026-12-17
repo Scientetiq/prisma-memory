@@ -19,7 +19,7 @@ export function embeddingInput(p: Shape, text: string, kind: EmbedKind): string 
 
 /**
  * The request of one batch. The OpenAI-compatible body of a legacy profile is `{model, input}` — key for key the body
- * Platform.embed sends today (wire snapshot): the dimension and input type appear only when the profile asks.
+ * Platform.embed sends: the dimension and input type appear only when the profile asks.
  */
 /** The model a Gemini request names (`models/<name>`). */
 export const geminiModel = (model: string): string => (model.startsWith("models/") ? model : `models/${model}`);

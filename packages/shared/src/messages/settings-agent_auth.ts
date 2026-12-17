@@ -5,8 +5,8 @@ import { defineMessages } from "./define.ts";
 
 export const M = defineMessages("shared.settings-agent_auth", {
   mode: {
-    en: "Who lets agents in through the browser: external — an external OAuth provider (the “Agent sign-in (OAuth)” section, as before), builtin — the memory itself (a built-in sign-in server on the agent address, consent in the workspace), off — nobody (personal keys only). Changing the mode revokes the connections of the previous one; builtin switches on only when it is ready",
-    ru: "Кто впускает агентов через браузер: external — внешний провайдер единого входа (раздел «Вход агентов (OAuth)», как прежде), builtin — сама память (встроенный сервер входа на адресе агентов, согласие — в рабочем месте), off — никто (только личные ключи). Смена режима отзывает подключения прежнего; builtin включается, только когда готов",
+    en: "Retired: this setting controls nothing (default value “external”). The stored value is kept, and a change of it is refused",
+    ru: "Выведена из употребления: настройка ничем не управляет (значение по умолчанию «external»). Сохранённое значение остаётся, изменить его нельзя",
   },
   clients: {
     en: "Pre-registered programs (Client IDs): client_id, the kind of program, the caption on the consent screen, whether it is enabled, redirect addresses (as in the edge anchors; {\"uri\"} — the program's own scheme). Disabling or removing a program revokes its connections; removing one redirect address disconnects nobody — new sign-ins to it fail, while connections already obtained through it stay (to disconnect: “Disconnect” by the employee, on the person card in the panel, or disable the program)",

@@ -22,7 +22,7 @@
 //     goes up (closed when unknown): the call gets the same error as when the tool itself fails;
 //   - counters older than QUOTA_KEEP_DAYS days are removed by edge_quota_gc on a timer of edge-mcp (start/stop: at once on
 //     start and then hourly; EXECUTE is granted to edge_mcp only). A failed cleanup waits for the next hour.
-// Defaults as in contracts/schema/04-seed.sql (edge.quota_daily); packages/edge-core/test/quota.test.ts keeps them equal.
+// Defaults: the same values as contracts/schema/04-seed.sql (edge.quota_daily).
 import type { EdgeEvents } from "./log.ts";
 import type { EdgeQueryable } from "./pools.ts";
 
@@ -46,7 +46,7 @@ export const CHARS_PER_TOKEN = 4;
 export const QUOTA_REFUSED_KEYS = 100_000;
 
 /**
- * Quota queries to the edge database. The order of edge_quota_take calls in one statement is held by the «0 * x.count» references to the previous one
+ * Quota queries to the edge database. The order of edge_quota_take calls in one statement is held by the "0 * x.count" references to the previous one
  * (before: text_tokens, the call's kind and only then the increment; original: originals, originals_mib, then the increments): the planner does not
  * fold a column reference, and without it in observe ($6 = true — fits folds into a constant) the increment could
  * run before the read. The order of counter rows is always the same — parallel calls of a person do not wait for each other in a cycle.
@@ -152,7 +152,7 @@ const unitsOf = (kind: QuotaKind, total: number): number => (QUOTA_BYTE_KINDS.ha
 
 export class EdgeQuota {
   private timer: ReturnType<typeof setInterval> | null = null;
-  /** «person|kind|day» for which an enforce refusal was already recorded with a quota_refused event (insertion order — for eviction). */
+  /** "person|kind|day" for which an enforce refusal was already recorded with a quota_refused event (insertion order — for eviction). */
   private readonly refusedNoted = new Set<string>();
 
   constructor(private readonly db: EdgeQueryable, private readonly events: EdgeEvents, private readonly now: () => number = Date.now,
@@ -200,7 +200,7 @@ export class EdgeQuota {
     this.timer = null;
   }
 
-  /** Add n units and bytes bytes to the person's kind for the day; the day total. No events and no refusals (tests, C2). */
+  /** Add n units and bytes bytes to the person's kind for the day; the day total. No events and no refusals. */
   async take(personId: string, kind: QuotaKind, n: number, bytes: number, settings: Readonly<Record<string, unknown>> = {}): Promise<{ count: number; bytes: number }> {
     const t = this.now();
     const day = quotaDay(t, quotaSettings(settings).tz);

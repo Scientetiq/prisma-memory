@@ -195,8 +195,7 @@ export function buildConnection(role: ModelRole, own: RawConnectionFields, legac
 }
 
 /**
- * The stored fields of a connection. Every key is read by a literal call, so the settings registry
- * generator sees each read.
+ * The stored fields of a connection. Every key is read by a literal call.
  */
 function ownFields(s: ConnectionSettings, role: ModelRole, slot?: "b"): RawConnectionFields {
   if (role === "chat")

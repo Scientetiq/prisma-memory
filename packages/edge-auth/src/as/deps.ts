@@ -1,5 +1,5 @@
 // What the authorization server core needs from the process: the store, sign-in anchors, settings from edge_meta, k_rt
-// keys, the event log, per-address limits and a clock. Clock and randomness are test seams (reuse window, lifetimes); in production — Date.now and
+// keys, the event log, per-address limits and a clock. Clock and randomness are injectable (reuse window, lifetimes); by default — Date.now and
 // randomBytes.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { EdgeEvents } from "@memory/edge-core";

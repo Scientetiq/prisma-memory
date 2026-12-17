@@ -15,7 +15,7 @@ export type SessionFactor = "totp" | "recovery";
 const sessionKey = (app: { appSecret: string }) => createHmac("sha256", app.appSecret).update("memory-admin-session").digest();
 export function signSession(app: { appSecret: string }, login: string, now = Date.now(), sf?: SessionFactor): string {
   const iat = Math.floor(now / 1000);
-  // sf only when a factor was used: a token without one keeps the four claims and their earlier order
+  // sf only when a factor was used: a token without one has only the four claims, in this order
   const claims = { login, iat, iat_ms: Math.floor(now), exp: iat + SESSION_TTL_SEC, ...(sf ? { sf } : {}) };
   const body = Buffer.from(JSON.stringify(claims)).toString("base64url");
   return `mem_adm_${body}.${createHmac("sha256", sessionKey(app)).update(body).digest("base64url")}`;

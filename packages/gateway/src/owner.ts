@@ -151,7 +151,7 @@ export async function spaceCreate(app: App, caller: Caller, a: { name: string; s
     throw humanConfirmationRequired(app, "/projects/new", "Projects");
   }
   // all members' agents see the description at the start of every session (memory_me) — in effect open text: an agent that reads
-  // closed does not set it without permission; the name — as before, through the open check
+  // closed does not set it without permission; the name goes through the open check
   // with the administrator's permission — the description is set, the space_create event carries extended_open (log, report)
   const mark = a.description?.trim() ? await extendedOpenGate(app, caller, { attempt: "space_meta", space: { id: null, slug: a.slug ?? null } }) : null;
   const out = await createOwnedSpace(app, caller, { kind: "team", name: a.name.trim(), ...(a.slug ? { slug: a.slug } : {}), description: a.description?.trim() || null,
@@ -371,7 +371,7 @@ export async function neverOpenReason(app: App, loc: Locator, targetSpace?: Spac
 /**
  * Is a `profile` record by locator a directory card? The source is read in the record's class DB in the system context, without
  * content (like the open-by-word gate, byWordTreeOk). No row (a locator without a record: a move failure) — "a card":
- * in doubt the personal-data rule applies, as before the narrowing.
+ * in doubt the personal-data rule applies.
  */
 async function directoryCardOf(app: App, loc: Pick<Locator, "record_id" | "class">): Promise<boolean> {
   const row = (await app.db.records(loc.class, { classes: ["open", "closed"], tier: "system" })
@@ -454,8 +454,7 @@ type PromoteArgs = { id: string; to_space: string; confirm_wider?: boolean };
 type PromoteOptions = { mode?: "promote" | "move_space"; viaPlan?: boolean };
 /**
  * `promote` as other modules import it: a refused agent call leaves a trace (denied-audit.ts); inside a plan the
- * item outcome (gone, no_rights) is the trace already. The body below keeps the name `promote` in this module — the guard
- * tests of the gates (extended-open-static, extended-mark, archive-calls) read that function.
+ * item outcome (gone, no_rights) is the trace already.
  */
 async function promoteTraced(app: App, caller: Caller, a: PromoteArgs, o: PromoteOptions = {}): ReturnType<typeof promote> {
   return o.viaPlan ? promote(app, caller, a, o) : traceDenied(app, caller, "memory_promote", () => promote(app, caller, a, o));
@@ -512,7 +511,7 @@ async function promote(app: App, caller: Caller, a: PromoteArgs, o: PromoteOptio
   const derivedCheck = !gated ? null : await promoteDerivation(app, caller, {
     recordId: a.id, db, cls: loc.class, target, confirm: a.confirm_wider, viaPlan: o.viaPlan === true, spaces,
     audienceAfter: await audienceAfterMove(db, a.id, widen) });
-  // access.promote_confirmation = human: every check above ran unchanged, so the refusals are the former ones. A
+  // access.promote_confirmation = human: every check above ran unchanged, so the refusals are those of the other values. A
   // widening move by anyone but a person in the workplace moves nothing: it becomes a request (a one-item plan) that a
   // person applies in the workplace — before any side effect below (the extended_open event, the project entity). An item
   // of a plan by such a caller is never executed either (second line: a plan made before the setting, a forgotten
@@ -650,7 +649,7 @@ async function promote(app: App, caller: Caller, a: PromoteArgs, o: PromoteOptio
   const result = { id: a.id, path: recordPath(target.slug, root.type, root.occurred_at, a.id), space: target.slug, class: loc.class, derived_moved: derived,
                    ...(derivedCheck?.widened ? { widened_by_human: true as const } : {}),
                    ...(back && placements > 0 ? { placements_left: placements } : {}), ...(back && parentAway ? { parent_left: parentAway } : {}),
-                   // a move into org for review (contract 0.9.0): where it returns — the slug to the author only
+                   // a move into org for review: where it returns — the slug to the author only
                    ...(entered ? { org_review: { state: entered.state as "unreviewed" | "confirmed" | "community" | "exempt",
                                                  return_after: entered.return_after ? new Date(entered.return_after).toISOString() : null,
                                                  return_to: entered.return_after && loc.owner_id === me.id ? spaces.get(loc.space_id)?.slug ?? null : null } } : {}) };
@@ -779,8 +778,7 @@ const openBusy = (closing: boolean) => (closing ? new MemoryError("in_progress",
 /**
  * Starts a closed → open move under the record lock: two simultaneous "open" calls do not start two moves,
  * deletion does not cut in. Under the lock the class, a running move and — for an opening by word — the space,
- * placements and readers are reread. A closing is running — in_progress for any opening (before, the person's button
- * got a false "move running"). "Make available to agents": "already running" — only the same showing (the same
+ * placements and readers are reread. A closing is running — in_progress for any opening. "Make available to agents": "already running" — only the same showing (the same
  * consent fingerprint), otherwise in_progress; under the lock — the last move is the same as at the preview, and the reader
  * circle is the same; class_moves gets the fingerprints, space, scope and "as text only".
  */
@@ -882,7 +880,7 @@ export async function open(app: App, caller: Caller, req: { id: string; despite_
   if (loc.class === "closed") {
     if (cut) await refuseCutChain(app, caller, "open", loc, a.id);
     await app.settings.load(true).catch(() => undefined);
-    // "Make available to agents": the check is off — as before, no findings, a plain opening (a token, if any, is verified)
+    // "Make available to agents": the check is off — no findings, a plain opening (a token, if any, is verified)
     if (a.despite_findings === true) d = await despiteConsent(app, caller, { id: a.id, loc, consent: a.consent });
     if (!d) {
       const tree = await treeTexts(app, "closed", a.id, { live: false });
@@ -1010,15 +1008,15 @@ export type CloseMoveOut = { moveId: string; affected: number; recordId: string 
  * database are hidden (hidden_at) and the worker is woken. A move into a team, deletion, "Open" and conversion take the lock too:
  * "closing already running" — only if the last move is a closing and it is running; an opening is running or another action holds
  * the lock — `busy` (as for "Open"). The caller checks the rights. Read after the lock transaction ends —
- * the control connection is already back in the pool. `scope` — the caller's scope (a person closes with own scope, as before);
+ * the control connection is already back in the pool. `scope` — the caller's scope (a person closes with own scope);
  * without it — the system one (an administrator's rollback). Tree rows are counted before the worker is woken: a fast worker
  * managed to move the record before the count, and the answer named one row instead of the tree.
  *
  * An earlier version of one's own note is closed from the chain HEAD, whoever calls: an administrator's
- * rollback took the id from the move history as is — an earlier version with its old showing and the head with its new one
- * gave two requests for one tree under different locks, and two worker moves could erase each other's only hidden
+ * rollback takes the id from the move history as is, and an earlier version with its old showing and the head with its new
+ * one would give two requests for one tree under different locks, and two worker moves could erase each other's only hidden
  * copy. Under the head lock a running move of ANY chain version is the same "closing already running" or "busy": requests
- * started on an earlier version before (before the fix, restoring from the trash) get no second move.
+ * started on an earlier version (restoring from the trash) get no second move.
  * `recordId` in the answer is the head: the closing, the event and the worker wake-up go by it.
  *
  * The head and the chain members are reread UNDER the lock: between reading the head and taking the lock the author could
@@ -1157,7 +1155,7 @@ export function trashDays(app: App): number {
 }
 
 /**
- * Delete (the former name memory_forget is a hidden synonym): the record and its derived ones go into the trash in one
+ * Delete (memory_forget is its hidden synonym): the record and its derived ones go into the trash in one
  * batch (deleted_batch = the deleted record's id) for access.trash_days days. The author and the space owner delete — they are
  * equal. "Delete forever" (immediately in the synonym) — only a person in the workplace: an agent is refused
  * BEFORE deleting, with a link to the trash. The records DB is written before the locator — the reconciler aligns the locator.
@@ -1240,7 +1238,7 @@ export async function trashRecord(app: App, scope: Caller["scope"], loc0: Locato
     const cur = locs.find((l) => l.record_id === a.id), checked = locs.find((l) => l.record_id === loc0.record_id);
     // rights were checked by loc0 before the lock — the record may have moved or returned to the author's personal meanwhile (or
     // a move failed between the records DB and control: the home in the row, rights by the locator). Place, owner or deletion
-    // diverged — in_progress: a repeat passes the rights check anew by a fresh locator. The class is taken fresh, as before
+    // diverged — in_progress: a repeat passes the rights check anew by a fresh locator. The class is taken fresh
     // (a class move does not change rights)
     if (checked && (checked.space_id !== loc0.space_id || checked.owner_id !== loc0.owner_id || checked.deleted !== loc0.deleted)) throw inProgress(10);
     const loc = { ...loc0, class: (cur?.class ?? loc0.class) as typeof loc0.class };
@@ -1364,7 +1362,7 @@ export async function trashList(app: App, caller: Caller, q: { limit: number; of
  * showings are banned by the switch: a batch whose record's last non-failed move is a showing with the shared scope comes back
  * HIDDEN (hidden_at is set in the transaction that lifts the deletion mark — agents never see it, even briefly), and under the
  * same lock a closing starts on the author's behalf (`via: despite_rollback`, as for a rollback; in the author's "My actions" —
- * `close_rollback`). The worker moves the batch into the closed database. Shown "only to you" and showing on — as before.
+ * `close_rollback`). The worker moves the batch into the closed database. Shown "only to you" and showing on stay as they are.
  *
  * The "How we work" map: a batch with a current map version while another live map of the same space exists — `400
  * space_guide_exists` (underGuideRestore): one current map per space.
@@ -1450,7 +1448,7 @@ async function restoreBatch(app: App, caller: Caller, id: string, root: { class:
                                       affected: Number((await c.query(`${TREE} SELECT count(*)::int AS n FROM tree`, [target.head])).rows[0]?.n ?? back.length) };
       }
       // processing the trash stopped is finished: a stage "skipped" by the handler while the record lay
-      // in the trash (formerly for good) and one waiting for restore (in_trash) — are queued again. A legitimate skip (an empty
+      // in the trash and one waiting for restore (in_trash) — are queued again. A legitimate skip (an empty
       // transcript, the wrong type) becomes a skip again on retry without a model call; a skip by replacement with a new version
       // or by a person's correction (last_error superseded/suppressed) stays
       await c.query(

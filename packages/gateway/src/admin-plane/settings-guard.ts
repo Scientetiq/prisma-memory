@@ -331,9 +331,9 @@ async function gateRefused(app: App, a: AdminCaller | undefined, problems: Reado
 export const EXTERNAL_SIGN_IN_KEYS: readonly (string | RegExp)[] = [/^ldap\./, /^edge\./, "admin.webauthn_required", "admin.webauthn_min_keys"];
 export const externalSignInKey = (path: string): boolean => EXTERNAL_SIGN_IN_KEYS.some((k) => (typeof k === "string" ? k === path : k.test(path)));
 /**
- * The external sign-in counts as prepared for EXTERNAL_SIGN_IN_KEYS when the host's mark (`edge_prepared`) is there OR
- * the external side is switched on (`edge.login_enabled`, `edge.export_enabled`): the mark comes from a periodic host
- * check, and there is no window between a person switching the external side on and these keys being held.
+ * The external sign-in counts as prepared for EXTERNAL_SIGN_IN_KEYS when the mark (`edge_prepared`) is there OR
+ * the external side is switched on (`edge.login_enabled`, `edge.export_enabled`): the mark is written outside this path
+ * (edge-prepared.ts), and there is no window between a person switching the external side on and these keys being held.
  */
 export const externalSignInHeld = (prepared: boolean, login: unknown, exported: unknown): boolean => prepared || login === true || exported === true;
 /** The same, with the switches as the process holds them (the mark is read only when they are off). */
@@ -421,12 +421,11 @@ export async function contourCheck(c: Context, app: App, changes: readonly Setti
              details: { keys, problems: broken.map((b) => ({ key: b.key, flag: b.flag, condition: b.condition })) } };
   }
   // basic: a change that breaks an advice-kind condition of an open flag is saved with the advice — when a person in their
-  // own session makes it. Such a change was refused to everyone at BASE (external_gate_would_break): nobody else may make
-  // it, and setup mode lifts nothing here (the order: needed, then the person, then the advice)
+  // own session makes it. Nobody else may make it, and setup mode lifts nothing here (the order: needed, then the person, then the advice)
   const advice: SaveAdvice[] = [];
   const breakAdvice = gateBreakAdvice(future, current, changed, mode, variant);
   if (breakAdvice.length && !isHumanSession(a)) {
-    // the high alert of a refused weakening of an open gate, as at BASE (there this was external_gate_would_break)
+    // the high alert of a refused weakening of an open gate
     await gateRefused(app, a, breakAdvice);
     const keys = [...new Set(breakAdvice.map((b) => b.key))];
     return { ok: false, status: 403, code: "human_session_required", message: HUMAN_SESSION_REQUIRED.message, keys, details: { keys, groups: ["1b"] } };
@@ -474,7 +473,7 @@ export async function contourCheck(c: Context, app: App, changes: readonly Setti
       return { ok: false, status: 409, code: "external_gate_closed", message: `${SM_TEXT.external_gate_closed}: ${failed[0]!.title}`.slice(0, 500), keys: [...opening],
                details: { reason: failed[0]!.reason, failed: failed.map((f) => ({ flag: f.flag, reason: f.reason, title: f.title, ...(f.keys ? { keys: [...f.keys] } : {}) })) } };
     const unconfirmed = await unconfirmedProfile(app, [...opening], future, s, o.q ?? app.db.control);
-    // refused as at BASE (the whole profile) when one of its keys is needed in the mode: every key in advanced, the second
+    // refused (the whole profile) when one of its keys is needed in the mode: every key in advanced, the second
     // factor in basic too (PROFILE_NEEDED_KEYS)
     if (unconfirmed.some((u) => profileKeyKind(u.key, mode) === "needed"))
       return { ok: false, status: 409, code: "external_profile_unconfirmed", message: SM_TEXT.external_profile_unconfirmed, keys: unconfirmed.map((u) => u.key),

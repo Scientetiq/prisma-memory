@@ -33,6 +33,7 @@ export const actionsText: Messages<typeof en.actionsText> = {
   foundInformationThatMustStayWithin: "нашлось то, что нельзя выносить из встречи — передайте его по одному и поправьте текст",
   alreadyInTheProjectNoDuplicates: (value0: string | number | null | undefined): string => `Уже были в проекте: ${value0} — повтор не создан`,
   notHandedOver: (value0: string | number | null | undefined): string => `Не передано: ${value0}`,
+  titleAndReason: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `«${value0}»: ${value1}`,
   decisionsWereNotHandedOverTo: (value0: string | number | null | undefined): string => `Решения не переданы в проект «${value0}»`,
   decision: "решение",
   decisions: "решения",

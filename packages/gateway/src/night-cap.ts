@@ -36,7 +36,7 @@ export const resetNightCapSnapshot = (): void => { snap = null; };
  * Did the cap hold night work in the current window (by day — the past night) or in the window right before it (`capped_at`
  * is set only when night jobs really waited) — for the "model" check in health: a night tail
  * stretched by the limit over several nights is not the model's trouble. A long-past night does not count. A read failure and
- * a bad window in the settings — false: health stays as before and invents no reason.
+ * a bad window in the settings — false: the cap gives health no reason.
  */
 export async function nightCapHeld(app: CapApp, now: Date = new Date()): Promise<boolean> {
   try {

@@ -4,7 +4,7 @@
 // fit the edge: it builds the check with new Function, and the edge processes run with --disallow-code-generation-from-strings.
 // Here the schema is walked by hand for the subset of keywords found in the C1 and C2 input schemas, in the same
 // order as ajv and with the same words. An unknown keyword is a developer error (an exception), not a silent
-// skip: the contract changes the schema, and the parity test (test/validate.test.ts) will notice it.
+// skip: a schema with a keyword this check does not know is refused, not half-checked.
 //
 // The ajv order (compile/rules.ts, validate/index.ts): first the keywords without a type ($ref; const, enum; not, anyOf, oneOf,
 // allOf, if/then/else), then the type groups number → string → array → object, each only if the data has that type; in
@@ -65,7 +65,7 @@ const OBJECT_KW = ["minProperties", "maxProperties", "required", "additionalProp
 const ANY_KW = ["$ref", "const", "enum", "not", "anyOf", "oneOf", "allOf", "if", "then", "else", "type"];
 const META_KW = ["$schema", "$defs", "description", "title", "default", "examples", "$comment", "contentEncoding", "contentMediaType"];
 const KNOWN = new Set([...NUMBER_KW, ...STRING_KW, ...ARRAY_KW, ...OBJECT_KW, ...ANY_KW, ...META_KW]);
-/** The keywords and formats the check understands — scripts/gen-tools.mjs keeps its own copy, test/gen.test.ts keeps them equal. */
+/** The keywords and formats the check understands — scripts/gen-tools.mjs keeps its own copy with the same names. */
 export const KEYWORD_NAMES: readonly string[] = [...KNOWN].sort();
 export const FORMAT_NAMES: readonly string[] = Object.keys(FORMATS).sort();
 

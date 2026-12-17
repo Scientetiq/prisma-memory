@@ -1,7 +1,7 @@
 // The summary of a second-signature request: written once, stored in English (admin_approvals.summary, unchanged form),
 // and shown to everyone exactly as stored — the list, the sign and execute confirmations, the 202 answer, a key, the
-// alert. The producers take their English from the table messages/approval-summary.ts (summaryEn), byte for byte the
-// English of before. The table's translations are not rendered in 0.2: part of a summary is chosen by the requester (a
+// alert. The producers take their English from the table messages/approval-summary.ts (summaryEn).
+// The table's translations are not rendered: part of a summary is chosen by the requester (a
 // service name, a setting value), and no reading of free text can tell those words from the frame, so a second
 // administrator reads what was recorded. Rendering in the reader's language needs the summary stored as structure.
 import { t, type Message } from "@memory/i18n";

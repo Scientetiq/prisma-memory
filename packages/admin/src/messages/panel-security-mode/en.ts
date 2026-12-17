@@ -10,7 +10,7 @@ export const ATTEST_OPTIONS: ReadonlyArray<{ value: string; title: string }> = [
     { value: "host_hardened", title: "Accounts removed from docker and sudo" },
     { value: "bridge_vm", title: "The bridge runs on its own server in a separate network segment (IT; subject: the bridge server host as in the bridge address)" },
     { value: "edge_proxy_dedicated", title: "A dedicated edge proxy is in place and the main host name points to it (IT)" },
-    { value: "release_signers_human", title: "Releases are signed with people’s keys; the old machine signature is rejected" },
+    { value: "release_signers_human", title: "Releases are signed with people’s keys; the basic machine signature is rejected" },
     { value: "e5_hostile_bridge", title: "Hostile bridge check passed (required for external sign-in and writes)" },
 ];
 

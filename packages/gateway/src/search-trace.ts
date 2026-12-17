@@ -1,6 +1,6 @@
 // Stage timings and the trace of one memory_search call. The trace is an in-process object for
-// tests and the debug log: ids, ranks, scores, counts and timings — never a text, a title or the query.
-// No endpoint returns it; the stage timings reach the answer when adds the optional field to the contract.
+// the debug log and the `trace` option of search(): ids, ranks, scores, counts and timings — never a text, a title or the query.
+// No endpoint returns it, and the answer carries no stage timings.
 import type { DataClass, RetrievalTuning } from "@memory/shared";
 
 /** Milliseconds per stage. keyword and vector are the wall time of the slowest data class (classes run in parallel). */
@@ -46,7 +46,7 @@ export interface SearchTrace {
   /** The reranker pool: record ids of the passages sent, and how many candidates stayed outside. */
   pool: { top: string[]; rest: number } | null;
   /**
-   * Scores of the reranker per record of the pool. `calibrated` equals `raw` until per-reranker calibration exists.
+   * Scores of the reranker per record of the pool. `calibrated` equals `raw`.
    * Tokens are not reported by the reranker: `input_chars` and `tokens_estimate` (chars / 4) measure what was sent.
    */
   rerank: { texts: number; input_chars: number; tokens_estimate: number; calibration: "identity";
@@ -58,7 +58,7 @@ export interface SearchTrace {
 }
 
 /**
- * Internal options of search(): `trace` receives the trace of the call (tests; nothing outside the process); `scope` — when
+ * Internal options of search(): `trace` receives the trace of the call (in the process only); `scope` — when
  * the call names `filters.space`, the slug of that space (`me` and `org` resolved; null — not a space the caller reads).
  */
 export interface SearchOptions { trace?: (trace: SearchTrace) => void; scope?: (slug: string | null) => void }

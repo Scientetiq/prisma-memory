@@ -2,7 +2,7 @@
 
 The contract of a write call that an agent outside makes on the external server: how `edge-mcp` seals it, how it waits in the edge database, how the bridge carries it inside as opaque blobs, how the inner executor `memory-callexec` opens it and has the gateway run it as the person of the connection, and how the answer returns. The same lane carries `memory_search` in modes `hybrid` and `semantic` to the inner server and brings back ids and scores (section 21). The model is the sign-in check (`login-check.md`): request — wait — answer. Everything here is stage `4` (the `x-stage` of the keys, routes and codes it adds).
 
-Sources that repeat parts of this contract and are compared with it: `calls.request.schema.json`, `calls.answer.schema.json` (the plaintexts), `bridge-api.yaml` (the four `inbox` routes), `mcp-tools-edge.json` (tool classes, actions, input and output rules), `settings-policy.json` and `edge-meta.schema.json` (settings), `anchors.schema.json` (`call_keys`, `edge_mcp_sign_keys`). A change is made here first.
+Related definitions appear in `calls.request.schema.json`, `calls.answer.schema.json` (the plaintexts), `bridge-api.yaml` (the four `inbox` routes), `mcp-tools-edge.json` (tool classes, actions, input and output rules), `settings-policy.json` and `edge-meta.schema.json` (settings), `anchors.schema.json` (`call_keys`, `edge_mcp_sign_keys`).
 
 ## 1. The path
 
@@ -120,7 +120,7 @@ json = UTF-8 JSON (calls.request.schema.json), fields in the order of the schema
 
 - `id` is the uuid of the call, made on the edge (UUIDv7), canonical lower-case text; in the AAD — its 16 bytes.
 - The signature covers the row (`id`, `kind` in `aad`) and the one-time HPKE key (`enc`): it cannot be moved to another call.
-- The label strings have no terminating zero. Ed25519 is deterministic: the vectors are reproducible.
+- The label strings have no terminating zero. Ed25519 is deterministic: the same input gives the same signature.
 - `sealCall` takes random bytes in this order: `nonce` (16), `ikmE` (32).
 - A sealed envelope is at most **524 288 bytes**. The edge does not seal a larger one: such a call is `invalid_argument` on the edge itself. The bridge checks the limit (502 `edge_reply_invalid` on a pull, as for any field over its limit).
 
@@ -253,7 +253,7 @@ Rules:
    - *bridge*: as for the executor — unacknowledged calls come again.
    - *edge-mcp*: waiting tool calls end with the HTTP request; calls already `taken` or `running` are carried out and their answers arrive with nobody to open them; at start `edge-mcp` withdraws every `queued` row. The agent, who got no answer, checks with `memory_search` or `memory_list` (the tool texts say so).
    - *edge database lost or restored*: the rows are gone; the inner record is the truth.
-   - *inner database restored from a backup*: a replay of a call older than 120 s is refused by age. A call younger than that could run twice; a restore is followed by a pause of the lane of at least 3 minutes (`edge.c2_enabled` off or the executor stopped) — the runbook says so.
+   - *inner database restored from a backup*: a replay of a call older than 120 s is refused by age. A call younger than that could run twice; keep the call executor stopped throughout restoration and for at least three minutes afterward before allowing it to process calls again.
 
 ### 8.3 How the executor reaches the gateway
 
@@ -313,14 +313,14 @@ Relaxed — for this one caller, on this one listener:
 
 | Present refusal | Where | Change |
 |---|---|---|
-| "edge — never (sign-in from outside is not a caller inside)" | `packages/gateway/src/oauth.ts`, `connectionPolicyAllows` | unchanged; a **new** function builds the caller of section 8.4 and is called only from the `calls` route. A unit test pins that no other module calls it. |
+| an agent connection is never a caller by its id | `packages/gateway/src/auth.ts`, `callerForKey` (null for every row whose `auth_method` is not `api_key`) | unchanged; `edgeCallCaller` (`packages/gateway/src/edge-calls/caller.ts`) builds the caller of section 8.4 and is called only from the `calls` route (`edge-calls/route.ts`). Only the calls route constructs this caller. |
 
-Kept, each with a test that tries to cross it:
+Kept:
 
 | Refusal | Where |
 |---|---|
 | a bearer token that starts with `edge_` is refused on every listener | `auth.ts`, `authenticate` (`edge_token`) |
-| an edge connection is no caller by its id through the bearer paths, upload tickets or plan continuation | `oauth.ts`, `oauthCallerForKey`, `authenticateOAuth` (`isEdge`) |
+| an edge connection is no caller by its id through the bearer paths, upload tickets or plan continuation | `auth.ts`, `authenticate` (only `auth_method = 'api_key'` rows) and `callerForKey` |
 | the external address serves only its allow-list; `/internal/v1/edge-calls` is on no allow-list | `channel.ts`, `EXTERNAL_PATHS`, `pathAllowed` |
 | the executor token on the main, admin, workplace and CLI listeners; any other credential on the `calls` listener | `auth.ts`, the `calls` route |
 | the tools of "never from outside" (2.2), by the gateway's own list, whatever the executor asks | the `calls` route |
@@ -361,7 +361,7 @@ The input schema the edge serves is the inner one with `input.set` and `input.dr
 
 ### 9.2 Rules that differ from a call inside
 
-These are decided inside, by the mark `edgeCall` of the caller, and tested there. They are listed here because the tool descriptions the edge serves say them.
+These are decided inside, by the mark `edgeCall` of the caller. They are listed here because the tool descriptions the edge serves say them.
 
 1. **Own records only.** `memory_delete`, `memory_close` and the plan operations act only on records whose author is the caller; the rights a space owner has over other people's records are not used. `memory_correct` of another person's record is always a proposal.
 2. **No closed target.** A write into a space whose records are closed by the space's nature (a closed team space; the personal space of a person who turned agent notes off; a key program that writes closed) is refused with `class_denied` and the list of the caller's open write places. Exceptions: a meeting (always closed), and the record the open-data check saves closed (section 11).
@@ -474,8 +474,6 @@ Input `{call_id}`. The edge looks at its own row first (`id = call_id AND connec
 | `memory_meeting_upload` | never → C2 | `meeting` | `text` (UTF-8) | as inside; without `text` — an upload link | drop `version`, `already_known`, `supersedes_id`, `stages`, `existing`, `participants_changed`, `participants_unknown`, `workplace_url`; the meeting's own `id` and `path` stay; participants keep `input`, and `status` (optional: set `required` to `input`) only as the rule of this row allows; consent keeps `version`, `accepted_at` | `meetingUploadTool` (`uploads.ts`) → `acceptMeeting` (`meetings.ts`) | for an edge caller the transcript is the payload of the call, of any size up to `meetings.upload_max_mb`, and goes straight to `acceptMeeting`; no inner upload ticket is ever issued for an edge connection; `project` marks the meeting with one of the caller's readable projects that is not archived (`attrs.project_mark`, as the workplace writes it); any other slug leaves it unmarked with the warning `project_not_marked`, one answer whether the project is absent, archived or not the caller's; who sees the meeting does not change; the mark is a proposal: it hands no decision to the project — the answer of a marked meeting ends with "Decisions stay closed: the organiser hands them to the project on the meeting's page.", the meeting's page starts its hand-over form with the marked project, and no argument of an agent's call hands decisions over; participant statuses: only while `edge.meeting_statuses` (inside only, off by default) is on, each participant keeps `status` (`resolved`, `in_directory`, `not_found`; an ambiguous name is `not_found`), within the person's budget of 300 looked-up participants a day (`edge_call_counters.lookups`, the day of `edge.quota_daily.tz`); over it the meeting is still accepted, the statuses are left out and the warning `participant_statuses_limit` with a sentence says when the budget comes back; `check_only: true` writes nothing, issues no link and needs no transcript or consent: the answer is `mode: "checked"` with the statuses under the same setting and budget, one `c2_items` like any call; with the setting off it is refused `forbidden` (`details.reason: meeting_statuses_off`) with "The administrator has not allowed participant checks from outside." |
 | `memory_status` | edge only, C2 | — (listed with any C2 tool) | — | `call_id` | `call {id, state, tool?}`, `result` or `error` | the `calls` route, from `edge_calls` | — |
 
-The inner tool `memory_project_create` and its row in `mcp-tools-edge.json` are added together with the code that serves it; until then the name is refused like any unknown tool.
-
 **Mixed versions of a meeting's answer.** The edge schema version is 7 (`EDGE_SCHEMA_VERSION`; the step from 6 changes no table). An external server refuses every call (`edge_off`) while its build's version, its database's `schema_version` and the version the bridge writes into `edge_meta.expected_schema_version` are not one number (`edge-core` `schemaOk`, the gates of `e01-replica.sql`). So from the restart of the internal link services until the external server runs the kit of the same version, the external server refuses every call, and an external server at 7 refuses them against an internal server at 6, for the same reason: a meeting's `id`, `path`, `status` and the mode `checked` never meet a server that does not know them.
 
 ## 10. The outbound filter
@@ -483,7 +481,7 @@ The inner tool `memory_project_create` and its row in `mcp-tools-edge.json` are 
 Every answer for an edge caller passes the filter **inside**, in the gateway's `calls` route, before it is stored or sealed. The edge applies the same schema as the tool's `outputSchema`, so a field that slipped past would fail there too.
 
 1. **Structured result.** The rule is `derive` of the tool in `mcp-tools-edge.json`, in the same form as for the read tools (`from`, `drop`, `set`): the inner output schema becomes the edge schema, and the result is projected onto it — a property the edge schema does not name is removed, at every depth. Then the result must validate against the edge schema; if it does not, the answer is replaced by the tool refusal `answer_withheld` (the call was carried out; the alert `call_answer_filtered`).
-2. **Never in an answer**, whatever a rule says: the property names the contract check forbids for the read tools (`hidden_closed`, `hidden`, `workplace_url`, `open_check`, `open_check_accepted`, `personal_class`, `personal_class_reason`, `extended_write`, `extended_open`, `key_expires_at`, `expires_warning`), and `trash_url`. The check that builds the output schemas applies the same list to C2.
+2. **Never in an answer**, whatever a rule says. The following property names are forbidden in answers of the read tools (`hidden_closed`, `hidden`, `workplace_url`, `open_check`, `open_check_accepted`, `personal_class`, `personal_class_reason`, `extended_write`, `extended_open`, `key_expires_at`, `expires_warning`), and `trash_url`. The check that builds the output schemas applies the same list to C2.
 3. **Text.** For an edge caller the tools render the variant without addresses: where an inside answer gives a workplace link, the outside answer names the workplace section (the existing fallback of `workplaceWhere` when no address is set). Then a second line of defence: the text and every string of the structured result are searched for the installation's inner addresses — the origins and host names of `access.workplace_url`, `access.public_base_url`, `access.agent_hosts`, the panel address — and a hit replaces the answer by `answer_withheld` with the alert `call_answer_filtered`.
 4. **Refusals.** `error.details` keeps only the keys allowed for the code: `field`, `reason`, `limit`, `retry_after`, `already_known`, `root_id`, `positions`; never `workplace_url`, never a list of people (`candidates` of an ambiguous participant), never `consent.text` longer than the consent text itself. A refusal of the open-data check (`open_check`, from any tool and any path) leaves with a fixed text and no `details`, naming no finding, rule or position: "The content did not pass the open-data check and was not saved. Nothing was written. Leave out what must not be shared, or ask the person to save it in the workplace."; when the check did not run (busy, out of time, failed): "The open-data check could not run right now. Nothing was written. Try again in a few minutes." Inside, the caller keeps its finding in the refusal as today.
 5. **People.** A person is named by the display name; logins, departments and directory matches are not given (`memory_meeting_upload.participants` keeps only `input`, and `status` while `edge.meeting_statuses` is on — 9.8). The meeting's own `id` and `path` are the caller's own record, not a person (16.7).
@@ -500,13 +498,13 @@ The rules of the check do not change. What changes is what happens to a record h
 | a document whose text fails after conversion, in a shared open space | refused, the original deleted | moved to the author's personal space as closed, with the same mark; the original moves to the closed storage |
 | a person's file uploaded in the workplace into an open team or project, with "show despite" on | kept closed in the same space | the same |
 
-"Not checked" (the check is busy, out of time or failed) stays a refusal: nothing is saved. So is a record the move cannot take — one written with `derived_from`, or one whose author has no personal space (every card the product makes has one): refused as before, nothing saved; from outside the refusal names no finding (section 10, point 4).
+"Not checked" (the check is busy, out of time or failed) stays a refusal: nothing is saved. So is a record the move cannot take — one written with `derived_from`, or one whose author has no personal space (every card the product makes has one): refused, nothing saved; from outside the refusal names no finding (section 10, point 4).
 
 The tool answer for an edge caller, in plain words (the structured answer has `class: "closed"`, `space: "me"` and `saved_closed`):
 
 > The record did not pass the open-data check. It was saved closed in your personal space: colleagues and agents, this one included, do not see it. Give the person this link to look at it and change its status: {link}
 
-Without a workplace address the last sentence names the section: "The person finds it in the workplace, under "Record"." The answer names no finding, rule or position. Inside, the answer keeps the `open_check` mark as today and gets the same first two sentences.
+Without a workplace address the last sentence names the section: "The person finds it in the workplace, under "Record"." The answer names no finding, rule or position. Inside, the answer keeps the `open_check` mark and gets the same first two sentences.
 
 ## 12. Settings, readiness, consent
 
@@ -534,7 +532,7 @@ Without a workplace address the last sentence names the section: "The person fin
 **Writing opens with sign-in.** When an administrator in a personal session saves a batch (`PUT /api/v1/admin/settings`) that turns `edge.login_enabled` from not-on to on and names none of `edge.c2_enabled`, `edge.c2_actions`, `edge.c2_pause`, `edge.quota_mode`, while the stored `edge.c2_actions` is empty, `edge.c2_enabled` is not on and the installation has no mark `writing_default` (`maintenance_state`), the product appends three items to that batch, in this order: `edge.c2_actions` = `["note","text_file","document","correct_own","suggest_correction"]` (the default actions: new records and corrections of the caller's own records, proposals for others' records; no delete, close, bulk, meeting or project action), `edge.quota_mode` = `enforce` when it is `observe`, `edge.c2_enabled` = `true`. The product opens writing by itself only at such an opening, on an installation where nobody has decided about writing yet. The installer's command on the server (`memory-admin edge on`, `POST /cli/edge`) gives writing this chance again on a later run while sign-in is already on and nobody has decided about writing yet (no mark, the actions empty, the switch not on): it appends the same items under the same conditions and writes the mark by `product`.
 
 - Before appending, the product asks what the save asks of a batch that opens `edge.c2_enabled` (12.2 and the profile of the flag). One condition that refuses in the mode unmet: nothing is appended, no mark is written, the administrator's batch is saved alone and the answer names each such condition in `writing_not_opened` (`code`, `title` in the caller's language). In `basic` the advice kind (12.2) does not keep writing closed: the items are appended and the answer lists the advice in `advice`.
-- The appended items then pass the same guard as the items the administrator sent: the personal session, the gate, the profile, the second signature (the approval is asked with them and its execution appends them only when it was), the audit (`setting_change` for each, `settings_update` names them in `keys` and `also_changed`). A caller who may not open sign-in is refused as before, with nothing appended or marked.
+- The appended items then pass the same guard as the items the administrator sent: the personal session, the gate, the profile, the second signature (the approval is asked with them and its execution appends them only when it was), the audit (`setting_change` for each, `settings_update` names them in `keys` and `also_changed`). A caller who may not open sign-in is refused, with nothing appended or marked.
 - Saved: the answer names the appended keys in `also_changed`, and the mark `writing_default` (`{ at, by: "product", person }`) is written in the same transaction. After the mark the product never opens writing by itself again: closing sign-in closes writing (the trigger `settings_c2_close`, 12.2), reopening sign-in leaves it closed. The gateway cannot delete the mark.
 - A person's decision is remembered by the same mark (`by: "person"`), written in the save transaction of: a batch that turns sign-in on and names one of the four keys above (nothing is appended, the batch is saved as sent), and any batch that names `edge.c2_enabled` or `edge.c2_actions`. A refused batch writes no mark.
 - An installation that already has sign-in on when this version first starts (an upgrade with sign-in open) gets the mark at that start (`by: "existing"`), and no setting changes. The check runs once per installation (`maintenance_state` key `writing_default_first_start`): an opening whose conditions were unmet leaves no mark, and the next opening may still open writing.
@@ -580,7 +578,7 @@ switch) is of one of two kinds, per security mode:
 | every other reason of the gate | needed | needed |
 
 - The profile is one reason with many keys. In `basic`, when `edge.mfa_mode` is among its unconfirmed keys the whole
-  profile refuses as before (409 `external_profile_unconfirmed`, every unconfirmed key in `details`); without it the
+  profile refuses (409 `external_profile_unconfirmed`, every unconfirmed key in `details`); without it the
   profile is advice. Readiness marks such a key (`holds: true` on the profile item, `basic` only) and keeps the gate
   closed on it.
 
@@ -598,8 +596,8 @@ switch) is of one of two kinds, per security mode:
 
 ### 12.3 Consent version 2
 
-- The consent page of `edge-auth` shows version **2** — reading and writing, with the allowed actions named in plain words — when `c2_enabled` is on and `c2_actions` is not empty; otherwise version 1 as today.
-- The `authorize` request of the sign-in check carries the version the person was shown (a new field `consent` of that kind in `login-check.md`). `memory-authcheck` writes it on the one-time grant (`edge_grants.consent_version`) and refuses version 2 when the inner settings do not have writing on.
+- The consent page of `edge-auth` shows version **2** — reading and writing, with the allowed actions named in plain words — when `c2_enabled` is on and `c2_actions` is not empty; otherwise version 1.
+- The `authorize` request of the sign-in check carries the version the person was shown (a field `consent` of that kind in `login-check.md`). `memory-authcheck` writes it on the one-time grant (`edge_grants.consent_version`) and refuses version 2 when the inner settings do not have writing on.
 - `edge_accept_connection` takes the consent version **from the grant**, not from the edge's `connection_created` event; an event that names another version is rejected and raises `edge_consent_mismatch`.
 - So the consent of a connection is recorded inside at the moment of consent, bound to the person's sign-in session and to the one-time grant, before any call exists. A call never carries it.
 - A connection with version 1 stays read-only until the person connects the program again. Turning writing on changes no existing connection.
@@ -689,7 +687,7 @@ Four routes, all `x-call: inbox`, role `edge_calls`, client `memory-callexec` (`
 
 - The lane has its **own** pool and its own `LISTEN` connection under the role `edge_calls`: megabytes of bodies never wait in, or fill, the pool of the sign-in checks.
 - The bridge opens, changes and parses nothing: base64 ⇄ bytes as is. It has no HPKE code.
-- Dark launch as for the sign-in lane: without the role's credentials the four routes answer 503 `calls_lane_off` and the rest of the bridge works as before.
+- Dark launch as for the sign-in lane: without the role's credentials the four routes answer 503 `calls_lane_off` and the rest of the bridge keeps working.
 - The long poll follows the sign-in lane: `LISTEN call_queued`, a recheck step of 2 s with a live `LISTEN` and 1 s without, a transactional take that rolls back when the polling client has left.
 - The data-from-the-edge limits of the other pools apply (statement and query timeouts, the protocol guard); the reply of a chunk pull is at most 16 × 262 160 bytes, under the guard's reply limit.
 
@@ -722,9 +720,10 @@ Four routes, all `x-call: inbox`, role `edge_calls`, client `memory-callexec` (`
 | search caches: an answer / no model | 30 s, 500 entries / 60 s |
 | search: inner searches at once per gateway process | 3 |
 
-## 20. Vectors
+## 20. Checks of the executor
 
-The maintainers' vectors of `@memory/wire` cover: an envelope of each kind; a body of one chunk, of two chunks and of exactly 262 144 bytes; an answer of each verdict; and the calls the executor rejects — no signature (sealed with the public key from the anchors, past the edge), a foreign signing key, an unknown and an expired `skid`, the signature of another call, a swapped kind column, a body with a record missing, reordered or repeated, a trailer of another call, a truncated body, an answer of another call. All keys are `TEST ONLY`: the call key is `DeriveKeyPair(sha256("TEST ONLY callexec kid 3"))`, the signing key has the seed `sha256("TEST ONLY edge-mcp sign skid 2")`.
+The executor checks the signature, signing key, kind, body sequence and trailer. A body can span multiple records. The
+answer belongs to the corresponding call.
 
 ## 21. Search by meaning from outside
 

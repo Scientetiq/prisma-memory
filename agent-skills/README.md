@@ -16,7 +16,7 @@ How a program gets the skill ([Add the skill](../docs/install-with-an-agent.md#a
 - **Claude Code**: as a plugin. The file `.claude-plugin/marketplace.json` at the root of the repository lists it, so
   that `claude plugin install prisma-memory-setup --marketplace Scientetiq/prisma-memory` finds it.
 - **Codex, Cursor and other agents with a folder of skills**: the folder
-  `prisma-memory-setup/skills/prisma-memory-install` of a release (tag `v0.4.2`), copied into the program's personal
+  `prisma-memory-setup/skills/prisma-memory-install` of a release (tag `v0.4.3`), copied into the program's personal
   folder of skills: `~/.agents/skills/` for Codex, `~/.cursor/skills/` for Cursor (as these programs' documentation
   said on 8 December 2026; the Cursor path was not tried for this release).
 - **Any other agent with a shell**: told to read that folder's `SKILL.md` and follow it.
@@ -46,6 +46,5 @@ same lines, key by key and placeholder by placeholder.
 The skill runs only commands the product defines. Every command it builds for the installer (`deploy/compose/setup`,
 its `edge-link` commands, the kit's `compose-edge/setup`, `deploy/host/prepare-host.sh`) uses the options of the
 usage text at the head of that file, and the references under `skills/prisma-memory-install/references/` state the
-product's facts (requirements, paths, setting names, the reasons the opening gate gives). When the installer, the
-preparation script, the administrator API or the gate changes, the references are checked against the change in
-the same commit.
+product's facts (requirements, paths, setting names, the reasons the opening gate gives). The references match the
+current installer, preparation script, administrator API and gate.

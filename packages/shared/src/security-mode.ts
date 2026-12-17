@@ -38,9 +38,12 @@ export function securityModeFloor(): SecurityMode | null {
   return loaderFloor.floor === "advanced" || dbFloor?.floor === "advanced" ? "advanced" : null;
 }
 
-// ---------------------------------------------------------------- advanced closed until the role split
+// ---------------------------------------------------------------- advanced refused in this release
 
-/** Reason of the refusal: the services do not have their own database passwords (the role split is not ported). */
+/**
+ * Reason of the refusal. This release refuses a new advanced floor and a switch to advanced mode because it cannot
+ * establish that each service has independent database credentials. Existing floor values remain effective.
+ */
 export const ROLES_NOT_SPLIT = "roles_not_split";
 
 /** Why the floor advanced is refused in this release (the draft and the loaders add what to do). */
@@ -53,15 +56,15 @@ let rolesSplitAssumed = false;
 
 /**
  * The refusal of a floor advanced (ROLES_NOT_SPLIT_TEXT), or null when it may be applied. In this release it is always the
- * refusal: the check of the role split comes with the chain of memory/, which replaces this function by the real check.
+ * refusal.
  */
 export function rolesSplitRefusal(): string | null {
   return rolesSplitAssumed ? null : ROLES_NOT_SPLIT_TEXT;
 }
 
 /**
- * Tests only: take the role split as proven, so the machinery of the floor stays covered until the chain
- * recipient puts the real check in place. No source of a package calls it (a unit test checks that).
+ * Overrides the role-independence assumption for an isolated check. The default is false. No source of a package
+ * calls it.
  */
 export function assumeRolesSplitForTests(on: boolean): void { rolesSplitAssumed = on; }
 

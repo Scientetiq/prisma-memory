@@ -2,12 +2,11 @@
 // access to it comes from an OS group — no key or session, the trust boundary is the rights on the socket file. The program is
 // tools/admin/memory-admin-cli.mjs. There is no reading of records and no create-administrator here: only anchors
 // (verify, reload, draft — with the mode floor and the leave document), revoking all administrator sessions, the emergency
-// access window, edge on (edge-open.ts; edge off is not built yet) and the modes: issuing and rotating the system key only in basic (a high
-// alert system_key_issued; the key goes in the answer to the host's wrapper, which writes it into the state file and
-// prints only the fingerprint), the mode and cancelling a request to return to basic.
+// access window, edge on (edge-open.ts; edge off answers 501 not_implemented) and the modes: issuing and rotating the system key only in basic (a high
+// alert system_key_issued; the response carries the new key, and the log and alert identify it by fingerprint),
+// the mode and cancelling a request to return to basic.
 // The ban on granting rights in the command line gives way to recovery on the
-// server — only the roles memory_admin, security_auditor and the protected settings (the core group always,
-// access.refuse_outside_clients), only in basic, with the same checks, encryption, log and alerts as the panel
+// server — only the roles memory_admin, security_auditor and the protected settings (the core group always), only in basic, with the same checks, encryption, log and alerts as the panel
 // (recovery.ts): /cli/recover/settings, /cli/recover/grant, /cli/recover/revoke. It creates no sessions; opening the perimeter
 // and lifting the switch are not possible with it — the one way the command line opens the perimeter is edge on, in basic,
 // for exactly the export of open records, sign-in from outside and writing with it. Without a directory, in basic and with
@@ -104,7 +103,7 @@ export function cliApp(app: App, topology: () => Pick<ListenerTopology, "adminSe
   });
 
   // anchors: check the files before putting them (applies and writes nothing). The trust root is the installed
-  // anchor-signers.pub of the gateway; from the body only with root: "files" (memory-admin-cli anchors verify --root)
+  // anchor-signers.pub of the gateway; from the body only with root: "files" (memory-admin anchors verify --root)
   r.post("/cli/anchors/verify", async (c) => {
     const b = await c.req.json<{ files?: unknown; root?: unknown }>().catch(() => ({} as { files?: unknown; root?: unknown }));
     const files = b.files && typeof b.files === "object" && !Array.isArray(b.files) ? b.files as Record<string, unknown> : null;
@@ -219,14 +218,14 @@ export function cliApp(app: App, topology: () => Pick<ListenerTopology, "adminSe
       [id, key.prefix, key.hash, app.instanceId]);
     return { revoked };
   };
-  /** The log event and the high alert of an issued key; the answer to the host wrapper carries the key itself. */
+  /** The log event and high alert identify the issued key by fingerprint. The command response carries the key. */
   const systemKeyIssued = async (c: Context, rotate: boolean, key: ReturnType<typeof generateApiKey>, id: string, revoked: number, kept?: AuditEvent | null) => {
     const fingerprint = keyFingerprint(key);
     await audit(app, null, kept ?? systemKeyIssueEvent(c, rotate, key, id, revoked));
     await raiseAlert({ control: app.db.control, audit: app.db.audit }, { instanceId: app.instanceId, level: "high", code: "system_key_issued",
       summary: trInstance(rotate ? ALERT.systemKeyRotatedCli : ALERT.systemKeyIssuedCli, { fingerprint, revoked }),
       details: { key_id: id, fingerprint, rotated: rotate, revoked } });
-    // the key only into the answer to the host wrapper (the socket — OS group rights); in the log and alert — the fingerprint
+    // The command response carries the new key. The log and alert contain no plaintext key.
     return { key_id: id, system_key: key.plain, fingerprint, revoked };
   };
   const systemKey = async (c: Context, rotate: boolean) => {
@@ -260,7 +259,7 @@ export function cliApp(app: App, topology: () => Pick<ListenerTopology, "adminSe
   // administrator in a personal session, in the panel
   r.get("/cli/setup-mode", async (c) => c.json(await setupModeState(app)));
   // with rotate_system_key: close and replace the system key in one transaction ("close and rotate", the last step of an
-  // unattended setup); the new key goes into the answer to the host wrapper, as with system-key rotate
+  // unattended setup). The response carries the new key, as with system-key rotate.
   r.post("/cli/setup-mode/close", async (c) => {
     const b = await c.req.json<{ rotate_system_key?: unknown }>().catch(() => ({} as { rotate_system_key?: unknown }));
     if (b?.rotate_system_key !== undefined && b.rotate_system_key !== true && b.rotate_system_key !== false)
@@ -329,7 +328,7 @@ export function cliApp(app: App, topology: () => Pick<ListenerTopology, "adminSe
   });
 
   // edge on (edge-open.ts): the installer opens the external access; the answer, like the installer's other output, is
-  // English. edge off is not built yet
+  // English. A body of only {"state":"off"} answers 501 not_implemented
   r.post("/cli/edge", async (c) => {
     const body = await c.req.json<unknown>().catch(() => null);
     const parsed = withLocale("en", () => parseEdgeOpenBody(body));

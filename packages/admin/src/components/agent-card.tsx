@@ -54,8 +54,8 @@ export function KeyCard({ k, revoke, children, now = Date.now() }: { k: MyKey; r
 import { CONNECTION_KIND_TITLES } from "../messages/components";
 export const connectionKindTitle = (kind: string | null | undefined): string => (kind && Object.hasOwn(CONNECTION_KIND_TITLES, kind) ? CONNECTION_KIND_TITLES[kind]! : clientKindTitle(kind));
 
-/** A connection made inside the company network before that way was removed (origin `keycloak` or `builtin`, or none
- *  from an older core): the upgrade disconnects it, and the agent connects again on "Connect an agent". */
+/** A connection made inside the company network (origin `keycloak` or `builtin`, or none from an older core), which
+ *  does not work: the upgrade disconnects it, and the agent connects again on "Connect an agent". */
 export const isOldOrigin = (c: Pick<OAuthConnection, "origin">): boolean => c.origin !== "edge";
 
 /** The card of an old-origin connection: the upgrade line and its date; "Disconnect" while the gateway still lists it live. */

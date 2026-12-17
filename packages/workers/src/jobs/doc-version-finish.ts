@@ -125,7 +125,7 @@ interface Nothing { kind: "none" }
 
 /**
  * Runs `fn` — the transaction that completes `converted` — with a FinishVersion to call inside it. A record that is not a
- * pending version gets a no-op and runs exactly as before. A pending version: the chain's locks are taken first (busy, or
+ * pending version gets a no-op, and `fn` runs unchanged. A pending version: the chain's locks are taken first (busy, or
  * a class move of the chain in flight → StageWait: the stage comes back later without spending an attempt, nothing is
  * written); after the commit the decision is journaled. The org-review row of the head moves to the new version inside the
  * transaction (control database) and moves back when the transaction does not commit. A refusal rolls the transaction

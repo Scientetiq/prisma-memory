@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
 
-// the paths inside the gateway container; the variables exist for this file's own tests
+// the paths inside the gateway container; PM_ADMIN_SOCKET and PM_CODE_FILE, when set, replace them
 const ADMIN_SOCKET = process.env.PM_ADMIN_SOCKET || "/run/memory-admin/api.sock";
 const CODE_FILE = process.env.PM_CODE_FILE || "/run/credentials/first-run-code";
 const MCP_URL = process.env.PM_MCP_URL || "http://127.0.0.1:8080/mcp";

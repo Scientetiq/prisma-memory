@@ -40,14 +40,14 @@ export interface MainDeps {
   credentialsDirectory?: string | null;
   runtimeDirectory?: string | null;
   env?: ServiceEnv;
-  /** control database (tests use a disposable database); in production — memory_control */
+  /** control database name; default memory_control */
   database?: string;
   anchorsPaths?: AnchorsPaths;
   directory?: Directory;
   log?: LogSink;
-  /** wait for the stop signal (SIGTERM/SIGINT by default); tests pass their own promise */
+  /** wait for the stop signal (SIGTERM/SIGINT by default); a caller may pass its own promise */
   until?: (svc: Service) => Promise<void>;
-  /** second-factor keys (tests); in production — from the credentials directory (mfa-key-<v>, mfa-recovery-key-<v>) */
+  /** optional second-factor keys; by default from the credentials directory (mfa-key-<v>, mfa-recovery-key-<v>) */
   mfaKeys?: MfaKeys;
 }
 
@@ -133,7 +133,7 @@ export async function main(deps: MainDeps = {}): Promise<number> {
       return EX_TEMPFAIL;
     }
     // the e-mails the service queues (external notices, security mails) are written in the installation language
-    // (locale.language, re-read with the other rows); no row or an unknown value — English, as before. Their {product}
+    // (locale.language, re-read with the other rows); no row or an unknown value — English. Their {product}
     // is the name of the system (locale.product_name, re-read the same way); empty or refused — the software's name
     registerInstanceLocale(settings);
     registerInstanceProduct(settings);

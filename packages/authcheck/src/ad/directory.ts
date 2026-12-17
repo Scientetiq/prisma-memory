@@ -1,5 +1,5 @@
 // Service directory: the main controller (edge.ad_pdc) as connection address, account state, PDC emulator
-// role and the person's bind (shared/src/ldap-account.ts). A test seam: real code reaches the directory
+// role and the person's bind (shared/src/ldap-account.ts). The single interface: the service reaches the directory
 // only through it.
 // Primary group (ad/primary-group.ts): readAccount with the lockout policy (lockout: true — the password step; the
 // access-group admission asks for it with primaryGroup) also reads the person's primaryGroupID and the deny groups'

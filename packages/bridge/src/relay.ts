@@ -36,15 +36,15 @@ export interface RelayMainDeps {
   configFile?: string;
   /** undefined — from the environment; null — no folder */
   credentialsDirectory?: string | null;
-  /** edge-pg pools (tests); by default from the settings and keys */
+  /** edge-pg pools; by default from the settings and keys */
   db?: BridgeDb;
   /** the edge_backchannel lane; by default from the settings and keys, and none when pools are substituted */
   loginLane?: LoginLane | null;
   /** the edge_calls lane (calls from outside); by default from the settings and keys, and none when pools are substituted */
   callsLane?: CallsLane | null;
-  /** stop (tests); by default SIGTERM and SIGINT */
+  /** stop signal; by default SIGTERM and SIGINT */
   signal?: AbortSignal;
-  /** called when the server listens: address and port (tests) */
+  /** optional, called when the server listens: address and port */
   onListening?: (server: Server) => void;
   loopIntervalMs?: number;
 }

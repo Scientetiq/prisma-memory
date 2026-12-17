@@ -3,7 +3,7 @@
 // Configuration errors stop the connector at once (status `error`): retrying cannot fix a refused address, an unreadable
 // secret, an invalid configuration or a key the vendor refuses. Every other code is retried with backoff, and the
 // connector stops after integrations.connectors_max_failures failed runs in a row. Every code of the egress client
-// (EGRESS_CODES) has an entry here — a test checks it.
+// (EGRESS_CODES) has an entry here.
 
 export interface RunError {
   /** What happened, for people. */

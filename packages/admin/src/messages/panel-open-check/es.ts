@@ -31,7 +31,7 @@ export const ALL_CONFIRM: Messages<typeof en.ALL_CONFIRM> = {
 };
 
 export const RECHECK_REASON_TITLES: Messages<typeof en.RECHECK_REASON_TITLES> = {
-  added: "nombres añadidos a la lista", full: "primera comprobación completa", manual: "«Volver a comprobar todo»", held: "«Volver a comprobar registros ocultos»", nfd: "registros con diacríticos (NFD)",
+  added: "nombres añadidos a la lista", full: "comprobación completa", manual: "«Volver a comprobar todo»", held: "«Volver a comprobar registros ocultos»", nfd: "registros con diacríticos (NFD)",
 };
 
 export const RECHECK_STATE_TITLES: Messages<typeof en.RECHECK_STATE_TITLES> = {
@@ -235,7 +235,7 @@ export const TEXT: Messages<typeof en.TEXT> = {
   fromToCurrentlySmallerBatchesReduceDatabaseLoad: "De <v0></v0> a <v1></v1>. Valor actual: <v2></v2>. Los lotes más pequeños reducen la carga de la base de datos, pero la comprobación tarda más. <v3></v3>",
   recheckRunning: "Nueva comprobación en curso (<v0></v0>)<v1></v1>. <v2></v2>.",
   started: ", inicio: <v0></v0>",
-  recheckHasNotRunYetTheFirstRun: "Aún no se ha ejecutado la nueva comprobación. La primera ejecución solo guarda la lista actual. La comprobación completa es un paso del despliegue.",
+  recheckHasNotRunYetTheFirstRun: "No hay una lista de referencia. La primera ejecución automática guarda la lista actual. Si la lista de clientes con NDA estricto no está vacía, usa «Volver a comprobar todo» para iniciar una comprobación completa.",
   lastRecheck: "Última comprobación (<v0></v0>)<v1></v1>. <v2></v2>.",
   finished: ", fin: <v0></v0>",
   hiddenAwaitingReview: "oculto, pendiente de revisión",

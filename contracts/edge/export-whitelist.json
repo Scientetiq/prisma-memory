@@ -1,7 +1,7 @@
 {
   "format": "memory-edge-export-whitelist/1",
   "$comment": [
-    "Allowlist of what goes to the edge: by copy table — the columns and the attributes of the source. Anything not listed here does not go to the edge. The source for the v_edge_* views (10, 11), for the exporter’s serializer (an extra key means the batch is refused and the event export_whitelist_violation) and for the contract checks.",
+    "Allowlist of what goes to the edge: by copy table — the columns and the attributes of the source. Anything not listed here does not go to the edge. The source for the v_edge_* views (10, 11) and for the exporter’s serializer (an extra key means the batch is refused and the event export_whitelist_violation).",
     "columns: replica table columns (edge); from: source of each value, “database.table.column” (column exists in DDL 01, 02, 05) or “computed: …” (calculated by a view or exporter); attrs: allowed keys of the source jsonb attrs.",
     "views — export views: the copy table they feed; their columns are only the columns of that table and service_columns (needed by the exporter, they do not go to the edge). control_views — gate and settings views: they do not go into the copy.",
     "Never: class, audience, hidden_at, deleted_*, purge_after, source_hash, source_ref, processor, confirmed_by, unlisted attrs, CRM entities, record_entities.role except mentioned for projects, org_reviews with people, open_check."

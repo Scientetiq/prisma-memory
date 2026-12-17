@@ -34,10 +34,10 @@ export interface MeFirstMinute {
 }
 
 /**
- * What memory_me prints. `key_marks` — parts of the access line after «name (login)» (gateway: key kind, level, script
- * key, service on behalf, writes to open; edge: the connection), with no leading « · »; empty ones are skipped.
- * `warning` — the access term warning, on its own line. `first_minute` — the lines after them; absent — the
- * text of 0.27.0 byte for byte.
+ * What memory_me prints. `key_marks` — parts of the access line after "name (login)" (gateway: key kind, level, script
+ * key, service on behalf, writes to open; edge: the connection), with no leading " · "; empty ones are skipped.
+ * `warning` — the access term warning, on its own line. `first_minute` — the lines after them; absent — no
+ * first-minute lines and no access end on the line.
  */
 export interface MeView {
   display_name: string; login: string; key_marks: readonly string[]; spaces: number; archived_spaces: number; warning?: string | null;
@@ -70,8 +70,8 @@ function firstMinuteLines(f: MeFirstMinute, texts: McpTexts): string[] {
 }
 
 /**
- * One line joined by « · »: «name (login)», access parts, «spaces: N», «archived: N» (if any) and the caller's parts
- * (`extras`, no leading « · »; empty ones skipped); then the warning. With `first_minute` the line also says
+ * One line joined by " · ": "name (login)", access parts, "spaces: N", "archived: N" (if any) and the caller's parts
+ * (`extras`, no leading " · "; empty ones skipped); then the warning. With `first_minute` the line also says
  * when the access ends (after the key marks), and the first-minute lines follow the warning. With `clock` the line of the
  * memory's time comes right after the warning.
  */

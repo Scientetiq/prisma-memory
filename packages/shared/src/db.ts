@@ -18,7 +18,7 @@ export interface Env {
   pgHost: string; pgPort: number; role: "gateway" | "worker"; llmRequireFloor?: boolean; testHooks?: boolean; llmStub?: boolean; applicationName?: string;
   pgTls?: false | { rejectUnauthorized: boolean; ca?: string };
   /**
-   * Secrets mode of the process (MEMORY_SECRETS_MODE): files — own secret files only, legacy-derived — the old
+   * Secrets mode of the process (MEMORY_SECRETS_MODE): files — own secret files only, legacy-derived — the
    * derivation from PG_APP_PASSWORD is permitted. No field (an Env built by hand) — the mode of the process.
    */
   secretsMode?: SecretsMode;
@@ -27,7 +27,7 @@ export interface Env {
 /**
  * Start variables of a gateway, worker or one-off job — the one entry point of every such process.: in the default
  * mode (files) PG_APP_PASSWORD stops the start and the root of derived keys comes only from the file app-derive-key
- * (English refusals with names, no values); legacy-derived behaves exactly as before.
+ * (English refusals with names, no values); legacy-derived permits PG_APP_PASSWORD and the derivation from it.
  */
 export function readEnv(): Env {
   const mode = secretsMode();
@@ -200,7 +200,7 @@ export class TransactionRolledBack extends Error {
 
 /**
  * COMMIT that fails loudly: the ROLLBACK answer of an aborted transaction becomes TransactionRolledBack. Only that tag is a
- * failure — an emulated nested transaction answers RELEASE (owner-lock.ts), a bare test double answers nothing.
+ * failure — an emulated nested transaction answers RELEASE (owner-lock.ts), a handle with no command tag answers nothing.
  */
 export async function commitOrThrow(c: { query: (sql: string) => Promise<unknown> }): Promise<void> {
   const r = await c.query("COMMIT") as { command?: string } | undefined;

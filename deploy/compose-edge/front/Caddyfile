@@ -2,7 +2,7 @@
 # that reaches the host's published port, and the only one that talks to edge-mcp and edge-auth. Its route table is
 # contracts/edge/routes.yaml written out: a route not listed there or another method gets the processes' own uniform "not
 # found" byte for byte, and an upstream 404 is replaced by the same answer, so one host has one 404 and no answer of the
-# front names the product (the test deploy/compose-edge/test/compose_edge.test.mjs keeps the table equal to routes.yaml).
+# front names the product. The table here and routes.yaml list the same routes and methods.
 # The bare root paths (the root fallback, contracts/edge/links.md 5.2) are routed only when EDGE_ROOT_DISCOVERY is "on"
 # (setup writes it from the anchors: some client discovers at the root); otherwise they are not routed at all.
 # Certificates: the operator's own files (setup --front-cert/--front-key), never ACME: the external server opens no

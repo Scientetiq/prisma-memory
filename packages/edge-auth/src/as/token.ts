@@ -277,7 +277,7 @@ export async function token(d: AsDeps, r: TokenRequest, flights: RefreshFlights)
     const rt = p.get("refresh_token");
     if (!rt) return { ok: false, error: "invalid_request" };
     if (!isToken(REFRESH_PREFIX, rt)) return { ok: false, error: "invalid_grant" };
-    // the contour is switched off from inside (memory-admin-cli edge off): no new tokens, the refresh key is not spent
+    // when external access is off: no new tokens, the refresh key is not spent
     if (!s.edgeOn) return { ok: false, error: "temporarily_unavailable" };
     return await refreshGrant(d, flights, { refreshToken: rt, clientId: c.clientId, resource: l.resource, client: r.client, linkId: l.link.id });
   } catch {

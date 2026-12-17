@@ -5,8 +5,8 @@ import { defineMessages } from "./define.ts";
 
 export const M = defineMessages("shared.settings-admin", {
   sso_login_enabled: {
-    en: "Sign-in of administrators to the panel through the identity provider (OpenID Connect), with the account checked against the directory and the role. Off — the panel sign-in stays as before (admin@local). Switching it off is a weakening: an alert in basic, a second signature in advanced",
-    ru: "Вход администраторов в панель через провайдера единого входа (OpenID Connect) со сверкой учётной записи с каталогом и ролью. Выключено — вход в панель прежний (admin@local). Выключение — ослабление: в basic — тревога, в advanced — вторая подпись",
+    en: "Sign-in of administrators to the panel through the identity provider (OpenID Connect), with the account checked against the directory and the role. Off — the panel uses its own sign-in (admin@local). Switching it off is a weakening: an alert in basic, a second signature in advanced",
+    ru: "Вход администраторов в панель через провайдера единого входа (OpenID Connect) со сверкой учётной записи с каталогом и ролью. Выключено — панель использует свой вход (admin@local). Выключение — ослабление: в basic — тревога, в advanced — вторая подпись",
   },
   oidc_client_id: {
     en: "OIDC client for the admin panel: in basic it may be the workspace client (with a separate exact redirect address of the panel and the same secret); in advanced — a separate client for the panel",
@@ -29,8 +29,8 @@ export const M = defineMessages("shared.settings-admin", {
     ru: "В какой форме провайдер единого входа передаёт имя администратора (preferred_username): any — короткое имя или полный UPN с доменом, любое из двух; account — только короткое имя (sAMAccountName); upn — только полный UPN. Имя без домена с UPN не сверяется никогда",
   },
   networks: {
-    en: "Networks the panel opens from (CIDR, up to 20, no wider than /16 for IPv4 and /48 for IPv6). Empty — any network (as before)",
-    ru: "Сети, из которых открывается панель (CIDR, до 20, не шире /16 для IPv4 и /48 для IPv6). Пусто — любая сеть (как раньше)",
+    en: "Networks the panel opens from (CIDR, up to 20, no wider than /16 for IPv4 and /48 for IPv6). Empty — any network",
+    ru: "Сети, из которых открывается панель (CIDR, до 20, не шире /16 для IPv4 и /48 для IPv6). Пусто — любая сеть",
   },
   webauthn_rp_id: {
     en: "Name of the panel for WebAuthn keys (RP ID) — the panel's host name without the port",
@@ -81,16 +81,16 @@ export const M = defineMessages("shared.settings-admin", {
     ru: "Сколько часов заявка на вторую подпись ждёт решения (1–72)",
   },
   system_key_admin: {
-    en: "The system key opens the admin API (as before). Off — any system key is refused with an alert; maintenance goes through an administrator session or the CLI on the server",
-    ru: "Системный ключ открывает админ-API (как раньше). Выключено — любой системный ключ получает отказ и тревогу; обслуживание — сессией администратора или CLI на сервере",
+    en: "The system key opens the admin API. Off — any system key is refused with an alert; maintenance goes through an administrator session or the CLI on the server",
+    ru: "Системный ключ открывает админ-API. Выключено — любой системный ключ получает отказ и тревогу; обслуживание — сессией администратора или CLI на сервере",
   },
   local_login: {
-    en: "Sign-in as admin@local: open — as before; breakglass — only while an emergency access window is open; off — closed",
-    ru: "Вход admin@local: open — как раньше; breakglass — только при открытом окне аварийного доступа; off — закрыт",
+    en: "Sign-in as admin@local: open — allowed; breakglass — only while an emergency access window is open; off — closed",
+    ru: "Вход admin@local: open — разрешён; breakglass — только при открытом окне аварийного доступа; off — закрыт",
   },
   auditor_key_access: {
-    en: "The security auditor reads the audit log, the report and “Search quality” with a personal agent key (as before). Off — only with a session in the panel",
-    ru: "Аудитор ИБ читает журнал, отчёт и «Качество поиска» личным ключом агента (как раньше). Выключено — только сессией в панели",
+    en: "The security auditor reads the audit log, the report and “Search quality” with a personal agent key. Off — only with a session in the panel",
+    ru: "Аудитор ИБ читает журнал, отчёт и «Качество поиска» личным ключом агента. Выключено — только сессией в панели",
   },
   service_keys_by_fingerprint: {
     en: "Service keys by fingerprint only: the service's operator creates the secret on their side and the panel never sees it. Always so for “on behalf of” services",
@@ -133,7 +133,7 @@ export const M = defineMessages("shared.settings-admin", {
     ru: "Пауза между повторными письмами об одной и той же тревоге, минут (5–1440)",
   },
   local_totp_required: {
-    en: "Every local administrator (admin_users) must sign in with a second factor: a code from an authenticator app or a recovery code. Can be turned on only when each enabled local administrator has set one up (Readiness item local_admin_factor); turning it on ends the sessions issued without a factor. Off — an account with a factor is still asked for it, one without signs in with the password (as before)",
-    ru: "Каждый локальный администратор (admin_users) должен входить со вторым фактором: кодом из приложения-аутентификатора или кодом восстановления. Включить можно, только когда второй фактор настроен у каждого включённого локального администратора (пункт «Готовности» local_admin_factor); включение завершает сессии, выданные без фактора. Выключено — учётная запись с фактором его по-прежнему спросят, а без фактора входит по паролю (как раньше)",
+    en: "Every local administrator (admin_users) must sign in with a second factor: a code from an authenticator app or a recovery code. Can be turned on only when each enabled local administrator has set one up (Readiness item local_admin_factor); turning it on ends the sessions issued without a factor. Off — an account with a factor is still asked for it, one without signs in with the password",
+    ru: "Каждый локальный администратор (admin_users) должен входить со вторым фактором: кодом из приложения-аутентификатора или кодом восстановления. Включить можно, только когда второй фактор настроен у каждого включённого локального администратора (пункт «Готовности» local_admin_factor); включение завершает сессии, выданные без фактора. Выключено — учётная запись с фактором его по-прежнему спросят, а без фактора входит по паролю",
   },
 });

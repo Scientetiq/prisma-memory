@@ -29,7 +29,7 @@ export const EXPORT_TIME_CAP_MS = 30 * 60_000;
 /**
  * Timing of the route (routes.ts). At `capMs` the export is stopped where it waits (between records, an original being
  * opened or read); if it has not ended `graceMs` later — a reader that stopped reading, a storage that does not answer —
- * the response is closed: the slot is freed and the closing event is written either way. Tests shorten both.
+ * the response is closed: the slot is freed and the closing event is written either way.
  */
 export const EXPORT_TIMING = { capMs: EXPORT_TIME_CAP_MS, graceMs: 60_000 };
 /** Two exports per gateway process, one per person (as the original downloads, originals.ts). */
@@ -226,7 +226,7 @@ export async function spaceOwners(app: App, caller: Caller, s: SpaceAccess): Pro
  * The copies of an export event for the space owners (their "My actions"): the same details, `author` — the owner it is
  * addressed to, `owner_notice` (the caller's own feed and the daily counter leave these copies out), `by_role` — whether
  * an owner or a member took the copy (the feed names who did it, audit.ts actorOf), and `resultCount` — the record count
- * of the event itself, so the owner reads the same number as the exporter (the closing event; RC-sGb-1). Strict for the
+ * of the event itself, so the owner reads the same number as the exporter (the closing event). Strict for the
  * start event: the owners are told before the first byte, or nothing is sent.
  */
 export async function ownerNotices(app: App, caller: Caller, s: SpaceAccess, owners: readonly string[], details: Record<string, unknown>, strict: boolean,

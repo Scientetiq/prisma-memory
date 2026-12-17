@@ -74,7 +74,7 @@ type Texts = ReadonlyMap<string, Readonly<Record<string, string>>>;
 const loaded = new Map<string, Texts>();
 let catalogueDirForTests: string | null = null;
 
-/** Tests only: read catalogues and overlays from another contracts folder (null — the real one) and forget what was read. */
+/** Reads catalogues and overlays from another contracts folder (null — the installed one) and forgets what was read. */
 export function setCodeTextsDirForTests(dir: string | null): void {
   catalogueDirForTests = dir;
   loaded.clear();

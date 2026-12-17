@@ -1,8 +1,7 @@
 // Streaming tar writer for the memory export (format prisma-memory-export/1, contracts/export/README.md): POSIX ustar
 // headers, a pax extended header ("x") in front of an entry whose name does not fit ustar (longer than 100 bytes or not
 // plain ASCII) or whose size does not fit 11 octal digits (8 GiB and more). Regular files only, no directory entries:
-// GNU tar and bsdtar create the folders on extraction. No dependency: the format is small and tested against an
-// independent reader and the system tar.
+// GNU tar and bsdtar create the folders on extraction. No dependency: the format is small.
 
 export const BLOCK = 512;
 /** The largest size an ustar header holds in its 11 octal digits (8 GiB - 1); larger sizes go to the pax header. */

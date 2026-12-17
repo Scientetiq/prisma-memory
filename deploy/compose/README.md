@@ -115,7 +115,7 @@ docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml
 
 Look in it at what this page promises for every service: the two published ports and nothing else, the mounts of
 the table, the networks, `read_only`, `cap_drop`, `security_opt`, `user`, and no `env_file`, `secrets` or `configs`
-block. The automated check of this file is a maintainers' tool and is not part of this repository.
+block.
 
 ## Profiles and closed networks
 

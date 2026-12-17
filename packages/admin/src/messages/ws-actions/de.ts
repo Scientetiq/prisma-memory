@@ -34,6 +34,7 @@ export const actionsText: Messages<typeof en.actionsText> = {
   foundInformationThatMustStayWithin: "hat Informationen gefunden, die in der Besprechung bleiben müssen – übergeben Sie diese Entscheidung einzeln und bearbeiten Sie den Text",
   alreadyInTheProjectNoDuplicates: (value0: string | number | null | undefined): string => `Bereits im Projekt: ${value0} – es wurden keine Duplikate angelegt`,
   notHandedOver: (value0: string | number | null | undefined): string => `Nicht übergeben: ${value0}`,
+  titleAndReason: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `„${value0}“: ${value1}`,
   decisionsWereNotHandedOverTo: (value0: string | number | null | undefined): string => `Entscheidungen wurden nicht an das Projekt „${value0}“ übergeben`,
   decision: "Entscheidung",
   decisions: "Entscheidungen",

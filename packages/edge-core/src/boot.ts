@@ -13,11 +13,11 @@ import { EdgeEvents, type LogSink } from "./log.ts";
 export interface BootDeps {
   /** start arguments (default process.argv) — only --config is taken */
   argv?: readonly string[];
-  /** the default settings file (tests) */
+  /** the default settings file (optional) */
   defaultConfigFile?: string;
-  /** ready settings (tests) — then no file is read */
+  /** optional ready settings — then no file is read */
   config?: EdgeConfig;
-  /** whole anchors paths (tests) */
+  /** optional whole anchors paths */
   paths?: AnchorsPaths;
   log?: LogSink;
 }

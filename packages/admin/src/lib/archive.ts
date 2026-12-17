@@ -24,19 +24,6 @@ export const transferSpec = (project: string): ConfirmSpec => ({
   fill: "login_name",
 });
 
-
-
-
-
-
-
-
-// (final): the former last sentence promised that membership is never removed while the directory is down
-
-
-
-
-
 export { archive as ARCHIVE_MESSAGES } from "../messages/archive";
 
 export const TRANSFER_SPEC: ConfirmSpec = derived(() => ({ ...TRANSFER_SPEC_LABELS, ack: { name: "confirm", label: TRANSFER_SPEC_LABELS.ack.label } }));

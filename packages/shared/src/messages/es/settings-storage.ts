@@ -15,5 +15,5 @@ export default overlay<typeof M>()({
   inbox_prefix:
     "Prefijo de las claves de los objetos entrantes para documentos que se reciben mediante object_key (botón de subida, conversor de documentos). Se rechazan las claves que no empiezan por este prefijo",
   backup_retention_days:
-    "Solo la usa una tarea de copias de seguridad en el servidor que informa aquí; una instalación hecha con deploy/compose/setup no tiene ninguna (copias de seguridad: docs/backup.md). Días que se conservan en el servidor las copias de seguridad de la base de datos (7–3650). Las copias antiguas se eliminan después de una copia nueva, durante el despliegue y cada noche. Al desaparecer esas copias, desaparece también lo que hayan eliminado las personas. Siempre se conservan las tres copias coherentes más recientes. Si no hay una copia coherente reciente, no se elimina nada. Para conservarlo todo, usar 3650",
+    "Días de conservación para las tareas de copia de seguridad del servidor que usan este ajuste (7–3650). El ajuste por sí solo no programa las copias ni la limpieza. Consulta docs/backup.md",
 });

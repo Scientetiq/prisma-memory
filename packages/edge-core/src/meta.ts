@@ -69,7 +69,7 @@ export async function readEdgeMeta(db: EdgeQueryable): Promise<EdgeMetaRow | nul
   return rows[0] ?? null;
 }
 
-/** Bound as log text: «60-600» or a list joined by «/». */
+/** Bound as log text: "60-600" or a list joined by "/". */
 export const boundText = (b: EdgeBound): string => (b.length === 2 && typeof b[0] === "number" ? `${b[0]}-${b[1]}` : (b as readonly string[]).join("/"));
 
 /**
@@ -146,7 +146,7 @@ export class EdgeMeta {
   }
 }
 
-/** Transitions «copy stale ↔ fresh» by the call gates: stale_on and stale_off only on a change. */
+/** Transitions "copy stale ↔ fresh" by the call gates: stale_on and stale_off only on a change. */
 export class StaleTracker {
   private stale = false;
   constructor(private readonly events: EdgeEvents) {}

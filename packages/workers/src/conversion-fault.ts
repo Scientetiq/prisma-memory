@@ -1,6 +1,6 @@
 // Chaos hook of the conversion queue: `processing.conversion_fault` — only with MEMORY_TEST_HOOKS=1
 // (test installations), as `llm_fault` and `open_check_fault`. Read from the DB on each call (not from the minute
-// settings cache): a test needs no reread. Firings are counted for all processes in one row
+// settings cache): a change applies at the next call. Firings are counted for all processes in one row
 // `maintenance_state.conversion_fault_probe` — `times` means in total, not per worker, and a crashed process after
 // a restart does not crash at the same point again. Journal and log: point, action, firing number; no titles or files.
 
@@ -8,7 +8,7 @@ import { ConverterError, conversionFaultFingerprint, conversionFaultMatches, log
          type ConversionFaultAction, type ConversionFaultPoint } from "@memory/shared";
 import type { DbCtx } from "./ctx.ts";
 
-/** Process exit for `crash`; unit tests replace `exit` so as not to bring vitest down. */
+/** Process exit for `crash`: an injectable process-exit callback. */
 export const CONVERSION_FAULT_RUNTIME: { exit: (code: number) => void } = { exit: (code) => { process.exit(code); } };
 
 /** The error a fault is wrapped in (except `crash`): classified like a real converter failure. */
@@ -43,7 +43,7 @@ export async function conversionFaultAt(ctx: DbCtx, point: ConversionFaultPoint,
   log.warn("conversion_fault_hit", { point, action: f.action, hits, times: f.times });
   if (f.action === "crash") {
     CONVERSION_FAULT_RUNTIME.exit(1);
-    // replaced exit (tests) — go on as an aborted pass: the stage must not go past the crash point
+    // exit replaced and returned — go on as an aborted pass: the stage must not go past the crash point
     throw conversionFaultError("abort");
   }
   throw conversionFaultError(f.action);

@@ -11,10 +11,10 @@
 // so that a team of five is not paused by two typing mistakes. With g admitted people, A/P the absolute settings and a/p
 // the shares (%):
 //   alert = max(3, min(A, ⌈g·a/100⌉)),  pause = max(5, min(P, ⌈g·p/100⌉));
-// with a directory as before: alert = min(A, max(3, ⌈g·a/100⌉)), pause = min(P, max(5, ⌈g·p/100⌉)) — an administrator's
+// with a directory: alert = min(A, max(3, ⌈g·a/100⌉)), pause = min(P, max(5, ⌈g·p/100⌉)) — an administrator's
 // absolute number below the floor stays stricter. Crossed when MORE distinct accounts than the threshold fail in 10 min;
 // the accounts counted are the derived outside keys (people.ts outsideKey) — never a person id, so the workplace's own code
-// rows (keyed by the person) stay out as before.
+// rows (keyed by the person) stay out.
 // Over the alert threshold — alert spray_alert (at most once in 10 min); over the pause threshold with
 // edge.spray_auto_pause — auth_pause(reason 'spray', 15 min, by 'auto') and alert spray_pause. During a spray pause no second is written. It ends by itself: the service does not lift it
 // (it has no right to change pause rows — guard auth_pause_guard).

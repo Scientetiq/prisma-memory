@@ -656,8 +656,7 @@ const isBulkOpenOff = (e: MemoryError): boolean => e.code === "forbidden" && ["b
 
 /**
  * `applyTool` as other modules import it: a refusal — foreign or missing plan, expired, cancelled, workplace only —
- * leaves a trace (denied-audit.ts) that names the plan only when it is the caller's own. The body keeps the name `applyTool`
- * in this module (extended-open-static reads it).
+ * leaves a trace (denied-audit.ts) that names the plan only when it is the caller's own.
  */
 async function applyTraced(app: App, caller: Caller, a: { plan_id: string; exclude_ids?: string[] }): ReturnType<typeof applyTool> {
   return traceDenied(app, caller, "memory_apply", () => applyTool(app, caller, a), { planId: a.plan_id });
@@ -895,8 +894,9 @@ export async function planDetail(app: App, caller: Caller, id: string, o: { limi
   for (const item of page) {
     const rec = facts.get(item.record_id) ?? null;
     const effect = p.op === "correct_bulk" ? correctEffect(item, rec, drafts.get(item.class)?.get(item.effect.correction_id ?? ""))
-      // for a person — the space title in quotes, not a slug; for an agent memory_plan still gives the slug
-      : effectText(p.op, item.effect, to ? `«${to.name}»` : undefined, to?.kind);
+      // for a person — the space title in the quotation marks of the reader's language, not a slug; for an agent
+      // memory_plan still gives the slug
+      : effectText(p.op, item.effect, to ? planSay("space_title", { name: to.name }) : undefined, to?.kind);
     items.push({ id: item.record_id, ord: item.ord, title: rec?.title?.slice(0, 300) ?? null, type: rec?.type ?? null, space: rec?.slug ?? null, class: item.class,
       space_name: rec?.space_name ?? null, space_kind: rec?.space_kind ?? null, event_kind: rec?.event_kind ?? null,
       effect, correction_status: item.effect.status ?? null, status: item.status, reason: item.reason, unavailable: !rec });

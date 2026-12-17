@@ -20,7 +20,7 @@
     },
     "anchors_changed": {
       "title": "Neue Vertrauensanker angewendet",
-      "hint": "Eine signierte Ankerdatei mit höherer Nummer wurde angenommen. Prüfen Sie Nummer und Unterzeichner anhand des Freigabeverfahrens. retire – das „Ausstiegsdokument“: Die internen Anker sind beendet, es gibt keine Untergrenze des Modus"
+      "hint": "Eine signierte Ankerdatei mit höherer Nummer wurde angenommen. Bestätigen Sie Nummer und Unterzeichner bei der Person, die die Änderung genehmigt hat. retire – das „Ausstiegsdokument“: Die internen Anker sind beendet, es gibt keine Untergrenze des Modus"
     },
     "anchors_rejected": {
       "title": "Ankerdatei abgelehnt",
@@ -72,7 +72,7 @@
     },
     "strict_mode_enabled": {
       "title": "Strenger Modus der Administration eingeschaltet",
-      "hint": "Der frühere Code für das Einschalten von „Gehärtet“: Er wird für eine weitere Version zusammen mit security_mode_enabled ausgelöst, damit die dafür erstellten Regeln nicht verloren gehen. Die Flags der Admin-Ebene werden auf strenge Werte gesetzt, Systemschlüssel werden widerrufen. Erstellen Sie neue Regeln auf security_mode_enabled"
+      "hint": "Ein Synonym von security_mode_enabled: Er wird zusammen damit ausgelöst, damit die für diesen Code erstellten Regeln weiter greifen. Die Flags der Admin-Ebene werden auf strenge Werte gesetzt, Systemschlüssel werden widerrufen. Erstellen Sie neue Regeln auf security_mode_enabled"
     },
     "audit_ship_failed": {
       "title": "Das Protokoll erreicht den externen Empfänger nicht",
@@ -412,11 +412,11 @@
     },
     "admin_listener_absent": {
       "title": "Gateway ohne Admin-Listener nach der Vorbereitung",
-      "hint": "MEMORY_ADMIN_LISTEN ist nicht gesetzt, obwohl der Edge-Server bereits vorbereitet war (Anzeichen: die Markierung „Edge vorbereitet“, Zeilen der internen Anker, Modusverlauf): Es gibt keine persönlichen Sitzungen, die Gruppe „immer“, E-Mails zu Warnmeldungen und Rollen „nur Menschen“ gelten nicht. Stellen Sie das Layout mit dem Admin-Listener wieder her (täglich)"
+      "hint": "Das Gateway läuft ohne eigenen Admin-Listener (MEMORY_ADMIN_LISTEN ist nicht gesetzt), und es gibt Anzeichen für eine frühere Vorbereitung (signs: die Markierung „Edge vorbereitet“, Zeilen der internen Anker, Modusverlauf). Prüfen Sie MEMORY_ADMIN_LISTEN (die Warnmeldung wiederholt sich höchstens einmal täglich)"
     },
     "edge_prepared_unverified": {
       "title": "Markierung „Edge vorbereitet“ nicht geprüft",
-      "hint": "Beim Start konnte das Gateway mehrmals hintereinander das Protokoll nicht lesen und die Markierung nicht setzen: Bis die Prüfung bestanden ist, kann die E-Mail zu Warnmeldungen nur von einer Person in einer persönlichen Sitzung ausgeschaltet werden. Prüfen Sie die Verbindung des Gateways zur Protokolldatenbank (täglich)"
+      "hint": "Beim Start konnte das Gateway seine Prüfung der Markierung „Edge vorbereitet“ mehrmals hintereinander nicht abschließen. Solange das Prüfergebnis aussteht, behandelt das Gateway den Edge-Server als vorbereitet. Prüfen Sie seine Verbindungen zu beiden Datenbanken (die Warnmeldung wiederholt sich höchstens einmal täglich)"
     },
     "security_mode_watch_failed": {
       "title": "Überwachung des Sicherheitsmodus konnte die Datenbank nicht lesen",
@@ -436,11 +436,11 @@
     },
     "system_key_issued": {
       "title": "Systemschlüssel ausgestellt",
-      "hint": "Ein Befehl auf dem Server hat einen Systemschlüssel ausgestellt oder ersetzt (die bisherigen werden widerrufen). Der Schlüssel wurde vom Host-Wrapper in eine Zustandsdatei geschrieben; das Protokoll enthält nur den Fingerabdruck"
+      "hint": "Ein Befehl auf dem Server hat einen Systemschlüssel ausgestellt oder ersetzt (die bisherigen werden widerrufen). Der neue Schlüssel wird nur in der Antwort auf den Befehl zurückgegeben. Dieses Ereignis bestätigt die Zustellung nicht. Im Protokoll ist der Schlüssel an seinem Fingerabdruck erkennbar"
     },
     "anchors_signers_root_changed": {
       "title": "Vertrauenswurzel der Anker geändert",
-      "hint": "Im Heartbeat des Edge-Servers, der Brücke, der Anmeldeprüfung oder des Exporters hat sich der Fingerabdruck der Vertrauenswurzel anchor-signers.pub geändert. Prüfen Sie es anhand des Verfahrens: Nur root darf die Wurzel ändern, und nur wie geplant"
+      "hint": "Im Heartbeat des Edge-Servers, der Brücke, der Anmeldeprüfung oder des Exporters hat sich der Fingerabdruck der Vertrauenswurzel anchor-signers.pub geändert. Prüfen Sie, ob die Änderung der Vertrauenswurzel genehmigt war"
     },
     "security_mode": {
       "title": "Änderung des Sicherheitsmodus",
@@ -448,7 +448,7 @@
     },
     "host_mode_facts": {
       "title": "Host-Fakten zum Modus",
-      "hint": "Betriebsereignis aus der Prüfung des Host-Modus: wer in den Gruppen docker und sudo ist, wer sudo ohne Passwort hat, ob ein Runner existiert, wie viele eigene Regeln in der Kette DOCKER-USER stehen, wessen Datei die Vertrauenswurzel ist; die Brücke im Modus „Standard“: ob sie hier beschrieben ist und läuft, ob ihre Egress-Regel zum Live-Netz und zur Edge-Adresse passt, wie viele Pakete verworfen wurden, ob ihre Schlüssel und die Notaus-Markierung existieren; die Adressen des Hosts; Ablauf des TLS-Zertifikats des Edge-Servers je Prozess und wann es bezogen wurde, aus dem Edge-Status (unknown: keine Antwort); Ablauf von Blatt- und Wurzelzertifikat (pki_*). Ein Hinweis für die Bereitschaft, kein Beweis."
+      "hint": "Angaben einer optionalen serverseitigen Prüfung: wer in den Gruppen docker und sudo ist, wer sudo ohne Passwort hat, ob ein Runner existiert, wie viele eigene Regeln in der Kette DOCKER-USER stehen, wessen Datei die Vertrauenswurzel ist; die Brücke im Modus „Standard“: ob sie hier beschrieben ist und läuft, ob ihre Egress-Regel zum Live-Netz und zur Edge-Adresse passt, wie viele Pakete verworfen wurden, ob ihre Schlüssel und die Notaus-Markierung existieren; die Adressen des Hosts; Ablauf des TLS-Zertifikats des Edge-Servers je Prozess und wann es bezogen wurde, aus dem Edge-Status (unknown: keine Antwort); Ablauf von Blatt- und Wurzelzertifikat (pki_*). Ein Hinweis für die Bereitschaft, kein Beweis."
     },
     "security_attest": {
       "title": "Bestätigung einer Person",
@@ -484,7 +484,7 @@
     },
     "instance_export": {
       "title": "Export des gesamten Gedächtnisses der Instanz gestartet",
-      "hint": "Ein Serverjob (run-job.ts export_instance) schreibt Einträge beider Klassen, auch geschlossene, in eine Archivdatei im Exportverzeichnis des Servers. Stellen Sie sicher, dass die startende Betriebsperson das beabsichtigt hat: Wer die Datei besitzt, liest jeden Eintrag. Die Journalereignisse instance_export_started und instance_export_done desselben Laufs enthalten das Verzeichnis, den Archivnamen, die Zahlen und den SHA-256"
+      "hint": "Ein Export wurde gestartet. Prüfen Sie den genehmigten Umfang und das zugehörige Ereignis instance_export_done, bevor Sie das Archiv als vollständig betrachten. Die mitgelieferte Compose-Konfiguration bindet das Standard-Exportverzeichnis nicht auf dem Host ein"
     },
     "instance_export_started": {
       "title": "Export der gesamten Instanz gestartet",
@@ -864,7 +864,7 @@
     },
     "backup_unencrypted": {
       "title": "Die Datenbanksicherung ist nicht verschlüsselt",
-      "hint": "Die Sicherung wurde ohne Verschlüsselung erstellt: Es sind keine age-Empfänger gesetzt. Jeder mit Zugriff auf den Speicher der Sicherungen kann die Kopie lesen"
+      "hint": "Die Sicherung wurde als unverschlüsselt gemeldet. Prüfen Sie den Zugriff auf die gespeicherte Kopie"
     },
     "restore_mode_mismatch": {
       "title": "Der Modus in der wiederhergestellten Kopie passt nicht",
@@ -884,19 +884,19 @@
     },
     "relay_egress_denied": {
       "title": "Die Brücke hat versucht, sich mit etwas anderem als dem Edge-Server zu verbinden",
-      "hint": "Die Brücke memory-relay ist nicht zur Edge-Datenbank gegangen: Der Host hat Pakete verworfen (drops, count), oder die Brücke lief ohne eine für ihr Netz und die Edge-Adresse gültige Egress-Regel (rule_missing; der Wächter stoppt die Brücke). Prüfen Sie das Image und das Protokoll der Brücke; die Regel setzt der Egress-Wächter des Hosts. Bei project_unknown (der Compose-Projektname in .env lässt sich nicht parsen) wird die Brücke gestoppt, und die Warnmeldung erreicht weder diesen Ort noch die E-Mail (der Schreiber der Host-Ereignisse hat abgelehnt: Code 75 oder eine fremde Datenbank); siehe das Protokoll des Relay-Wächters auf dem Host; korrigieren Sie COMPOSE_PROJECT_NAME oder .env und stellen Sie neu bereit."
+      "hint": "Ein optionaler Serverbericht meldet verworfenen Datenverkehr der Brücke (drops, count) oder eine fehlende Ausgangsregel (rule_missing). Prüfen Sie die Konfiguration und die Protokolle der Brücke"
     },
     "backup_pruned": {
       "title": "Alte Sicherungen wurden gelöscht",
-      "hint": "Die Bereinigung der Sicherungen auf dem Server hat Datenbankkopien gelöscht, die älter als die Frist „Wie viele Tage Sicherungen auf dem Server aufbewahrt werden“ (storage.backup_retention_days) waren: count – wie viele gelöscht wurden, service – wer sie gestartet hat (db-dump – nach einer neuen Kopie, deploy – eine Bereitstellung, daily – der nächtliche Timer, manual – eine Person). Die drei neuesten konsistenten Kopien werden nie gelöscht. Das Ergebnis steht im Bericht der Konsole, Abschnitt „Sicherungen“"
+      "hint": "Ein optionaler Serverbericht meldet das Löschen alter Sicherungen. count gibt die Anzahl an, service den Auslöser"
     },
     "backup_prune_failed": {
       "title": "Bereinigung der Sicherungen oder nächtliche Sicherung fehlgeschlagen",
-      "hint": "Es wurde nichts oder nicht alles gelöscht, oder die nächtliche Sicherung wurde nicht erstellt (reason): no_fresh_consistent: keine konsistente Sicherung, die neuer als die Aufbewahrungsfrist ist, während ältere existieren; prüfen Sie den Job der nächtlichen Sicherung; invalid_setting: Aufbewahrung nicht gesetzt oder ungültig, setzen Sie sie in der Konsole; db_unavailable: Datenbank hat nicht geantwortet; delete_failed: einige Sicherungen nicht gelöscht (Berechtigungen, anderes Dateisystem); backups_link: Sicherungsverzeichnis ist ein Link; plan_failed: Skriptfehler; disk_low: nächtliche Sicherung übersprungen, nicht genug Platz. service ist, wer es ausgeführt hat. Vorherige Sicherungen sind unversehrt."
+      "hint": "Ein Serverbericht meldet einen Fehler bei der Bereinigung oder der nächtlichen Sicherung. Prüfen Sie reason, service und die verbliebenen Sicherungen. Einige Kopien können bereits gelöscht sein"
     },
     "backup_stale": {
       "title": "Keine frische Sicherung",
-      "hint": "Auf dem Server gibt es keine konsistente Datenbankkopie, die jünger als 7 Tage ist (reason none – es gibt überhaupt keine konsistenten Kopien, old – die frischeste ist älter; count – ihr Alter in Tagen). Die nächtliche Sicherung schlägt fehl, oder der Timer memory-backup-prune läuft nicht: Sehen Sie in sein Protokoll und in die Ausgabe des Sicherungsjobs auf dem Server. Solange es keine frische Kopie gibt, lässt sich nichts wiederherstellen, was versehentlich gelöscht wurde"
+      "hint": "Es wurde keine aktuelle konsistente Sicherung gemeldet (reason none – der Bericht führte keine konsistente Kopie auf, old – seine neueste konsistente Kopie war mindestens 7 Tage alt; count – das Alter dieser Kopie in Tagen). Prüfen Sie die vorhandenen Sicherungen und die Wiederherstellung einer aktuellen Kopie"
     },
     "egress_attempt": {
       "title": "Der Edge-Server hat versucht, ins Netz zu gelangen",
@@ -912,7 +912,7 @@
     },
     "cert_expiring": {
       "title": "Ein Verbindungszertifikat läuft bald ab",
-      "hint": "Das TLS-Zertifikat einer Verbindung läuft ab: bei Diensten laut Heartbeat – in weniger als 30 Tagen; bei den Blatt- und Wurzelzertifikaten des Edge-Servers, der Brücke und des Proxys – in Stufen bei 60 und 30 Tagen (step), auch bei ausgeschaltetem Perimeter. reason stale – der Ablauf wurde lange nicht bestätigt oder nie gelesen; reason unconfirmed – ein neues Zertifikat ist vorbereitet, aber die laufende Seite zeigt noch das alte (bis jede Seite geprüft ist, sehen alle Zertifikate aus Dateien so aus). Nach dem Ablauf stellt die Verbindung keine Verbindung mehr her"
+      "hint": "Zertifikatsdaten stammen aus den Heartbeats der Dienste und aus optionalen Serverberichten. Geprüft werden die Daten der Dienste unter 30 Tagen und die übrigen gemeldeten Daten an den Schwellen von 60 und 30 Tagen (step). reason stale – die Angaben fehlen oder sind veraltet; reason unconfirmed – eine Abweichung wurde gemeldet, oder ein Datum aus einer Datei ist nicht bestätigt. Prüfen Sie die verwendeten Zertifikate"
     },
     "probe_failed": {
       "title": "Die Sonde der externen Adresse ist fehlgeschlagen",
@@ -944,15 +944,15 @@
     },
     "connection_new_network": {
       "title": "Verbindung aus einem neuen Netz",
-      "hint": "Eine Verbindung von außen kam zum ersten Mal aus einem anderen /16-Netz: Die Person hat ihren Arbeitsort gewechselt, oder die Verbindung wurde gekapert"
+      "hint": "Für eine aktive externe Verbindung wurde nach einem anderen Präfix ein neues Netzpräfix erkannt (IPv4 /16, IPv6 /32)"
     },
     "connection_new_country": {
       "title": "Verbindung aus einem neuen Land",
-      "hint": "Eine Verbindung von außen kam zum ersten Mal aus einem anderen Land"
+      "hint": "In dieser Version reserviert. connection_new_network verwendet Netzpräfixe (IPv4 /16, IPv6 /32)"
     },
     "connection_new_asn": {
       "title": "Verbindung von einem neuen Anbieter",
-      "hint": "Eine Verbindung von außen kam zum ersten Mal aus dem Netz eines anderen Anbieters (ASN)"
+      "hint": "In dieser Version reserviert. connection_new_network verwendet Netzpräfixe (IPv4 /16, IPv6 /32)"
     },
     "auth_ip_throttled": {
       "title": "Erraten von Token von einer Adresse",
@@ -1296,7 +1296,7 @@
     },
     "mfa_floor_unrecorded": {
       "title": "Untergrenze des zweiten Faktors aus den Edge-Ankern nicht aufgezeichnet",
-      "hint": "Die Anmeldeprüfung hat Edge-Anker mit der Untergrenze des zweiten Faktors (to) geprüft, während der Modus in der Datenbank länger als 10 Minuten (ms) schwächer war (from): Das Gateway hat die Zeile der Edge-Anker nicht geschrieben (applyEdgeFloor). Im Inneren wird die Anmeldung nach dem strengen Wert beurteilt, der Edge-Server und der Exporter nutzen den aufgezeichneten; es wurden keine Sitzungen ohne Faktor widerrufen. Gezählt nur bei Anmeldeanfragen (keine Warnmeldung, solange die Anmeldung geschlossen oder untätig ist); Hauptprüfung: Abgleich der Zeile bei der Bereitstellung. Laden Sie die Anker des Gateways neu (memory-admin-cli anchors reload) oder starten Sie es neu, prüfen Sie die Warnmeldung anchors_rejected (einmal pro Stunde)."
+      "hint": "Die Anmeldeprüfung hat Edge-Anker mit der Untergrenze des zweiten Faktors (to) geprüft, während der Modus in der Datenbank länger als 10 Minuten (ms) schwächer war (from): Das Gateway hat die Zeile der Edge-Anker nicht geschrieben (applyEdgeFloor). Im Inneren wird die Anmeldung nach dem strengen Wert beurteilt, der Edge-Server und der Exporter nutzen den aufgezeichneten; es wurden keine Sitzungen ohne Faktor widerrufen. Gezählt nur bei Anmeldeanfragen (keine Warnmeldung, solange die Anmeldung geschlossen oder untätig ist). Laden Sie die Anker des Gateways neu (memory-admin anchors reload) oder starten Sie es neu, prüfen Sie die Warnmeldung anchors_rejected (einmal pro Stunde)."
     },
     "setup_mode_opened": {
       "title": "Einrichtungsmodus geöffnet",

@@ -1,4 +1,4 @@
-// The revocation lane (pool «revocation», 2 connections): /v1/revoke and /v1/watermark. No publication call gets here —
+// The revocation lane (pool "revocation", 2 connections): /v1/revoke and /v1/watermark. No publication call gets here —
 // revocation does not wait for heavy batches.
 import { len, one, type Handler } from "./types.ts";
 

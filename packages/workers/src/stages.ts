@@ -1,4 +1,4 @@
-// Stages on the record are the truth of «what is not done»; the queue only executes.
+// Stages on the record are the truth of "what is not done"; the queue only executes.
 import { createHash, randomUUID } from "node:crypto";
 import { callKind, ConverterError, lastOtherSuccess, LLM_GATE_DEFAULTS, LLM_RETRY_DEFAULTS, log, PlatformError, readProcessingSetting, type DataClass, type LlmSlot,
          nightWindowOf } from "@memory/shared";
@@ -29,7 +29,7 @@ export async function versionFor(ctx: DbCtx, stage: Stage): Promise<string> {
   return usablePromptVersion(stage, prompts[stage]);
 }
 
-/** A model stage found «too slow»: neither the scheduler nor a claim takes it — until «Retry». */
+/** A model stage found "too slow": neither the scheduler nor a claim takes it — until "Retry". */
 export const TOO_SLOW_PREFIX = "llm_too_slow:";
 
 /**
@@ -47,10 +47,10 @@ export async function nextStage(ctx: Ctx, cls: DataClass, recordId: string): Pro
     const s = by.get(stage);
     if (!s || s.status === "done" || s.status === "skipped") continue;
     if (s.status === "running") return null;                                   // already running
-    // three failures or a terminal refusal (a repeat gives the same answer) — the record shows as «unprocessed», no job;
+    // three failures or a terminal refusal (a repeat gives the same answer) — the record shows as "unprocessed", no job;
     // a retry by the admin (`/admin/stages/retry`) returns the stage to pending and clears the mark (runStage)
     if (s.status === "failed" && (s.terminal || s.attempts >= limit)) return null;
-    // a «too slow» record waits for the admin: a repeat without them gives the same «model too slow»
+    // a "too slow" record waits for the admin: a repeat without them gives the same "model too slow"
     if (s.status === "failed" && String(s.last_error ?? "").startsWith(TOO_SLOW_PREFIX)) return null;
     return { stage, type: rec.type, now: rec.now, intake: rec.intake === true, tokens: Number(rec.tokens), retry_at: s.retry_at ? new Date(s.retry_at) : null };
   }
@@ -62,13 +62,12 @@ type Budgets = { single_call_tokens: number; part_tokens: number; part_overlap_t
 
 /**
  * Job lifetime of a stage: for a model stage — by the number of calls ahead of it. A transcript
- * longer than one call goes in parts (a summary also has a merge call), and the old single «now» lane term (15 min)
- * would make pg-boss drop it mid-work — a retry would reclaim the stage and run it twice. The term is at least the
- * lane's; per call `processing.retries.per_call_sec` (default 300 s, the gateway timeout).
- * Conversion: at least two converter wait terms and five minutes —
- * the job waits for the run (`integrations.converter_timeout_sec`, 900 s), then the export (up to the same term) or the fast
- * lane result. The old «now» lane term (900 s, after «Process now» and «Retry») made pg-boss drop it mid-wait,
- * a second job took over `running` (runStage), and two attempts polled the converter in parallel.
+ * longer than one call goes in parts (a summary also has a merge call); the job lifetime accounts for the number of
+ * model calls, so pg-boss does not drop the job mid-work and a retry does not run the stage twice. The term is at least
+ * the lane's; per call `processing.retries.per_call_sec` (default 300 s, the gateway timeout).
+ * Conversion: at least two converter wait terms and five minutes — the job lifetime accounts for the converter's wait
+ * limits: the job waits for the run (`integrations.converter_timeout_sec`, 900 s), then the export (up to the same term)
+ * or the fast lane result, so no second job takes over `running` (runStage) while the first still polls the converter.
  */
 export function stageExpireSec(stage: Stage, lane: "now" | "night", tokens: number, r: Retries, b: Budgets, converterTimeoutSec = 900): number {
   const base = lane === "now" ? r.expire_now_sec : r.expire_night_sec;
@@ -102,7 +101,7 @@ export const waitReasonHead = (reason: unknown): unknown => typeof reason === "s
  * Refusal reason for `record_stages.last_error`: one line (no line breaks), at most 200 characters and with no
  * record content. Model answer validation errors keep only schema paths, no values; the `detail` of a foreign
  * converter and archive file names do not go into the row — they live only in the `detail` field of the error object;
- * the worker log gets only its length and fingerprint. Exported for the test.
+ * the worker log gets only its length and fingerprint.
  */
 export function stageErrorText(kind: string, e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e);
@@ -112,7 +111,7 @@ export function stageErrorText(kind: string, e: unknown): string {
   return `${kind}: ${text}${detail}`.replace(/\s+/gu, " ").trim().slice(0, 200);
 }
 
-/** «…events-v2: data/events/0/kind must be equal to…» → «…events-v2: data/events/0/kind». */
+/** "…events-v2: data/events/0/kind must be equal to…" → "…events-v2: data/events/0/kind". */
 function schemaPathsOnly(message: string): string {
   const cut = message.indexOf(": ");
   const head = cut > 0 ? message.slice(0, cut) : message;
@@ -133,7 +132,7 @@ export interface StageClaim {
   touch(c?: pg.Pool | pg.PoolClient): Promise<boolean>;
   /** Attempt number after the claim (attempts + 1): the pass knows its last attempt by it; manual runs have none. */
   readonly attempts?: number;
-  /** Claim moment by the database clock: «Process now» pressed later is not lost (StageWait). */
+  /** Claim moment by the database clock: "Process now" pressed later is not lost (StageWait). */
   readonly claimedAt?: Date | null;
   /** last_error before this pass (the reason it waited for): a repeated wait backs off by it (indexing). */
   readonly lastError?: string | null;
@@ -213,7 +212,7 @@ export const indexRetryDelaySec = (lane: "now" | "night", delaySec: number): num
 /**
  * Retry term of a failed search preparation, seconds from now: the first pause doubled for each past attempt (1 → 2 →
  * 4 min) — the lower bound of the pg-boss pause with retryBackoff. 0 — no retry (a final refusal, attempts used up or
- * the stage is not indexed): no term is set, and the workplace honestly shows «Failed». Pure: for tests.
+ * the stage is not indexed): no term is set, and the workplace honestly shows "Failed". Pure.
  */
 export function indexRetryAfterSec(o: { stage: Stage; lane: "now" | "night"; attempts: number; limit: number; terminal: boolean; delaySec: number }): number {
   return o.stage === "indexed" ? stageRetryAfterSec(o) : 0;
@@ -228,7 +227,7 @@ export const CONVERTER_JOB_ERROR_MAX_SEC = 6 * 3600;
  * Retry term of a failed stage, seconds from now (a generalization of indexRetryAfterSec).
  * 0 — no retry: a final refusal, attempts used up or the stage runs its retries elsewhere (model stages —
  * their own retry machine, the rest — the pg-boss pause). Search preparation — first lane pause, doubled (1→2→4 min);
- * conversion — 300 · 5^(attempts − 1) s (5 → 25 min): afterStage queues the retry by this term, not pg-boss. Pure; tests.
+ * conversion — 300 · 5^(attempts − 1) s (5 → 25 min): afterStage queues the retry by this term, not pg-boss. Pure.
  */
 export function stageRetryAfterSec(o: { stage: Stage; lane: "now" | "night"; attempts: number; limit: number; terminal: boolean; delaySec: number }): number {
   if (o.terminal || o.attempts >= o.limit) return 0;
@@ -238,7 +237,7 @@ export function stageRetryAfterSec(o: { stage: Stage; lane: "now" | "night"; att
   return 0;
 }
 
-/** Wait reason of a stage of a record in the trash: it is not «skipped for good» but goes on after a restore. */
+/** Wait reason of a stage of a record in the trash: it is not "skipped for good" but goes on after a restore. */
 export const IN_TRASH_TEXT = "in_trash: the record is in the trash — the stage goes on after a restore";
 
 /** The record is in the trash and not yet purged: its stages wait for a restore, not skipped for good. */
@@ -248,14 +247,14 @@ async function inTrash(db: pg.Pool, recordId: string): Promise<boolean> {
 
 /**
  * Log line fields of a converter error without its text: HTTP code, length of `detail` and the first 12 hex
- * of its sha256. Exported for the test.
+ * of its sha256.
  */
 export function converterDetailMeta(e: ConverterError): { status: number | null; detail_len: number; detail_fp: string | null } {
   const d = e.detail ?? "";
   return { status: e.status ?? null, detail_len: d.length, detail_fp: d ? createHash("sha256").update(d).digest("hex").slice(0, 12) : null };
 }
 
-/** Reason kind for last_error, as before the model gate: the panel and the tests read the reason. */
+/** Reason kind for last_error: the panel reads the reason code from `last_error`. */
 function errorKind(e: unknown): string {
   return e instanceof PlatformError ? (e.kind === "timeout" ? "llm_timeout" : e.kind === "schema_error" ? "schema_error" : `platform_${e.kind}`)
     : e instanceof ConverterError ? `converter_${e.kind}` : e instanceof StageRefused || e instanceof StageFault ? e.kind
@@ -268,10 +267,10 @@ function errorKind(e: unknown): string {
  * null — the stage was not claimed (done in that version or run by another job): the caller writes no audit and does not
  * plan on — else every duplicate job would leave a processing event.
  * "failed" — a terminal refusal, nothing to repeat (the converter rejected the document, the run was cancelled, export
- * empty, the answer overran the cap). No exception: pg-boss does not repeat it; the record shows «unprocessed».
+ * empty, the answer overran the cap). No exception: pg-boss does not repeat it; the record shows "unprocessed".
  * The terminal mark is a separate column `terminal`, not a tweaked counter: the admin sees the real number
  * of attempts, and the panel — that a repeat gives the same refusal. A stage claim clears the mark: the admin's
- * repeat («Retry») honestly runs anew.
+ * repeat ("Retry") honestly runs anew.
  */
 /**
  * handoff: the stage went to a class move or to the class the record moved to — the work already set its status
@@ -318,16 +317,16 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
   const db = recordsDb(ctx, job.class);
   const cur = (await db.query("SELECT status, version FROM record_stages WHERE record_id = $1 AND stage = $2", [job.record_id, job.stage])).rows[0];
   if (!cur || ((cur.status === "done" || cur.status === "skipped") && cur.version === job.version)) return null;   // a job repeat is safe
-  // the claim is atomic: «night» and «now» lane jobs of one stage do not run it twice (else two summaries per transcript)
+  // the claim is atomic: "night" and "now" lane jobs of one stage do not run it twice (else two summaries per transcript)
   // `running` longer than its lane's job lifetime is an orphaned stage (the worker died mid-work): pg-boss already dropped
   // that job by expireInSeconds, so a retry may take it. Else the claim would block the queue's own self-healing.
   // Live long work extends the claim (claim.touch), so a pg-boss retry by term does not take it.
   // The retry term (retry_at, search preparation after an embedder failure) has not come — no claim: a second
-  // job of the same stage (scheduler, kick) does not bypass the pause; «Retry» and «Process now» lift the term
+  // job of the same stage (scheduler, kick) does not bypass the pause; "Retry" and "Process now" lift the term
   const r = ctx.settings.get("processing.retries", { limit: 3, delay_sec: 300, expire_now_sec: 900, expire_night_sec: 3600 });
   const token = randomUUID();
   // a stage failed `index_store_locked` on its last attempt is not taken — not by a queue retry,
-  // a kick or a scan — until its attempts are reset: «Retry» (gateway admin.ts), «Process now» and the MCP tool
+  // a kick or a scan — until its attempts are reset: "Retry" (gateway admin.ts), "Process now" and the MCP tool
   // `memory_process_now` (gateway write.ts processNow) set it `pending` with 0 attempts; a new version has a stage of its own;
   // a `processing.retries.limit` raised above its attempts lets it run again
   const claimed = await db.query(
@@ -356,7 +355,7 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
       log.info("stage_handoff", { stage: job.stage, record_id: job.record_id, lane: job.lane, ms: Date.now() - started });
       return status;
     }
-    // a record in the trash: the stage is not «skipped for good» but waits for a restore; the claim attempt returns
+    // a record in the trash: the stage is not "skipped for good" but waits for a restore; the claim attempt returns
     if (status === "skipped" && await inTrash(db, job.record_id)) {
       await db.query(`UPDATE record_stages SET status = 'pending', attempts = GREATEST(attempts - 1, 0), last_error = $4, claim_token = NULL, updated_at = now() WHERE ${fence}`,
                      [job.record_id, job.stage, token, IN_TRASH_TEXT]);
@@ -369,7 +368,7 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
                                   [job.record_id, job.stage, token, status, job.version, Date.now() - started]);
     if (marked.rowCount === 0) {
       // handoffMoved now asks the other class's database too — its failure after finished work is
-      // «claim lost», as at the other four sites, not a stage error
+      // "claim lost", as at the other four sites, not a stage error
       if (await handoffMoved(ctx, job, undefined, token).catch(() => false)) {
         log.info("stage_handoff", { stage: job.stage, record_id: job.record_id, lane: job.lane, after: status, ms: Date.now() - started });
         return "handoff";
@@ -381,7 +380,7 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
     return status;
   } catch (e) {
     // another process took the claim and writes the outcome — this one leaves quietly, no pg-boss retry. Or the stage row
-    // was deleted by a class move («Close» mid-work) that copied it to another class as `running`, old claim: there
+    // was deleted by a class move ("Close" mid-work) that copied it to another class as `running`, old claim: there
     // it is pending again — as for the outcome writes with 0 rows below
     if (e instanceof StageClaimLost) {
       if (await handoffMoved(ctx, job, token, token).catch(() => false)) {
@@ -391,9 +390,9 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
       log.warn("stage_claim_lost", { stage: job.stage, record_id: job.record_id, ms: Date.now() - started });
       return null;
     }
-    // a wait: pending with a term, the attempt returned, the claim dropped. «Process
-    // now» or «Check now» pressed during the pass (processNow does not touch running) are not lost: the mark
-    // wake_requested_at newer than the claim — the term is «now», not long. Fenced by the token; 0 rows — moved (handoff)
+    // a wait: pending with a term, the attempt returned, the claim dropped. "Process
+    // now" or "Check now" pressed during the pass (processNow does not touch running) are not lost: the mark
+    // wake_requested_at newer than the claim — the term is "now", not long. Fenced by the token; 0 rows — moved (handoff)
     // or the stage reclaimed (null)
     if (e instanceof StageWait) {
       const code = e.code.replace(/\s+/gu, " ").trim().slice(0, 200) || `${CONVERTER_WAIT_PREFIX}wait`;
@@ -445,11 +444,11 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
     const kind = errorKind(e);
     const terminal = (e instanceof ConverterError && e.terminal) || e instanceof StageRefused;
     // search preparation waits for the embedder: the retry term is in the stage row, not only the pg-boss job; seen by
-    // the scheduler (scan, both lanes' startAfter), claim and workplace («Preparing» while a retry waits). A conversion
+    // the scheduler (scan, both lanes' startAfter), claim and workplace ("Preparing" while a retry waits). A conversion
     // step error (job_error) — also a term in the stage row: 5 → 25 min
-    // a non-final refusal with attempts used up (conversion queue: «the converter does not give out this document's
-    // result», «no answer for N h»): failed with no retry term, attempts at least the limit, no terminal — «Process now»
-    // and «Retry» work
+    // a non-final refusal with attempts used up (conversion queue: "the converter does not give out this document's
+    // result", "no answer for N h"): failed with no retry term, attempts at least the limit, no terminal — "Process now"
+    // and "Retry" work
     // Exhausted provider quota during indexing takes the same outcome.
     const exhausted = !terminal && (
       (e instanceof ConverterError && e.exhausted === true) ||
@@ -495,8 +494,8 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
 
 /**
  * Outcome of a model stage. retry — the model is busy or slow, the stage waits for it (pending, the attempt not
- * spent); deferred — the record went to night («now» lane patience ran out or the record is «too slow»); failed —
- * an error (answer off the schema, a code fault) or «too slow» at night; refused — terminal, nothing to repeat.
+ * spent); deferred — the record went to night ("now" lane patience ran out or the record is "too slow"); failed —
+ * an error (answer off the schema, a code fault) or "too slow" at night; refused — terminal, nothing to repeat.
  */
 export interface LlmStageResult {
   status: "done" | "skipped" | "handoff" | "failed" | "deferred" | "retry" | "refused";
@@ -506,7 +505,7 @@ export interface LlmStageResult {
   repeat?: boolean;
 }
 
-/** What was «slow» — in words for last_error. */
+/** What was "slow" — in words for last_error. */
 function slowWhat(e: unknown): string {
   if (e instanceof PlatformError && e.kind === "http" && e.status !== undefined) return e.status === 408 ? "408" : `gateway error ${e.status}`;
   return "timeout";
@@ -527,7 +526,7 @@ async function claimLost(ctx: Ctx, job: StageJob, after: string, ms: number, own
  * (claimed_by — the scheduler spots an orphan by it); outcome writes are fenced by the token — a late process overwrites
  * no other outcome. No exception goes out: the outcome is in the stage row and the result; record_stages retries,
  * not pg-boss. null — not claimed (already done, too early, a duplicate job) or the claim taken over.
- * now — the clock for term decisions (a test parameter).
+ * now — the clock for deadline decisions.
  */
 export async function runLlmStage(ctx: Ctx, job: StageJob, slot: LlmSlot, work: () => Promise<"done" | "skipped" | "handoff">, now: () => Date = () => new Date()): Promise<LlmStageResult | null> {
   const db = recordsDb(ctx, job.class);
@@ -552,7 +551,7 @@ export async function runLlmStage(ctx: Ctx, job: StageJob, slot: LlmSlot, work: 
       log.info("stage_handoff", { stage: job.stage, record_id: job.record_id, lane: job.lane, ms: Date.now() - started });
       return { status };
     }
-    // a record in the trash: the stage waits for a restore, not «skipped for good»; the claim attempt is returned
+    // a record in the trash: the stage waits for a restore, not "skipped for good"; the claim attempt is returned
     if (status === "skipped" && await inTrash(db, job.record_id)) {
       const back = await db.query(`UPDATE record_stages SET status = 'pending', attempts = GREATEST(attempts - 1, 0), last_error = $4, claim_token = NULL, updated_at = now() WHERE ${fence}`,
                                   [job.record_id, job.stage, token, IN_TRASH_TEXT]);
@@ -592,7 +591,7 @@ export async function runLlmStage(ctx: Ctx, job: StageJob, slot: LlmSlot, work: 
       k === "blocked" || (k === "aborted" && abortCause === "record_check")
         ? readProcessingSetting(ctx.db.control, ctx.instanceId, "llm_gate", LLM_GATE_DEFAULTS) : undefined,
     ]);
-    // «the model answered others» — only answers to other records: successful parts of this same meeting do not count
+    // "the model answered others" — only answers to other records: successful parts of this same meeting do not count
     const b = breaker.rows[0];
     const lastSuccess = lastOtherSuccess(b ? { last_success_at: b.at ?? null, last_success_record: b.rec ?? undefined, last_other_success_at: b.other ?? null } : null, job.record_id);
     const plan = planLlmOutcome(k === "ok" ? "error" : k, { attempts: Number(row.attempts), ...counters, first_busy_at: row.first_busy_at ? new Date(row.first_busy_at) : null },
@@ -630,8 +629,8 @@ const promptReplaced = new Set<string>();
 
 /**
  * The version a stage runs with, given the version that a setting or a queued job names. For a model stage a version
- * whose prompt this release does not have (removed since it was saved or queued, mistyped, the prompt of another stage, a
- * file that does not load) is replaced by the default of the stage: the stage runs with the default instead of failing,
+ * whose prompt is unavailable in this release (unknown, mistyped, the prompt of another stage, a file that does not
+ * load) is replaced by the default of the stage: the stage runs with the default instead of failing,
  * and the replacement is logged once per process as `prompt_version_replaced`. No version at all gives the default too.
  */
 export function usablePromptVersion(stage: keyof typeof DEFAULT_PROMPT_VERSIONS, version: unknown, from: "setting" | "job" = "setting"): string {

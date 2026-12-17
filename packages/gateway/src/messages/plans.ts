@@ -84,4 +84,9 @@ export const PLAN_TEXT = defineMessages("gateway.plans", {
     en: "Assignee “{was}” → “{now}”",
     ru: "Исполнитель «{was}» → «{now}»",
   },
+  /** The title of the target space in an effect line, in the quotation marks of the language: {name} — the space title */
+  space_title: {
+    en: "“{name}”",
+    ru: "«{name}»",
+  },
 });

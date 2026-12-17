@@ -1,6 +1,6 @@
-// Process-wide state of the locale scope, kept on globalThis under a registered symbol and created once. Why global: test
-// files re-evaluate module graphs (vi.resetModules, vi.mock); state held in a module would lose the locale forced by the
-// legacy test profile in the re-imported copy. Not exported from the package: context.ts and testing/ use it.
+// Process-wide state of the locale scope, kept on globalThis under a registered symbol and created once: the registered
+// symbol shares the locale state across module instances, including a module graph evaluated again. Not exported from
+// the package: context.ts uses it.
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { I18nProblem, Locale } from "./core.ts";
 import { DEFAULT_PRODUCT } from "./product.ts";
@@ -12,7 +12,7 @@ export type ProblemSink = (problem: I18nProblem) => void;
 export interface I18nState {
   /** The request scope; the store is the locale string itself (immutable). */
   readonly als: AsyncLocalStorage<Locale>;
-  /** Set only by the test entry: wins over the scope and the provider. */
+  /** Explicit locale override: wins over the scope and the provider. */
   forced: Locale | null;
   /** The process default: the instance language. */
   provider: (() => unknown) | null;
@@ -25,7 +25,7 @@ export interface I18nState {
   /** Under vitest a problem in tr/trInstance throws; in production it is reported once and the text is kept. */
   strict: boolean;
   sink: ProblemSink;
-  /** Test-only (testing/text-leaks.ts): sees every text tr/trInstance render from a language's own, non-English entry. */
+  /** Optional observer of rendered non-English text: every text tr/trInstance render from a non-English entry. */
   mark?: ((text: string) => string) | null;
   /** kind:key:param already reported (bounded). */
   readonly warned: Set<string>;

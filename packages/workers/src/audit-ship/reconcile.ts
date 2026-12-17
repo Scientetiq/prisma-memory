@@ -28,7 +28,7 @@ const nextDay = (day: string): string => shiftDay(day, 1);
 
 export interface ReconcileResult { day: string; in_db?: number; shipped?: number; missing?: number; resent?: number; skipped?: string; error?: string }
 
-/** Reconcile of day (yesterday by default). sink — for tests. */
+/** Reconcile of day (yesterday by default). sink — optional, by default the configured sink. */
 export async function reconcileDay(ctx: DbCtx, o: { day?: string; sink?: ShipSink; manual?: boolean } = {}): Promise<ReconcileResult> {
   const day = o.day ?? yesterdayUtc();
   const cfg = shipConfig(ctx.settings);

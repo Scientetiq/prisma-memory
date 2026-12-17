@@ -147,7 +147,7 @@ export async function handoverAllAction(_prev: ActionState, formData: FormData):
     const title = (src.title || (src.event_kind && EVENT_KIND_TITLES[src.event_kind] ? capitalize(EVENT_KIND_TITLES[src.event_kind]!) : null) || M.meetingDecision).slice(0, 200);
     const res = await meGw<HandoverResult>(session.key, `/api/v1/records/${id}/handover`, { method: "POST", body: { to_space: to, title, text: (src.statement || title).slice(0, 20_000), confirm: true } });
     if (!res.ok && res.code === "unauthorized" && !done && !again) return sessionEndedState();
-    if (!res.ok) { failed.push(`«${title}»: ${res.code === "open_check" ? M.foundInformationThatMustStayWithin : res.message}`); continue; }
+    if (!res.ok) { failed.push(M.titleAndReason(title, res.code === "open_check" ? M.foundInformationThatMustStayWithin : res.message)); continue; }
     if (res.data.already_known) again++; else done++;
   }
   if (done || again) refresh();

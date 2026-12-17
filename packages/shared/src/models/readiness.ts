@@ -48,7 +48,7 @@ export function roleConfigurationProblems(settings: ConnectionSettings, role: Mo
     opts?.slot === "b" ? { ...p, setting: p.setting.replace("embeddings_", "embeddings_b_") } : p);
   const keys = connectionKeys(role, opts?.slot);
   // Unconfigured installs and deliberately disabled roles are healthy no-AI mode. A configured legacy reranker without
-  // a model retains its old meaning (disabled); an explicit own provider with an empty model is a broken connection.
+  // a model means disabled; an explicit own provider with an empty model is a broken connection.
   const ownProvider = role === "chat" ? settings.str("models.chat_provider") : role === "rerank" ? settings.str("models.rerank_provider")
     : opts?.slot === "b" ? settings.str("models.embeddings_b_provider") : settings.str("models.embeddings_provider");
   if (st.reason === "disabled" || !st.invalid.length && (st.missing.includes(keys.provider)

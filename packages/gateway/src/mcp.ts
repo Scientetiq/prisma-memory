@@ -40,7 +40,7 @@ const INVALID_PARAMS = -32602, INTERNAL_ERROR = -32603, RESOURCE_NOT_FOUND = -32
 
 /**
  * The control pool gave no connection in time (poolBusy) where there is no tool result (resources, the handshake):
- * JSON-RPC -32029 with data = the in_progress body (retry_after, details.reason overloaded), not "Internal error". Others as before.
+ * JSON-RPC -32029 with data = the in_progress body (retry_after, details.reason overloaded), not "Internal error". Other errors are rethrown.
  */
 function busyRpc(e: unknown): never {
   const busy = poolBusy(e);
@@ -104,9 +104,8 @@ export const leanOf = (contract: McpContract, tool: string, detail: McpResponseD
 
 /**
  * A tool as tools/list serves it: the output schema in the mode of the setting — strict: the contract's schema
- * itself (the listing byte for byte as before), open: its tolerant view, none: no outputSchema. Answers are not changed:
- * structuredContent is sent in every mode, and server tests validate it against the contract's strict schemas. `lean`
- * — the fields a lean answer leaves out are no longer required in the served schema (empty: as before).
+ * itself, open: its tolerant view, none: no outputSchema. Every mode returns structuredContent. `lean` — the fields a
+ * lean answer leaves out are not required in the served schema (empty: the schema of the mode as it is).
  */
 export function listedTool(t: ToolContract, schemas: McpOutputSchemaMode, lean: readonly LeanEntry[] = []): Record<string, unknown> {
   const outputSchema = servedOutputSchema(t.outputSchema, schemas, lean);
@@ -116,7 +115,7 @@ export function listedTool(t: ToolContract, schemas: McpOutputSchemaMode, lean: 
 export { toolsProfileOf };
 
 /**
- * What tools/list shows of the permitted tools in a profile: full — all of them (the listing as before); core — the
+ * What tools/list shows of the permitted tools in a profile: full — all of them; core — the
  * tools of server.tool_profiles.core. Listing is not permission: toolsFor stays the permitted set (memory_me, instructions,
  * resources, the skill, tools/call), and a permitted tool that is not listed is still called by its name.
  */
@@ -142,7 +141,7 @@ export function listedDispatchers(contract: McpContract, names: readonly string[
   });
 }
 
-/** Numeric bounds are clamped to the allowed range: the contract and the tests disagree (max_tokens: 200). */
+/** Finite numeric arguments for integer properties are rounded and clamped to the schema bounds. */
 function clampArgs(tool: ToolContract, args: Record<string, unknown>): void {
   const props = (tool.inputSchema.properties ?? {}) as Record<string, { type?: string; minimum?: number; maximum?: number }>;
   for (const [k, s] of Object.entries(props)) {
@@ -299,7 +298,7 @@ function makeServer(app: App, caller: Caller, claim: Claim): Server {
   };
 
   // the dispatchers of the tool profile core: answered in every profile, but only for a key that may call one of
-  // their actions — for any other key the name stays unknown, as before (the profile is not read on the call path)
+  // their actions — for any other key the name stays unknown (the profile is not read on the call path)
   const actions = dispatcherActionsFor(contract, names);
   server.setRequestHandler("tools/call", async (req: any, ctx: any) => {
     const who = own(req, ctx), asked = req.params?.name;
@@ -310,8 +309,6 @@ function makeServer(app: App, caller: Caller, claim: Claim): Server {
   });
 
   // Resources are the same operations as memory_list / memory_read: the same key allow-list and the same limit buckets.
-  // Before, they looked at neither: a service "on behalf" with only ingest_transcripts read the closed records
-  // of a person.
   const resourceLimit = (who: Caller, tool: "memory_list" | "memory_read" | "memory_me") => {
     try { app.limiter.check(who, tool); }
     catch (e) {
@@ -435,7 +432,7 @@ export function buildMcp(app: App): (req: Request, remoteAddress?: string | null
     return inCallerLanguage(app, caller, req.headers.get("accept-language"), run, "mcp");
   };
   // The entry before JSON-RPC (key — auth.ts, fail-closed check — health.ts) goes to control on each request. The pool gave no
-  // connection in time — 409 in_progress with Retry-After, as in REST, not a bare 500 from Hono; the rest as before
+  // connection in time — 409 in_progress with Retry-After, as in REST, not a bare 500 from Hono; other errors are rethrown
   return async (req, remoteAddress = null) => {
     try { return await serve(req, remoteAddress); }
     catch (e) {

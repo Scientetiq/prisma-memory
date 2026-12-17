@@ -1,6 +1,6 @@
 // Fallback code page of the people and org-unit uploads: a file that is not valid UTF-8 is read in the page the
 // installation chose (setting locale.legacy_charset). Hand copy of LEGACY_CHARSETS of packages/shared/src/record-text.ts
-// (the panel bundle does not depend on @memory/shared); a unit test keeps the two lists equal.
+// (the panel bundle does not depend on @memory/shared); the two definitions use the same values.
 
 export const LEGACY_CHARSETS = ["windows-1250", "windows-1251", "windows-1252", "windows-1253", "windows-1254", "windows-1255",
   "windows-1256", "windows-1257", "windows-1258"] as const;

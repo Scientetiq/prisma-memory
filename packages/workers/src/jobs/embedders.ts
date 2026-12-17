@@ -289,8 +289,8 @@ async function sourceCounts(ctx: Pick<Ctx, "db" | "instanceId" | "settings">, id
 }
 
 /**
- * Raises the vector generation of a registry row (only by the operator's
- * «Recompute vectors», its page and route): the generation is part of the vector source, so every stored vector
+ * Raises the vector generation of a registry row (an explicit operator action; no page or route of this release calls
+ * it): the generation is part of the vector source, so every stored vector
  * of the row stops being of its source — it is not reused, not searched, and the backfill recomputes it. Under the
  * registry lock; a closed row is not raised. Never silent: audit event `admin` op
  * `embedder_vector_generation_raised` with the number of the row's vectors, then the source change is followed at once
@@ -372,7 +372,7 @@ export async function followVectorSources(ctx: Pick<Ctx, "db" | "settings" | "in
       if (!n) continue;
       // another look (a second slot, the backfill, another worker process) may have written the state while
       // this one counted — then a labelled vector stored after that state can be in this count, and deciding from it
-      // would overwrite the adoption with «stale». A state that exists now stands; the next follow compares with it
+      // would overwrite the adoption with "stale". A state that exists now stands; the next follow compares with it
       if (typeof (await readSourceState(ctx, key))?.print === "string") continue;
       if (!row.profile) await rememberEmbedderModel(ctx, row.id, st.embedder.profile.space.model);
       const adopt = n.unlabelled > 0 && n.labelled === 0 && Number(row.vector_generation) === 0;
@@ -469,7 +469,7 @@ async function leverRow(ctx: Pick<Ctx, "db" | "instanceId">): Promise<{ at: stri
 /**
  * The operator's word from the one-shot lever — the vectors of the row that are stale NOW (adopted ones
  * included) are to be recomputed: `recompute_for` = the row's source, `word_at` = the moment of the setting. With
- * something to recompute the row is «being rebuilt» (`changed_at`, `stale`): the search note and health say so.
+ * something to recompute the row is "being rebuilt" (`changed_at`, `stale`): the search note and health say so.
  * Audit `admin` op `embedder_recompute_requested` with the count.
  */
 async function withWord(ctx: Pick<Ctx, "db" | "instanceId" | "settings">, id: string, st: VectorSourceState, word: string): Promise<VectorSourceState> {
@@ -495,7 +495,7 @@ export type RecomputableLeft = (row: EmbedderRow, source: string, legacy: boolea
  *   vector of a worded row is stale any more — only the setting it came from (its moment), so a new setting by the
  *   operator in between is kept. Audit `admin` op `embedder_recompute_done` with the rows. A count that failed decides
  *   nothing (next run).
- * - «none left» is counted by `left` — over exactly what the backfill recomputes (live chunks of the active row
+ * - "none left" is counted by `left` — over exactly what the backfill recomputes (live chunks of the active row
  *   and the candidate, of classes their connection may see, not parked). A vector it never touches (a hidden record or the
  *   hidden copy of a class move, a deleted record, an old version, a class the connection may not see, a parked chunk, a
  *   retained row) keeps neither the lever on nor the adoption line.

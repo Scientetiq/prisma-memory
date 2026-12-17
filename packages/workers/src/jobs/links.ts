@@ -142,8 +142,6 @@ export interface HeldLocator { id: string; cls: DataClass; space_id: string; own
  * of an unmarked derived record's source holds (derived_from would go by cascade with no loss mark). `notMoving` — also
  * spares a record mid class move. One statement: DELETE in WITH plus a snapshot of those locators before it —
  * deleted and deferred (held — with space and owner at batch time: the caller carries them through the run).
- * A static check requires DELETE FROM record_locations only here and in
- * the exception list, by exact text.
  */
 export async function deleteLocators(q: { query(sql: string, params?: unknown[]): Promise<{ rows: any[] }> }, ids: readonly string[], o: { notMoving?: boolean } = {})
   : Promise<{ deleted: string[]; held: HeldLocator[] }> {

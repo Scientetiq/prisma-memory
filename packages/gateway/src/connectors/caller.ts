@@ -4,7 +4,7 @@
 // from the person's current row — loss of membership, dismissal or deactivation stop the delivery with no extra code.
 // It is not a key: `keyId` is the connector id (the audit events of the called functions carry it), and the operation
 // set is documentation only — upload(), remember() and acceptMeeting() do not check it; that a connector cannot read is
-// guaranteed by the imports of this folder (an import test checks them).
+// guaranteed by the imports of this folder: connector modules do not import gateway modules that read records.
 //
 // Who may be the run-as person is decided when a connector is created or changed (admin API): meetings and
 // personal-space targets and person-scoped connectors only for the person who creates the connector and acknowledges

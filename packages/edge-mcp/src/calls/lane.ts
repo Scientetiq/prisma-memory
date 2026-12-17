@@ -143,7 +143,7 @@ export interface LaneDeps {
   timer?: Timer;
   random?: (n: number) => Uint8Array;
   /**
-   * test seams: the withdrawal deadline, the wait (instead of edge.calls_wait_sec), the sealed body bytes queued; for searches
+   * optional overrides: the withdrawal deadline, the wait (instead of edge.calls_wait_sec), the sealed body bytes queued; for searches
    * the take deadline, the whole budget, the floor of the budget left to send and the places in flight (search-rank.ts)
    */
   limits?: Partial<{ withdrawMs: number; waitMs: number; maxQueuedBodyBytes: number; searchTakeMs: number; searchTotalMs: number;

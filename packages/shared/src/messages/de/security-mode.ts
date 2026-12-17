@@ -58,7 +58,7 @@ export default overlay<typeof SM>()({
   ofInternalAnchorsWithAnAdvanced:
     "2-aus-3 interne Anker mit einer Sicherheitsuntergrenze „advanced“ sind nicht angewendet",
   signTheDocumentOnTheInner:
-    "Signieren Sie das Dokument im inneren Perimeter mit security_mode_min: advanced (memory-admin-cli anchors draft --floor advanced) und wenden Sie es an",
+    "Eine Sicherheitsuntergrenze advanced in den Ankern ist in dieser Version nicht verfügbar (roles_not_split)",
   theTrustRootsForTheEdge:
     "Die Vertrauenswurzeln für Edge, Brücke, authcheck und edge-sync nutzen Schlüssel in menschlicher Hand",
   trustRoots: "Vertrauenswurzeln",

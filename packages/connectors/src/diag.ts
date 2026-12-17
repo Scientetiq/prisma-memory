@@ -1,16 +1,19 @@
 // Diagnostic events of connectors: remote text is not copied into diagnostics. A connector's log line, and every diagnostic line the core writes
-// about connectors, is a projection by a CLOSED schema built here: event names and field names from the exact lists
-// below, values the core chooses — a literal of a closed list, a band or a class the core computes, a counter or a
-// duration the core measured — and local ids the core BINDS when it builds the connector's context (bindDiag, from its own
-// rows; a kind only when the build's registry has it), never ids taken from a call's arguments. No number a connector
-// supplies enters a line: the connector names an event; counts of items / events / pages are the runner's own (measure),
-// a connector's `attempt` becomes a band. Nothing of the input is copied: the projection takes `unknown`, never spreads it,
-// never calls a getter (an accessor is refused unread), refuses a proxy, an Error or any object that is not a plain
-// object, and builds a NEW frozen object field by field in schema order from our own literals.
+// about connectors, is a projection by a CLOSED schema: event names and field names from exact lists, values the core
+// chooses — a literal of a closed list, a band or a class the core computes, a counter or a duration the core measured —
+// and local ids the core BINDS when it builds the connector's context (bindDiag, from its own rows; a kind only when the
+// build's registry has it), never ids taken from a call's arguments. No number a connector supplies enters a line: the
+// connector names an event; counts of items / events / pages are the runner's own (measure), a connector's `attempt`
+// becomes a band. Nothing of the input is copied: the projection takes `unknown`, never spreads it, never calls a getter
+// (an accessor is refused unread), refuses a proxy, an Error or any object that is not a plain object, and builds a NEW
+// frozen object field by field in schema order from our own literals. The projection and the closed set a connector may
+// log (CONNECTOR_LOG_EVENTS) are part of the SDK (sdk/log.ts), which the conformance kit uses too; this module holds the
+// core's own events, the brand, the one writer and the per-run bounds.
 //
 // By construction, not by convention: a projected line carries a module-private brand, and the one writer here writes
-// only branded lines (anything else becomes the core's constant refusal). The package root exports only «project and
-// write» functions (bindDiag, writeCoreDiag) — not the writer, not the projection, not an id minter. Per binding (one run)
+// only branded lines (anything else becomes the core's constant refusal). A line is branded only here: one this module
+// built, or the line of the SDK's projection that this module itself called. The package root exports only "project and
+// write" functions (bindDiag, writeCoreDiag) — not the writer, not the projection, not an id minter. Per binding (one run)
 // at most DIAG_ADMITTED_MAX lines and DIAG_REFUSED_MAX refusals are written; at a bound ONE constant event says which bound
 // was reached and the rest are dropped silently. Refusals are constant events with the binding's ids only:
 // `connector_log_refused` for a connector's call, `connector_diag_refused` for a core event its own schema refused (a
@@ -18,117 +21,39 @@
 //
 // redact.ts stays as the second layer on what the projection admitted: when it changes anything in the line, the whole
 // event is refused (no cleaned fragment is written). Data sinks (item content, entities, cursor and state) are not
-// diagnostics and do not pass here. What is promised is exactly «remote text is not copied into diagnostics»; the bands,
+// diagnostics and do not pass here. What is promised is exactly "remote text is not copied into diagnostics"; the bands,
 // classes and the runner's counts are a deliberate, bounded disclosure — not a promise that a malicious connector, which
 // runs in the process and holds its secrets, has no channel of bits (the SDK is not a sandbox).
 //
 // Third-party connectors get only the fixed set CONNECTOR_LOG_EVENTS in this version; the set grows by a reviewed change
-// of this file, never by names taken from a vendor's answer.
-import { types } from "node:util";
+// of sdk/log.ts, never by names taken from a vendor's answer.
 import { log } from "@memory/shared";
 import { RUN_ERRORS } from "./run-codes.ts";
 import { ENTITY_KINDS } from "./sdk/types.ts";
+import {
+  boundField as bound, buildFields, compileSchemas, connectorVerdict as projectConnectorCall, countField as count, enumField as oneOf,
+  LINE_IDS, LOG_REFUSED, msField as ms, readInput, sealFields,
+  type DiagIds, type DiagLine, type DiagValue, type FieldKind, type Measure, type Verdict,
+} from "./sdk/log.ts";
 
-/** Limits of one diagnostic object (the line's fields with its event name). */
-export const DIAG_MAX_BYTES = 2048;
-export const DIAG_MAX_FIELDS = 20;
-/** Core counters saturate here. */
-export const DIAG_COUNT_MAX = 100_000;
-/** Core-clock durations: at most one day, in milliseconds. */
-export const DIAG_MS_MAX = 86_400_000;
+// The closed set a connector may log, its limits and classes: defined in the SDK, re-exported here.
+export {
+  CONNECTOR_LOG_EVENTS, DIAG_COUNT_MAX, DIAG_MAX_BYTES, DIAG_MAX_FIELDS, DIAG_MS_MAX, httpClass, LOG_REFUSED, MEASURES, retryClass,
+  type ConnectorLogEvent, type ConnectorLogFields, type DiagLine, type DiagRefusal, type DiagValue, type Measure, type Verdict,
+} from "./sdk/log.ts";
+
 /** Per binding (one run): lines written, and refusal events written. */
 export const DIAG_ADMITTED_MAX = 200;
 export const DIAG_REFUSED_MAX = 20;
-/** The constant events. */
-export const LOG_REFUSED = "connector_log_refused";
+/** The core's constant events: its own refusal, and the bound of a binding. */
 export const DIAG_REFUSED = "connector_diag_refused";
 export const DIAG_BOUNDED = "connector_log_bounded";
 
-const HTTP_CLASSES = ["success", "redirect", "auth", "rate_limit", "client_error", "server_error", "invalid"] as const;
-const RETRY_CLASSES = ["none", "short", "medium", "long"] as const;
-/** Bands of a count only the connector knows (its attempt): 0, 1, 2–3, 4–9, 10 and more. */
-const BANDS = ["none", "one", "few", "several", "many"] as const;
-type HttpClass = (typeof HTTP_CLASSES)[number];
-type RetryClass = (typeof RETRY_CLASSES)[number];
-
-/** The class of an HTTP status; anything that is not an integer 100 … 599 is `invalid`. */
-export function httpClass(status: unknown): HttpClass {
-  if (typeof status !== "number" || !Number.isInteger(status) || status < 100 || status > 599) return "invalid";
-  if (status === 401 || status === 403) return "auth";
-  if (status === 429) return "rate_limit";
-  if (status >= 500) return "server_error";
-  if (status >= 400) return "client_error";
-  if (status >= 300) return "redirect";
-  if (status >= 200) return "success";
-  return "invalid";
-}
-
-/** The class of a parsed Retry-After in seconds (null — none was sent): ≤ 60 short, ≤ 3600 medium, longer long. */
-export function retryClass(sec: number | null): RetryClass {
-  if (sec === null) return "none";
-  return sec <= 60 ? "short" : sec <= 3600 ? "medium" : "long";
-}
-
-const band = (n: number): (typeof BANDS)[number] => (n === 0 ? "none" : n === 1 ? "one" : n <= 3 ? "few" : n <= 9 ? "several" : "many");
-
 // ---------------------------------------------------------------- schemas
-
-/** What the runner measured itself during the run. */
-export const MEASURES = ["items", "events", "pages"] as const;
-export type Measure = (typeof MEASURES)[number];
-/** Ids the core binds. */
-const BOUND = ["connector_id", "kind", "run_id", "record_id"] as const;
-type Bound = (typeof BOUND)[number];
-
-type FieldKind =
-  | { readonly t: "count" }                                   // core side: a counter the core computed
-  | { readonly t: "ms" }                                      // core side: a duration by the core's clock
-  | { readonly t: "measure"; readonly m: Measure }            // connector side: the runner's own count of that name
-  | { readonly t: "band" }                                    // connector side: a count only it knows → a band
-  | { readonly t: "http" }
-  | { readonly t: "retry" }
-  | { readonly t: "enum"; readonly of: readonly string[]; readonly fallback?: string }
-  | { readonly t: "bound"; readonly b: Bound };               // core side: an id of the binding; never from the input
-type Schema = ReadonlyMap<string, FieldKind>;
-
-const count: FieldKind = Object.freeze({ t: "count" });
-const ms: FieldKind = Object.freeze({ t: "ms" });
-const measure = (m: Measure): FieldKind => Object.freeze({ t: "measure", m });
-const banded: FieldKind = Object.freeze({ t: "band" });
-const http: FieldKind = Object.freeze({ t: "http" });
-const retry: FieldKind = Object.freeze({ t: "retry" });
-const bound = (b: Bound): FieldKind => Object.freeze({ t: "bound", b });
-const oneOf = (of: readonly string[], fallback?: string): FieldKind =>
-  Object.freeze({ t: "enum", of: Object.freeze([...of]), ...(fallback !== undefined ? { fallback } : {}) });
 
 /** Codes a core diagnostic may name: the run codes (they include every egress code) and a few of the core; others → internal. */
 const DIAG_CODES = Object.freeze([...new Set(["ok", "internal", "pack_disabled", "storage_unavailable", ...Object.keys(RUN_ERRORS)])]);
 const code = oneOf(DIAG_CODES, "internal");
-
-/**
- * The events a connector may log through ConnectorCtx.log, with their fields. A connector names the event; `items`,
- * `events`, `pages` are written as the RUNNER counted them (a value the connector passes for them is type-checked and
- * discarded); `attempt` is written as a band; an HTTP status the connector received is written as its class, a
- * Retry-After in seconds (or null) as its class; an outcome is one of the listed words. No field takes free text.
- */
-export const CONNECTOR_LOG_EVENTS = {
-  "page.done": { items: measure("items"), events: measure("events"), pages: measure("pages") },
-  "mock.page": { events: measure("events") },
-  "auth.check": { outcome: oneOf(["ok", "refused", "failed"]) },
-  "vendor.call": { status: http, attempt: banded },
-  "vendor.retry": { status: http, retry_after: retry, attempt: banded },
-} as const satisfies Record<string, Record<string, FieldKind>>;
-export type ConnectorLogEvent = keyof typeof CONNECTOR_LOG_EVENTS;
-
-/** What a connector passes for a field of the closed set (the type side; the runtime checks it again). */
-type InputOf<K> = K extends { t: "measure" } ? number : K extends { t: "band" } ? number : K extends { t: "http" } ? number
-  : K extends { t: "retry" } ? number | null : K extends { t: "enum"; of: readonly (infer S)[] } ? S : never;
-export type ConnectorLogFields<E extends ConnectorLogEvent> = { [F in keyof (typeof CONNECTOR_LOG_EVENTS)[E]]?: InputOf<(typeof CONNECTOR_LOG_EVENTS)[E][F]> };
-
-/** Fields the core adds to a connector's line; a connector field never takes one of these names. */
-const LINE_IDS = { connector_id: bound("connector_id"), kind: bound("kind"), run_id: bound("run_id") } as const;
-const LINE_EVENT = "connector_log";
-const LINE_NAME = "connector_event";
 
 /** Diagnostic events the core writes about connectors (runner, cleanup, entity linking, entity lookup, webhook hooks). */
 export const CORE_DIAG_EVENTS = {
@@ -150,57 +75,13 @@ const CONSTANT_EVENTS = {
   [DIAG_BOUNDED]: { ...LINE_IDS, bound: oneOf(["admitted", "refused"]) },
 } as const satisfies Record<string, Record<string, FieldKind>>;
 
-const NAME = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/;
-const FIELD = /^[a-z][a-z0-9_]{0,39}$/;
-/** Names of the shared log line (packages/shared/src/log.ts): no schema field of either side may take one. */
-const SHARED = new Set(["at", "level", "component", "event"]);
-/** Names a connector field may not take besides those: the ids and the event name of its line. */
-const CONNECTOR_RESERVED = new Set([...Object.keys(LINE_IDS), LINE_NAME]);
-const CONNECTOR_KINDS = new Set<FieldKind["t"]>(["measure", "band", "http", "retry", "enum"]);
-const CORE_KINDS = new Set<FieldKind["t"]>(["count", "ms", "bound", "enum", "http", "retry"]);
-
 /** The registered schemas as maps (own entries only), checked once when the module loads. */
-function compile(set: Record<string, Record<string, FieldKind>>, connectorSide: boolean): ReadonlyMap<string, Schema> {
-  const out = new Map<string, Schema>();
-  for (const [event, fields] of Object.entries(set)) {
-    if (event.length > 64 || !NAME.test(event)) throw new Error(`diag: event name of the dictionary is not a name (${event.length})`);
-    const m = new Map<string, FieldKind>();
-    for (const [f, k] of Object.entries(fields)) {
-      if (!FIELD.test(f) || SHARED.has(f)) throw new Error("diag: field name of the dictionary is not a name or takes a name of the shared line");
-      if (connectorSide && (CONNECTOR_RESERVED.has(f) || !CONNECTOR_KINDS.has(k.t))) throw new Error("diag: a connector field takes a core name or kind");
-      if (!connectorSide && !CORE_KINDS.has(k.t)) throw new Error("diag: a core field takes a connector kind");
-      if (k.t === "enum" && k.of.some((v) => v.length > 64 || !/^[a-z][a-z0-9_:]*$/.test(v))) throw new Error("diag: enum value is not a code");
-      m.set(f, k);
-    }
-    if (m.size + (connectorSide ? Object.keys(LINE_IDS).length + 1 : 0) > DIAG_MAX_FIELDS) throw new Error("diag: schema over the field limit");
-    out.set(event, m);
-  }
-  return out;
-}
-const CONNECTOR_SCHEMAS = compile(CONNECTOR_LOG_EVENTS, true);
-const CORE_SCHEMAS = compile(CORE_DIAG_EVENTS, false);
-const CONSTANT_SCHEMAS = compile(CONSTANT_EVENTS, false);
-const CONNECTOR_EVENT_NAMES: readonly string[] = Object.freeze([...CONNECTOR_SCHEMAS.keys()]);
+const CORE_SCHEMAS = compileSchemas(CORE_DIAG_EVENTS, false);
+const CONSTANT_SCHEMAS = compileSchemas(CONSTANT_EVENTS, false);
 
-// ---------------------------------------------------------------- projection
+// ---------------------------------------------------------------- branded lines
 
-/**
- * Why a call was refused — for the conformance kit only (a synthetic harness under the developer's control). The runtime
- * never writes it: its refusal event is constant.
- */
-export type DiagRefusal =
-  | "log_event_invalid" | "log_field_invalid" | "log_not_scalar" | "log_value_refused" | "log_too_many_fields"
-  | "log_input_unreadable" | "log_too_large" | "log_redacted";
-
-export type DiagValue = string | number;
-export interface DiagLine {
-  readonly level: "info" | "warn";
-  readonly event: string;
-  readonly fields: Readonly<Record<string, DiagValue>>;
-}
-export type Verdict = { ok: true; line: DiagLine } | { ok: false; reason: DiagRefusal };
-
-/** Lines this module built; the writer writes no other object. */
+/** Lines this module branded; the writer writes no other object. */
 const BRAND = new WeakSet<object>();
 function mkLine(level: "info" | "warn", event: string, fields: Record<string, DiagValue>): DiagLine {
   const line = Object.freeze({ level, event, fields: Object.freeze(fields) });
@@ -208,148 +89,42 @@ function mkLine(level: "info" | "warn", event: string, fields: Record<string, Di
   return line;
 }
 
-class Refused { constructor(readonly reason: DiagRefusal) {} }
-const refuse = (reason: DiagRefusal): never => { throw new Refused(reason); };
-
-/** The ids a binding holds, checked once when the core binds them. */
-interface Ids { connector_id?: string; kind?: string; run_id?: string; record_id?: string }
-type Measures = () => Partial<Record<Measure, number>>;
-
-const satCount = (v: unknown): number | undefined =>
-  typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? Math.min(v, DIAG_COUNT_MAX) : undefined;
-
-function value(k: FieldKind, v: unknown, ids: Ids, measures: Measures | undefined): DiagValue | undefined {
-  switch (k.t) {
-    case "count":
-      return satCount(v) ?? refuse("log_value_refused");
-    case "ms":
-      if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) return refuse("log_value_refused");
-      return Math.min(v, DIAG_MS_MAX);
-    case "measure": {
-      // the connector's value is only type-checked; the line carries what the runner counted (absent: not measured)
-      if (v !== undefined && satCount(v) === undefined) return refuse("log_value_refused");
-      return measures ? satCount(measures()[k.m]) : undefined;
-    }
-    case "band": {
-      const n = satCount(v);
-      return n === undefined ? refuse("log_value_refused") : band(n);
-    }
-    case "http":
-      if (typeof v !== "number" || !Number.isInteger(v) || v < 100 || v > 599) return refuse("log_value_refused");
-      return httpClass(v);
-    case "retry":
-      if (v === null) return "none";
-      if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return refuse("log_value_refused");
-      return retryClass(v);
-    case "enum": {
-      if (typeof v !== "string") return k.fallback ?? refuse("log_not_scalar");
-      // the literal of OUR list, found by comparison; the input string itself is never kept
-      for (const x of k.of) if (x === v) return x;
-      return k.fallback ?? refuse("log_value_refused");
-    }
-    case "bound":
-      return ids[k.b];
-  }
-}
-
-/** The own data properties of a plain object, read once each through their descriptors (no getter, no proxy trap). */
-function readInput(input: unknown, schema: Schema): Map<string, unknown> {
-  const got = new Map<string, unknown>();
-  if (input === undefined) return got;
-  if (typeof input !== "object" || input === null) return refuse("log_not_scalar");
-  if (types.isProxy(input)) return refuse("log_input_unreadable");
-  if (Array.isArray(input)) return refuse("log_not_scalar");
-  const proto: unknown = Object.getPrototypeOf(input);
-  if (proto !== Object.prototype && proto !== null) return refuse("log_not_scalar");   // Error, Map, String, class instances
-  const keys = Reflect.ownKeys(input);
-  if (keys.length > DIAG_MAX_FIELDS) return refuse("log_too_many_fields");
-  const read: Array<[string, unknown]> = [];
-  for (const key of keys) {
-    if (typeof key !== "string") return refuse("log_field_invalid");
-    const d = Reflect.getOwnPropertyDescriptor(input, key);
-    if (!d || !Object.hasOwn(d, "value")) return refuse("log_input_unreadable");   // an accessor is refused unread
-    const v: unknown = d.value;
-    if ((typeof v === "object" && v !== null) || typeof v === "function" || typeof v === "symbol" || typeof v === "bigint") return refuse("log_not_scalar");
-    read.push([key, v]);
-  }
-  // only names of the schema, and never a bound id; the input's key string is never kept (the output takes the schema's)
-  for (const [key, v] of read) {
-    const k = schema.get(key);
-    if (!k || k.t === "bound") return refuse("log_field_invalid");
-    got.set(key, v);
-  }
-  return got;
-}
-
-/** Fields of the schema in schema order; keys are the schema's own strings. */
-function build(schema: Schema, got: Map<string, unknown>, ids: Ids, measures: Measures | undefined, out: Record<string, DiagValue>): void {
-  for (const [name, k] of schema) {
-    if (k.t !== "bound" && k.t !== "measure" && !got.has(name)) continue;
-    const v = value(k, got.get(name), ids, measures);
-    if (v !== undefined) out[name] = v;
-  }
-}
-
-/** Size, field count and the second layer over the finished object. */
-function seal(event: string, out: Record<string, DiagValue>, redact: ((t: string) => string) | undefined): void {
-  if (Object.keys(out).length > DIAG_MAX_FIELDS) refuse("log_too_many_fields");
-  const text = JSON.stringify({ event, ...out });
-  if (Buffer.byteLength(text, "utf8") > DIAG_MAX_BYTES) refuse("log_too_large");
-  if (redact) {
-    let same = false;
-    try { same = redact(text) === text; } catch { same = false; }
-    if (!same) refuse("log_redacted");
-  }
-}
-
 /** A constant event with the ids it may carry. */
-function constantLine(event: keyof typeof CONSTANT_EVENTS, ids: Ids, extra?: Record<string, unknown>): DiagLine {
+function constantLine(event: keyof typeof CONSTANT_EVENTS, ids: DiagIds, extra?: Record<string, unknown>): DiagLine {
   const out: Record<string, DiagValue> = {};
   try {
-    build(CONSTANT_SCHEMAS.get(event)!, new Map(Object.entries(extra ?? {})), ids, undefined, out);
+    buildFields(CONSTANT_SCHEMAS.get(event)!, new Map(Object.entries(extra ?? {})), ids, undefined, out);
   } catch { /* the constant events are built from our own values only */ }
   return mkLine("warn", event, out);
 }
 
 /**
- * The verdict on one connector log call (module-internal; the kit uses it): the line `connector_log` (ids,
- * `connector_event`, the projected fields) or the reason of the refusal. Never throws, whatever the input is.
+ * The verdict on one connector log call (module-internal; the kit uses the SDK's projection directly): the line
+ * `connector_log` (ids, `connector_event`, the projected fields), branded here, or the reason of the refusal. Never
+ * throws, whatever the input is.
  */
-export function connectorVerdict(ids: Ids, event: unknown, fields: unknown, redact?: (t: string) => string, measures?: Measures): Verdict {
-  try {
-    if (typeof event !== "string") return { ok: false, reason: "log_event_invalid" };
-    let name: string | undefined;
-    for (const n of CONNECTOR_EVENT_NAMES) if (n === event) name = n;
-    if (name === undefined) return { ok: false, reason: "log_event_invalid" };
-    const schema = CONNECTOR_SCHEMAS.get(name)!;
-    const got = readInput(fields, schema);
-    const out: Record<string, DiagValue> = {};
-    build(CONSTANT_SCHEMAS.get(LOG_REFUSED)!, new Map(), ids, undefined, out);   // the ids, in their order
-    out[LINE_NAME] = name;
-    build(schema, got, ids, measures, out);
-    seal(LINE_EVENT, out, redact);
-    return { ok: true, line: mkLine("info", LINE_EVENT, out) };
-  } catch (e) {
-    return { ok: false, reason: e instanceof Refused ? e.reason : "log_input_unreadable" };
-  }
+export function connectorVerdict(ids: DiagIds, event: unknown, fields: unknown, redact?: (t: string) => string, measures?: () => Partial<Record<Measure, number>>): Verdict {
+  const v = projectConnectorCall(ids, event, fields, redact, measures);
+  if (v.ok) BRAND.add(v.line);   // the new frozen line of the projection this module just called
+  return v;
 }
 
 /** A core event projected by its schema, or its own constant refusal. Module-internal. Never throws. */
-export function coreLine(ids: Ids, event: CoreDiagEvent, fields: unknown, level: "info" | "warn" = "info", redact?: (t: string) => string): DiagLine {
+export function coreLine(ids: DiagIds, event: CoreDiagEvent, fields: unknown, level: "info" | "warn" = "info", redact?: (t: string) => string): DiagLine {
   try {
     const schema = CORE_SCHEMAS.get(event as string);
     if (!schema) return constantLine(DIAG_REFUSED, ids);
     const out: Record<string, DiagValue> = {};
-    build(schema, readInput(fields, schema), ids, undefined, out);
-    seal(event, out, redact);
+    buildFields(schema, readInput(fields, schema), ids, undefined, out);
+    sealFields(event, out, redact);
     return mkLine(level, event, out);
   } catch {
     return constantLine(DIAG_REFUSED, ids);
   }
 }
 
-/** The constant refusal of a connector call with these ids (module-internal; the kit records it). */
-export const connectorRefusal = (ids: Ids = {}): DiagLine => constantLine(LOG_REFUSED, ids);
+/** The constant refusal of a connector call with these ids (module-internal). */
+export const connectorRefusal = (ids: DiagIds = {}): DiagLine => constantLine(LOG_REFUSED, ids);
 
 /** The one writer: a branded line through the shared log; any other object becomes the core's constant refusal. */
 export function writeLine(input: unknown): void {
@@ -391,7 +166,7 @@ export interface DiagBinding {
 
 /** Binds the ids of one connector context (one run) and returns its writers, with the per-run bounds. */
 export function bindDiag(o: DiagOrigin): DiagBinding {
-  const ids: Ids = {};
+  const ids: DiagIds = {};
   if (typeof o.connectorId === "string" && UUID.test(o.connectorId)) ids.connector_id = o.connectorId;
   if (typeof o.runId === "string" && UUID.test(o.runId)) ids.run_id = o.runId;
   if (typeof o.recordId === "string" && UUID.test(o.recordId)) ids.record_id = o.recordId;

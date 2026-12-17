@@ -3,9 +3,9 @@
 // alignmentPositions formulas, GF(2^8) multiplication, the Reed-Solomon divisor and remainder, block interleaving,
 // placement of format and version information, zigzag traversal and the mask penalty score (run history for finder-like
 // patterns). It is not a verbatim copy but a rework, so instead of a vendor/ directory with a sha256 the file lives here,
-// and the licence condition, the notice below, is met in this header. Correctness is held by unit tests:
-// the matrices are compared with reference matrices from another implementation (python-qrcode)
-// for all versions, levels and masks, and the golden SVG is checked by a decoder.
+// and the licence condition, the notice below, is met in this header. The byte-mode encoder supports 40 versions and
+// four error-correction levels and returns a module matrix. The SVG renderer (qr-svg.ts) draws a background rectangle
+// and one path, without scripts, links or styles.
 //
 // ---------------------------------------------------------------- qrcodegen licence notice (MIT)
 // QR Code generator library (TypeScript)

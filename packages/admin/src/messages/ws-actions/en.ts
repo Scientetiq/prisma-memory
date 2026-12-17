@@ -30,6 +30,7 @@ export const actionsText = {
   foundInformationThatMustStayWithin: "found information that must stay within the meeting — hand over this decision separately and edit the text",
   alreadyInTheProjectNoDuplicates: (value0: string | number | null | undefined): string => `Already in the project: ${value0} — no duplicates were created`,
   notHandedOver: (value0: string | number | null | undefined): string => `Not handed over: ${value0}`,
+  titleAndReason: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `“${value0}”: ${value1}`,
   decisionsWereNotHandedOverTo: (value0: string | number | null | undefined): string => `Decisions were not handed over to project “${value0}”`,
   decision: "decision",
   decisions: "decisions",

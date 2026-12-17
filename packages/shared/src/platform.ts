@@ -31,7 +31,7 @@ export interface ChatMessage { role: "system" | "user" | "assistant"; content: s
 export interface ModelUse { dataClass: DataClass; stage?: string }
 /**
  * A call to a model endpoint that is not in `models.allow_closed`, allowed or refused (the audit event `t1_fallback`). `alias`
- * — the model (the old field name is kept); `endpoint` — the host of the base URL only, never its path or a key; `reason`:
+ * — the model; `endpoint` — the host of the base URL only, never its path or a key; `reason`:
  * `allow_open` — the pair may receive open records and the call is of the open class; `open_only` — the pair may receive open
  * records only and the call is of the closed class (refused); `not_listed` — the pair is in neither list (refused).
  */
@@ -60,8 +60,8 @@ export function dedupeUnique(data: unknown): unknown {
 
 /**
  * The configured model names that are not in `models.t0_aliases`.
- * @deprecated the name list is no longer read by the data policy (pairs of `models.allow_closed` and
- * `models.allow_open`); no caller is left in the tree, the export stays for other streams until they stop importing it.
+ * @deprecated the data policy reads pairs of `models.allow_closed` and `models.allow_open`, not this name list;
+ * the product does not call this function.
  */
 export function nonT0Aliases(settings: Settings): string[] {
   const t0 = new Set(settings.get<string[]>("models.t0_aliases", []));
@@ -310,7 +310,7 @@ export function embeddingTransport(platform: Platform, connection: ModelConnecti
 }
 
 export class Platform {
-  /** `opts.lookup` — the resolver of model host names (default: the system resolver); tests inject one. */
+  /** `opts.lookup` — the resolver of model host names (default: the system resolver); a caller may inject one. */
   constructor(private readonly settings: Settings, opts: { lookup?: ModelLookup } = {}) {
     // the money budget is asked before every paid request of every role
     // the transport is no property of the instance: no key, spelling or Reflect call reaches it
@@ -620,7 +620,7 @@ export class Platform {
     const input = opts.kind === "query" && opts.queryInstruction ? texts.map((t) => opts.queryInstruction + t) : texts;
     const out: number[][] = [];
     const started = Date.now();
-    // the connection is taken at the first request: an empty input needs no address, as before
+    // the connection is taken at the first request: an empty input needs no address
     let conn: ModelConnection | null = null, et: EmbeddingTransport | null = null;
     for (let i = 0; i < input.length; i += batch) {
       const part = input.slice(i, i + batch);

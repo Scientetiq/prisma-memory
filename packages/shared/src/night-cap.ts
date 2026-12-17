@@ -31,7 +31,7 @@ const isoOrNull = (v: unknown): string | null => (typeof v === "string" && Numbe
 const count = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0; };
 const capOrNull = (v: unknown): number | null => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Math.floor(Number(v)));
 
-// Additive internal metadata; old counters remain readable. Not yet in the contract documentation.
+// Optional internal metadata; counters stored without it remain readable. The contract documentation does not describe it.
 function periodFields(o: Record<string, unknown>): Pick<NightTokensPrev, "window_config" | "window_end"> {
   const end = isoOrNull(o.window_end);
   return { ...(typeof o.window_config === "string" ? { window_config: o.window_config } : {}), ...(end ? { window_end: end } : {}) };

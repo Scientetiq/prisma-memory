@@ -17,7 +17,7 @@
 //   4. service DB silent — retry all for RETRY_ONE_MS: the DB path is part of the check too.
 // Else ok. Left: the service learns of a down directory from the first password request of an opted-in person or from
 // the sweep: that request stands out by the failure; if the PDC answers service bind and role but account reads fail,
-// the first request after each good probe (at most every 30 s) stands out as before the liveness signal.
+// the first request after each good probe (at most every 30 s) stands out by the failure.
 import { LdapFailure } from "@memory/shared/ldap";
 import { directoryFingerprint, pdcTrusted } from "../ad/directory.ts";
 import { GLOBAL_CAP_RETRY_MS } from "../budget/global.ts";
@@ -33,7 +33,7 @@ interface ProbeState { at: number; running: Promise<void> | null }
 /** Directory probe per service core: last start and whether one runs now. */
 const probes = new WeakMap<Core, ProbeState>();
 
-/** Did the started directory probe end (for tests; live, ping answers never wait for it). */
+/** Settles when the started directory probe ends; ping answers never wait for it. */
 export function directoryProbeSettled(core: Core): Promise<void> {
   return probes.get(core)?.running ?? Promise.resolve();
 }

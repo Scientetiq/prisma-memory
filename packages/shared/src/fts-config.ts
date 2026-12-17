@@ -88,7 +88,7 @@ export function appliedFtsCached(pool: Q, now = Date.now()): Promise<AppliedFts>
   value.catch(() => { if (cache.get(pool)?.value === value) cache.delete(pool); });
   return value;
 }
-/** Forget every cached value (tests; a process that has just applied a change itself). */
+/** Forget every cached value (a process that has just applied a change itself). */
 export function forgetFtsConfigCache(): void {
   generation++;
 }

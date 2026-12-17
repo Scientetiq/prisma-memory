@@ -83,12 +83,12 @@ export const SP_EDGE = defineMessages("shared.setting-problems-edge", {
     ru: "без двоеточий и управляющих символов",
   },
   theSharedProxyHasNoExternal: {
-    en: "The shared proxy has no external address. You cannot clear its address while the probe or synthetic sign-in is enabled. Turn them off first",
-    ru: "У общего прокси нет внешнего адреса. Пока включены зонд или синтетический вход, его адрес очистить нельзя. Сначала выключите их",
+    en: "You cannot clear this address while the probe or synthetic sign-in is enabled. Turn them off first",
+    ru: "Пока включены зонд или синтетический вход, этот адрес очистить нельзя. Сначала выключите их",
   },
   theSharedProxyHasNoExternal2: {
-    en: "The shared proxy has no external address. Set “Shared proxy’s external listener” (row 13 in the IT list) to enable the probe and synthetic sign-in. Without it, run probes from an external machine",
-    ru: "У общего прокси нет внешнего адреса. Чтобы включить зонд и синтетический вход, задайте «Внешний слушатель общего прокси» (строка 13 списка для ИТ). Без него запускайте зонды с внешнего компьютера",
+    en: "Set “Shared proxy’s external listener” to enable the probe and synthetic sign-in",
+    ru: "Чтобы включить зонд и синтетический вход, задайте «Внешний слушатель общего прокси»",
   },
   theModeCannotBeLowerThan: {
     en: "the mode cannot be lower than {value}. The signed edge anchors set that minimum",

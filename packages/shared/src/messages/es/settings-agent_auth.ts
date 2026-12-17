@@ -3,7 +3,7 @@ import type { M } from "../settings-agent_auth.ts";
 
 export default overlay<typeof M>()({
   mode:
-    "Quién autoriza el acceso de los agentes desde el navegador. external: un proveedor OAuth externo, como antes, en el apartado «Inicio de sesión de agentes (OAuth)». builtin: la propia memoria, con un servidor de inicio de sesión integrado en la dirección de los agentes y consentimiento en el portal. off: solo se admiten claves personales. Cambiar de modo revoca las conexiones del anterior. builtin solo se puede activar cuando está listo",
+    "Retirado: este ajuste no controla nada (valor predeterminado «external»). El valor guardado se conserva y cualquier cambio se rechaza",
   clients:
     "Aplicaciones registradas de antemano (ID de cliente): client_id, tipo de aplicación, etiqueta en la pantalla de consentimiento, estado de activación y direcciones de redirección (como en las anclas de confianza del perímetro externo, con {\"uri\"} para el esquema propio de la aplicación). Desactivar o eliminar una aplicación revoca sus conexiones. Si se elimina una dirección de redirección, fallan los nuevos inicios de sesión que la usen y se mantienen las conexiones ya establecidas con ella. Para cerrar esas conexiones, la persona puede elegir «Desconectar». También se pueden cerrar desde su perfil en el panel o desactivando la aplicación",
   cimd_hosts:

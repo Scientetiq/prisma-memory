@@ -229,7 +229,7 @@ export function validateCallAnswer(x: unknown): CallAnswer {
   return x as CallAnswer;
 }
 
-/** Serialisation in the order of the schema's properties (the vectors depend on the order); nested values as given. */
+/** Serialisation in the order of the schema's properties; nested values as given. */
 export function serializeCallOrdered(o: Record<string, unknown>, order: readonly string[]): Buffer {
   const out: Record<string, unknown> = {};
   for (const k of order) if (o[k] !== undefined) out[k] = o[k];
@@ -297,7 +297,7 @@ export function encodeCallSigned(skid: number, sig: Uint8Array, json: Uint8Array
   return concat(i2osp(skid, SKID_BYTES), sig, json);
 }
 
-/** Parse of skid ‖ sig ‖ json; shorter than skid ‖ sig ‖ «{}» means no signature. */
+/** Parse of skid ‖ sig ‖ json; a plaintext shorter than skid ‖ sig ‖ "{}" is refused as a signature-layout error (the given code). */
 export function parseCallSigned(pt: Uint8Array, code: "call_unsigned" | "call_body_bad" = "call_unsigned"): { skid: number; sig: Buffer; json: Buffer } {
   const b = Buffer.from(pt.buffer, pt.byteOffset, pt.byteLength);
   if (b.length < SKID_BYTES + CALL_SIG_BYTES + 2) throw new CallWireError(code, "layout");

@@ -1,6 +1,6 @@
 // Pure rules of the conversion queue: poll cadence, queue position and pause, the effective window K_eff,
 // the run watchdog, computed stalled, run change, the choice of
-// `next_action` after a final failure, and what the stage does by error class. No DB or network — unit tests check them;
+// `next_action` after a final failure, and what the stage does by error class. No DB or network: pure decision functions;
 // the stage pass (jobs/convert.ts, jobs/convert-pass.ts) and admission (conversion-queue.ts) only call them.
 import type { ConverterClassified, RunStatus } from "@memory/shared";
 
@@ -42,7 +42,7 @@ export function pendingAction(conv: Record<string, unknown> | null | undefined):
 
 // ---------------------------------------------------------------- poll cadence
 
-/** Built-in wait right after sending: up to 20 s, polling every 5 s. An object, so a test need not wait. */
+/** Built-in wait right after sending: up to 20 s, polling every 5 s. An object, so its values can be changed at run time. */
 export const CONVERSION_INLINE_WAIT = { totalMs: 20_000, pollMs: 5_000 };
 
 /**
@@ -66,7 +66,7 @@ export function queueBackoffSec(position: number, free: number): number {
 export const queueWaitCode = (ahead: number): string => `converter_wait:queue: ${Math.max(0, Math.floor(ahead))} ahead of this job`;
 
 // The effective window K_eff and computed stalled are shared with the gateway (Document converter block, health):
-// they live in @memory/shared (converter-queue.ts); here a re-export for old worker imports and tests.
+// they live in @memory/shared (converter-queue.ts); the worker re-exports them here.
 export { effectiveWindow, stalledPreconditions, STALLED_AFTER_MS, type InFlightRun, type WindowBlock } from "@memory/shared";
 
 // ---------------------------------------------------------------- run watchdog
@@ -182,14 +182,14 @@ const NEW_RUN_CODES: ReadonlySet<string> = new Set(["converter_fail_retryable", 
 const UPLOAD_CODES: ReadonlySet<string> = new Set(["copies_limit", "document_not_found", "profile_not_fast", "original_changed", "original_missing"]);
 
 /**
- * What to do after a final failure: the run at DC finished, but fetching or our applying broke —
- * `refetch`; DC failed (FAIL_RETRYABLE spent, CANCELLED, term, ACCEPTED stuck, code `failed` after a retry) —
- * `new_run`; no document at DC — `upload`. `dcFailed`: fast-lane result `failed` (converter code).
+ * What to do after a final failure: the run at the converter finished, but fetching or our applying broke —
+ * `refetch`; the converter failed (FAIL_RETRYABLE spent, CANCELLED, term, ACCEPTED stuck, code `failed` after a retry) —
+ * `new_run`; no document at the converter — `upload`. `converterFailed`: fast-lane result `failed` (converter code).
  */
-export function nextActionFor(o: { phase: ConversionPhase | null; pendingKind: PendingAction["kind"] | null; code: string | null; runId: string | null; dcFailed?: boolean }): ConversionNextAction {
+export function nextActionFor(o: { phase: ConversionPhase | null; pendingKind: PendingAction["kind"] | null; code: string | null; runId: string | null; converterFailed?: boolean }): ConversionNextAction {
   const code = o.code ?? "";
   if (UPLOAD_CODES.has(code)) return "upload";
-  if (NEW_RUN_CODES.has(code) || o.dcFailed) return o.runId ? "new_run" : "upload";
+  if (NEW_RUN_CODES.has(code) || o.converterFailed) return o.runId ? "new_run" : "upload";
   if (code === "run_control_conflict") return o.pendingKind === "run" ? "upload" : o.runId ? "new_run" : "upload";
   if (o.phase === "fetching" || o.phase === "submitted" || o.phase === "rerun_wait") return o.runId ? "refetch" : "upload";
   if (o.phase === "uploading") return o.pendingKind === "upload" || !o.runId ? "upload" : "new_run";

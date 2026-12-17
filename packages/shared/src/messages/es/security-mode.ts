@@ -55,7 +55,7 @@ export default overlay<typeof SM>()({
   ofInternalAnchorsWithAnAdvanced:
     "No se han aplicado 2 de las 3 anclas internas con modo de seguridad mínimo «advanced»",
   signTheDocumentOnTheInner:
-    "Firma el documento en el perímetro interno con security_mode_min: advanced (memory-admin-cli anchors draft --floor advanced) y aplícalo",
+    "En esta versión no se admite un modo de seguridad mínimo advanced de las anclas (roles_not_split)",
   theTrustRootsForTheEdge:
     "Las raíces de confianza del perímetro externo, el puente, authcheck y edge-sync usan claves en manos de personas",
   trustRoots: "raíces de confianza",

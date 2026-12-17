@@ -15,7 +15,7 @@ export interface AlertCodeInfo { title?: string; hint?: string }
 let codeInfo: Map<string, AlertCodeInfo> | undefined;
 let fileForTests: string | null = null;
 
-/** Tests only: read the codes from another file (null — from the contract again) and forget what was read before. */
+/** Reads the codes from another file (null — from the contract again) and forgets what was read before. */
 export function setAlertCodesFileForTests(path: string | null): void {
   fileForTests = path;
   codeInfo = undefined;

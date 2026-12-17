@@ -1,9 +1,8 @@
-// The addresses of edge-mcp itself, for the request being answered: the ONLY module that builds or compares one. Every
-// address the edge prints or checks goes through here — the skill archive of the initialize instructions, upload links,
-// original links, public_base_url of memory_me, the resource and metadata addresses of the protected resource metadata and
-// of a 401, and the resource a token must be bound to. The sign-in link prefix of the request (/k/<code> or /t/<code>,
-// contracts/edge/links.md) is applied here and nowhere else; test/base.test.ts keeps every other module free of address
-// building (no originOf, resourceOf or "https://" of a host outside this file).
+// Helpers for addresses in an edge-MCP response, for the request being answered. They obtain the request origin,
+// combine it with the supplied sign-in link prefix (/k/<code> or /t/<code>, contracts/edge/links.md), append route
+// paths and construct the link's MCP and metadata addresses — the skill archive of the initialize instructions, upload
+// links, original links, public_base_url of memory_me, and the resource and metadata addresses of the protected
+// resource metadata and of a 401. The anchors view supplies the resource a token must be bound to.
 import { linkResource, type EdgeAnchorsView } from "@memory/edge-core";
 
 /** What of the request an address depends on: the host it came to and the sign-in link prefix of its path. */

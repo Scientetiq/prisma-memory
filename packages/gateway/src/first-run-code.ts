@@ -8,7 +8,7 @@
 //      must still see it). A supplied code (1 or 2) is never logged.
 //
 // Who must present a code (requiredFirstRunCode):
-//   - a supplied code: every client, in every profile — exactly as before the profiles existed;
+//   - a supplied code: every client, in every profile;
 //   - no supplied code, profile internet or internal-http: the generated code, every client. It is generated at the
 //     start of the process while no administrator exists (announceGeneratedFirstRunCode), so the start log is where the
 //     operator finds it; otherwise on the first request that needs it;
@@ -17,7 +17,7 @@
 //     panel's X-Memory-Client-*) and whose socket is loopback, private (RFC 1918, ULA) or unknown. A sign counts whatever
 //     its value, empty included: a proxy that names no client passes the client's own headers on, so a local address in
 //     such a header proves nothing. Headers can only ADD the code
-//     requirement: adding a header to a request never removes it (a unit test pins this invariant). So behind a
+//     requirement: adding a header to a request never removes it. So behind a
 //     proxy that adds a forwarding sign — and through the panel itself (a stranger behind a proxy in front of the panel
 //     controls what the panel relays) — the first administrator types the install code. A public client gets the
 //     generated code too. The code is created on the first request that needs it, so an installation never logs a code it does
@@ -62,8 +62,7 @@ export const FIRST_RUN_CODE_GENERATED_DEV_HINT =
 /**
  * Request headers that name a client address on the way here: the panel's (workplace-login.ts clientHeaders) and the usual
  * reverse-proxy ones. Each is a forwarding sign (isForwardingSign) — by name, whatever its value. The CDN header of
- * Cloudflare is not spelled out on purpose — the channel matrix pins that no gateway source names it until decides
- * about it (a golden test pins it); it is a forwarding sign all the same, by the `-ip` suffix rule.
+ * Cloudflare is not listed by name; it is a forwarding sign all the same, by the `-ip` suffix rule.
  */
 export const CLIENT_ADDRESS_HEADERS: readonly string[] = [
   "x-memory-client-peer", "x-memory-client-ip", "x-memory-client-forwarded",
@@ -99,7 +98,7 @@ function codeFromFile(): string | null {
   return fileCode;
 }
 
-/** The supplied code (environment, then file) or null. The environment is read on every call, as before. */
+/** The supplied code (environment, then file) or null. The environment is read on every call. */
 export function suppliedFirstRunCode(): { code: string; source: "env" | "file" } | null {
   const env = (process.env.MEMORY_FIRST_RUN_CODE ?? "").trim();
   if (env) return { code: env, source: "env" };
@@ -187,7 +186,7 @@ export function firstRunCodeStartProblem(profile: DeployProfile = deployProfile(
   return null;
 }
 
-/** For tests: forget the file code and the generated code. */
+/** Forgets the file code and the generated code. */
 export function resetFirstRunCodeForTests(): void {
   fileCode = undefined;
   generated = null;

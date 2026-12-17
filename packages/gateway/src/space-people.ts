@@ -1,5 +1,5 @@
 // The people of a space in the workplace:
-//  - everyone who reads the space sees its members: the owner — as before (email, basis, term, groups) and the invited;
+//  - everyone who reads the space sees its members: the owner — with email, basis, term and groups, and the invited;
 //    a project or team member and reader — name, department and role, no email; a department — only the count (members from
 //    the org table can be many); for "Company common knowledge" — neither a list nor a count (all employees see it);
 //  - call in a colleague with the "member" or "read only" role, including someone who has never signed in to memory: if they are
@@ -42,8 +42,8 @@ export async function membersCount(app: App, spaceId: string): Promise<number> {
 /**
  * GET /me/spaces/{slug}/members. The owner — all members (email, role, basis, term, directory groups, department and
  * position) and current invitations; a member and reader in the workplace — name, department and role (no email, basis or
- * buttons); a department — just the count, "Company common knowledge" — nothing. Agents and non-owner services — forbidden,
- * as before. Someone else's and a missing one — not_found.
+ * buttons); a department — just the count, "Company common knowledge" — nothing. Agents and non-owner services —
+ * forbidden. Someone else's and a missing one — not_found.
  */
 export async function spaceMembersView(app: App, caller: Caller, ref: string) {
   if (!caller.person) throw notFound();
@@ -68,7 +68,7 @@ export async function spaceMembersView(app: App, caller: Caller, ref: string) {
   }
   // To a non-owner, the members go only to a person in the workplace and the panel preview: the rule is
   // about what people see on the project page. A member's agent (personal or extended key, OAuth) and a service "on behalf of"
-  // get the old refusal: a cloud agent does not gather colleagues' names and departments from all a person's projects — like the
+  // get a refusal: a cloud agent does not gather colleagues' names and departments from all a person's projects — like the
   // people search of the directory (directory.ts), only for the workplace
   if (!isHumanSession(caller) && !caller.preview) throw new MemoryError("forbidden", "The members of a space are visible to its owner");
   if (s.kind === "org") return { view: "count" as const, count: null, members: [] };

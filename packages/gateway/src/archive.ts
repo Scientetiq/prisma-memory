@@ -27,7 +27,7 @@ export async function liveRecords(q: Q, spaceId: string): Promise<number> {
 /**
  * Archive (on) or restore: the space row and the membership recount in one transaction. The reconcile lock comes before
  * editing the row (a concurrent reconcile edits space owners) and before the old-state snapshot (recount). An archived space
- * with records keeps group membership (the reconcile only narrows it); an empty one drops it, as before. A restore recounts
+ * with records keeps group membership (the reconcile only narrows it); an empty one drops it. A restore recounts
  * membership from the group cache and the assignments in force. null — the state is already so (a concurrent request was first).
  */
 export async function setArchived(q: pg.PoolClient, instanceId: string, spaceId: string, on: boolean, by: string | null): Promise<Changes | null> {

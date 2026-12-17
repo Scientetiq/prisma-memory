@@ -388,7 +388,7 @@ export function adminPlaneHealth(app: Pick<App, "settings">): { listener: "separ
 
 /**
  * Advice for accepted model addresses (an address on 0.0.0.0 —, lead); [] for a platform
- * object without that view (stubs of tests).
+ * object without that view.
  */
 /** The money budget of the platform for the `models` check; null for a stand-in platform without one. */
 export function modelBudgetState(platform: unknown): BudgetState | null {
@@ -403,7 +403,7 @@ export function modelAddressHints(platform: unknown): string[] {
 
 /**
  * The `platform` check — the second name of `models`: the same `ok`. A failed probe of the legacy gateway keeps
- * its texts (scripts and people read them); a passing probe is `{ ok: true }` as before, or a warning with advice; without a
+ * its texts (scripts and people read them); a passing probe is `{ ok: true }`, or a warning with advice; without a
  * probe one line: no AI, or the first problem of the models check.
  */
 export function platformAliasCheck(m: ModelsHealth, probe: LegacyGatewayProbe | null, hints: string[]): { ok: boolean; level?: "warn"; detail?: string } {

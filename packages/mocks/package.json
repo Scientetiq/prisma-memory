@@ -1,13 +1,13 @@
 {
   "name": "@memory/mocks",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "type": "module",
   "description": "A demo model gateway for the demo-models image",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "tsx --test test/*.test.ts",
+    "test": "node ../../tools/need-tests.mjs test .test.ts && tsx --test test/*.test.ts",
     "model-gateway": "tsx src/model-gateway.ts"
   },
   "dependencies": {

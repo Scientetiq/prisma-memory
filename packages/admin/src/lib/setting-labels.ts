@@ -21,7 +21,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "models.timeout_sec": L("Model response timeout, seconds"),
   "models.repair_retries": L("Retries for a malformed model response"),
   "models.schema_unsupported_keywords": L("Response schema keywords to remove for the model"),
-  "models.t0_aliases": L("Models hosted within the company (no longer read: access is in models.allow_closed and models.allow_open)"),
+  "models.t0_aliases": L("Models hosted within the company (not read: access is in models.allow_closed and models.allow_open)"),
   // the two embeddings connections
   "models.embeddings_provider": L("Embedding model, connection 1: API", [{ value: "", title: "not chosen" }, { value: "openai-compatible", title: "OpenAI-compatible" }, { value: "voyage", title: "Voyage" }, { value: "cohere", title: "Cohere" }, { value: "gemini", title: "Gemini" }, { value: "none", title: "switched off" }]),
   "models.embeddings_base_url": L("Embedding model, connection 1: address"),
@@ -198,7 +198,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "search.boosts": L("Ranking adjustments"),
   "search.current_space_boost": L("Current space priority"),
   "search.max_per_parent": L("Candidate chunks from one record"),
-  "search.snippet_window": L("Snippet window", [{ value: "density", title: "where the query words are densest" }, { value: "first", title: "at the earliest query word (earlier versions)" }]),
+  "search.snippet_window": L("Snippet window", [{ value: "density", title: "where the query words are densest" }, { value: "first", title: "at the earliest query word" }]),
   "search.fts_configs": L("Keyword search languages (text search configurations)"),
   "search.org_unreviewed_factor": L("Ranking penalty for unreviewed Company knowledge records"),
   "search.derivation_order_enabled": L("Show retellings immediately after their source in search"),
@@ -217,7 +217,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "access.workplace_peers": L("Workspace server"),
   "access.test_sessions": L("Test sessions — tests only"),
   "access.author_rule": L("When search finds a record for its author", [
-    { value: "legacy", title: "As before: if the author can read its space" },
+    { value: "legacy", title: "If the author can read its space" },
     { value: "always", title: "Always, in search and lists" },
   ]),
   "access.personal_upload_default": L("Default for new records in a personal space", [
@@ -234,12 +234,12 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "access.obo_service_keys": L("Issue on-behalf-of service keys"),
   "access.require_department_code": L("Require department codes in the org table"),
   "access.dismissed_personal": L("Personal space of a former colleague", [
-    { value: "keep", title: "Keep indefinitely (previously selected policy)" },
+    { value: "keep", title: "Keep indefinitely" },
     { value: "delete", title: "Delete after the retention period: from the next run, delete personal spaces of everyone whose departure exceeds the limit" },
   ]),
   "access.dismissed_meetings": L("Meetings of a former colleague", [
     { value: "transfer", title: "Transfer to the custodian, who becomes the organizer" },
-    { value: "wait", title: "Keep with the former colleague, as in earlier versions; return meetings already transferred" },
+    { value: "wait", title: "Keep with the former colleague; return meetings already transferred" },
   ]),
   "access.dismissed_custody_after_days": L("Days after departure before the custodian receives meetings and access"),
   "access.dismissed_custody_test": L("Custodian access and meeting handover for test accounts — test environment only"),
@@ -379,7 +379,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "admin.second_signature": L("Second signature (set by security mode)", [{ value: "off", title: "Off — ignored in basic" }, { value: "on", title: "On — always in advanced" }]),
   "admin.second_signature_ttl_hours": L("Second signature request lifetime, hours"),
   "admin.system_key_admin": L("System key access to the admin API"),
-  "admin.local_login": L("admin@local sign-in", [{ value: "open", title: "Open (as before)" }, { value: "breakglass", title: "Emergency access only" }, { value: "off", title: "Closed" }]),
+  "admin.local_login": L("admin@local sign-in", [{ value: "open", title: "Open" }, { value: "breakglass", title: "Emergency access only" }, { value: "off", title: "Closed" }]),
   "admin.local_totp_required": L("Second factor required for local administrators"),
   "access.local_totp_required": L("Code from an authenticator app required at the workspace sign-in by e-mail and password"),
   "admin.auditor_key_access": L("Auditor access to the audit log with an agent key"),
@@ -390,7 +390,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "admin.alert_digest_hour": L("Daily digest hour"),
   "admin.audit_show_personal_titles": L("Personal record titles in the audit log"),
   "admin.search_quality_query_texts": L("Frequent searches with no results"),
-  "access.obo_read_consent": L("Reading on behalf of people", [{ value: "legacy", title: "As before — no consent" }, { value: "consent", title: "With the person’s consent only" }, { value: "off", title: "Off for everyone" }]),
+  "access.obo_read_consent": L("Reading on behalf of people", [{ value: "legacy", title: "Without consent" }, { value: "consent", title: "With the person’s consent only" }, { value: "off", title: "Off for everyone" }]),
   "access.obo_read_consent_days": L("On-behalf-of reading consent lifetime, days"),
   "access.obo_read_alert_people_day": L("Alert: on-behalf-of reads for this many people per day"),
   "observability.audit_ship_mode": L("Forward the audit log externally", [{ value: "off", title: "Off" }, { value: "file", title: "To files (test environment)" }, { value: "syslog_tls", title: "Syslog over TLS" }]),
@@ -420,7 +420,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   ]),
   "edge.quota_daily": L("Daily quotas per person"),
   "edge.max_new_connections_alert_day": L("Alert: new connections per person per day exceed"),
-  "edge.geo_alert_enabled": L("Alert about a connection from a new country or network"),
+  "edge.geo_alert_enabled": L("Alert on a new network prefix for an external connection"),
   "edge.probe_enabled": L("External address probe"),
   "edge.probe_base_url": L("External address to probe"),
   "edge.probe_connect_addr": L("Shared proxy external listener for the probe"),
@@ -429,7 +429,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "edge.synthetic_login_enabled": L("Synthetic sign-in"),
   "edge.synthetic_login_account": L("Synthetic sign-in account"),
   "edge.synthetic_login_interval_min": L("Synthetic sign-in interval, minutes"),
-  "edge.geoip_db_path": L("Country and network database file"),
+  "edge.geoip_db_path": L("Country and network database file (reserved)"),
   "admin.alert_work_hours": L("Working hours for daytime-only alerts"),
   "admin.alert_cooldown_min": L("Delay between repeated alerts, minutes"),
   "edge.login_enabled": L("External sign-in enabled"),
@@ -503,8 +503,7 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "edge.mfa_pending_ttl_min": L("First code timeout during setup, minutes"),
   "edge.mfa_issuer_label": L("Name in the code application"),
   "edge.recovery_low_threshold": L("Remind when recovery codes remaining do not exceed"),
-  // [S2-3]
-  // [4]
+  // Writing from outside.
   "edge.c2_enabled": L("Writing from outside"),
   "edge.c2_actions": L("Actions allowed from outside"),
   "edge.c2_pause": L("Pause thresholds for writing from outside"),
@@ -512,8 +511,6 @@ export const SETTING_LABELS: Readonly<Record<string, SettingLabel>> = {
   "edge.calls_body_max_mib": L("Largest file inside a call from outside, MiB"),
   "edge.calls_upload_link_sec": L("Upload link lifetime for calls from outside, seconds"),
   "access.agent_project_create": L("Who creates project spaces for agents", [{ value: "workplace", title: "Only a person in the workspace" }, { value: "allow", title: "The agent creates it" }]),
-  // [E2]
-  // [5]
   // Labels shared with the dedicated sign-in and mail forms.
   "ldap.servers": L("Directory controllers"),
   "ldap.port": L("Port"),

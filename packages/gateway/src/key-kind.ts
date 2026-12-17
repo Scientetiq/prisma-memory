@@ -6,7 +6,7 @@ import { tr } from "@memory/i18n/context";
 
 /**
  * `client_kind` when an administrator issues a key (POST /admin/keys). Personal and extended — optional: without it
- * null, a cloud key (like those issued before; `conftest.issue_key` does not pass it). For service and system keys any
+ * null, a cloud key. For service and system keys any
  * value but null is a 400 before INSERT: otherwise the database constraint api_keys_client_kind_person would give a 500. A
  * preview key (view as a role) never gets a program: the value is not read.
  */
@@ -30,8 +30,7 @@ export function jsonObjectBody(raw: unknown, schema: string): Record<string, any
 
 /**
  * A body with fields strictly from the list (contract `additionalProperties: false`): an extra field is a 400 naming it, not a
- * silent skip. Before, `{net_cidrs: null, client_kind: "script"}` in PATCH /admin/keys gave 200, and the field
- * was lost.
+ * silent skip.
  */
 export function rejectUnknownFields(body: Record<string, unknown>, allowed: readonly string[]): void {
   const extra = Object.keys(body).filter((k) => !allowed.includes(k));

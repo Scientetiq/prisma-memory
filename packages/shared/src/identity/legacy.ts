@@ -4,7 +4,7 @@ import { exchangeCode, fetchUserinfo, oidcConfig, ssoPerson, verifyIdToken, type
 import type { DirectorySource, LoginIdentity, LoginProvider } from "./ports.ts";
 import { ProviderRegistry } from "./registry.ts";
 
-/** Bind existing operations explicitly; gateway tests and embedders can retain their current transport seams. */
+/** Binds the directory and OIDC operations explicitly; a caller may pass its own `flow` to supply other operations. */
 export function createIdentityProviders(flow = { ldapConfig, oidcConfig, ssoPerson, directoryLogin, exchangeCode, verifyIdToken, fetchUserinfo }) {
   const ldapProvider = {
     id: "ldap" as const, kind: "ldap" as const, profile: "active_directory",

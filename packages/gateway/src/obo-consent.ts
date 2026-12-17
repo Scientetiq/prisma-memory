@@ -1,5 +1,5 @@
-// A person's consent to reading "on behalf": access.obo_read_consent — legacy (no consent needed,
-// as before), consent (a live consent of the pair "person, service" is needed), off (reading "on behalf" is off for all; unknown
+// A person's consent to reading "on behalf": access.obo_read_consent — legacy (no consent
+// needed), consent (a live consent of the pair "person, service" is needed), off (reading "on behalf" is off for all; unknown
 // value is off too). Without consent a request is not refused but narrowed: the service loses its read operations (auth.ts),
 // writing and intake on behalf stay.
 //
@@ -48,8 +48,8 @@ export const NO_CONSENT_EVENT_EVERY_MS = 3_600_000;
  * hour per pair and a medium alert, one a day per service — noteNoConsentOnce. Event and alert are written in the background.
  *
  * The event comes only on a real refusal to read, where the operation is known (rest.ts requireOp → auth.ts
- * oboReadRefused). o.note = false — do not mark at sign-in (REST); by default it marks, as before (MCP, until mcp.ts
- * marks a tool refusal itself). who — the sign-in caller (auth.ts: base): the key, address, client signature and channel go into
+ * oboReadRefused). o.note = false — do not mark at sign-in (REST); by default it marks (MCP).
+ * who — the sign-in caller (auth.ts: base): the key, address, client signature and channel go into
  * the event, so the journal shows which service key made the call.
  */
 export async function oboReadAllowed(app: App, service: ServiceRow, person: PersonRow, who?: Partial<Caller>, o: { note?: boolean } = {}): Promise<boolean> {
@@ -199,8 +199,7 @@ export async function serviceConsentsClosedAudit(app: App, caller: Caller, servi
 
 /**
  * The administrator's list: all live ones, closed ones for the last ADMIN_ENDED_DAYS days; by pages (limit, by default and
- * at most ADMIN_LIST_MAX; cursor is the offset from next_cursor). Before, the list was silently cut at 1000 rows, and live
- * consents past them could be neither seen nor revoked.
+ * at most ADMIN_LIST_MAX; cursor is the offset from next_cursor).
  */
 export const ADMIN_LIST_MAX = 1000;
 export const ADMIN_ENDED_DAYS = 90;

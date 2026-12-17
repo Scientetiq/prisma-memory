@@ -124,9 +124,8 @@ export async function list(ctx: EdgeMcpContext, c: Caller, a: ListArgs): Promise
         // month by UTC, like the /<year>/<month> folders and the record path: the edge DB session zone does not change it
         `SELECT ${MONTH_UTC_SQL} AS ym, count(*)::int AS n FROM edge_records r WHERE r.is_current AND ${here} GROUP BY 1 ORDER BY 1 DESC LIMIT 6`, cargs)).rows;
       entries = RECORD_TYPES.filter((t) => counts.has(t)).map((t) => ({ path: `/spaces/${s.slug}/${t}`, kind: "folder", type: t, title: t, count: counts.get(t)! }));
-      // rows: the same functions as at the gateway; the edge has no sentence about the default class: it does not talk of classes
-      // (the strip rule of the maintainers' gateway comparison). Types in record_type order (at the gateway, the
-      // order of the GROUP BY rows: compared without order, unordered rule)
+      // rows: typeCountsLine, as at the gateway, over the edge's own visible counts; the edge has no sentence about the
+      // default class: it does not talk of classes. Types in record_type order (the gateway passes its GROUP BY rows)
       readme = [spaceAbout(s, readmeTemplatesOn(ctx)), typeCountsLine(inTypeOrder(counts), EDGE_TEXTS), monthsLine(months, EDGE_TEXTS)].filter(Boolean).join("\n");
     } else {
       const placed = await placedIds(ctx, s.id);

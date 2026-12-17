@@ -6,8 +6,8 @@
 //                  permissions) or a TCP port on a loopback address. Without it the admin paths would be served by the
 //                  main listener, the one a reverse proxy publishes. A separate workplace listener is held to the same
 //                  rule: every request on it is trusted as coming from the workplace server.
-//   internal-http  As before: the readiness check warns when the admin API shares the main listener.
-//   development    As before.
+//   internal-http  No listener refusal: the readiness check warns when the admin API shares the main listener.
+//   development    No listener refusal.
 //
 // The public address and the trusted proxies (publicAddressRefusals): index.ts calls it right after startRefusals()
 // and logs one line `public_address_invalid` per refusal, exit code 1. A malformed MEMORY_PUBLIC_URL or MEMORY_TRUSTED_PROXIES

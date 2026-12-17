@@ -7,8 +7,8 @@
 //     pdc_not_emulator — also when edge.ad_pdc is not in ldap.servers (the service never calls it; the password step
 //     refuses with reason pdc_untrusted), and when the PDC role is not visible (reason pdc_role_unknown) —
 //     closed on unknown: a role sign that cannot be seen does not make a controller the emulator.
-// Three service reasons are not in contract ClosedReason yet (settings_invalid, groups_unreadable, pdc_not_emulator — a
-// change pending): /v1/status shows pdc_not_emulator as pdc_unreachable, the other two — ok: false without
+// Three service reasons are not in contract ClosedReason (settings_invalid, groups_unreadable, pdc_not_emulator):
+// /v1/status shows pdc_not_emulator as pdc_unreachable, the other two — ok: false without
 // closed_reason (optional in the contract).
 // tls_none — the directory channel is not allowed by the mode: in advanced — not LDAPS; in basic — unencrypted
 // without insecure_ack or not LDAPS under edge.ldap_require_ldaps. One rule decides: externalLdapChannel.

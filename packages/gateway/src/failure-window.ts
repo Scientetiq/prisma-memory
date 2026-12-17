@@ -163,7 +163,7 @@ export class RefusalJournal {
   private readonly waiting = new Queue<{ entry: Entry; turn: number }>();
   private waitingCount = 0;
   private readonly overflow = new Map<string, Pending & { start: number }>();
-  /** Queue items looked at (tests: the cost of a call). */
+  /** Queue items looked at (the cost of a call). */
   steps = 0;
   private readonly windowMs: number;
   private readonly maxKeys: number;

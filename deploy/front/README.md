@@ -1,8 +1,8 @@
 # deploy/front — the TLS front on a server of its own
 
-**Status of this page: a procedure verified in halves, not shown end to end between two servers.** The front was run
-against a stand-in for the gateway, and the application host's settings and probe were run against a stand-in for the
-front. `deploy/compose/setup` does not know this layout: it writes none of the values below and checks none of them.
+**Status of this page: this two-server procedure is unverified end to end.** Check both the front and the application
+host before you enable it.
+`deploy/compose/setup` does not know this layout: it writes none of the values below and checks none of them.
 You make the front's env file and folders by hand.
 
 **One mistake on this path is not caught by the product.** If both settings of step 2 are missing on the application
@@ -209,5 +209,5 @@ admits nothing).
   route, the probe proves nothing.
 - The hop between the two servers is not encrypted by the product: the link is yours to protect.
 - HTTP/3 (UDP 443) is not published.
-- A separate network zone for the front with its own rules between the zones is later work.
+- The product sets up no separate network zone for the front and no rules between zones.
 - Not shown: the two halves joined between two servers.

@@ -1,4 +1,5 @@
-// Deploy profile: one explicit switch between "safe on a server reachable from the internet" and "as before".
+// Deploy profile: one explicit switch between "safe on a server reachable from the internet" and internal HTTP and
+// development installations.
 // The process reads MEMORY_DEPLOY_PROFILE once, at start; everything that differs between the profiles asks deployProfile().
 //
 //   internet (the default when the variable is unset or empty)
@@ -7,11 +8,11 @@
 //       administrator says otherwise, a request that came through an unknown proxy is external, the public address must
 //       be https.
 //   internal-http
-//       A closed company network served over plain HTTP by address. Private networks are internal
-//       as before; the install code is still always required.
+//       A closed company network served over plain HTTP by address. Private networks are internal;
+//       the install code is still always required.
 //   development
-//       A development installation on one machine. Exactly the behaviour before the profiles existed, including the first-run
-//       without a code from loopback and private addresses. Never for a server that others can reach.
+//       A development installation on one machine, including the first-run without a code from loopback and
+//       private addresses. Never for a server that others can reach.
 //
 // An unknown value stops the start: a typo must not silently pick a weaker (or a different) set of rules.
 // What each rule looks like is decided where the rule lives (first-run, listeners, channel defaults); this module only
@@ -53,7 +54,7 @@ export function deployProfile(): DeployProfile {
   return (cached ??= parseDeployProfile(process.env.MEMORY_DEPLOY_PROFILE));
 }
 
-/** For tests: set the profile, or (no argument) forget it so that the next call reads the environment again. */
+/** Sets the profile, or (no argument) forgets it so that the next call reads the environment again. */
 export function resetDeployProfileForTests(profile?: DeployProfile): void {
   cached = profile === undefined ? null : parseDeployProfile(profile);
 }

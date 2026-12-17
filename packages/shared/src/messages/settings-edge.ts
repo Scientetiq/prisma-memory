@@ -33,8 +33,8 @@ export const M = defineMessages("shared.settings-edge", {
     ru: "Как часто полностью обновлять права людей на ребре, секунд (60–3600); сужение прав уходит сразу",
   },
   originals_max_mib: {
-    en: "Largest original file that goes to the edge, MiB (1–20); larger files are available from inside only",
-    ru: "Самый большой файл-оригинал, который уходит на ребро, МиБ (1–20); файлы больше доступны только изнутри",
+    en: "Largest original file that goes to the edge, MiB (1–20); larger files are available from inside only. Applies only where the exporter can read the stored files: the link that deploy/compose/setup edge-link sets up exports no originals",
+    ru: "Самый большой файл-оригинал, который уходит на ребро, МиБ (1–20); файлы больше доступны только изнутри. Действует только там, где экспортёр может читать хранимые файлы: связь, которую настраивает deploy/compose/setup edge-link, оригиналы не выгружает",
   },
   max_concurrent_per_connection: {
     en: "How many requests at once the edge accepts from one agent connection (1–8)",
@@ -65,8 +65,8 @@ export const M = defineMessages("shared.settings-edge", {
     ru: "Тревога, если у человека за сутки появилось больше стольких новых подключений извне (1–100)",
   },
   geo_alert_enabled: {
-    en: "Alert when a connection from outside comes from a new country or provider network; without a country database — when the /16 network changes. This is an alert, not a ban",
-    ru: "Тревога, когда подключение извне приходит из новой страны или сети провайдера; без базы стран — при смене сети /16. Это тревога, а не запрет",
+    en: "Alert when a live external connection is seen on a new network prefix after another prefix has been recorded (IPv4 /16, IPv6 /32). This does not block the connection. Prefixes processed while alerts are off are not replayed",
+    ru: "Тревога, если у действующего внешнего подключения после другого зарегистрированного префикса появился новый префикс сети (IPv4 /16, IPv6 /32). Подключение не блокируется. Префиксы, обработанные при выключенной тревоге, повторно не проверяются",
   },
   probe_enabled: {
     en: "Probe of the external address: a service inside checks on a schedule, from the outside, that the edge answers and serves nothing extra. Switches on only when the probe service runs as a system service or in a container",
@@ -77,8 +77,8 @@ export const M = defineMessages("shared.settings-edge", {
     ru: "Внешний адрес ребра для зонда (https://…). Синтетический вход шлёт туда пароль и код служебной учётной записи, поэтому зонд ходит только на узел ребра из якорей. Смена адреса — в advanced со второй подписью, в basic одной подписью с высокой тревогой; пусто — зонд никуда не ходит",
   },
   probe_connect_addr: {
-    en: "External listener of the shared proxy for the probe: address and port, an IP or a name. The probe connects here, sends the edge host name in SNI and Host and verifies the certificate against it: DNS on the memory server need not change, and a wrong address gets a TLS refusal, not the password. Outside a test installation — neither an internal address nor the address of a trusted proxy (access.trusted_proxies). Empty — the shared proxy has no external address: the probe is off, and outside checks run from an external machine",
-    ru: "Внешний слушатель общего прокси для зонда: адрес и порт, IP или имя. Зонд подключается сюда, а имя узла ребра передаёт в SNI и Host и сверяет сертификат по нему: DNS на сервере памяти менять не нужно, чужой адрес получит отказ TLS, а не пароль. Вне стенда — не внутренний адрес и не адрес доверенного прокси (access.trusted_proxies). Пусто — внешнего адреса у общего прокси нет: зонд выключен, пробы снаружи — с внешней машины",
+    en: "External listener of the shared proxy for the probe: address and port, an IP or a name. The probe connects here, sends the edge host name in SNI and Host and verifies the certificate against it: DNS on the memory server need not change, and a wrong address gets a TLS refusal, not the password. Outside a test installation — neither an internal address nor the address of a trusted proxy (access.trusted_proxies). With no address configured, neither the probe nor synthetic sign-in runs",
+    ru: "Внешний слушатель общего прокси для зонда: адрес и порт, IP или имя. Зонд подключается сюда, а имя узла ребра передаёт в SNI и Host и сверяет сертификат по нему: DNS на сервере памяти менять не нужно, чужой адрес получит отказ TLS, а не пароль. Вне стенда — не внутренний адрес и не адрес доверенного прокси (access.trusted_proxies). Если адрес не задан, зонд и синтетический вход не запускаются",
   },
   probe_inner_hosts: {
     en: "Names that must not be served by the external listener of the shared proxy: internal names of the memory, the panel, the employee sign-in and other services (up to 20). The probe sends requests with these names in SNI and Host to the external address and expects the proxy's 404 with a marker, or a TLS refusal; one more name is a random one in the edge domain. Empty — the random name only",
@@ -101,8 +101,8 @@ export const M = defineMessages("shared.settings-edge", {
     ru: "Как часто синтетический вход, минут (15–1440)",
   },
   geoip_db_path: {
-    en: "File of the country and provider network database on the server (a full path); empty — the alert goes by a change of the /16 network",
-    ru: "Файл базы стран и сетей провайдеров на сервере (полный путь); пусто — тревога по смене сети /16",
+    en: "Reserved path to a country and provider network database (a full path). This release reads the setting but does not open the database. Network alerts use IPv4 /16 and IPv6 /32 prefixes",
+    ru: "Зарезервированный путь к базе стран и сетей провайдеров (полный путь). Эта версия читает настройку, но не открывает базу. Для тревог о сети используются префиксы IPv4 /16 и IPv6 /32",
   },
   login_enabled: {
     en: "Sign-in to the memory from the internet for those who switched “External access” on for themselves: the edge sign-in page checks the password in the directory through the check service inside. Off — no new sign-ins from outside; connections already issued work until they expire or are revoked. Switching it on needs a second signature",

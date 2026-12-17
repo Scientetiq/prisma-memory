@@ -23,13 +23,14 @@ export const RESERVED_LOG_KEYS = ["t", "level", "process", "code", "dropped"] as
 
 /**
  * Names of fields that may be written to the edge and bridge log: numbers, codes and ids; no passwords, no tokens, no
- * sign-in names, no texts. A stage that needs a new field adds it to its own section (an empty line between
- * sections, so edits of different stages do not conflict).
+ * sign-in names, no texts. Caller-supplied fields must pass this filter; the writer also supplies `t`, `level`,
+ * `process`, `code` and, when needed, `dropped`.
  */
 export const LOG_FIELDS: readonly string[] = [
-  // [P0]
+  // anchors and signatures, outcome, duration and size
   "serial", "signers", "rejected", "count", "stage", "kid", "kind", "reason", "status", "ms", "bytes", "version",
 
+  // tool calls, connections, records, processes and setting bounds
   "tool", "outcome", "hits", "connection_id", "person_id", "error_code", "class", "ip_prefix", "record_id", "why", "age_ms",
   "theta_sec", "process", "problem", "key", "bound", "limit", "have", "want", "method", "file", "valid", "seen",
   // inner export services: reconciliation result, pending revocation, bridge service in alarm, restore from a copy
@@ -39,12 +40,6 @@ export const LOG_FIELDS: readonly string[] = [
 
   // codes of the edge processes from audit-codes.json (edge-core writes them as a log line)
   "seconds", "queue", "client_id", "step", "action",
-
-  // [S2-3]
-
-  // [4]
-
-  // [5]
 ];
 
 /** Whether a string looks like a code or an id, not like a secret, a mail address or a text. */
@@ -52,7 +47,7 @@ export function isSafeLogString(v: string): boolean {
   if (!SAFE_STRING.test(v) || SECRET_PREFIX.test(v)) return false;
   if (UUID.test(v)) return true;
   // A long run of mixed-case letters or letters with digits is a key, a token or a hash; a long lower-case code
-  // («anchors_signature_rejected») is not one of them.
+  // ("anchors_signature_rejected") is not one of them.
   for (const run of v.match(RUN) ?? []) if (/[a-z]/.test(run) && /[A-Z0-9]/.test(run)) return false;
   return true;
 }

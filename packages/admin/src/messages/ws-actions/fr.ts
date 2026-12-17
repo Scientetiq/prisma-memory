@@ -34,6 +34,7 @@ export const actionsText: Messages<typeof en.actionsText> = {
   foundInformationThatMustStayWithin: "informations détectées qui doivent rester dans la réunion : transmettez cette décision séparément et modifiez le texte",
   alreadyInTheProjectNoDuplicates: (value0: string | number | null | undefined): string => `Déjà dans le projet : ${value0} ; aucun doublon n’a été créé`,
   notHandedOver: (value0: string | number | null | undefined): string => `Transmission impossible : ${value0}`,
+  titleAndReason: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `« ${value0} » : ${value1}`,
   decisionsWereNotHandedOverTo: (value0: string | number | null | undefined): string => `Les décisions n’ont pas été transmises au projet « ${value0} »`,
   decision: "décision",
   decisions: "décisions",

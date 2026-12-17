@@ -5,7 +5,7 @@
 // process cannot read or delete the edge log.
 //
 // The edge egress rule of the host firewall (chain output) writes to the kernel log a message that STARTS with
-// «memory-edge-egress: », and refuses: the edge goes nowhere but the bridge and NTP. The kernel message:
+// "memory-edge-egress: ", and refuses: the edge goes nowhere but the bridge and NTP. The kernel message:
 //   memory-edge-egress: IN= OUT=eth0 SRC=192.0.2.5 DST=203.0.113.7 LEN=60 ... PROTO=TCP SPT=40000 DPT=443 ...
 // From it only the destination (coarsened to /24 for IPv4, /48 for IPv6 — the edge ipPrefix), protocol and port are taken.
 // The edge's own address (SRC) and other fields are skipped. The prefix counts only at the message start: audit
@@ -16,7 +16,7 @@
 // --source <path>; the host preparation installs the unit). The edge code may not start programs (
 // node:child_process is banned), and /dev/kmsg with CAP_SYSLOG in the edge container would loosen isolation (the whole
 // host kernel log and addresses): the process does not read it. JSON records only with _TRANSPORT=kernel and no
-// _AUDIT_TYPE. Text lines (the sample file --sample, tests) — in the short journalctl output form (… kernel: <message>).
+// _AUDIT_TYPE. Text lines (the sample file --sample) — in the short journalctl output form (… kernel: <message>).
 import { ipPrefix } from "@memory/edge-core";
 
 export const EGRESS_LOG_PREFIX = "memory-edge-egress: ";
@@ -35,7 +35,7 @@ export interface EgressHit { prefix: string | null; proto: string | null; dport:
 /** Row for edge_egress_record: a minute's attempts to a network, or a liveness mark. */
 export type EgressRow = { code: typeof EGRESS_CODE; ip_prefix: string | null; count: number } | { code: typeof ALIVE_CODE };
 
-/** A text line of short journalctl or dmesg output: «Oct 29 10:00:00 host kernel: <message>», «[  12.3] <message>». */
+/** A text line of short journalctl or dmesg output: "Oct 29 10:00:00 host kernel: <message>", "[  12.3] <message>". */
 const TEXT_LEAD = /^(?:(?:\S+ ){0,4}kernel: |\[\s*\d+\.\d+\] )/;
 
 /** Parse a kernel message; not an egress rule message (prefix not at the start, DST not once) — null. */
@@ -120,7 +120,7 @@ export class EgressAggregator {
   }
 }
 
-/** Minimum of the edge-pg pool: query (tests use a fake). */
+/** Minimum of the edge-pg pool: query. */
 export interface EgressDb { query(text: string, values?: readonly unknown[]): Promise<{ rows?: Array<Record<string, unknown>>; rowCount: number | null }> }
 
 /** Write rows to the edge log by edge_egress_record (batches up to EGRESS_CALL_ROWS); returns how many. */

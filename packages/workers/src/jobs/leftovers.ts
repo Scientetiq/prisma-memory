@@ -714,7 +714,7 @@ async function proofOf(instanceId: string, control: Q, records: Records, audit: 
   }
   // audit archive: before the newest dropped month the journal is not complete — a record ingested then may have been
   // touched by staff without a trace in the base, so it counts as touched. An orphan locator has no record row (no ingestion
-  // time) and no content to protect; it is judged by the journal alone, as before.
+  // time) and no content to protect; it is judged by the journal alone.
   const archived = planIds.length ? await auditArchivedBefore(audit) : null;
   if (archived) for (const r of rows) {
     if (r.ingested_at === undefined || new Date(r.ingested_at).getTime() >= archived.getTime()) continue;

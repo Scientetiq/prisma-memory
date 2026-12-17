@@ -7,7 +7,7 @@
 // flush the same key concurrently lose nothing. A flush that fails is retried with the next one, except a row the database
 // refuses for its data (SQLSTATE class 22 or 23), which is dropped with a warning so that it never blocks the others; every
 // count of one call is clamped to `USAGE_CALL_MAX` and the stored sums saturate at the top of `bigint`. Nothing here ever
-// fails a model call. A database without the table (a test sandbox that does not apply schema file 17, a database after the
+// fails a model call. A database without the table (schema file 17 not applied, a database after the
 // rollback of its part [MU]) switches the recorder off with one warning. The numbers come from the provider's answer; when
 // the answer has none, the adapter estimates them from the sizes (characters / 4) and the call is counted as estimated.
 // Tokens and search units (Cohere-style rerank billing) are kept apart and never summed.
@@ -204,7 +204,7 @@ export interface BudgetState {
   read_at: string | null;
 }
 
-/** Where the facade asks about the budget: the process's usage recorder (or a stand-in in tests). */
+/** Where the facade asks about the budget: the process's usage recorder (or another object with the same methods). */
 export interface BudgetSource {
   /** The spent limit from the cached amount, without waiting (a stale amount is read again in the background). */
   budgetBlock(): BudgetPeriod | null;
@@ -270,7 +270,7 @@ export function usageCounts(u: ModelUsageReport, p: ModelPrice | null): UsageCou
 }
 
 /**
- * Where the facade reports usage: one recorder per process, or a stand-in in tests. Never throws into a model call. A sink
+ * Where the facade reports usage: one recorder per process, or another sink. Never throws into a model call. A sink
  * that also knows the budget (the recorder) is asked before every paid request; one without is never in the way.
  */
 export interface UsageSink extends Partial<BudgetSource> { record(c: ModelConnection, u: ModelUsageReport): void }

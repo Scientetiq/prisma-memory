@@ -20,7 +20,7 @@
     },
     "anchors_changed": {
       "title": "Nouvelles ancres de confiance appliquées",
-      "hint": "Un fichier d’ancres signé avec un numéro supérieur a été accepté. Vérifiez le numéro et les signataires par rapport à la procédure de version. retire : le « document de retrait » ; les ancres internes sont terminées, il n’y a plus de plancher de mode"
+      "hint": "Un fichier d’ancres signé avec un numéro supérieur a été accepté. Confirmez le numéro et les signataires auprès de la personne qui a approuvé la modification. retire : le « document de retrait » ; les ancres internes sont terminées, il n’y a plus de plancher de mode"
     },
     "anchors_rejected": {
       "title": "Fichier d’ancres refusé",
@@ -72,7 +72,7 @@
     },
     "strict_mode_enabled": {
       "title": "Mode d’administration strict activé",
-      "hint": "L’ancien code d’activation du mode advanced : il est émis en même temps que security_mode_enabled pendant une version de plus, pour ne pas perdre les règles créées pour lui. Les indicateurs du plan d’administration prennent des valeurs strictes, les clés système sont révoquées. Créez les nouvelles règles sur security_mode_enabled"
+      "hint": "Un synonyme de security_mode_enabled : il est émis en même temps que lui, pour que les règles créées pour ce code continuent de fonctionner. Les indicateurs du plan d’administration prennent des valeurs strictes, les clés système sont révoquées. Créez les nouvelles règles sur security_mode_enabled"
     },
     "audit_ship_failed": {
       "title": "Le journal n’arrive pas au récepteur externe",
@@ -412,11 +412,11 @@
     },
     "admin_listener_absent": {
       "title": "Passerelle sans écouteur d’administration après la préparation",
-      "hint": "MEMORY_ADMIN_LISTEN n’est pas défini alors que le périmètre externe était déjà préparé (signes : la marque « périmètre externe préparé », les lignes d’ancres internes, l’historique des modes) : il n’y a pas de sessions personnelles, le groupe « toujours », l’e-mail d’alerte et les rôles « personnes uniquement » ne s’appliquent pas. Rétablissez la configuration avec l’écouteur d’administration (chaque jour)"
+      "hint": "La passerelle fonctionne sans écouteur d’administration distinct (MEMORY_ADMIN_LISTEN n’est pas défini) et des signes d’une préparation antérieure ont été détectés (signs : la marque « périmètre externe préparé », les lignes d’ancres internes, l’historique des modes). Vérifiez MEMORY_ADMIN_LISTEN (l’alerte se répète au plus une fois par jour)"
     },
     "edge_prepared_unverified": {
       "title": "Marque « périmètre externe préparé » non vérifiée",
-      "hint": "Au démarrage, la passerelle n’a pas réussi plusieurs fois de suite à lire le journal et à poser la marque : tant que la vérification n’aboutit pas, l’e-mail d’alerte ne peut être désactivé que par une personne dans une session personnelle. Vérifiez la liaison de la passerelle avec la base du journal (chaque jour)"
+      "hint": "Au démarrage, la passerelle n’a pas pu terminer plusieurs fois de suite sa vérification de la marque « périmètre externe préparé ». En attendant le résultat de la vérification, la passerelle considère le périmètre externe comme préparé. Vérifiez ses connexions aux deux bases de données (l’alerte se répète au plus une fois par jour)"
     },
     "security_mode_watch_failed": {
       "title": "La surveillance du mode de sécurité n’a pas pu lire la base",
@@ -436,11 +436,11 @@
     },
     "system_key_issued": {
       "title": "Clé système émise",
-      "hint": "Une commande sur le serveur a émis ou remplacé une clé système (les précédentes sont révoquées). La clé a été écrite par l’enveloppe de l’hôte dans un fichier d’état ; le journal ne contient que l’empreinte"
+      "hint": "Une commande sur le serveur a émis ou remplacé une clé système (les précédentes sont révoquées). La nouvelle clé est renvoyée uniquement dans la réponse à la commande. Cet événement ne confirme pas sa réception. Le journal identifie la clé par son empreinte"
     },
     "anchors_signers_root_changed": {
       "title": "Racine de confiance des ancres modifiée",
-      "hint": "Dans le signal de vie du périmètre externe, du pont, du contrôle de connexion ou de l’exportateur, l’empreinte de la racine de confiance anchor-signers.pub a changé. Comparez avec la procédure : seul root peut modifier la racine, et uniquement comme prévu"
+      "hint": "Dans le signal de vie du périmètre externe, du pont, du contrôle de connexion ou de l’exportateur, l’empreinte de la racine de confiance anchor-signers.pub a changé. Vérifiez que le changement de racine de confiance a été autorisé"
     },
     "security_mode": {
       "title": "Changement de mode de sécurité",
@@ -448,7 +448,7 @@
     },
     "host_mode_facts": {
       "title": "Faits de l’hôte sur le mode",
-      "hint": "Événement d’exploitation issu du contrôle du mode de l’hôte : qui appartient aux groupes docker et sudo, qui a sudo sans mot de passe, s’il existe un runner, combien de règles personnalisées contient la chaîne DOCKER-USER, à qui appartient le fichier de la racine de confiance ; le pont en mode basic : s’il est décrit et en marche ici, si sa règle de sortie correspond au réseau réel et à l’adresse du périmètre externe, les paquets rejetés, si ses clés et son étiquette d’interrupteur d’urgence existent ; les adresses de l’hôte ; l’expiration du certificat TLS du périmètre externe par processus et la date d’obtention, d’après l’état du périmètre externe (inconnu : pas de réponse) ; l’expiration du certificat feuille et racine (pki_*). Un indice pour « État de préparation », pas une preuve."
+      "hint": "Faits issus d’un contrôle optionnel côté serveur : qui appartient aux groupes docker et sudo, qui a sudo sans mot de passe, s’il existe un runner, combien de règles personnalisées contient la chaîne DOCKER-USER, à qui appartient le fichier de la racine de confiance ; le pont en mode basic : s’il est décrit et en marche ici, si sa règle de sortie correspond au réseau réel et à l’adresse du périmètre externe, les paquets rejetés, si ses clés et son étiquette d’interrupteur d’urgence existent ; les adresses de l’hôte ; l’expiration du certificat TLS du périmètre externe par processus et la date d’obtention, d’après l’état du périmètre externe (inconnu : pas de réponse) ; l’expiration du certificat feuille et racine (pki_*). Un indice pour « État de préparation », pas une preuve."
     },
     "security_attest": {
       "title": "Confirmation d’une personne",
@@ -484,7 +484,7 @@
     },
     "instance_export": {
       "title": "Export de toute la mémoire de l’installation démarré",
-      "hint": "Une tâche du serveur (run-job.ts export_instance) écrit les fiches des deux classes, fermées comprises, dans un fichier d’archive du dossier d’export du serveur. Vérifiez que la personne qui l’a lancée en avait l’intention : quiconque détient le fichier lit toutes les fiches. Les événements de journal instance_export_started et instance_export_done de la même exécution portent le dossier, le nom de l’archive, les nombres et le SHA-256"
+      "hint": "Un export a été lancé. Vérifiez le périmètre autorisé et l’événement instance_export_done correspondant avant de considérer l’archive comme complète. La configuration Compose fournie ne monte pas sur l’hôte le dossier d’export par défaut"
     },
     "instance_export_started": {
       "title": "Export de toute l’installation démarré",
@@ -864,7 +864,7 @@
     },
     "backup_unencrypted": {
       "title": "La sauvegarde de la base de données n’est pas chiffrée",
-      "hint": "La sauvegarde a été faite sans chiffrement : aucun destinataire age n’est défini. Toute personne ayant accès au stockage des sauvegardes peut lire la copie"
+      "hint": "La sauvegarde a été signalée comme non chiffrée. Vérifiez les accès à la copie stockée"
     },
     "restore_mode_mismatch": {
       "title": "Le mode de la copie restaurée ne correspond pas",
@@ -884,19 +884,19 @@
     },
     "relay_egress_denied": {
       "title": "Le pont a tenté de se connecter ailleurs que sur le périmètre externe",
-      "hint": "Le pont memory-relay n’est pas allé vers la base du périmètre externe : l’hôte a rejeté des paquets (drops, count) ou le pont s’est exécuté sans règle de sortie valable pour son réseau et l’adresse du périmètre externe (rule_missing ; la garde arrête le pont). Vérifiez l’image et le journal du pont ; la règle est posée par la garde de sortie de l’hôte. Avec project_unknown (le nom du projet compose dans .env est illisible), le pont est arrêté et l’alerte n’arrive ni ici ni par e-mail (l’écrivain d’événements de l’hôte a refusé : code 75 ou base étrangère) ; consultez le journal de la garde du pont sur l’hôte ; corrigez COMPOSE_PROJECT_NAME ou .env et redéployez."
+      "hint": "Un rapport facultatif du serveur signale du trafic du pont rejeté (drops, count) ou une règle de sortie manquante (rule_missing). Vérifiez la configuration et les journaux du pont"
     },
     "backup_pruned": {
       "title": "Anciennes sauvegardes supprimées",
-      "hint": "Le nettoyage des sauvegardes sur le serveur a supprimé les copies de la base plus anciennes que la durée « Jours de conservation des sauvegardes du serveur » (storage.backup_retention_days) : count : combien ont été supprimées, service : qui l’a lancé (db-dump : après une nouvelle copie, deploy : un déploiement, daily : le minuteur de nuit, manual : une personne). Les trois dernières copies cohérentes ne sont jamais supprimées. Le résultat figure dans le rapport de la console, section « Sauvegardes »"
+      "hint": "Un rapport facultatif du serveur signale la suppression d’anciennes sauvegardes. count en indique le nombre et service le déclencheur"
     },
     "backup_prune_failed": {
       "title": "Échec du nettoyage des sauvegardes ou de la sauvegarde de nuit",
-      "hint": "Rien ou pas tout n’a été supprimé, ou la sauvegarde de nuit n’a pas été faite (reason) : no_fresh_consistent : aucune sauvegarde cohérente plus récente que la durée de conservation alors qu’il en existe de plus anciennes ; vérifiez la tâche de sauvegarde de nuit ; invalid_setting : durée de conservation non définie ou invalide, définissez-la dans la console ; db_unavailable : la base n’a pas répondu ; delete_failed : certaines sauvegardes n’ont pas été supprimées (permissions, autre système de fichiers) ; backups_link : le dossier des sauvegardes est un lien ; plan_failed : échec du script ; disk_low : sauvegarde de nuit ignorée, espace insuffisant. service indique qui l’a exécutée. Les sauvegardes précédentes sont intactes."
+      "hint": "Un rapport du serveur signale un échec du nettoyage ou de la sauvegarde de nuit. Vérifiez reason, service et les sauvegardes restantes. Certaines copies ont pu être supprimées"
     },
     "backup_stale": {
       "title": "Aucune sauvegarde récente",
-      "hint": "Le serveur n’a aucune copie cohérente de la base de moins de 7 jours (reason none : il n’y a aucune copie cohérente, old : la plus récente est plus ancienne ; count : son âge en jours). La sauvegarde de nuit échoue ou le minuteur memory-backup-prune ne tourne pas : consultez son journal et la sortie de la tâche de sauvegarde sur le serveur. Tant qu’il n’y a pas de copie récente, il n’y aura rien d’où restaurer ce qui a été supprimé par erreur"
+      "hint": "Aucune sauvegarde cohérente récente n’a été signalée (reason none : le rapport ne mentionnait aucune copie cohérente, old : sa copie cohérente la plus récente datait d’au moins 7 jours ; count : l’âge de cette copie en jours). Vérifiez les sauvegardes disponibles et assurez-vous qu’une copie récente peut être restaurée"
     },
     "egress_attempt": {
       "title": "Le périmètre externe a tenté d’atteindre le réseau",
@@ -912,7 +912,7 @@
     },
     "cert_expiring": {
       "title": "Un certificat de liaison arrive à expiration",
-      "hint": "Le certificat TLS d’une liaison arrive à expiration : pour les services d’après le signal de vie, dans moins de 30 jours ; pour les certificats feuille et les racines du périmètre externe, du pont et du proxy, par paliers à 60 et 30 jours (step), y compris lorsque le périmètre est désactivé. reason stale : l’expiration n’a pas été confirmée depuis longtemps ou n’a jamais été lue ; reason unconfirmed : un nouveau certificat est préparé, mais le côté en cours d’exécution affiche encore l’ancien (tant que chaque côté n’est pas vérifié, tous les certificats issus de fichiers ont cet aspect). Après l’expiration, la liaison cessera de se connecter"
+      "hint": "Les dates des certificats proviennent du signal de vie des services et de rapports facultatifs du serveur. Les dates des services sont contrôlées en dessous de 30 jours, les autres dates signalées aux seuils de 60 et 30 jours (step). reason stale : les données manquent ou sont périmées ; reason unconfirmed : une discordance a été signalée ou une date issue d’un fichier n’est pas confirmée. Vérifiez les certificats utilisés"
     },
     "probe_failed": {
       "title": "Échec de la sonde de l’adresse externe",
@@ -944,15 +944,15 @@
     },
     "connection_new_network": {
       "title": "Connexion depuis un nouveau réseau",
-      "hint": "Une connexion depuis l’extérieur est venue pour la première fois d’un autre réseau /16 : la personne a changé de lieu de travail ou la connexion a été détournée"
+      "hint": "Un nouveau préfixe réseau a été détecté pour une connexion externe active ayant déjà un autre préfixe enregistré (IPv4 /16, IPv6 /32)"
     },
     "connection_new_country": {
       "title": "Connexion depuis un nouveau pays",
-      "hint": "Une connexion depuis l’extérieur est venue pour la première fois d’un autre pays"
+      "hint": "Réservé dans cette version. connection_new_network utilise les préfixes réseau (IPv4 /16, IPv6 /32)"
     },
     "connection_new_asn": {
       "title": "Connexion depuis un nouvel opérateur",
-      "hint": "Une connexion depuis l’extérieur est venue pour la première fois du réseau d’un autre opérateur (ASN)"
+      "hint": "Réservé dans cette version. connection_new_network utilise les préfixes réseau (IPv4 /16, IPv6 /32)"
     },
     "auth_ip_throttled": {
       "title": "Tentatives de deviner un jeton depuis une adresse",
@@ -1296,7 +1296,7 @@
     },
     "mfa_floor_unrecorded": {
       "title": "Plancher du second facteur issu des ancres du périmètre externe non enregistré",
-      "hint": "Le contrôle de connexion a vérifié des ancres du périmètre externe avec un plancher de second facteur (to) alors que le mode de la base était plus faible (from) depuis plus de 10 minutes (ms) : la passerelle n’a pas écrit la ligne des ancres du périmètre externe (applyEdgeFloor). À l’intérieur, la connexion est jugée selon la valeur stricte, le périmètre externe et l’exportateur selon la valeur enregistrée ; aucune session sans facteur n’a été révoquée. Compté seulement sur les demandes de connexion (pas d’alerte tant que la connexion est fermée ou inactive) ; contrôle principal : réconciliation des lignes au déploiement. Rechargez les ancres de la passerelle (memory-admin-cli anchors reload) ou redémarrez-la, vérifiez l’alerte anchors_rejected (une fois par heure)."
+      "hint": "Le contrôle de connexion a vérifié des ancres du périmètre externe avec un plancher de second facteur (to) alors que le mode de la base était plus faible (from) depuis plus de 10 minutes (ms) : la passerelle n’a pas écrit la ligne des ancres du périmètre externe (applyEdgeFloor). À l’intérieur, la connexion est jugée selon la valeur stricte, le périmètre externe et l’exportateur selon la valeur enregistrée ; aucune session sans facteur n’a été révoquée. Compté seulement sur les demandes de connexion (pas d’alerte tant que la connexion est fermée ou inactive). Rechargez les ancres de la passerelle (memory-admin anchors reload) ou redémarrez-la, vérifiez l’alerte anchors_rejected (une fois par heure)."
     },
     "setup_mode_opened": {
       "title": "Mode de configuration ouvert",

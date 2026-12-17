@@ -1,4 +1,4 @@
-// Bind the established operations at the gateway boundary, preserving transport substitution and test seams.
+// Bind the established operations at the gateway boundary, preserving transport substitution.
 import { createIdentityProviders, createLdapDirectorySource, createNoneNotifier, createSmtpNotifier, directoryLogin, directorySearch,
   directoryGroupMembers, directoryGroupsFind, directoryGroupSearch, enqueueMail, ldapConfig, oidcConfig, ssoPerson, exchangeCode, verifyIdToken, fetchUserinfo,
   notifierFor, sendMail, type IdentitySettings, type MailNotifier } from "@memory/shared";

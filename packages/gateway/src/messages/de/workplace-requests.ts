@@ -206,6 +206,7 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
   to_write_to_the_work: "Um ins Arbeitsprofil zu schreiben, verwenden Sie memory_remember mit kind: profile",
   participants_ambiguous_more: "Die Teilnehmenden der Besprechung ließen sich nicht eindeutig zuordnen ({names}). Im Unternehmensverzeichnis können weitere Personen genauso heißen wie die gezeigten. Fragen Sie die Person nach der E-Mail-Adresse der teilnehmenden Person und senden Sie sie",
   participants_ambiguous: "Die Teilnehmenden der Besprechung ließen sich nicht eindeutig zuordnen ({names}). Fragen Sie die Person und senden Sie den Benutzernamen (E-Mail-Adresse) aus der Kandidatenliste",
+  participant_name: "„{name}“",
   enabled_true_false: "enabled: true oder false.",
   morning_note_human_only: "Nur Sie selbst können, am Arbeitsplatz angemeldet, Ihre Morgennotiz sehen und deren E-Mail umschalten.",
   morning_note_human_only_hint: "Öffnen Sie den Arbeitsplatz",

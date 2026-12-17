@@ -1,5 +1,5 @@
 // Morning report: the key's program and the one the client sent. Information only: the client itself sends the
-// program name, the rights and the record class do not depend on it. admin.ts selects the log rows (clientMismatchRows);
+// program name, the rights and the record class do not depend on it. admin.ts selects the log rows (clientMismatchReport);
 // here only the pure assembly of the report by the rule mismatchOf (@memory/shared).
 import { clientKindOf, mismatchOf, type ClaimedClient, type ClaimedKind, type ClientKind } from "@memory/shared";
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "memory/edge/login-check-answer",
   "title": "Plaintext sign-in check response",
-  "description": "contracts/edge/login-check.md: retry_scope and verdict rules; next: login and mfa_level. person_id, session and authorization appear only with ok; retry_after_ms only with retry and fail; retry_scope only with retry, and retry_scope all requires retry_after_ms of at least 1 ms (otherwise the edge cannot determine how long to consider the check unhealthy). Validated in code by validateAnswerPayload (@memory/wire); vector responses pass this schema.",
+  "description": "contracts/edge/login-check.md: retry_scope and verdict rules; next: login and mfa_level. person_id, session and authorization appear only with ok; retry_after_ms only with retry and fail; retry_scope only with retry, and retry_scope all requires retry_after_ms of at least 1 ms (otherwise the edge cannot determine how long to consider the check unhealthy). Validated in code by validateAnswerPayload (@memory/wire).",
   "x-stage": "1e",
   "type": "object",
   "additionalProperties": false,

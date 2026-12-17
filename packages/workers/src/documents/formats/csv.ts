@@ -165,7 +165,7 @@ export function csvTable(parsed: CsvParsed): { markdown: string; chars: number; 
     const cells: string[] = [];
     for (let column = 0; column < width; column++) {
       const cell = row[column] ?? "";
-      // Section 2.2 counts the source Unicode code points before formatting.
+      // the character count is of the source cell's Unicode code points, before formatting
       for (const _ of cell) chars++;
 
       // Open question: escaping and whitespace normalization for CSV cells in pipe tables.

@@ -26,7 +26,7 @@ const DAY_PRIORITY_MIN = 1;
 
 type CapCtx = Pick<DbCtx, "instanceId" | "db" | "settings">;
 interface Cached { state: NightTokensState | null; at: number }
-/** Process cache — per control pool: each context (worker, test sandbox) has its own. */
+/** Process cache — per control pool: each context (each worker) has its own. */
 const cache = new WeakMap<object, Cached>();
 
 const winOf = (ctx: CapCtx): NightWindow => nightWindowOf(ctx.settings);

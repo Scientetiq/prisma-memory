@@ -33,7 +33,7 @@ export class QueryVectorCache {
   }
 }
 
-// A process can host several application contexts (including tests); their model registries are independent.
+// A process can host several application contexts; their model registries are independent.
 const caches = new WeakMap<object, QueryVectorCache>();
 export function queryVectorCache(owner: object): QueryVectorCache {
   let cache = caches.get(owner);

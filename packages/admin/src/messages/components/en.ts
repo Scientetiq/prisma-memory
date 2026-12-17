@@ -11,7 +11,7 @@ export const ACTION_FORM_TEXT = {
 export const STEP_LABEL = { ok: "success", fail: "error", warn: "warning", skip: "skipped" } as const;
 
 export const ADMIN_PLANE_STUB_TEXT = {
-  stubText: "This section will be available in the next release. There is nothing to do here yet.",
+  stubText: "This section is unavailable in this release.",
 };
 
 export const AGENT_CARD_TEXT = {

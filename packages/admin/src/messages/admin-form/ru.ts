@@ -9,7 +9,7 @@ export const ADMIN_FORM_TEXT: Messages<typeof en.ADMIN_FORM_TEXT> = {
 
 export const ADMIN_FORM_GROUPS: Messages<typeof en.ADMIN_FORM_GROUPS> = [
     { title: "Вход", hint: "Вход администраторов через провайдера единого входа (OpenID Connect) и откуда открывается панель. Значения закрепляются якорями.", fields: [
-            A("sso_login_enabled", "bool", "Включать после настройки клиента и проверки «Готовности»: до этого администраторы входят как раньше."),
+            A("sso_login_enabled", "bool", "Включать после настройки клиента и проверки «Готовности»: до этого администраторы входят без единого входа."),
             A("oidc_client_id", "text", "В basic можно клиент рабочего места memory: ИТ добавляют ему один точный адрес возврата панели. В advanced — отдельный клиент memory-admin."),
             A("oidc_client_secret", "secret", "Секрет того же клиента (в basic — как у рабочего места). Хранится зашифрованным; в журнал попадает только отпечаток."),
             A("oidc_redirect_uri", "text", "Точный адрес https://<имя панели>/admin/login/callback — такой же, как у клиента у провайдера единого входа (в basic — без порта и без «*»); http — только localhost стенда.", "https://admin.example.test/admin/login/callback"),

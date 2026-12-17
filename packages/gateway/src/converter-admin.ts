@@ -17,7 +17,7 @@ type Cls = "open" | "closed";
 const CLASSES: readonly Cls[] = ["open", "closed"];
 const SYS = { classes: ["open", "closed"] as const, tier: "system" as const };
 
-/** Time of day for the texts, in the installation's zone: «14:30». */
+/** Time of day for the texts, in the installation's zone: "14:30". */
 const hhmm = (at: string | Date, tz: string): string => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
 const ms = (s: string | null | undefined): number => (s ? Date.parse(s) : NaN);
 
@@ -441,8 +441,8 @@ export function registerConverterAdmin(r: Hono<any>, app: App, adminAudit: Admin
     };
     if (!cfg) return done("not_configured", { missing: converterMissing(app.settings) });
     const [health, contract] = await Promise.all([converterHealth(cfg, { force: true }), converterContract(cfg, { force: true })]);
-    const dc = { health: { ok: health.ok, status: health.status }, contract: { ok: contract.ok, status: contract.status, version: contract.version, fast_lane: contract.fast_lane } };
-    if (!health.ok) return done("unavailable", dc, { health_status: health.status, contract_ok: contract.ok });
+    const reached = { health: { ok: health.ok, status: health.status }, contract: { ok: contract.ok, status: contract.status, version: contract.version, fast_lane: contract.fast_lane } };
+    if (!health.ok) return done("unavailable", reached, { health_status: health.status, contract_ok: contract.ok });
     const client = new ConverterClient({ ...cfg, requestTimeoutMs: Math.min(cfg.requestTimeoutMs, 10_000) });
     let principal: string | null = null, missing: string[] = [];
     try {
@@ -453,7 +453,7 @@ export function registerConverterAdmin(r: Hono<any>, app: App, adminAudit: Admin
       const k = classifyConverterError(e);
       const outcome: ProbeOutcome = k.cls === "config" ? "rejected" : k.cls === "locked" ? "locked" : k.cls === "unavailable" ? "unavailable" : "failed";
       log.info("converter_probe_failed", { outcome, code: k.code });
-      return done(outcome, dc, { code: k.code, contract_ok: contract.ok });
+      return done(outcome, reached, { code: k.code, contract_ok: contract.ok });
     }
     const settingsFp = converterSettingsFingerprint(cfg);
     const g = await updateConverterGate(app.db.control, app.instanceId, (cur, now) => {
@@ -466,7 +466,7 @@ export function registerConverterAdmin(r: Hono<any>, app: App, adminAudit: Admin
     if (g.out.confirmed) await conversionEvent(app, caller, { op: "principal_changed", confirmed: true });
     if (contract.ok && capsChanged(g.before.caps, contract)) await conversionEvent(app, caller, capsChangedEvent(g.before.caps, contract));
     const woke = g.before.state !== "closed" && g.after.state === "closed" ? await wakeByReason(app, ["config", "locked", "unavailable", "throttled"]) : { woken: 0, kicked: 0 };
-    return done(g.out.outcome, { ...dc, principal_changed: g.out.principalChanged, confirmed: g.out.confirmed, woken: woke.woken, ...(missing.length ? { missing_roles: missing } : {}) },
+    return done(g.out.outcome, { ...reached, principal_changed: g.out.principalChanged, confirmed: g.out.confirmed, woken: woke.woken, ...(missing.length ? { missing_roles: missing } : {}) },
                 { principal_changed: g.out.principalChanged, confirmed: g.out.confirmed, gate_closed: g.before.state !== "closed" && g.after.state === "closed",
                   contract_ok: contract.ok, ...(missing.length ? { missing_roles: missing } : {}), woken: woke.woken });
   });

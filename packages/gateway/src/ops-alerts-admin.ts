@@ -1,5 +1,5 @@
 // Alerts in the admin API: "Send test alerts", "Build the digest now", the edge quota report
-// "who would be refused" and host facts of the mode. The alert list and "Accepted" are in admin-plane/alerts-routes.ts (the core
+// "who would be refused" and optional host facts. The alert list and "Accepted" are in admin-plane/alerts-routes.ts (the core
 // and joining fields). Route classes and roles: contracts/admin/admin-routes.json (checked by the listener's routeGate).
 // - POST /api/v1/admin/alerts/test — an ops event with the code ops_test_<level> along the same path as real alerts: journal →
 // the alert_detectors worker job → mail (urgent and high at once, medium into the digest). Who pressed — an admin event;
@@ -9,8 +9,8 @@
 // key, not once a day (worker, alertDigestPass runKey);
 // - GET /api/v1/admin/edge/quota-report — from the journal (edge events quota_would_refuse, quota_refused): people, quota kinds,
 // on how many days there would have been a refusal and there was one. The person's name is from the card; by pages;
-// - GET /api/v1/admin/alerts/host-facts — the last host_mode_facts event (the host mode check): only the keys of
-// detail_keys of the code from contracts/edge/audit-codes.json, plain values.
+// - GET /api/v1/admin/alerts/host-facts — the last host_mode_facts event (optional server-side reporting): only the
+// keys of detail_keys of the code from contracts/edge/audit-codes.json, plain values.
 // Plus the health line alertChannelCheck: sign-in from outside is on but there are no alert recipients — the warning "alerts go
 // to no one" (the embedding is one line in health.ts).
 import { Hono } from "hono";

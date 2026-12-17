@@ -557,8 +557,8 @@ END $$;
 REVOKE ALL ON FUNCTION edge_revoke_person(uuid, text, timestamptz) FROM PUBLIC;
 
 -- Why a row is off, in two kinds — the one list external_access_disable and external_access_group_admit both use
--- (the TypeScript mirror EXTERNAL_SWEEP_CODES / EXTERNAL_STRONG_CODES in shared external-notices.ts is compared with it
--- by a test). Sweep reasons: the directory sweep switched the row off itself (disabled_by 'auto') and switches it back
+-- (the TypeScript mirror EXTERNAL_SWEEP_CODES / EXTERNAL_STRONG_CODES in shared external-notices.ts holds the same
+-- codes). Sweep reasons: the directory sweep switched the row off itself (disabled_by 'auto') and switches it back
 -- on once the account passes again; 'idle' is the retired idle fade-out. Strong reasons: the person's own off, an
 -- administrator's, support's, a compromise, a changed directory identity — the sweep never undoes them. A strong
 -- reason replaces a sweep reason on a row that is already off; a sweep reason never replaces a strong one. Strong

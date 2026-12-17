@@ -8,8 +8,8 @@
 //     memory_search and memory_list get one outside sentence after the inner description (C1_SENTENCES);
 //   - the C2 tools (writes, contracts/edge/calls.md 9.1): the input schema is the inner one with input.set and input.drop, and
 //     the argument named by body.argument is never required (without it the answer is an upload link); the output schema is
-//     oneOf [derive(inner output), c2.accepted] and, for a tool with a body, c2.upload_link; derive is the same function as
-//     tools/contracts/checks/edge_tools.py (a test keeps the two equal); the description is the inner one without a sentence
+//     oneOf [derive(inner output), c2.accepted] and, for a tool with a body, c2.upload_link; derive applies the same
+//     rule as deriveEdgeOutputSchema in packages/shared/src/edge-calls.ts; the description is the inner one without a sentence
 //     that names a forbidden string, followed by the edge sentences of calls.md 9.2 that apply (EDGE_SENTENCES); memory_status
 //     comes from edge_only as written there;
 //   - the never names do not enter the build; a call of one gets tool_unavailable with the same text as an unknown name (the
@@ -26,7 +26,7 @@
 // installation with `locale.mcp_language = ru` the edge serves English tool titles and descriptions while the gateway
 // serves those of the `ru` overlay. The server title is the same on both: the overlay does not translate it.
 // The output can hold no string of tools/edge/forbidden-strings.json: such a string is a generator error.
-// packages/edge-mcp/test/gen.test.ts keeps it equal to the contracts (and --check here).
+// The output follows the contracts; --check fails on any difference.
 // Run: node packages/edge-mcp/scripts/gen-tools.mjs [--check]. With --check it writes nothing and fails on a difference.
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 export const TOOLS_OUT = `${ROOT}packages/edge-mcp/src/tools.gen.ts`;
-/** Formats and keywords the edge check understands (src/validate.ts FORMAT_NAMES, KEYWORD_NAMES; test/gen.test.ts keeps them equal). */
+/** Formats and keywords the edge check understands: the same names as FORMAT_NAMES and KEYWORD_NAMES of src/validate.ts. */
 export const FORMATS = new Set(["date", "date-time", "email", "uri", "uuid"]);
 export const KEYWORDS = new Set(["$comment", "$defs", "$ref", "$schema", "additionalProperties", "allOf", "anyOf", "const", "contentEncoding",
   "contentMediaType", "default", "description", "else", "enum", "examples", "exclusiveMaximum", "exclusiveMinimum", "format", "if", "items",
@@ -58,7 +58,7 @@ export const CODES_4 = ["c2_off", "action_off", "consent_required", "connection_
  * closed target and the saved_closed answer; later — the copy sees the change a few seconds later; formats — no formats or
  * size limit in advance (memory_me has no upload outside) and no progress in a read; body — the upload link
  * without the body argument ({argument}); links — how many upload links wait at a time, one upload after another (the caps of
- * calls.md 9.5, CALLS_MAX_PENDING_LINKS_PER_CONNECTION and _PER_PERSON of the wire; a test keeps them equal); bulk — the two plan operations; slug — a project's slug from outside always takes a
+ * calls.md 9.5, CALLS_MAX_PENDING_LINKS_PER_CONNECTION and _PER_PERSON of the wire, the published limit constants); bulk — the two plan operations; slug — a project's slug from outside always takes a
  * random suffix (spaces.ts projectSlugCandidates); accepted — what accepted means (every C2 tool).
  */
 export const EDGE_SENTENCES = {
@@ -182,7 +182,8 @@ export function c2Input(schema, entry, name) {
   return out;
 }
 
-// RFC 6901 pointers of a derive rule, by the rules of tools/contracts/checks/edge_tools.py (_parts, _index, _get).
+// RFC 6901 pointers of a derive rule: "" is the whole document, every other pointer starts with "/", "~1" stands for "/"
+// and "~0" for "~", and an array index has no sign and no leading zero.
 const ruleParts = (ptr) => {
   if (ptr === "") return [];
   if (!ptr.startsWith("/")) throw new Error(`derive: pointer ${JSON.stringify(ptr)} must start with /`);
@@ -201,7 +202,7 @@ const ruleGet = (doc, parts) => {
 
 /**
  * A dropped property leaves every required list that applies to the same object: the owner's own and those of its then / else /
- * allOf / anyOf / oneOf branches, at every depth of them (not `if`: there it is a condition) — as _unrequire of edge_tools.py.
+ * allOf / anyOf / oneOf branches, at every depth of them (not `if`: there it is a condition).
  */
 function unrequire(owner, name) {
   if (!isObj(owner)) return;
@@ -211,8 +212,7 @@ function unrequire(owner, name) {
 }
 
 /**
- * The edge output schema from an internal one by a derive rule {root?, drop?, set?} — the same function as derive() of
- * tools/contracts/checks/edge_tools.py: root makes a subschema the root (keeping $schema and $defs); drop removes nodes (a
+ * The edge output schema from an internal one by a derive rule {root?, drop?, set?}: root makes a subschema the root (keeping $schema and $defs); drop removes nodes (a
  * property name leaves the required lists of its object, unrequire); set puts a schema at a place (a new node or a replacement).
  */
 export function derive(internal, rule = {}) {
@@ -404,15 +404,15 @@ export function genTools(toolsText, edgeText, errorsText, forbidden = []) {
     "/**",
     " * Name, title and version of the MCP server — the gateway's (contracts/mcp-tools.json server; the ru overlay does not translate",
     " * the title): the skill and clients do not tell them apart. The tool texts are the English canonical contract whatever",
-    " * locale.mcp_language says: the edge does not get that setting yet, so on an installation with `locale.mcp_language = ru` its",
-    " * tool titles and descriptions are English while the gateway's are Russian.",
+    " * locale.mcp_language says: the edge does not receive that setting, and changing it affects the gateway only, so on an",
+    " * installation with `locale.mcp_language = ru` the edge's tool titles and descriptions are English while the gateway's are Russian.",
     " */",
     `export const EDGE_SERVER = ${JSON.stringify(server)} as const;`,
     "",
     "/**",
     " * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and",
-    " * error lines) — the same language as its tool texts above. One constant to flip when the edge gets the setting",
-    " * locale.mcp_language; until then the edge answers as an English installation.",
+    " * error lines) — the same language as its tool texts above: the edge serves English tool descriptions and answer text",
+    " * and does not receive locale.mcp_language.",
     " */",
     `export const EDGE_TEXT_LANGUAGE = ${JSON.stringify(EDGE_TEXT_LANGUAGE)} as const;`,
     "",
@@ -468,8 +468,7 @@ const mapOfStrings = (v) => v !== null && typeof v === "object" && !Array.isArra
 
 /**
  * The contract text with the texts of a locale put over it (contracts/locales/<lang>/mcp-tools.json, format
- * prisma-mcp-locale/2) — by the rules of @memory/shared applyMcpLocale (the maintainers' overlay check and its cases follow
- * the same rules): a pointer that does not name a string of the contract, a translation
+ * prisma-mcp-locale/2) — by the rules of @memory/shared applyMcpLocale: a pointer that does not name a string of the contract, a translation
  * of another English text (its source fingerprint), an indexed pointer whose array item is not the anchored one, a text
  * without a source, a source or an anchor without a text — an error, not a text at the wrong place.
  */
@@ -493,7 +492,7 @@ export function withLocale(toolsText, localeText, language = "ru") {
         const prefix = "/" + segs.slice(0, i + 1).join("/"), item = node[Number(part)], id = itemIdentity(item);
         if (!Object.hasOwn(anchors, prefix)) bad(`${pointer} goes through the array item ${prefix} without an anchor`);
         if (id !== anchors[prefix])
-          bad(`${prefix} is anchored to '${anchors[prefix]}' in the overlay, but the item there is ${id === null ? "None" : `'${id}'`}: the array changed order — the \`ru\` overlay contracts/locales/ru/mcp-tools.json is stale against contracts/mcp-tools.json — use the contract and generated files of the release as shipped`);
+          bad(`${prefix} is anchored to '${anchors[prefix]}' in the overlay, but the item there is ${id === null ? "None" : `'${id}'`}: the array item at this pointer does not match the identity recorded in the locale file`);
         if (node.filter((x) => itemIdentity(x) === id).length > 1)
           bad(`${prefix}: the identity '${id}' is not unique in its array — the anchor cannot tell the items apart`);
         used.add(prefix);
@@ -558,9 +557,8 @@ function main() {
 }
 
 // Run as itself — by the realpath of both paths, as tools/edge/build.mjs: Node opens the main module by its
-// real path while process.argv[1] keeps a symbolic link (a link to the tree, macOS /var → /private/var), and the plain
-// comparison skipped main — --check exited 0 over a stale tools.gen.ts and the generator wrote nothing
-// (tools/edge/test/gen-tools-entry.test.mjs).
+// real path while process.argv[1] keeps a symbolic link (a link to the tree, macOS /var → /private/var), so a run
+// through a link still calls main.
 const runAsMain = () => {
   try {
     return realpathSync(process.argv[1] ?? "") === realpathSync(fileURLToPath(import.meta.url));

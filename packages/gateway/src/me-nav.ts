@@ -2,8 +2,7 @@
 // agent keys and connections whose term runs out, `oauth_enabled` (always false since the agent sign-in through the company
 // account is removed), and the work profile
 // (the "My profile" item) — in one request.
-// Before, the frame asked for them in six or seven requests on every render, and all went to the person's limit: after a quick
-// walk through the sections they saw "Too many requests". The numbers come from the same functions as the separate summaries.
+// The numbers come from the same functions as the separate summaries.
 // The parts are counted independently: a failure of one gives its default value and its name in incomplete, the rest stay in
 // place; so a records-base failure (meetings) keeps the key-term banner. For incomplete parts the workplace takes the last
 // known value and does not treat such a summary as fresh.
@@ -30,7 +29,7 @@ export interface MeNav {
   expiring_keys: Array<{ id: string; client_label: string | null; key_prefix: string; expires_at: string }>;
   /** There is a live agent connection through the account whose term is running out. */
   oauth_expiring: boolean;
-  /** Always false: the agent sign-in through the company account (oauth.*) is removed; the field stays for old clients. */
+  /** Always false: agents do not sign in through the company account (oauth.*); the field is kept for clients that read it. */
   oauth_enabled: false;
   /** "Handed to me": for how many departed employees the caller is a keeper with live access; 0 when off. */
   custody: number;
@@ -38,7 +37,7 @@ export interface MeNav {
   incomplete: NavPart[];
   /**
    * "My profile": the field is there only when the administrator turned the work profile on (`access.profile_enabled`)
-   * — the workplace shows the menu item and a line on "Overview". Off — no field: the answer is byte for byte as before.
+   * — the workplace shows the menu item and a line on "Overview". Off — no field.
    */
   profile_enabled?: true;
   /**

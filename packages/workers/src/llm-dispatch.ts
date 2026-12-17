@@ -17,7 +17,7 @@ export interface DispatchDeps {
   afterStage: (job: StageJob, res: LlmStageResult, used: StageUsage) => Promise<void>;
   win: () => NightWindow;
   /**
-   * Loop pauses (tests shorten): empty queues — idleMs, gate block — at most blockMaxMs; a slot round that gave
+   * Loop pauses (configurable): empty queues — idleMs, gate block — at most blockMaxMs; a slot round that gave
    * nothing (no job or it failed) — from idleMs, doubling up to emptyMaxMs.
    */
   idleMs?: number;

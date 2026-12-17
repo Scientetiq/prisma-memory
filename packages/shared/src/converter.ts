@@ -19,8 +19,8 @@ export const UNCERTIFIED_EXPORT_PROFILES = new Set<string>(["DRAFT_UNCERTIFIED"]
 export const CONVERTER_MARKDOWN_ENTRY = "document.md";
 export const CONVERTER_UNCERTIFIED_ENTRY = "НЕ-СЕРТИФИЦИРОВАНО.md";
 export const CONVERTER_CONVERSION_ENTRY = "conversion.json";
-export const DC_FAST_LANE_MAX_MARKDOWN_BYTES = 32 * 1024 * 1024;
-export const DC_FAST_LANE_MAX_BUNDLE_BYTES = 256 * 1024 * 1024;
+export const CONVERTER_FAST_LANE_MAX_MARKDOWN_BYTES = 32 * 1024 * 1024;
+export const CONVERTER_FAST_LANE_MAX_BUNDLE_BYTES = 256 * 1024 * 1024;
 
 export type RunStatus =
   | "ACCEPTED" | "PROCESSING" | "VERIFYING" | "FAIL_RETRYABLE"
@@ -582,8 +582,8 @@ export class ConverterClient {
       r = await this.request("GET", `/runs/${encodeURIComponent(runId)}/fast-lane/bundle`, { raw: true, maxBytes: this.resultMaxBytes() });
     } catch (e) {
       if (e instanceof ConverterError && e.status === 503 && e.code === "artifact_unavailable"
-          && typeof opts.lowerBoundBytes === "number" && opts.lowerBoundBytes > DC_FAST_LANE_MAX_BUNDLE_BYTES)
-        throw new ConverterError("too_large", `the text archive exceeds ${DC_FAST_LANE_MAX_BUNDLE_BYTES} bytes, so the converter will not build it`,
+          && typeof opts.lowerBoundBytes === "number" && opts.lowerBoundBytes > CONVERTER_FAST_LANE_MAX_BUNDLE_BYTES)
+        throw new ConverterError("too_large", `the text archive exceeds ${CONVERTER_FAST_LANE_MAX_BUNDLE_BYTES} bytes, so the converter will not build it`,
                                  503, true, e.detail, "bundle_too_large");
       throw e;
     }
@@ -780,7 +780,7 @@ export function fastLaneBundleReason(x: unknown): FastLaneBundleReason | null {
 
 export function fastLaneBundleLowerBound(result: FastLaneResult): number | null {
   if (fastLaneBundleReason(result) !== "markdown_truncated") return null;
-  return result.images.reduce((sum, img) => sum + img.size_bytes, 0) + DC_FAST_LANE_MAX_MARKDOWN_BYTES + 1;
+  return result.images.reduce((sum, img) => sum + img.size_bytes, 0) + CONVERTER_FAST_LANE_MAX_MARKDOWN_BYTES + 1;
 }
 
 export interface FastLaneOutcome {

@@ -27,10 +27,10 @@ export interface Ctx { instanceId: string; db: Databases; settings: Settings; pl
   despiteKeys?: DespiteKeys;
   /**
    * Process stop (the conversion queue, `aborted`): SIGTERM interrupts a running converter request, the pass writes
-   * the wait before pg-boss stops and DBs close. Absent: no interrupts (manual run, tests).
+   * the wait before pg-boss stops and DBs close. Absent: no interrupts (manual run).
    */
   abort?: AbortSignal;
-  /** Wake the next in the conversion queue from inside the pass: the record left the window. Absent — no wake (tests). */
+  /** Wake the next in the conversion queue from inside the pass: the record left the window. Absent — no wake. */
   wakeConversion?: () => Promise<number>;
   /** External entity lookup of the entities stage: connectors with entity_lookup. Absent — no lookup. */
   externalLookup?: import("./jobs/entity-lookup.ts").ExternalLookup }
@@ -97,7 +97,7 @@ export async function auditWorkerStrictMany(ctx: DbCtx, events: WorkerEvent[]): 
 }
 
 /**
- * Data policy on the model path (formerly the T1 gate): every call to a "base URL + model" pair
+ * Data policy on the model path (the T1 gate): every call to a "base URL + model" pair
  * outside models.allow_closed is audit event t1_fallback, the allowed ones (open class for a pair of models.allow_open) and
  * the refused ones. Written: the model (field alias), purpose, class, stage, role, host of the address (no path, no key) and
  * reason. `models.audit_calls`: `each` — one event per call; `hourly` — the allowed calls of an hour as one event
@@ -112,7 +112,7 @@ export function wireModelGate(ctx: DbCtx & { platform: Platform }): ModelGateAud
       const sum = "count" in e ? { count: e.count, hour: e.hour } : {};
       const stage = "stage" in e ? e.stage ?? null : null;
       log.warn("t1_gate", { alias: e.alias, purpose: e.purpose, class: e.dataClass, stage, allowed: e.allowed, role: e.role, endpoint: e.endpoint, reason: e.reason, ...sum });
-      // strict: a failed write is logged as before and rejects, so that the aggregator puts a summary back
+      // strict: the line above is logged first; a failed write rejects, so that the aggregator puts a summary back
       return auditWorkerStrict(ctx, { event_type: "t1_fallback", class: e.dataClass,
                                       details: { alias: e.alias, purpose: e.purpose, stage, allowed: e.allowed, role: e.role, endpoint: e.endpoint, reason: e.reason, ...sum } })
         .catch((err: unknown) => { log.error("audit_write_failed", { event_type: "t1_fallback", error: failureClass(err) }); throw err; });   // logged

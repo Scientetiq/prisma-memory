@@ -1,6 +1,6 @@
 // @memory/wire/calls-inner: the memory-callexec side of a call from outside — opens an envelope and its body, seals the
-// answer. Open side only, inside only: neither the edge nor the bridge builds this module (the maintainers' isolation
-// checks hold this). The check order (the calls contract, Deadlines and check order): 1 parse v and kid — 2 open with the
+// answer. Open side only, inside only: this module belongs to the internal services; edge and bridge builds
+// exclude it. The check order (the calls contract, Deadlines and check order): 1 parse v and kid — 2 open with the
 // AAD — 3 the edge-mcp signature, before the JSON is parsed — 4 the strict plaintext — 5 the age; 6 the body record by
 // record, then its trailer. Each step fails with its own code; steps 1–4 and 6 mean "no answer", step 5 is an answer.
 import { createHash, createPrivateKey, randomBytes, verify, type Hash, type KeyObject } from "node:crypto";

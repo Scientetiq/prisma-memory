@@ -24,8 +24,8 @@ export type Grant = { id: string; principal_id: string; client_kind: string; cli
   client_id: string; person_id: string; instance_id: string; origin?: "keycloak" | "edge" | "builtin" | null };
 export const GRANT = "k.id,k.principal_id,k.instance_id,k.client_kind,k.client_label,k.created_at,k.expires_at,k.revoked_at,k.last_used_at,c.issuer,c.resource_url,c.client_id,c.person_id,c.origin";
 
-/** The expiry warning of an agent connection: only a connection from outside (origin edge) is used any more — the inside
- *  sign-ins are removed and their connections never become a caller —, so only it is warned about; null otherwise. */
+/** The expiry warning of an agent connection: only a connection from outside (origin edge) becomes a caller — a connection
+ *  of another origin never does —, so only it is warned about; null otherwise. */
 export function connectionExpiryWarning(expiresAt: Date | string, now = Date.now(), origin: Grant["origin"] = "edge"): string | null {
   if (origin !== "edge") return null;
   const at = new Date(expiresAt).getTime();

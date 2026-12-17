@@ -2,7 +2,7 @@
 // person (GET /api/v1/me/morning-note, the workspace card), the worker for pages of people (the e-mail, jobs/morning-note.ts).
 //
 // Everything the note uses is a count: no title or text of a record leaves this module, and no record id but the rows of
-// PARTICIPANT_MEETINGS_SQL, which only the equality test reads. Counters of a person for a window:
+// PARTICIPANT_MEETINGS_SQL, which returns meeting ids by the "Meetings with me" predicate. Counters of a person for a window:
 //  - meetings where the person is the organiser or listed (participantMeetingsSql — the predicate of "Meetings with me") whose
 //    summary stage finished in the window, and their current derived events by kind;
 //  - the person's own documents whose processing finished or finally failed in the window (both record databases);
@@ -120,14 +120,14 @@ export const countsTotal = (c: MorningNoteCounts): number => MORNING_NOTE_COUNTE
  * a whole meeting (the root transcript), the person is its organiser or in its list of people. It is the predicate of
  * "Meetings with me" (mine() of the gateway): for the person's own workspace session the visibility part of mine() is true
  * for exactly these rows (the author and the list of people read a record whatever its audience), and the list reads the
- * closed database only. A pg test proves the equality on a matrix.
+ * closed database only. The mail and the workspace card use the same counting rules.
  */
 export function participantMeetingsSql(person: string, m = "m"): string {
   return `${m}.type = 'transcript' AND ${m}.parent_id IS NULL
     AND (${m}.owner_id = ${person} OR EXISTS (SELECT 1 FROM record_people rp WHERE rp.record_id = ${m}.id AND rp.person_id = ${person}))`;
 }
 
-/** Ids of the meetings of each person (no window): the equality test with "Meetings with me" reads this. */
+/** Ids of the meetings of each person (no window), by the "Meetings with me" predicate. */
 export const PARTICIPANT_MEETINGS_SQL = `
   SELECT p.person_id, m.id FROM unnest($1::uuid[]) AS p(person_id)
     JOIN records_live m ON ${participantMeetingsSql("p.person_id")}`;

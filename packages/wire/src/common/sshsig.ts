@@ -1,7 +1,7 @@
 // SSHSIG signatures (OpenSSH PROTOCOL.sshsig), ed25519 only, verified on node:crypto.
 // A person signs offline: ssh-keygen -Y sign -f <key> -n <namespace> <file> → <file>.sig.
 // Checks: wrapper format, version 1, the namespace matches exactly, hash algorithm sha256/sha512, the signing key comes
-// from the trusted list (public key bytes compared), an ed25519 signature over «SSHSIG ‖ namespace ‖ reserved ‖ hash ‖ H(message)».
+// from the trusted list (public key bytes compared), an ed25519 signature over "SSHSIG ‖ namespace ‖ reserved ‖ hash ‖ H(message)".
 import { createHash, createPublicKey, verify, type KeyObject } from "node:crypto";
 import { concat, equalBytes, utf8 } from "./bytes.ts";
 
@@ -20,12 +20,12 @@ export class SshSigError extends Error {
   }
 }
 
-/** An ed25519 public key in SSH form: blob «string ssh-ed25519 ‖ string pk», fingerprint SHA256:… as ssh-keygen -l. */
+/** An ed25519 public key in SSH form: blob "string ssh-ed25519 ‖ string pk", fingerprint SHA256:… as ssh-keygen -l. */
 export interface SshEd25519Key {
   blob: Buffer;
   /** 32 raw bytes */
   raw: Buffer;
-  /** «SHA256:» + base64 without «=» of sha256(blob) */
+  /** "SHA256:" + base64 without "=" of sha256(blob) */
   fingerprint: string;
   comment: string;
 }
@@ -71,12 +71,12 @@ export function parseEd25519Blob(blob: Buffer, comment = ""): SshEd25519Key {
   return { blob: Buffer.from(blob), raw: Buffer.from(raw), fingerprint: fingerprintOf(blob), comment };
 }
 
-/** Fingerprint as ssh-keygen -l -E sha256: «SHA256:» + base64(sha256(blob)) without «=». */
+/** Fingerprint as ssh-keygen -l -E sha256: "SHA256:" + base64(sha256(blob)) without "=". */
 export function fingerprintOf(blob: Uint8Array): string {
   return "SHA256:" + createHash("sha256").update(blob).digest("base64").replace(/=+$/, "");
 }
 
-/** A line in authorized_keys / *.pub format: «ssh-ed25519 AAAA… [comment]». */
+/** A line in authorized_keys / *.pub format: "ssh-ed25519 AAAA… [comment]". */
 export function parsePublicKeyLine(line: string): SshEd25519Key {
   const m = /^(\S+)\s+([A-Za-z0-9+/]+={0,2})(?:\s+(.*))?$/.exec(line.trim());
   if (!m) throw new SshSigError("sshsig_bad_public_key");
@@ -88,7 +88,7 @@ export function parsePublicKeyLine(line: string): SshEd25519Key {
 }
 
 /**
- * A trusted keys file (anchor-signers.pub and the like): one ssh-ed25519 line per key; empty lines and «#» are skipped.
+ * A trusted keys file (anchor-signers.pub and the like): one ssh-ed25519 line per key; empty lines and "#" are skipped.
  * Any other key type, a repeated key or garbage is an error: the root of trust is never read "as far as possible".
  */
 export function parseTrustedKeys(text: string): SshEd25519Key[] {
@@ -117,7 +117,7 @@ export interface ParsedSshSig {
   signature: Buffer;
 }
 
-/** Removes the «-----BEGIN SSH SIGNATURE-----» wrapper: base64 lines between begin and end, nothing else around. */
+/** Removes the "-----BEGIN SSH SIGNATURE-----" wrapper: base64 lines between begin and end, nothing else around. */
 export function dearmor(text: string): Buffer {
   if (typeof text !== "string" || text.length > MAX_ARMORED) throw new SshSigError("sshsig_armor");
   const lines = text.trim().split(/\r?\n/).map((l) => l.trim());
@@ -148,7 +148,7 @@ export function parseSshSig(sig: string | Buffer): ParsedSshSig {
   return { publicKey, namespace, reserved: Buffer.from(reserved), hashAlgorithm, signature: Buffer.from(signature) };
 }
 
-/** The data an SSHSIG signature is made over (PROTOCOL.sshsig, «Signed Data»). */
+/** The data an SSHSIG signature is made over (PROTOCOL.sshsig, "Signed Data"). */
 export function sshSigSignedData(namespace: string, reserved: Uint8Array, hashAlgorithm: string, message: Uint8Array): Buffer {
   const h = createHash(hashAlgorithm).update(message).digest();
   return concat(MAGIC, sshString(utf8(namespace)), sshString(reserved), sshString(utf8(hashAlgorithm)), sshString(h));

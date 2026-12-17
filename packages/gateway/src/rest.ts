@@ -192,15 +192,14 @@ export const serviceWithoutRead = (caller: Pick<Caller, "principalType" | "onBeh
 /**
  * Record state to a service without reading — only for records it accepted itself (attrs.access.asserted_by — its name, as in
  * PUT /ingest/access): names of summaries and decisions of another's record, closed ones too, are not given by number — 404, as
- * for a missing one. For its own meetings the answer is as before — with derived and titles.
+ * for a missing one. For its own meetings the answer is full — with derived and titles.
  */
 export const statusForeignToService = (caller: Pick<Caller, "principalType" | "onBehalfOf" | "allowedOps" | "service">, assertedBy: unknown): boolean =>
   serviceWithoutRead(caller) && assertedBy !== caller.service?.name;
 
 /**
  * A key without a network binding only narrows the reader circle: for EACH record of the tree the new circle is
- * a subset of its current one (its people and owner). Before, the union of people of all meeting versions counted as current, and
- * a forged new version with oneself among participants opened the old transcript through this route.
+ * a subset of its current one (its people and owner).
  */
 export async function unboundOnlyNarrows(q: { query: (sql: string, v: unknown[]) => Promise<{ rows: any[] }> }, tree: string[], ids: string[], ownerId: string): Promise<void> {
   if (!tree.length) return;
@@ -211,7 +210,7 @@ export async function unboundOnlyNarrows(q: { query: (sql: string, v: unknown[])
 }
 
 // The check "in an archive the circle only narrows" over a tree (PUT /ingest/access) lives in access.ts: the meeting members edit
-// calls it too (meetings.ts applyParticipants); here — a re-export for old imports
+// calls it too (meetings.ts applyParticipants); this module re-exports it
 export { archivedOnlyNarrows };
 
 /** The record's rights version +1 — the readers changed (without an audience change). */
@@ -341,7 +340,7 @@ export async function ingestAccess(app: App, caller: Caller, b: any, o: { waitSe
           // (grantPendingMeetings) added them to the meeting people, off the waiting list — before our lock. Their cards
           // are reread under it: else the people replace below erases them and they are no longer waiting — lost for good.
           // Only those already among the live root's people are taken: this is not an addition (the key
-          // without binding and the archive check against the current circle); those not yet granted wait, as before. Under the
+          // without binding and the archive check against the current circle); those not yet granted keep waiting. Under the
           // control locks — with the lock connection `ctl`
           const liveIds = all.filter((x) => !x.trashed).map((x) => x.id);
           const late = unknown.length && liveIds.length
@@ -444,7 +443,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   // limit (their own one, integrations.webhooks_max_body_mb) and the key check; everything under /api/v1/hooks ends here
   registerConnectorHooks(r, app, (c) => clientAddress(app, c.req.raw, remoteOf(c)));
   const tooBig = (c: Context) => errorResponse(c, tooLarge(tr(WORKPLACE_REQUEST.request_too_large)), app);
-  // the body size is limited before reading into memory (multipart used to be buffered whole before the upload_max_bytes check)
+  // the body size is limited before reading into memory (multipart is not buffered whole before the upload_max_bytes check)
   // the meeting upload link reads the body itself — with its ticket's limit (meetings.upload_max_mb at issue time)
   r.use("/api/v1/*", (c, next) => c.req.path.startsWith("/api/v1/uploads/") ? next() : c.req.path.startsWith(SIGN_IN_PREFIX) ? bodyReadFirst(SIGN_IN_BODY_MAX, tooBig)(c, next)
     : streamingBodyLimit(c.req.path === "/api/v1/ingest/documents" ? uploadBodyLimit(app) : 4 * 1_048_576, tooBig)(c, next));   // sign-in: a few short strings, read whole before the route, before the Origin gate and every later gate of the REST application (the global channel and pre-authentication checks stand in front of REST and may answer 404 or 429 first)
@@ -455,7 +454,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
     await next();
   });
 
-  // health: without a key — only the status; check details and a forced refresh — to the system key (config disclosure)
+  // health: without a key — only the status; check details and a forced refresh — to the callers that get `checks` (config disclosure)
   r.get("/api/v1/health", async (c) => {
     // the external agents' address: only the status, the key is not parsed at all; the answer code — as always
     if (isExternal(await requestChannel(app, c.req.raw, remoteOf(c)))) {
@@ -467,7 +466,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
     if (bearer && (kindFromPrefix(bearer) === "system" || bearer.startsWith("mem_adm_"))) {
       try { system = (await authenticate(app, c.req.raw, remoteOf(c))).principalType === "system"; } catch { system = false; }
     }
-    // the panel's session token reads the details in the panel's language; a key, as before
+    // the panel's session token reads the details in the panel's language; a key — in the installation language
     const state = () => healthState(app, system && c.req.query("force") === "1");
     const h = system && bearer!.startsWith("mem_adm_") ? await inReaderLanguage(app, c.req.header("accept-language"), state) : await state();
     // whether the admin listener is separate and strict mode — only to the system key and panel session; status unaffected
@@ -513,7 +512,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
 
   // directory search: the workplace and services with the directory operation
   registerDirectory(r, app);
-  // consents to reading "on behalf of": /api/v1/me/obo-consents — the routes are filled by a later part
+  // consents to reading "on behalf of": /api/v1/me/obo-consents — the person's own consents per reading service
   r.route("/", oboConsentRoutes(app));
 
   r.get("/api/v1/me", limited(app, "memory_me"), async (c) => {
@@ -526,11 +525,11 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
     if (!caller.person) throw notFound();
     const limit = intQuery(c, "limit", 50, 1, 200);
     // exclude_auto=true: without lists the workplace loaded itself (the auto field) — the Overview and "My
-    // actions" show only what the person and their agents did; by default — as before, with the auto mark
+    // actions" show only what the person and their agents did; by default — everything, with the auto mark
     const excl = c.req.query("exclude_auto");
     if (excl !== undefined && excl !== "" && excl !== "true" && excl !== "false") throw invalid(tr(WORKPLACE_REQUEST.exclude_auto_true_or_false));
-    // view: main — the main, agents — agents, me — the person in the workplace, all — everything (the default,
-    // as before); the filter goes before LIMIT — the page is full
+    // view: main — the main, agents — agents, me — the person in the workplace, all — everything (the
+    // default); the filter goes before LIMIT — the page is full
     const view = c.req.query("view") || "all";
     if (!(MY_AUDIT_VIEWS as readonly string[]).includes(view)) throw invalid(tr(WORKPLACE_REQUEST.view, { value: MY_AUDIT_VIEWS.join(" | ") }));
     // titles=true — record names are asked only by the "My actions" feed: the Overview and other requests need none, and
@@ -583,7 +582,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   registerLocalPasswordChange(r, app);
   registerLocalFactorRoutes(r, app);         // the second factor of one's own e-mail-and-password sign-in
   // the list — bucket me_keys_view (a session has its own, a key — me_keys, bucketOf): read by Overview, "Connect an agent"
-  // (polled every 15 s) and "Keys and agents"; issuing, changing and revoking keys — me_keys, as before
+  // (polled every 15 s) and "Keys and agents"; issuing, changing and revoking keys — me_keys
   r.get("/api/v1/me/keys", limited(app, "me_keys_view"), async (c) => {
     const caller = c.get("caller"); requireOp(caller, "me"); const p = ownKeys(caller);
     const limit = intQuery(c, "limit", 50, 1, 100), offset = offsetCursor(c.req.query("cursor"));
@@ -600,7 +599,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
     // issuing a key is a person's action: an agent with a personal key does not make itself a new one; and only by
     // a workplace session (an extended key does not issue keys — it is not a session either)
     await requireHuman(app, caller, "Issue a key", { path: "/keys", section: "Keys and agents" });
-    // the body is an object: JSON `null` (or an array, a string) used to slip past the {} substitute and fail 500 on a field read
+    // the body is an object: JSON `null` (or an array, a string) is refused here, not read as fields
     const b = jsonObjectBody(await c.req.json().catch(() => null), "MyKeyIssue");
     if (b.client_label !== undefined && b.client_label !== null && (typeof b.client_label !== "string" || b.client_label.length > 60)) throw invalid(tr(WORKPLACE_REQUEST.client_label_a_string_of));
     const expiresAt = personKeyExpiry(b.expires_at);                  // required, at most 90 days ahead
@@ -965,9 +964,9 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   // groups — linked directory groups the person is in by the membership cache, on a row of any source: the membership
   // row is one (the strongest role wins), and a manual addition of a group member makes it manual
   // Bucket — spaces_view, as for the card and groups: the project page asks the members on every showing and after
-  // every form action; in memory_me it shared the window with the frame's memory_me — after 15 showings the workplace stalled
+  // every form action; in memory_me it would share the window with the frame's memory_me and stall the workplace
   // A member and a reader see the members without email and basis (view: reader), for
-  // a department — only the count (view: count); to the owner — as before plus the invited (view: owner). space-people.ts
+  // a department — only the count (view: count); to the owner — with email and basis, plus the invited (view: owner). space-people.ts
   r.get("/api/v1/me/spaces/:slug/members", limited(app, "spaces_view"), async (c) => {
     const caller = c.get("caller"); requireOp(caller, "me");
     return c.json(await spaceMembersView(app, caller, c.req.param("slug") ?? ""));
@@ -1014,7 +1013,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
     const caller = c.get("caller");
     const channel: MeetingChannel = caller.principalType === "service" ? "service" : "script";
     if (channel === "service") requireService(caller, "ingest_transcripts"); else requireOp(caller, "ingest_transcripts");
-    meetingOwner(caller, channel);                      // X-On-Behalf-Of and the key kind — before body parsing, as before
+    meetingOwner(caller, channel);                      // X-On-Behalf-Of and the key kind — before body parsing
     const b = await c.req.json().catch(() => { throw invalid("The request body is not JSON"); });
     // agentMarks — a participant as an object {name, is_agent} and segments[].is_agent: only accepted and stored
     const r = await acceptMeeting(app, caller, channel, parseMeetingBody(b, { initiatorRequired: channel === "service", agentMarks: true }));
@@ -1112,7 +1111,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
     // the real version of the answered document (a new version, or the current version a repeat resolved to)
     const chain = "chain" in done && done.chain ? done.chain : { version: 1, supersedes_id: null };
     // placed/note: when the file is known but no placement into the requested space was made (the closed class, a personal
-    // key), the client must see it — before, the answer text was lost on the way from MCP to REST
+    // key), the client must see it
     return c.json({ id: out.id, path: out.path, type: "document", space: out.space, class: out.class, version: chain.version, supersedes_id: chain.supersedes_id,
                     // a PDF or office file as a new version replaces the current one after conversion
                     ...("pending" in chain && chain.pending ? { version_pending: true } : {}),
@@ -1154,7 +1153,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
              // the lane and the wait reason: pause, "busy" with a term, "too slow"
              queue: await queueOf(app, rec.attrs, undefined, { extended: true, stages }),
              derived: derived.map((d) => ({ id: d.id, type: d.type, event_kind: d.event_kind, title: d.title ?? "" })),
-             // a converter document: state, run result, whether it is certified; since 0.17.0 — phase, position (by stage), file to agents
+             // a converter document: state, run result, whether it is certified; phase, position (by stage), file to agents
              conversion: conversionView(rec.attrs, stages, rec.class),
              access: { restricted_by_source: rec.attrs?.access?.restricted_by_source === true },   // the source restricted a promoted record
              // closed by the open check (personal open): the reason — only to the author and only for a closed one,
@@ -1171,7 +1170,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
              ...(o.meeting ? await meetingStatusFields(app, caller, rec, db) : {}) };
   };
 
-  // For tests only: there is no permanent external links API yet.
+  // This route is available only when processing.links_test_hook is true.
   r.get("/api/v1/records/:id/links", limited(app, "memory_read"), async (c) => {
     if (!linksTestHookOn(app)) throw notFound();
     const caller = c.get("caller"); requireOp(caller, "read");
@@ -1222,8 +1221,8 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   });
 
   // open a class: only a person in the workplace. An optional body {despite_findings, consent} —
-  // "Make available to agents" with the consent from the preview; no body, an empty body or false — the old behavior (an agent
-  // opens with memory_open)
+  // "Make available to agents" with the consent from the preview; no body, an empty body or false — the plain open, the same as
+  // memory_open)
   r.post("/api/v1/records/:id/open", limited(app, "memory_open"), async (c) => {
     const caller = c.get("caller");
     const id = c.req.param("id") ?? ""; if (!isUuidParam(id)) throw notFound();

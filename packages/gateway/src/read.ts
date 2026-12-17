@@ -21,8 +21,8 @@ import { profileReadNote, profileRecordForPath } from "./profile.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
 
-// table of contents, ranges, continued reading and the answer text — pure logic in @memory/mcp-core (shared with the edge;
-// unit tests without a database)
+// table of contents, ranges, continued reading and the answer text — pure read helpers in @memory/mcp-core, shared with
+// the edge
 export { buildToc, headingOf, sliceRange, type Range, type TocEntry } from "@memory/mcp-core";
 
 export async function resolveRecordId(app: App, caller: Caller, a: { id?: string; path?: string }, spaces?: Map<string, SpaceAccess>): Promise<{ id: string; slug?: string; type?: string }> {
@@ -134,13 +134,13 @@ export function conversionNote(attrs: Record<string, any> | null | undefined, ha
 
 /**
  * Fallback of limits.read_default_tokens when the installation has no row: 8,000 estimated tokens, the seed value of
- * a fresh installation. An installation that existed keeps its stored row (24,000 before 0.27.0).
+ * a fresh installation. An installation with a stored row uses its value.
  */
 export const READ_DEFAULT_TOKENS_FALLBACK = 8000;
 /**
  * The budget of one memory_read in estimated tokens: `max_tokens` of the call, else the instance setting
- * limits.read_default_tokens; held to limits.read_max_tokens and at least 1. Since 0.27.0 the input schema gives max_tokens
- * no default, so over MCP the setting applies (before, the validator filled in 24,000 and the setting never did). The setting
+ * limits.read_default_tokens; held to limits.read_max_tokens and at least 1. The input schema gives max_tokens
+ * no default, so over MCP the setting applies. The setting
  * is at least 1,000, the schema minimum of max_tokens: a value stored before its range check (0, 0.5) would otherwise give
  * reads of one character.
  */
@@ -204,7 +204,7 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
   } catch (e) {
     // same-named sections: the error holds heading paths (up to 20), that is, record text. Closed is not given out without a read
     // record (audit.ts, auditRead): the op section_candidates event goes before the answer, a log failure is an internal error
-    // without paths. Other range refusals (no page, a bad offset) do not reveal the record — as before
+    // without paths. Other range refusals (no page, a bad offset) do not reveal the record
     if (e instanceof MemoryError && Array.isArray((e.extra.details as { candidates?: unknown } | undefined)?.candidates))
       await auditRead(app, caller, await readEvent({ op: "section_candidates" }));
     throw e;
@@ -261,7 +261,7 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
     token_count: rec.token_count ?? estimateTokens(full), version: rec.version, is_current: rec.is_current,
     ...(content?.original_key ? { original: { mime: content.original_mime, bytes: Number(content.original_bytes ?? 0), pages: content.pages ?? null, duration_sec: content.duration_sec ?? null, url: await signedOriginalUrl(app, caller, rec.id, rec.class) } } : {}),
     stages,
-    // a converter document: the agent must see the text is machine-made and not certified (certified: false); since 0.17.0 —
+    // a converter document: the agent must see the text is machine-made and not certified (certified: false); also
     // the waiting phase, the queue position (by the `converted` stage) and whether the file itself is given to agents
     ...((): Record<string, unknown> => { const c = conversionView(rec.attrs, stages, rec.class); return c ? { conversion: c } : {}; })(),
     // the source outranks the owner: a record promoted into a team space whose source limited it to its own reader list
@@ -328,7 +328,7 @@ export function readTextArgs(metadata: ReadTextMeta, part: ReadPart, call: { id:
 }
 
 /**
- * The memory_read answer text (pinned by golden files): @memory/mcp-core readText — header, continuation,
+ * The memory_read answer text, in this fixed order: @memory/mcp-core readText — header, continuation,
  * gateway lines, the record in the data block, sections further down the text.
  */
 export function readRecordText(metadata: ReadTextMeta, part: ReadPart, call: { id: string; search_id?: string; max_tokens?: number }, notes: ReadTextNotes, texts: McpTexts): string {

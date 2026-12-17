@@ -225,7 +225,7 @@ export function sameOrigin(a: string, b: string): boolean {
 }
 
 /**
- * Resolves a host name to all of its addresses (like `dns.lookup` with `all: true`). Injected in tests. The one-address
+ * Resolves a host name to all of its addresses (like `dns.lookup` with `all: true`). A caller may inject one. The one-address
  * answer of `dns.lookup` without `all` is accepted too and classified the same way; an answer of any other shape is the
  * refused kind `invalid`, so a mis-wired resolver refuses instead of reporting every name as unresolved.
  */

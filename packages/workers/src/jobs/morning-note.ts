@@ -45,7 +45,7 @@ export interface MorningNoteOpts {
   /** The operator's manual run (see the header). */
   manual?: boolean;
   kickMail?: () => Promise<unknown>;
-  /** Tests only: called after the counts of a page and before each person is queued. */
+  /** Optional hook: called after the counts of a page and before each person is queued. */
   beforeQueue?: (personId: string) => Promise<void>;
 }
 

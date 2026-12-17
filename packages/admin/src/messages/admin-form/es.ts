@@ -10,7 +10,7 @@ export const ADMIN_FORM_TEXT: Messages<typeof en.ADMIN_FORM_TEXT> = {
 
 export const ADMIN_FORM_GROUPS: Messages<typeof en.ADMIN_FORM_GROUPS> = [
     { title: "Inicio de sesión", hint: "Inicio de sesión de la administración mediante el proveedor de identidad (OpenID Connect) y acceso al panel por red. Las anclas de confianza fijan los valores.", fields: [
-            A("sso_login_enabled", "bool", "Activar después de configurar el cliente y comprobar el apartado «Preparación». Hasta entonces, la administración inicia sesión como antes."),
+            A("sso_login_enabled", "bool", "Activar después de configurar el cliente y comprobar el apartado «Preparación». Hasta entonces, la administración inicia sesión sin el inicio de sesión único."),
             A("oidc_client_id", "text", "En el modo «basic» se puede usar el cliente del portal de la memoria. El equipo de TI añade una única URL de retorno exacta del panel. El modo «advanced» requiere un cliente memory-admin independiente."),
             A("oidc_client_secret", "secret", "Secreto del mismo cliente (en el modo «basic», el secreto del portal). Se guarda cifrado. El historial de auditoría solo conserva su huella."),
             A("oidc_redirect_uri", "text", "La URL exacta https://panel.example.com/admin/login/callback debe coincidir con la configurada para el cliente en el proveedor de identidad. En el modo «basic» se omiten el puerto y el comodín «*». HTTP solo se admite para pruebas en localhost.", "https://admin.example.test/admin/login/callback"),

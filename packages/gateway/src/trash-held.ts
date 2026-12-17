@@ -1,4 +1,4 @@
-// The trash and the owner's old questions:
+// The trash: records that are held, or restored closed at once:
 //  - a dismissed person's meeting handed to a custodian and put in the trash by the custodian is not erased while
 //    the organizer is dismissed and dismissed people's personal spaces are kept (heldTransferred, shared/custody.ts):
 //    "Delete forever" — 409 purge_held with an explanation, in the trash — the held mark instead of a term, restore allowed;
@@ -9,7 +9,7 @@
 //    a finding is restored closed at once — as on a live return (returnedDespite);
 //  - a part of a live record (a summary, a meeting event) deleted apart, with a recheck finding, is closed only together with
 //    the head of its tree: the request, the mark and the hold — on the head, the whole tree is hidden (restoreCloseHead;
-//    a request for one part failed at the worker with parent_other_class, and the class reconciler showed it to agents).
+//    a request for one part would fail at the worker with parent_other_class, and the class reconciler would show it to agents).
 // Records commit before control: if the gateway fell between the two COMMITs, rows are hidden with no request — the closing by
 // the current hold row (or the return mark) is made by the class reconciler (maintenance.ts recloseRecheck, recloseReturned).
 import { CHAIN_HEAD, CHAIN_TREE, CUSTODY_TEXTS, custodyPolicy, despiteShown, SCOPE_SYSTEM, heldOrigins, heldTransferred, inProgress, invalid, MemoryError, newId, openCheckSettings,
@@ -50,8 +50,8 @@ export async function refusePurgeHeld(app: App, cls: DataClass, id: string): Pro
 
 const recheckReady = new WeakMap<object, true>();
 /**
- * Whether the recheck hold table exists (schema 17). A gateway newer than the schema — no recheck yet, no
- * on_restore rows: a restore goes as before, without a query to a missing table inside the restore transaction.
+ * Whether the recheck hold table exists (schema 17). A gateway newer than the schema — no recheck, no
+ * on_restore rows: a restore goes without the recheck, without a query to a missing table inside the restore transaction.
  * "Exists" is remembered per pool connection until a restart.
  */
 export async function recheckHoldsReady(app: App): Promise<boolean> {
@@ -68,7 +68,7 @@ export async function recheckHoldsReady(app: App): Promise<boolean> {
  * the caller into the records database before commit — its move puts it into the locator. held and kept rows too: a record in
  * the open class with such a row means the recheck closing did not arrive (it was deleted before the move began), and
  * the restore must not return it to agents open. Rules — the union of the record's rows, each one's kind — by the
- * rule itself (recheckFindings: before, kinds were taken by number from a separately sorted array). No such rows — null.
+ * rule itself (recheckFindings). No such rows — null.
  */
 export async function onRestoreHold(q: Pick<pg.PoolClient, "query">, instanceId: string, recordId: string, extraRules: ReadonlyArray<{ name?: unknown; kind?: unknown }> = []):
   Promise<RecheckHoldSummary | null> {
@@ -90,7 +90,7 @@ const ROOT_OF = `WITH RECURSIVE up AS (SELECT id, parent_id, 0 AS depth FROM rec
 export interface CloseHead { head: string; owner: string; space: string | null }
 /**
  * Where to make the recheck closing when restoring package `id`. A package without a parent — `id` itself
- * (null: the request — as before). A part of a live record (a summary, a meeting event, deleted separately) moves between classes
+ * (null: the request is made for `id`). A part of a live record (a summary, a meeting event, deleted separately) moves between classes
  * only together with the source record (owner.ts derivedAlone; the worker refuses parent_other_class): the head of the chain
  * of its root is closed with the tree the part returns to. Under the `id` lock, same control transaction — the head lock, no wait
  * (busy — 409 "retry in a minute": the head is being closed, moved or restored). The head is deleted or not in the open

@@ -15,7 +15,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { key: "export_enabled", kind: "bool", label: "Offene Einträge an den Edge-Server senden", category: "edge" },
       { key: "bridge_url", kind: "text", label: "URL der Edge-Brücke", placeholder: "https://bridge.example.test",
         hint: "Die Brücke empfängt die Kopie und die Widerrufe; ihre Adresse ist in den Ankern des internen Netzes fest hinterlegt. Im Modus basic verwenden Sie https://memory-relay:8445 (ein Dienst auf diesem Server, von der Bereitstellung festgelegt); im Modus advanced die Adresse des Brückenservers.", category: "edge" },
-      { key: "originals_max_mib", kind: "number", label: "Größte Originaldatei auf dem Edge-Server, MiB", hint: "1–20: Größere Dateien sind nur intern verfügbar.", category: "edge" },
+      { key: "originals_max_mib", kind: "number", label: "Größte Originaldatei auf dem Edge-Server, MiB", hint: "1–20: Größere Dateien sind nur intern verfügbar. Die von deploy/compose/setup edge-link eingerichtete Verbindung exportiert keine Originale.", category: "edge" },
     ] },
     { title: "Aktualität und Widerruf", hint: "Der Edge-Server liefert keine Daten mehr, wenn der Kontakt zum Gedächtnis zu lange abbricht; Widerrufe von Einträgen sollten binnen Sekunden ankommen.", fields: [
       { key: "deadman_theta_sec", kind: "number", label: "Sekunden ohne Kontakt, bevor der Edge-Server keine Daten mehr liefert", hint: "60–600, innerhalb der Grenzen der Anker.", category: "edge" },
@@ -45,10 +45,10 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { category: "edge", key: "quota_daily", kind: "json", label: "Tageskontingente pro Person",
         hint: "search, read, list – Aufrufe; text_tokens – gelieferter Text; originals und originals_mib – Dateien und MiB; c2_items und c2_mib – Schreibanfragen und MiB; tz – Zeitzone des Tages." },
     ] },
-    { title: "Verbindungswarnungen", hint: "Eine Warnmeldung, keine Sperre: Die Verbindung bleibt bestehen, und die Administration erhält eine E-Mail.", fields: [
+    { title: "Verbindungswarnungen", hint: "Die Verbindung bleibt bestehen. Warnmeldungen erscheinen auf der Seite „Warnmeldungen“ und, wenn die E-Mail zu Warnmeldungen eingerichtet ist, in der täglichen Übersicht.", fields: [
       { category: "edge", key: "max_new_connections_alert_day", kind: "number", label: "Warnmeldung, wenn neue Verbindungen pro Person und Tag überschreiten", hint: "1–100." },
-      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Warnmeldung bei neuem Land oder neuem Anbieternetz" },
-      { category: "edge", key: "geoip_db_path", kind: "text", label: "Datei der Länder- und Netzdatenbank", placeholder: "/var/lib/memory/geoip/country-asn.mmdb", hint: "Vollständiger Serverpfad. Leer: Warnmeldung bei einem Wechsel des /16-Netzes." },
+      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Warnmeldung bei einem neuen Netzpräfix für eine externe Verbindung" },
+      { category: "edge", key: "geoip_db_path", kind: "text", label: "Datei der Länder- und Netzdatenbank (reserviert)", hint: "Reserviert. Diese Version liest die Einstellung, öffnet aber die Datenbank nicht. Netzwerk-Warnmeldungen verwenden IPv4-Präfixe /16 und IPv6-Präfixe /32." },
     ] },
     { title: "Warn-E-Mails", fields: [
       { category: "admin", key: "alert_work_hours", kind: "json", label: "Arbeitszeiten für Warnmeldungen nur tagsüber", hint: "weekdays – „09:00-19:00“ an Wochentagen; tz – Zeitzone." },
@@ -57,7 +57,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
     { title: "Sonde und synthetische Anmeldung", hint: "Externe Prüfungen, ob der Edge-Server antwortet und die Anmeldung funktioniert. Nur einschalten, solange die Sonde als Systemdienst oder Container läuft.", fields: [
       { category: "edge", key: "probe_base_url", kind: "text", label: "URL der externen Sonde", placeholder: "https://memory-edge.example.test", hint: "Nur HTTPS, mit dem Edge-Host aus den Ankern: Dorthin werden Passwort und Code der synthetischen Anmeldung gesendet. Änderungen brauchen im Modus advanced eine Gegenzeichnung; im Modus basic gelten sie sofort und lösen eine dringende Warnmeldung aus. Leer schaltet die Sondenanfragen aus." },
       { category: "edge", key: "probe_connect_addr", kind: "text", label: "Externer Listener des gemeinsamen Proxys", placeholder: "203.0.113.10:443",
-        hint: "Adresse und Port des externen Listeners des gemeinsamen Proxys (Arbeitsblatt der IT, Zeile B13). Der Hostname des Edge-Servers wird in SNI und Host gesendet und zur Prüfung des Zertifikats verwendet. Verwenden Sie weder eine interne Adresse noch die Adresse eines vertrauenswürdigen Proxys. Leer bedeutet: Der Proxy hat keine externe Adresse, und die Sonde ist ausgeschaltet." },
+        hint: "Adresse und Port des externen Listeners des gemeinsamen Proxys. Der Hostname des Edge-Servers wird in SNI und Host gesendet und zur Prüfung des Zertifikats verwendet. Verwenden Sie weder eine interne Adresse noch die Adresse eines vertrauenswürdigen Proxys. Ohne konfigurierte Adresse laufen weder die Sonde noch die synthetische Anmeldung." },
       { category: "edge", key: "probe_inner_hosts", kind: "lines", label: "Interne Hostnamen, die an der externen Adresse geprüft werden", placeholder: "memory.example.test",
         hint: "Einer pro Zeile, bis zu 20: Gedächtnis, Konsole, Anmeldung der Mitarbeitenden und weitere Dienste. Jeder muss an der externen Adresse eine 404-Antwort des Proxys oder eine TLS-Ablehnung erhalten. Die Sonde fügt selbst einen zufälligen Hostnamen in der Domain des Edge-Servers hinzu." },
       { category: "edge", key: "probe_interval_min", kind: "number", label: "Sondenintervall, Minuten", hint: "1–60." },

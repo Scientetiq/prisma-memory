@@ -1,6 +1,6 @@
-// The gateway's HTTP application: index.ts starts exactly this one, tests get the very assembly that runs in production.
+// The gateway's HTTP application, started by index.ts.
 // The channel handler is first (channel.ts): request channel, the limit before the key check, paths closed by channel, before
-// the key and the database. Then the order is as before: the body limit and /mcp, first run, REST (the admin API inside).
+// the key and the database. Then, in order: the body limit and /mcp, first run, REST (the admin API inside).
 //
 // Admin plane: if the admin API has its own listener (MEMORY_ADMIN_LISTEN), this assembly is the main
 // listener and the workplace listener: the paths of the admin API, admin sign-in and first setup answer with the same 404
@@ -69,7 +69,7 @@ export function buildHttp(app: App, mcp: ReturnType<typeof buildMcp> = buildMcp(
     if (!c.res.headers.has("Content-Security-Policy")) c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
   });
   http.use("*", channelGate(app, remoteOf));
-  // after the channel handler: from outside and on the agents' address its 404 already closes these paths; same answer as before
+  // after the channel handler: from outside and on the agents' address its 404 already closes these paths; here they get the same 404
   if (adminSeparate) {
     http.use("*", adminPathsNotFound);
     http.use("/api/v1/*", unknownApiNotFound(() => http.routes));

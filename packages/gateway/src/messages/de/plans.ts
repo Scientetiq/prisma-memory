@@ -19,4 +19,5 @@ export default overlay<typeof PLAN_TEXT>()({
   correct_done: "Verantwortliche Person korrigiert",
   correct_pending: "Verantwortliche Person korrigieren",
   correct_change: "Verantwortlich „{was}“ → „{now}“",
+  space_title: "„{name}“",
 });

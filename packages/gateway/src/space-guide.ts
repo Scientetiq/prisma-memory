@@ -389,7 +389,7 @@ export async function visibleGuides(app: App, caller: Caller, spaces: ReadonlyAr
 
 /**
  * The first readme line of `memory_list /spaces/<slug>`: the path of a map visible to the caller — a "How we work: <path>"
- * line with a memory_read hint. Only the path, not the map text. Off or no map — null (the old readme).
+ * line with a memory_read hint. Only the path, not the map text. Off or no map — null (the readme without this line).
  */
 export async function guideListLine(app: App, caller: Caller, space: Pick<SpaceAccess, "id" | "slug">): Promise<string | null> {
   if (!guideEnabled(app)) return null;

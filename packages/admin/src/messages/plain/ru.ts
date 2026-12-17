@@ -428,6 +428,7 @@ export const PROFILE_PLAIN: Messages<typeof en.PROFILE_PLAIN> = {
     clash: "Профиль не сохранён: его изменили, пока страница была открыта",
     clashLine: (items: readonly string[]) => `Пока вы правили, ${items.length === 1 ? "изменился раздел" : "изменились разделы"} ${items.join(", ")}.`,
     clashWho: (src: "person" | "agent_on_behalf" | null) => (src === "agent_on_behalf" ? "записал ваш ИИ-агент" : src === "person" ? "изменили вы в другой вкладке" : "раздел очищен"),
+    clashItem: (title: string, who: string) => `«${title}» (${who})`,
     clashHint: "Чтобы увидеть новый текст, скопируйте набранное и обновите страницу. Чтобы оставить свой, отметьте «Заменить моим текстом» и сохраните снова.",
     overwrite: "Заменить моим текстом",
     savedPublic: (titles: readonly string[]) => (titles.length ? `Коллеги видят: ${titles.map((t) => `«${t}»`).join(", ")}.` : "Коллеги ваш профиль не видят."),

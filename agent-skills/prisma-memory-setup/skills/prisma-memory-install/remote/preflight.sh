@@ -41,7 +41,7 @@ fi
 say memory "${ram_mb} MiB RAM, ${swap_mb} MiB swap"
 # Inside a container (and on some container-style VPSes) `free` shows the host's memory, not what this server may
 # use: the cgroup's limit (v2 memory.max, v1 memory.limit_in_bytes) is the real one when it is below the RAM.
-# PREFLIGHT_SYSROOT only moves the files read here, for the skill's tests.
+# PREFLIGHT_SYSROOT, when set, is put in front of the paths of the files read here.
 sysroot="${PREFLIGHT_SYSROOT:-}"
 lim=""
 for f in "$sysroot/sys/fs/cgroup/memory.max" "$sysroot/sys/fs/cgroup/memory/memory.limit_in_bytes"; do

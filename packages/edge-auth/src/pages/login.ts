@@ -5,7 +5,8 @@
 // One markup for two places: sign-in with a program connection (/oauth/login) and <sign-in>/account (/account/login).
 // Second-factor screens (e-mail, code, password after the code) — the same page with another form (pages/code.ts).
 // Texts — messages/pages/login.ts and messages/pages/common.ts. Without a directory (passwordSource "agents") the password
-// field carries the label "Password for agents" and a hint; with a directory the page is as before, byte for byte.
+// field carries the label "Password for agents" and a hint; with a directory the field carries the
+// label "Password" and no hint.
 import { escapeHtml, csrfField, messageHtml, pageResponse, type TextVars } from "./layout.ts";
 import { pageTitle } from "./error.ts";
 import { fill, pageText } from "./catalog.ts";

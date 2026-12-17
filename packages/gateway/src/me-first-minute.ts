@@ -5,7 +5,7 @@
 // query goes to the database of the open class and nowhere else, so a closed note is never listed to any key — with the
 // caller's own visibility (the same builder as memory_list), newest three. Their ids go into the `read` event memory_me
 // writes anyway (record_ids), so there is no second journal event per session start.
-// The structured form `recent_notes` is added to a lean answer only (mcp-shape.ts); a `full` answer stays as before.
+// The structured form `recent_notes` is added to a lean answer only (mcp-shape.ts); a `full` answer does not carry it.
 import { binder, recordPath, visibleSql } from "@memory/shared";
 import { ME_NOTES_MAX, type MeFirstMinute, type MeSpaceLine } from "@memory/mcp-core";
 import type { App, Caller } from "./context.ts";

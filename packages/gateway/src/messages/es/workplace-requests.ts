@@ -332,6 +332,7 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
     "No se pudo identificar a los participantes de la reunión de forma única ({names}). Otras personas del directorio de la empresa pueden tener el mismo nombre que las mostradas. Pide a la persona la dirección de correo electrónico del participante y envíala",
   participants_ambiguous:
     "No se pudo identificar a los participantes de la reunión de forma única ({names}). Pregunta a la persona y envía el nombre de usuario (dirección de correo electrónico) de la lista de candidatos",
+  participant_name: "«{name}»",
   enabled_true_false: "enabled: true o false.",
   morning_note_human_only:
     "Solo tú, con la sesión iniciada en el portal, puedes ver tu resumen de la mañana y activar su envío por correo electrónico.",

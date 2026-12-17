@@ -1,9 +1,8 @@
 # n8n → Prisma Memory
 
 These files are our templates; n8n is a separate product and is not included.
-The signing code is tested against the real Prisma Memory route handler. Workflow
-structure is checked locally; import and execution in n8n are **not verified live**.
-No n8n installation or additional JavaScript dependency is needed for those tests.
+The signing code (`sign.js`) produces the signature that the Prisma Memory route
+handler checks. Import and execution in n8n are **not verified live**.
 
 ## Set up
 

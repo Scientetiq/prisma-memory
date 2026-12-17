@@ -7,10 +7,12 @@
 // configuration). Anything else — a foreign object with a code of the right form, even a code of the tables, a message, a
 // name, a cause, a stack — is `internal` or a class of the infrastructure failure. The exception is never read through a
 // getter or a proxy trap: the marks are keyed by identity (a WeakMap lookup runs no foreign code), the infrastructure class
-// reads only an own data property. No free text is handed to the redactor here.
+// reads only an own data property. No free text is handed to the redactor here. The marks of ConnectorErrors live in the
+// SDK (sdk/declared.ts), next to the constructor that sets them; this module reads them there.
 import { infraFailureClass, ownData, type FailureClass } from "@memory/shared";
 import { DELIVERY_REASONS } from "./delivery-codes.ts";
 import { RUN_ERRORS } from "./run-codes.ts";
+import { declaredMark } from "./sdk/declared.ts";
 
 /** Codes a run stores (connector_runs.error, connectors.last_error, the audit `error`). */
 export const RUN_CODES: ReadonlySet<string> = new Set([...Object.keys(RUN_ERRORS), "internal"]);
@@ -30,8 +32,6 @@ export { FAILURE_CLASSES, type FailureClass } from "@memory/shared";
 interface Mark { code: string; retryAfterSec: number | null }
 /** Errors the core built at its own sites, with the code it chose there (module-internal). */
 const CORE = new WeakMap<object, Mark>();
-/** ConnectorErrors built by the SDK's constructor, with the code the constructor checked (module-internal). */
-const DECLARED = new WeakMap<object, Mark>();
 
 const markOf = (m: WeakMap<object, Mark>, e: unknown): Mark | undefined =>
   (typeof e === "object" && e !== null) || typeof e === "function" ? m.get(e as object) : undefined;
@@ -52,10 +52,8 @@ export function markCore<E extends object>(e: E, code: string, retryAfterSec: nu
   CORE.set(e, { code, retryAfterSec: retry(retryAfterSec) });
   return e;
 }
-/** Module-internal: called only by the ConnectorError constructor of the SDK. */
-export function markDeclared(e: object, code: string, retryAfterSec: number | null): void {
-  DECLARED.set(e, { code, retryAfterSec: retry(retryAfterSec) });
-}
+/** Module-internal: called only by the ConnectorError constructor of the SDK (kept in sdk/declared.ts, named here too). */
+export { markDeclared } from "./sdk/declared.ts";
 
 /**
  * The code a run stores for an error and the vendor's Retry-After: the core's own mark (a code of the run table), else a
@@ -64,7 +62,7 @@ export function markDeclared(e: object, code: string, retryAfterSec: number | nu
 export function runFailure(e: unknown): Mark {
   const core = markOf(CORE, e);
   if (core) return { code: literal(RUN_CODES, core.code) ?? "internal", retryAfterSec: core.retryAfterSec };
-  const declared = markOf(DECLARED, e);
+  const declared = declaredMark(e);
   const code = declared ? literal(DECLARABLE_CODES, declared.code) : undefined;
   return code ? { code, retryAfterSec: declared!.retryAfterSec } : { code: "internal", retryAfterSec: null };
 }

@@ -28,7 +28,7 @@ export const ALL_CONFIRM: ConfirmSpec = {
 };
 
 export const RECHECK_REASON_TITLES: Record<string, string> = {
-  added: "names added to the list", full: "first full pass", manual: "“Check everything again”", held: "“Recheck hidden records”", nfd: "records with accent marks (NFD)",
+  added: "names added to the list", full: "full pass", manual: "“Check everything again”", held: "“Recheck hidden records”", nfd: "records with accent marks (NFD)",
 };
 
 export const RECHECK_STATE_TITLES: Record<string, string> = {
@@ -232,7 +232,7 @@ export const TEXT = {
   fromToCurrentlySmallerBatchesReduceDatabaseLoad: "From <v0></v0> to <v1></v1>; currently <v2></v2>. Smaller batches reduce database load but take longer. <v3></v3>",
   recheckRunning: "Recheck running (<v0></v0>)<v1></v1>: <v2></v2>.",
   started: ", started <v0></v0>",
-  recheckHasNotRunYetTheFirstRun: "Recheck has not run yet: the first run only stores the current list; the full pass is a deployment step.",
+  recheckHasNotRunYetTheFirstRun: "No baseline list is available. The first automatic run saves the current list. When the list of customers with a strict NDA is not empty, use “Check everything again” to start a full pass.",
   lastRecheck: "Last recheck (<v0></v0>)<v1></v1>: <v2></v2>.",
   finished: ", finished <v0></v0>",
   hiddenAwaitingReview: "hidden, awaiting review",

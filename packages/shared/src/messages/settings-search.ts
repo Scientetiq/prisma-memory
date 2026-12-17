@@ -25,8 +25,8 @@ export const M = defineMessages("shared.settings-search", {
     ru: "Множитель оценки записей «Общих знаний компании» с пометкой «не подтверждено» (от 0.1 до 1; 1 — выключен): с реранкером — к оценке, без реранкера только разводит ничьи. Подтверждённые куратором или сообществом — без множителя",
   },
   derivation_order_enabled: {
-    en: "Put an agent's retellings in search right after the record they are based on: when the source is not on the page it is added before the retelling (only records the person sees anyway under the same search conditions), and the retelling is slightly lowered. Off — the result order stays as it was; the “Based on” mark is always shown. The “latest” mode does not change",
-    ru: "Пересказы агента в поиске ставить сразу после записи, на которой они основаны: если источника нет на странице, он добавляется перед пересказом (только записи, которые человек и так видит при тех же условиях поиска), а пересказ немного понижается. Выключено — порядок выдачи прежний; пометка «Основано на» показывается всегда. Режим «последние» не меняется",
+    en: "Put an agent's retellings in search right after the record they are based on: when the source is not on the page it is added before the retelling (only records the person sees anyway under the same search conditions), and the retelling is slightly lowered. Off — the result order is not changed; the “Based on” mark is always shown. The “latest” mode does not change",
+    ru: "Пересказы агента в поиске ставить сразу после записи, на которой они основаны: если источника нет на странице, он добавляется перед пересказом (только записи, которые человек и так видит при тех же условиях поиска), а пересказ немного понижается. Выключено — порядок выдачи не меняется; пометка «Основано на» показывается всегда. Режим «последние» не меняется",
   },
   derivation_factor: {
     en: "How much an agent's retelling is lowered in search when search.derivation_order_enabled is on: 0.1 to 1; 1 — not lowered. With a reranker it applies to the score, without one it only breaks ties",
@@ -37,7 +37,7 @@ export const M = defineMessages("shared.settings-search", {
     ru: "Языки поиска по словам: конфигурации текстового поиска PostgreSQL, от 1 до 3, например [\"english\"], [\"german\",\"english\"] или [\"simple\"] (без стемминга). Если их несколько, слово, являющееся стоп-словом в любой из них, по словам не ищется. Пусто — остаётся то, что применено: английский в новой установке, прежний язык в обновлённой. Изменение применяется сразу, пока в обеих базах записей нет пассажей; иначе нужно перестроить полнотекстовый индекс, и до тех пор обе базы сохраняют свой язык",
   },
   snippet_window: {
-    en: "Where the snippet of a search hit is cut from its passage: density — the part with the most distinct query words (default); first — around the earliest query word, as in earlier versions",
-    ru: "Откуда вырезается сниппет результата поиска из его пассажа: density — часть с наибольшим числом различных слов запроса (по умолчанию); first — вокруг самого раннего слова запроса, как в прежних версиях",
+    en: "Where the snippet of a search hit is cut from its passage: density — the part with the most distinct query words (default); first — around the earliest query word",
+    ru: "Откуда вырезается сниппет результата поиска из его пассажа: density — часть с наибольшим числом различных слов запроса (по умолчанию); first — вокруг самого раннего слова запроса",
   },
 });

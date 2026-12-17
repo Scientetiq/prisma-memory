@@ -1,7 +1,7 @@
 // The queue of calls from outside in the edge database (contracts/edge/calls.md 9.3, 9.4): the ONLY module of edge-mcp that
 // writes into the schema calls. What goes into a payload column is typed by @memory/wire/calls-edge: an envelope, a body
 // header or a body record can be passed here only as the sealed type the sealing functions of the wire make, so plaintext
-// in the database is a type error (test/calls-store.test.ts also keeps every other module free of writes into calls.*).
+// in the database is a type error; no other module writes into calls.*.
 // The deadlines run on the database clock (clock_timestamp()); the process keeps no time of a row of its own. created_at is
 // the moment the row became queued: a row inserted to wait for its body gets it again when the body is whole (bodyDone), so
 // every deadline of a call whose body comes by an upload link — the 120 s, the 10 minutes, the 150 s of memory_status, the
@@ -75,7 +75,7 @@ export class CallStore {
   constructor(private readonly db: EdgeQueryable & { connect?: () => Promise<TxClient> }) {}
 
   /**
-   * fn under the lock of the person, in one transaction when the pool gives a client; otherwise (a test double) the same
+   * fn under the lock of the person, in one transaction when the pool gives a client; otherwise the same
    * statements one after another. fn says whether its writes commit.
    */
   private async underPerson<T>(personId: string, fn: (q: EdgeQueryable) => Promise<{ value: T; commit: boolean }>): Promise<T> {

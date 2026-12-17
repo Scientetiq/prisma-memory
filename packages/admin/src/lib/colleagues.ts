@@ -31,8 +31,8 @@ export const isRecordId = (s: string | null | undefined): s is string => Boolean
 
 /**
  * The word a colleague card carries in place of a role it does not have: written by the maintenance job
- * (PROFILE_FALLBACK_ROLE in packages/workers/src/jobs/maintenance.ts — the panel is built without that package; a test
- * keeps the two equal). On this page it means "no role".
+ * (PROFILE_FALLBACK_ROLE in packages/workers/src/jobs/maintenance.ts — the panel is built without that package and
+ * uses the same word). On this page it means "no role".
  */
 export const PROFILE_FALLBACK_ROLE = "colleague";
 

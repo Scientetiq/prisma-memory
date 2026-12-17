@@ -15,7 +15,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { key: "export_enabled", kind: "bool", label: "Envoyer les fiches ouvertes au périmètre externe", category: "edge" },
       { key: "bridge_url", kind: "text", label: "URL du pont du périmètre externe", placeholder: "https://bridge.example.test",
         hint: "Le pont reçoit la copie et les révocations ; son adresse est épinglée dans les ancres réseau internes. En mode basic, utilisez https://memory-relay:8445 (un service de ce serveur, défini par le déploiement) ; en mode advanced, utilisez l’adresse du serveur du pont.", category: "edge" },
-      { key: "originals_max_mib", kind: "number", label: "Taille maximale d’un fichier d’origine dans le périmètre externe, en Mio", hint: "1–20 : les fichiers plus volumineux ne sont disponibles qu’en interne.", category: "edge" },
+      { key: "originals_max_mib", kind: "number", label: "Taille maximale d’un fichier d’origine dans le périmètre externe, en Mio", hint: "1–20 : les fichiers plus volumineux ne sont disponibles qu’en interne. La liaison mise en place par deploy/compose/setup edge-link n’exporte aucun original.", category: "edge" },
     ] },
     { title: "Fraîcheur et révocation", hint: "Le périmètre externe cesse de servir les données si le contact avec la mémoire est perdu trop longtemps ; les révocations de fiches doivent arriver en quelques secondes.", fields: [
       { key: "deadman_theta_sec", kind: "number", label: "Secondes sans contact avant que le périmètre externe cesse de servir les données", hint: "60–600, dans les limites des ancres.", category: "edge" },
@@ -45,10 +45,10 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
       { category: "edge", key: "quota_daily", kind: "json", label: "Quotas quotidiens par personne",
         hint: "search, read, list : appels ; text_tokens : texte remis ; originals et originals_mib : fichiers et Mio ; c2_items et c2_mib : requêtes d’écriture et Mio ; tz : fuseau horaire quotidien." },
     ] },
-    { title: "Alertes de connexion", hint: "Une alerte, pas un blocage : la connexion continue et l’équipe d’administration reçoit un e-mail.", fields: [
+    { title: "Alertes de connexion", hint: "La connexion continue. Les alertes apparaissent sur la page « Alertes » et figurent dans le récapitulatif quotidien si l’e-mail d’alerte est configuré.", fields: [
       { category: "edge", key: "max_new_connections_alert_day", kind: "number", label: "Alerte si les nouvelles connexions par personne et par jour dépassent", hint: "1–100." },
-      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Alerter en cas de nouveau pays ou de nouveau réseau de fournisseur" },
-      { category: "edge", key: "geoip_db_path", kind: "text", label: "Fichier de la base des pays et des réseaux", placeholder: "/var/lib/memory/geoip/country-asn.mmdb", hint: "Chemin complet sur le serveur. Vide : alerte en cas de changement de réseau /16." },
+      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Alerte en cas de nouveau préfixe réseau pour une connexion externe" },
+      { category: "edge", key: "geoip_db_path", kind: "text", label: "Fichier de la base des pays et des réseaux (réservé)", hint: "Réservé. Cette version lit le réglage sans ouvrir la base. Les alertes réseau utilisent les préfixes IPv4 /16 et IPv6 /32." },
     ] },
     { title: "E-mails d’alerte", fields: [
       { category: "admin", key: "alert_work_hours", kind: "json", label: "Heures de travail pour les alertes diurnes uniquement", hint: "weekdays : « 09:00-19:00 » les jours ouvrés ; tz : fuseau horaire." },
@@ -57,7 +57,7 @@ export const GROUPS_BY_STAGE: Messages<typeof en.GROUPS_BY_STAGE> = {
     { title: "Sonde et connexion synthétique", hint: "Vérifications externes que le périmètre externe répond et que la connexion fonctionne. À activer uniquement lorsque la sonde tourne comme service système ou comme conteneur.", fields: [
       { category: "edge", key: "probe_base_url", kind: "text", label: "URL de la sonde externe", placeholder: "https://memory-edge.example.test", hint: "HTTPS uniquement, avec l’hôte du périmètre externe défini dans les ancres : le mot de passe et le code de la connexion synthétique y sont envoyés. Les modifications exigent une seconde signature en mode advanced ; en mode basic, elles sont immédiates et déclenchent une alerte de niveau élevé. Vide : les requêtes de la sonde sont désactivées." },
       { category: "edge", key: "probe_connect_addr", kind: "text", label: "Écouteur externe du proxy partagé", placeholder: "203.0.113.10:443",
-        hint: "Adresse et port de l’écouteur externe du proxy partagé (tableau de l’équipe informatique, ligne B13). Le nom d’hôte du périmètre externe est envoyé dans SNI et Host et sert à vérifier le certificat. N’utilisez ni adresse interne ni adresse de proxy de confiance. Vide : le proxy n’a pas d’adresse externe et la sonde est désactivée." },
+        hint: "Adresse et port de l’écouteur externe du proxy partagé. Le nom d’hôte du périmètre externe est envoyé dans SNI et Host et sert à vérifier le certificat. N’utilisez ni adresse interne ni adresse de proxy de confiance. Sans adresse configurée, ni la sonde ni la connexion synthétique ne s’exécutent." },
       { category: "edge", key: "probe_inner_hosts", kind: "lines", label: "Noms d’hôte internes à vérifier à l’adresse externe", placeholder: "memory.example.test",
         hint: "Un par ligne, 20 au plus : memory, panel, connexion du personnel et autres services. Chacun doit recevoir un 404 du proxy ou un refus TLS à l’adresse externe. La sonde ajoute elle-même un nom d’hôte aléatoire dans le domaine du périmètre externe." },
       { category: "edge", key: "probe_interval_min", kind: "number", label: "Intervalle de la sonde, en minutes", hint: "1–60." },

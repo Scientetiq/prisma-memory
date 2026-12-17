@@ -428,6 +428,7 @@ export const PROFILE_PLAIN: Messages<typeof en.PROFILE_PLAIN> = {
     clash: "Profil non enregistré : il a changé pendant que cette page était ouverte",
     clashLine: (items: readonly string[]) => `Pendant votre modification, ${items.length === 1 ? "la section suivante a changé :" : "les sections suivantes ont changé :"} ${items.join(", ")}.`,
     clashWho: (src: "person" | "agent_on_behalf" | null) => (src === "agent_on_behalf" ? "enregistrée par votre agent IA" : src === "person" ? "modifiée par vous dans un autre onglet" : "section effacée"),
+    clashItem: (title: string, who: string) => `« ${title} » (${who})`,
     clashHint: "Pour voir le nouveau texte, copiez ce que vous avez saisi et actualisez la page. Pour conserver votre texte, choisissez « Remplacer par mon texte » et enregistrez de nouveau.",
     overwrite: "Remplacer par mon texte",
     savedPublic: (titles: readonly string[]) => (titles.length ? `Les collègues voient : ${titles.map((t) => `« ${t} »`).join(", ")}.` : "Les collègues ne voient pas votre profil."),

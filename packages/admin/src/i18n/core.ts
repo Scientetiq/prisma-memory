@@ -1,7 +1,7 @@
 // Core of the message catalog: locales, typed messages, single-pass substitution, plural rules and Accept-Language
 // negotiation. Pure and dependency-free, safe for the browser: no module state, no host objects, no regional literals.
-// The panel keeps a byte copy (byte copy: packages/admin/src/i18n/core.ts) — change both in one commit;
-// A unit test compares the two files and keeps this one free of everything above.
+// The panel keeps a byte copy at packages/admin/src/i18n/core.ts: the two files are identical, and both stay free of
+// everything above.
 
 // <generated:languages> tools/i18n/gen-languages.mjs writes this block from contracts/i18n/languages.json
 /** Interface languages, in the order of the registry. */

@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Document engine · open HTTP contract
-  version: 0.3.0
+  version: 0.4.0
   x-version-notes:
     - "Version 0.3.0: the first public version."
+    - "Version 0.4.0: the descriptions call today's engine the document converter and its adapter the converter's adapter, and the versioning section states what the version covers and what each revision carries. The descriptions of the strict answer schemas, of `deadline_sec` and of the worked-example shape state what they define. No route, schema field, code or rule changes."
   summary: How the document pipeline core talks to a document engine over HTTP
   description: |
     The open HTTP contract between the core of the document pipeline and a document engine: the optional
@@ -15,8 +16,8 @@ info:
 
     **Status.** No code speaks this contract in this revision. The core adapter (`http`), a public mock engine for this
     contract, the document-processing module and office conversions are planned.
-    Today the only engine is DC, reached through its own protocol by the DC adapter.
-    Where this file says "current", it describes the DC adapter and cites the code.
+    Today the only engine is a document converter with a protocol of its own, reached through the converter's adapter.
+    Where this file says "current", it describes that adapter and cites the code.
 
     **Normative text.** This file fixes the wire shapes, field semantics, failure classes and producer rules for all engines.
     The JSON Schemas under `./schemas/` are shared with the core and are referenced here.
@@ -54,19 +55,16 @@ info:
     anchors or extraction completeness. The chosen content locale applies for the lifetime of the conversion.
 
     **Versioning.** This contract has its own version, independent of the MCP and REST contracts. It starts at 0.1.0.
-    The versioned files are this file, the schemas under `./schemas/` and the worked examples under `./examples/`
+    The version covers this specification, its schemas under `./schemas/` and its worked examples under `./examples/`
     (with `examples/index.json`); `info.version` is their one version number, and the schemas and examples carry no
-    version field of their own. A task that changes any of them raises the minor version once, counted from the version
-    on the current `main` at the start of the task, adds a note starting with "Version X.Y.Z" to `info.x-version-notes`
-    and a line "X.Y.Z — …" under **Changes** below. A change to the producer rules, code classes or outcome rules that changes
-    what an engine must send, or what the core does with an answer, is a change of this contract and raises the version
-    in the same change, with its **Changes** line. The repository's version rule compares only this file, the schemas
-    and the examples, so that line makes such a change visible to it. The contract review determines whether
-    a change affects engine or core behavior. Adding a code to a registry is a minor change. Consumers keep unknown codes and ignore
+    version field of their own. Each revision raises the minor version and has a note starting with "Version X.Y.Z" in
+    `info.x-version-notes` and a line "X.Y.Z — …" under **Changes** below. A change to the producer rules, code classes
+    or outcome rules that changes what an engine must send, or what the core does with an answer, is a change of this
+    contract and raises its version, with its **Changes** line. Adding a code to a registry is a minor change. Consumers keep unknown codes and ignore
     them. Removing or renaming a code, or changing its class or effect, is breaking.
 
     **Members of answers.** An engine sends only the members that the contract version it reports defines; the schemas
-    are strict (`additionalProperties: false`) so that engine tests catch extra members. The core is tolerant: before
+    are strict (`additionalProperties: false`), so validating an answer against them reports extra members. The core is tolerant: before
     it validates an answer it removes, at every level, the members that its own contract version does not define, and
     logs only how many it removed (planned with the `http` adapter). `details` of `NormalizedConversion` is not defined
     for engine answers and is removed the same way. Adding an optional member to an answer is therefore a minor change;
@@ -97,7 +95,7 @@ info:
     `idempotency.retention_sec` (capabilities) after the job finished, whichever comes first; unfinished jobs are kept.
     An engine with `async: false` creates no job, sends no `Location`, keeps nothing after it has answered and MAY
     convert a repeat again.
-    The core's key is deterministic and never contains the attempt number (current DC keys:
+    The core's key is deterministic and never contains the attempt number (current keys of the converter's adapter:
     `packages/shared/src/converter.ts:233-262`), so a resend after a dropped connection reuses the key.
 
     **Results.** A result has one of two forms (`ConversionResult`):
@@ -113,7 +111,7 @@ info:
 
     **Errors.** Every error body is `application/problem+json` (RFC 9457) with a machine `code` (`Problem`). The core
     reads only `code`, the HTTP status and `Retry-After`. It never logs or stores the text of `title` or `detail`, at most
-    their length and a fingerprint (current DC adapter: the text stays on the error object, and logs carry its length and
+    their length and a fingerprint (current converter's adapter: the text stays on the error object, and logs carry its length and
     a 12-hex fingerprint, `packages/shared/src/converter.ts:589`, `packages/workers/src/stages.ts:196-199`,
     `packages/workers/src/stages.ts:376-377`). Engine failure codes belong
     to three classes: `terminal` (final, never retried), `rerun` (one new run
@@ -149,7 +147,7 @@ info:
     | job `failed` | `rerun` | its error's `class` is `rerun` |
     | job `cancelled` | final, no automatic retry | |
 
-    **Data handling.** The core sends an opaque file name (`<record id>.<extension>`, current DC adapter:
+    **Data handling.** The core sends an opaque file name (`<record id>.<extension>`, current converter's adapter:
     `packages/workers/src/jobs/convert.ts:359-370`); the real file name, the record's data class and its owner are never
     sent. Engines MUST NOT put document text, file names or file contents in logs or in problem bodies, and they send
     no `details`. An asynchronous engine keeps a job's file and result only until the core deletes the job or until
@@ -159,7 +157,9 @@ info:
     a finished result in memory under the same rule. Data stays inside the installation unless the administrator
     chooses an external engine or model recognition.
 
-    **Changes.** 0.3.0 — the first public version.
+    **Changes.** 0.3.0 — the first public version. 0.4.0 — the descriptions call today's engine the document
+    converter and its adapter the converter's adapter, and the versioning section states what the version covers and
+    what each revision carries; no route, schema field, code or rule changes.
 servers:
   - url: https://document-engine.example.com
     description: Base URL of the engine, taken from the installation settings
@@ -185,7 +185,7 @@ paths:
 
         The core reads capabilities when the engine is configured and then periodically, and sends only formats that
         are both in `formats` and enabled in the installation. Planned (not current): a change of `release` or `formats`
-        is written to the journal as an engine-neutral event. Current DC adapter: a capability read at worker start and
+        is written to the journal as an engine-neutral event. Current converter's adapter: a capability read at worker start and
         every 10 min, and a `caps_changed` journal event when it changes (`packages/workers/src/jobs/convert-pass.ts:20-22`,
         `packages/workers/src/jobs/convert-pass.ts:50-72`).
       responses:
@@ -235,7 +235,7 @@ paths:
         as the last condition of the stalled fuse, a probe that today can run while other admissions wait for it
         to finish. It therefore MUST NOT depend on the token.
 
-        Current DC probe: no login, at most 10 s, answer cached 30 s, redirects not followed; OK = a `2xx` status and a
+        Current probe of the converter's adapter: no login, at most 10 s, answer cached 30 s, redirects not followed; OK = a `2xx` status and a
         `status` field that is absent or equal to `ok` in any case (`packages/shared/src/converter-session.ts:27-29`,
         `packages/shared/src/converter-session.ts:186-205`).
       security: []
@@ -282,7 +282,7 @@ paths:
           need recognition gets the unit method `ocr_unavailable`. `local` or `model`: the engine recognises with that
           kind of recogniser, only in `ocr_languages`. A policy the engine does not offer (`capabilities.ocr.mode`) is
           `400 invalid_request`. A unit in the recognition set makes extraction `partial` in the core.
-          The set contains `ocr_unavailable`, `ocr_failed`, `ocr_pending` and the DC alias `ocr`.
+          The set contains `ocr_unavailable`, `ocr_failed`, `ocr_pending` and the converter's alias `ocr`.
           `ocr_local` and `ocr_model` join that set with the `http` adapter (planned).
         * `ocr_languages` is REQUIRED when `ocr` is not `off`. Languages are always explicit; automatic language
           choice is not allowed.
@@ -500,7 +500,7 @@ paths:
 
         `404` means the engine does not know the id (never created, forgotten after `DELETE`, or expired after
         `idempotency.retention_sec`). The core treats it as loss of the job: new generation and resubmit, at most 3 per
-        cycle (current DC rules: lost upload `packages/shared/src/converter.ts:290-297`, generation bumps
+        cycle (current rules of the converter's adapter: lost upload `packages/shared/src/converter.ts:290-297`, generation bumps
         `packages/shared/src/converter.ts:264-297`).
       responses:
         '200':
@@ -697,7 +697,7 @@ paths:
         with the id from the `202` body or from `Location` of a `200`.
         A `200` without `Location` from an engine with `async: true` is a contract violation: the core applies the
         result, logs the missing id and relies on `retention_sec`. The core never calls `DELETE` on an engine with
-        `async: false`. Today no core code calls it; the DC adapter has no cancel right and writes an `orphan_run`
+        `async: false`. Today no core code calls it; the converter's adapter has no cancel right and writes an `orphan_run`
         journal event instead (`packages/workers/src/jobs/maintenance.ts:1880-1891`).
       responses:
         '204':
@@ -832,7 +832,7 @@ components:
     RetryAfter:
       description: |
         Seconds to wait before the next request. Engines send an integer number of seconds. The core also accepts an
-        HTTP date and caps the value at one day (current DC adapter: `packages/shared/src/converter.ts:168-174`).
+        HTTP date and caps the value at one day (current converter's adapter: `packages/shared/src/converter.ts:168-174`).
       schema: { type: integer, minimum: 0, maximum: 86400 }
     Location:
       description: |
@@ -904,8 +904,8 @@ components:
         An engine MAY instead accept the file and report the same code as a result with `status: failed`; the core
         treats both the same.
 
-        Current DC adapter: on a `422`, DC's file rejection codes are final (`packages/shared/src/converter.ts:304-307`,
-        `packages/shared/src/converter.ts:612-617`): the eight codes above plus six DC-only codes for password
+        Current converter's adapter: on a `422`, the converter's file rejection codes are final (`packages/shared/src/converter.ts:304-307`,
+        `packages/shared/src/converter.ts:612-617`): the eight codes above plus six codes of the converter alone for password
         protection, a wrong format or quarantine. A size code
         (`packages/shared/src/converter.ts:309`) fails as too large (`packages/shared/src/converter.ts:614-615`); any
         other code is a step error plus mismatch (`packages/shared/src/converter.ts:612-613`).
@@ -1118,7 +1118,7 @@ components:
         deadline_sec:
           type: integer
           description: |
-            Time budget measured in test runs; over it the result or job is `failed` with `timeout`. It is the engine's run
+            Time budget in seconds; over it the result or job is `failed` with `timeout`. It is the engine's run
             budget, at most `capabilities.limits.max_deadline_sec`. The core keeps its own watchdog longer than this
             budget. The core has a separate export-wait setting.
           minimum: 1

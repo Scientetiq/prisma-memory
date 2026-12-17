@@ -12,7 +12,7 @@ export const ATTEST_OPTIONS: Messages<typeof en.ATTEST_OPTIONS> = [
     { value: "host_hardened", title: "Konten aus den Gruppen docker und sudo entfernt" },
     { value: "bridge_vm", title: "Die Brücke läuft auf einem eigenen Server in einem getrennten Netzwerksegment (IT; Gegenstand: der Host des Brückenservers wie in der Brückenadresse)" },
     { value: "edge_proxy_dedicated", title: "Ein dedizierter Edge-Proxy ist eingerichtet und der primäre Hostname zeigt auf ihn (IT)" },
-    { value: "release_signers_human", title: "Releases werden mit Schlüsseln von Personen signiert; die alte maschinelle Signatur wird abgelehnt" },
+    { value: "release_signers_human", title: "Releases werden mit Schlüsseln von Personen signiert; die maschinelle Basissignatur wird abgelehnt" },
     { value: "e5_hostile_bridge", title: "Prüfung auf eine feindliche Brücke bestanden (erforderlich für externe Anmeldung und Schreibvorgänge)" },
 ];
 

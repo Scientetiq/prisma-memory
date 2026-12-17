@@ -16,7 +16,7 @@ export interface SkillMcpDeps {
   /**
    * The caller is a person (a person's key, OAuth connection, session): the install-skill prompt only for them — the same rule as
    * for the "Skill archive" row of the instructions (personWithTools, instructions.ts). To a service, even "on behalf of" one —
-   * an empty prompts/list and -32602 on prompts/get, as for an unknown prompt; skills/* — by `allowed`, as before.
+   * an empty prompts/list and -32602 on prompts/get, as for an unknown prompt; skills/* — by `allowed`.
    */
   person: boolean;
   /**

@@ -62,6 +62,7 @@ export const KNOWN_CLIENTS: ReadonlyArray<{ name: string; kind: ClaimedKind; pre
       "windowspowershell", "go-http-client"]
     .map((name) => ({ name, kind: "script" as const, prefix: true as const })),
   ...["node", "undici", "node-fetch", "axios", "got", "reqwest", "okhttp", "java"].map((name) => ({ name, kind: "transport" as const, prefix: true as const })),
+  // memory-acceptance: reserved, kept for compatibility and diagnostics; the contract documents it (ClaimedClientKind)
   { name: "memory-acceptance", kind: "internal" }, { name: "memory-workspace", kind: "internal" },
 ];
 

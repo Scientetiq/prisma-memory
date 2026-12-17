@@ -215,7 +215,7 @@ const matches = (file, globs) => (globs ?? []).some((g) => globRegExp(g).test(fi
  *                   the installation language when it is stored: a reader whose language differs from the
  *                   installation's reads it in the installation's language, as with stored alerts; a note stored
  *                   before an upgrade stays in the words it was stored with. The worker's texts are not producers of
- *                   this rule (the marked tests of those notes watch them)
+ *                   this rule
  *   log-text        a clientText(…), a ….message or a tr(…) handed to a log call or an audit writer (LOG_SINKS)
  *                   outside logText(…): what is logged stays English for the operator. Exempt only an expression of
  *                   cfg.log_text_allowed (path, the expression as written, reason), at every site of its file. Not seen:
@@ -320,7 +320,7 @@ export function scanFile(ts, file, text, cfg, root = null) {
     }
     if (ts.isIdentifier(x)) {
       const v = consts.get(x.text);
-      // the English of a table kept for tests (t("en", TABLE.key)) is English to whoever reads the answer
+      // the English of a table kept in a constant (t("en", TABLE.key)) is English to whoever reads the answer
       if (v && ts.isCallExpression(v) && v.expression.getText(sf) === "t" && v.arguments[0] && literalText(ts, v.arguments[0]) === "en") return [x];
       return v && !ts.isObjectLiteralExpression(v) && literalText(ts, v) !== null ? proseIn(ts, v, [], (t) => answerText(t)) : [];
     }

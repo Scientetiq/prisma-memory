@@ -5,7 +5,7 @@
 // go to maintenance_state after each write and reset (entry ldap_account_failures: the row and rights exist for the gateway,
 // the schema does not change) and return to the window at start, before requests are taken.
 //  - Directory entries only: their count protects the account from an AD lockout, and there are as many entries as people.
-//    Typed names and addresses count from zero after a restart, as before: there may be any number of made-up names.
+//    Typed names and addresses count from zero after a restart: there may be any number of made-up names.
 //  - The hash of objectGUID (or DN) is used: neither the identifier nor the full name from the DN is in the database.
 //  - One save at a time: failures that arrive during it go in the next one (no queue per failure).
 //  - A database failure does not block login, it is logged; unread at start: counting starts from zero, as without saving.

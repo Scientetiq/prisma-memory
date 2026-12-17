@@ -113,7 +113,7 @@ export const findingLine = (f: OpenCheckFinding): string =>
 // ---------------------------------------------------------------- rule packs
 /**
  * Rule packs of the open check — a hand copy of OPEN_CHECK_PACKS in packages/shared/src/open-check-packs.ts (the panel is
- * built without @memory/shared; a unit test compares the two). core cannot be removed.
+ * built without @memory/shared; the two definitions use the same values). core cannot be removed.
  */
 export const OPEN_CHECK_PACK_NAMES = ["core", "ru", "intl"] as const;
 export type OpenCheckPackName = (typeof OPEN_CHECK_PACK_NAMES)[number];

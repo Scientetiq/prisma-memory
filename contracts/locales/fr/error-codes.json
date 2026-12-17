@@ -24,7 +24,7 @@
       "text": "La clé système est désactivée (admin.system_key_admin). Pour la maintenance, utilisez une session d’administration ou la CLI sur le serveur"
     },
     "system_key_removed": {
-      "text": "Les clés système ne sont plus émises ; pour la maintenance, utilisez une session d’administration ou la CLI"
+      "text": "Cette route n’émet pas de clés système ; pour la maintenance, utilisez une session d’administration ou la ligne de commande du serveur (memory-admin), qui émet et remplace la clé système en mode basic"
     },
     "admin_login_denied": {
       "text": "Ce compte n’est pas autorisé à se connecter comme équipe d’administration"
@@ -171,7 +171,7 @@
       "text": "La limite quotidienne de requêtes vers la mémoire depuis l’extérieur est atteinte. Elle se renouvelle au début de la journée suivante ; si cette limite gêne votre travail, contactez l’équipe d’administration de la mémoire"
     },
     "probe_no_connect_addr": {
-      "text": "Aucune adresse externe du proxy commun : la sonde et la connexion synthétique ne peuvent pas être activées (et l’adresse ne peut pas être effacée tant qu’elles le sont) tant que l’« Écouteur externe du proxy commun » n’est pas défini. Sans lui, les sondes externes s’exécutent depuis une machine extérieure"
+      "text": "Définissez « Écouteur externe du proxy partagé » avant d’activer la sonde ou la connexion synthétique. Le paramètre ne peut pas être effacé tant que l’une des deux est activée"
     },
     "login_fail": {
       "text": "Connexion impossible. Vérifiez votre e-mail et votre mot de passe. Si cela ne fonctionne toujours pas : {support}"

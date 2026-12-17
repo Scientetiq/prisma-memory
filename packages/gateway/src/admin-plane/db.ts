@@ -15,7 +15,7 @@ export const adminPlaneConfigured = (app: App): boolean => !!app.adminDb;
 /**
  * which pool of memory_admin_plane the gateway keeps. With the separate administrator listener — adminDb, as
  * always. Without it (the legacy layout) the admin plane stays OFF even when the role has a password: every reader of
- * adminDb() / adminPlaneConfigured() answers as without the admin plane (503 admin_plane_required, break-glass «closed», …);
+ * adminDb() / adminPlaneConfigured() answers as without the admin plane (503 admin_plane_required, break-glass "closed", …);
  * the role's pool goes only to alertsDb, which nothing but the legacy alerts router reads. `open` is called once.
  */
 export function adminPlanePools(adminSeparate: boolean, open: () => pg.Pool | null): { adminDb: pg.Pool | null; alertsDb: pg.Pool | null } {

@@ -1,5 +1,5 @@
 // Mail queue: letters from mail_outbox go out over SMTP with retries. Settings —
-// the panel section «Mail (SMTP)» (smtp.*); sending a letter and mapping errors — @memory/shared (smtp.ts).
+// the panel section "Mail (SMTP)" (smtp.*); sending a letter and mapping errors — @memory/shared (smtp.ts).
 //
 // One pass: return stuck sends (a worker restart in the middle of a letter), take due letters (FOR UPDATE SKIP
 // LOCKED: two passes never send one letter), send one by one; transient failure — retry after a pause, hard refusal
@@ -7,11 +7,11 @@
 // A meeting letter (meeting_new) checks its recipient before sending: the person was removed from the meeting,
 // the meeting was deleted or the person disabled — cancelled with a reason, not sent once mail works again.
 // The same for a custody letter: the employee works again, the custodian changed, reading is off —
-// «cancelled», reason custody_not_current (custodyMailRecipient), and the custodian row stops counting the recipient notified.
+// "cancelled", reason custody_not_current (custodyMailRecipient), and the custodian row stops counting the recipient notified.
 // A custody letter goes to the recipient's current address by their id from the key; if it changed while the letter
 // waited, the row's to_address is rewritten and the letter goes there.
 // One pass per instance: a session lock mail:<instance> for the whole pass — else a manual run
-// (run-job mail) with a slow mail server returned as «stuck» letters the first pass was still sending (the return
+// (run-job mail) with a slow mail server returned as "stuck" letters the first pass was still sending (the return
 // threshold is set for one letter, and a batch of 20 gets one claim time), and some notices went out twice.
 // The final UPDATEs are fenced by status and attempt number: a letter returned and taken again meanwhile is not
 // rewritten and not counted.
@@ -133,7 +133,7 @@ async function mailPass(ctx: MailCtx, alive: () => Promise<void>): Promise<MailT
       const got = await check.to.catch((e: Error) => e);
       if (typeof got === "string" && got !== to) {
         // the custodian's mail changed while the letter waited: send to the current address, the queue row too
-        // (the «Mail» journal shows where it went); fenced like the send result below
+        // (the "Mail" journal shows where it went); fenced like the send result below
         const n = (await control.query("UPDATE mail_outbox SET to_address = $2, updated_at = now() WHERE id = $1 AND status = 'sending' AND attempts = $3",
                                        [m.id, got, m.attempts])).rowCount ?? 0;
         if (!fenced(m, n)) continue;
@@ -150,7 +150,7 @@ async function mailPass(ctx: MailCtx, alive: () => Promise<void>): Promise<MailT
           [m.id, failed ? (last ? "failed" : "pending") : "cancelled", failed ? "recipient_check_failed" : check.code,
            failed ? check.failedText : check.text, retryDelaySec(cfg, m.attempts), m.attempts])).rowCount ?? 0;
         if (!fenced(m, n)) continue;
-        // custody letter cancelled — the recipient is no longer «notified», true again; the job queues it anew
+        // custody letter cancelled — the recipient is no longer "notified", true again; the job queues it anew
         if (!failed && m.kind === "custody")
           await custodyMailForget(control, ctx.instanceId, m.dedupe_key).catch((e: Error) => log.warn("custody_mail_forget_failed", { mail_id: m.id, error: logText(e, "message").slice(0, 160) }));
         if (!failed) out.cancelled = (out.cancelled ?? 0) + 1; else if (last) out.failed++; else out.retried++;
@@ -259,8 +259,8 @@ async function holdAlert(ctx: MailCtx, f: SmtpFailure, held: number, pause: numb
 }
 
 /**
- * Result «sent» with the transport fingerprint, fenced by status and attempt number. Column transport_fp does not
- * exist yet (schema 12 not applied, the worker new) — same result by the old query, no fingerprint: the letter left,
+ * Result "sent" with the transport fingerprint, fenced by status and attempt number. Column transport_fp does not
+ * exist yet (schema 12 not applied, the worker new) — same result by a query without the column, no fingerprint: the letter left,
  * and a failed write must not resend it; the gate skips it, like a NULL row.
  */
 async function markSent(control: MailCtx["db"]["control"], m: { id: string; attempts: number }, messageId: string, transportFp: string | null): Promise<number> {

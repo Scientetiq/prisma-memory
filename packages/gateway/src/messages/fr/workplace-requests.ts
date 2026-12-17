@@ -206,6 +206,7 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
   to_write_to_the_work: "Pour écrire dans le profil professionnel, utilisez memory_remember avec kind: profile",
   participants_ambiguous_more: "Les participants de la réunion n’ont pas pu être identifiés de façon unique ({names}). D’autres personnes de l’annuaire de l’entreprise peuvent porter le même nom que celles indiquées. Demandez à la personne l’adresse e-mail du participant et envoyez-la",
   participants_ambiguous: "Les participants de la réunion n’ont pas pu être identifiés de façon unique ({names}). Demandez à la personne et envoyez l’identifiant de connexion (adresse e-mail) de la liste des candidats",
+  participant_name: "« {name} »",
   enabled_true_false: "enabled : true ou false.",
   morning_note_human_only: "Votre note du matin et son envoi par e-mail ne sont accessibles que depuis votre session sur le portail.",
   morning_note_human_only_hint: "Ouvrez le portail",

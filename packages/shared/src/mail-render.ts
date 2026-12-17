@@ -82,11 +82,11 @@ const oneLine = (s: string, max: number): string => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
-/** Render in a given locale (the forced locale of the legacy test profile still wins, as for every server text). */
+/** Render in a given locale (an explicit locale override still wins, as for every server text). */
 const say = <P>(locale: Locale, m: Message<P>, ...params: ParamsArg<P>): string => withLocale(locale, () => tr(m, ...params));
 
 /**
- * An instant as mail text in the zone tz, with the zone named: ru «24.10.2026, 06:15 (UTC)», en "2026-10-24 06:15 (UTC)".
+ * An instant as mail text in the zone tz, with the zone named: ru "24.10.2026, 06:15 (UTC)", en "2026-10-24 06:15 (UTC)".
  * An invalid date gives the words "time unknown"; an unknown zone falls back to UTC.
  */
 export function mailTime(locale: Locale, at: Date | string, tz: string = fallbackTz()): string {
@@ -143,7 +143,7 @@ function codeTitle(l: Locale, code: string): string | null {
 function codeHint(l: Locale, code: string): string | null {
   return alertCodeTexts(l, code).hint;
 }
-/** "Title (code)" — or "Title (code, extra)"; without a title in the locale ru repeats the code (as before), en names it once. */
+/** "Title (code)" — or "Title (code, extra)"; without a title in the locale ru repeats the code, en names it once. */
 function codeNamed(l: Locale, code: string, extra?: string): string {
   const title = codeTitle(l, code);
   const tail = extra ? `${code}, ${extra}` : code;

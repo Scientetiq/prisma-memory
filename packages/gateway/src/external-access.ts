@@ -17,7 +17,7 @@ import { tr } from "@memory/i18n/context";
 const MCP_SERVER_NAME = SKILL_BUNDLE.name;
 
 // Who may sign in from outside is decided by the access group: the directory sweep of memory-authcheck makes the rows.
-// The person can switch own access off, and on again only after switching it off personally; an «off» by an
+// The person can switch own access off, and on again only after switching it off personally; an "off" by an
 // administrator, support or the directory is not undone here.
 export const EXTERNAL_ERRORS = {
   external_not_allowed: { http: 403, get text() { return codeMessage("external_not_allowed"); } },

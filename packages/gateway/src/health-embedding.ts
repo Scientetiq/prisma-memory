@@ -27,12 +27,12 @@ const dbLine = (cls: string, d: RebuildDb): string => {
 // generation (maintenance_state `embedder_source:<id>`, written by the worker with the vectors left of the old source) —
 // is shown with that number and what search does meanwhile, until the backfill has recomputed them. A warning: search by
 // meaning covers only the recomputed chunks until then. The backfill recomputes them only when the operator
-// allowed it (`retrieval.reembed.recompute_stale`, until the admin page has its recompute button): the line names that lever.
+// allowed it (`retrieval.reembed.recompute_stale`): the line names that setting.
 // The one-time adoption of the vectors stored before this version is shown with its count and what to do if
-// the connection had changed before the upgrade, until acknowledged (on the admin page) or recomputed.
+// the connection had changed before the upgrade, until acknowledged or recomputed.
 // The lever is one-shot (it recomputes what is stale when it is set, then turns itself off); the adoption line
-// ends when acknowledged (retrieval.reembed.adoption_seen until the admin page has it), recomputed, or no such vector is left
-const LEVER = (): string => tr(H.toRecomputeThemPressRecomputeVectors);
+// ends when acknowledged (retrieval.reembed.adoption_seen), recomputed, or no such vector is left
+const LEVER = (): string => tr(H.toRecomputeStaleVectors);
 const SEEN = (): string => tr(H.ifItWasNotSetRetrieval);
 const sourceText = (id: string, v: Partial<VectorSourceState>, lever: boolean): string => {
   const at = typeof v.changed_at === "string" ? tr(H.sinceUtc, { replace: v.changed_at.slice(0, 16).replace("T", " ") }) : "";
@@ -58,7 +58,7 @@ export async function embeddingIndexCheck(app: Pick<App, "db" | "instanceId" | "
   for (const st of states) {
     const id = st.key.slice("embedder_source:".length), v = st.value ?? {};
     if (adoptionShown(v, app.settings)) notes.push(adoptionText(id, v));
-    // done once the backfill, after the change, found every chunk of the row with a vector of its source; «recomputed»
+    // done once the backfill, after the change, found every chunk of the row with a vector of its source; "recomputed"
     // only by the operator's word for this source (the lever on alone is not the word yet)
     if (sourceRebuilding(id, v, p)) notes.push(sourceText(id, v, typeof v.print === "string" && v.recompute_for === v.print));
   }
@@ -88,13 +88,13 @@ async function indexLine(app: Pick<App, "db" | "instanceId" | "settings">, rows:
   for (const h of p?.purge_held ?? [])
     notes.push(tr(H.thePreviousModelIsKeptPast, { id: h.id, value: h.chunks ? tr(H.chunksHaveOnlyItsVectorsCount, { count: h.chunks }) : tr(H.thereIsNoSearchModel) }));
   // a covered candidate the automatic switch may not take waits for a confirmation the panel has no control
-  // for yet (the operator page comes later): say why, with the counts, instead of a silent stop
+  // for: say why, with the counts, instead of a silent stop
   if (candidate && current?.phase === "ready") {
     const left = dbs.reduce((n, [, d]) => n + d.not_included + d.parked, 0);
     if (left > 0) notes.push(tr(H.theSwitchToWaitsForAnCount, { id: candidate.id, count: left }));
   }
   // records whose preparation for search has waited long for a class move (index_held_long): not searchable by
-  // meaning until the move settles — the records and the move are on «Unprocessed» and «Class moves»
+  // meaning until the move settles — the records and the move are on "Unprocessed" and "Class moves"
   const heldLong = dbs.reduce((n, [, d]) => n + (d.held_long ?? 0), 0);
   if (heldLong) notes.push(tr(H.recordsWaitLongForAClassMove, { count: heldLong }));
   if (candidate && current?.truncated) notes.push(tr(H.inputsCutToTheInputLimitCount, { count: current.truncated, id: candidate.id }));

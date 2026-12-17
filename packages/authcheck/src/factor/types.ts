@@ -28,7 +28,7 @@ export interface FactorDeps {
   /**
    * The outside account key of a person when a code check of scope edge carries none (people.ts accountKey by the
    * variant): with a directory — the AD link's objectGUID or null; without one — the derived outside key, never the
-   * person id. None given — the AD link (adGuidOf), as before.
+   * person id. None given — the AD link (adGuidOf).
    */
   accountKey?: (q: Pick<pg.Pool, "query">, personId: string) => Promise<string | null>;
 }
@@ -81,7 +81,7 @@ export interface SocketAnswer { status: 200 | 404 | 503; body: Record<string, un
 
 /**
  * Setup confirm result → answer of /v1/factor/enroll/confirm (schema EnrollConfirm): {ok: true, recovery_codes} or
- * {ok: false, reason: bad_code | expired | locked}; «unavailable» (no key, secret did not open, row busy) — 503
+ * {ok: false, reason: bad_code | expired | locked}; "unavailable" (no key, secret did not open, row busy) — 503
  * factor_unavailable. replaced is not in the answer: the enroll flow picks factor_enrolled or factor_replaced by it.
  */
 export function enrollConfirmAnswer(r: EnrollConfirmResult): SocketAnswer {

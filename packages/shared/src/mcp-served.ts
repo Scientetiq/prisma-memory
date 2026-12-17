@@ -1,5 +1,5 @@
-// Output schemas as tools/list serves them. The contract (contracts/mcp-tools.json) keeps strict output schemas:
-// server tests validate every answer against them, so an unplanned field cannot leak unnoticed. A client, though, validates
+// Output schemas as tools/list serves them. The contract (contracts/mcp-tools.json) defines strict output schemas; the
+// served schema mode controls the view presented to clients. A client validates
 // the answers of a newer server against the schemas it listed earlier — a strict schema turns every additive change (a new
 // field, a new enum value) into a broken session until the agent restarts, and the schemas with their descriptions are most
 // of the tools/list bytes. The setting access.mcp_output_schemas picks what tools/list serves:
@@ -92,9 +92,9 @@ const leanViews = new WeakMap<object, WeakMap<object, Schema>>();
 
 /**
  * The output schema tools/list serves for a tool in a mode: `strict` — the contract schema itself (the same object, so the
- * listing stays byte for byte as before); `open` — its open view, built once and frozen; `none` — undefined (no outputSchema).
+ * listing is byte for byte the contract schema); `open` — its open view, built once and frozen; `none` — undefined (no outputSchema).
  * `lean` (access.mcp_response_detail = lean) — the fields a lean answer of the tool leaves out
- * (server.response_detail.lean): they are no longer in `required` of the served schema, in strict and open alike; an empty
+ * (server.response_detail.lean): they are left out of `required` of the served schema, in strict and open alike; an empty
  * list (no lean field, or the detail full) — the views above unchanged.
  */
 export function servedOutputSchema(schema: Schema, mode: McpOutputSchemaMode, lean: readonly LeanEntry[] = []): Schema | undefined {

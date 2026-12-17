@@ -11,7 +11,7 @@ import { addDays, buildState, instanceTz, normQuerySql, outcomesLockKeySql, outc
          zonedMidnight, type BuildState, type WeekQuality } from "@memory/shared";
 import type { App } from "./context.ts";
 
-// the build state (last_build) — a common calculation from @memory/shared: the job's unit tests check it too
+// the build state (last_build) — a common calculation from @memory/shared: the report and the worker share it
 export { buildState, SLICE_DIMS, type BuildState, type WeekQuality };
 export interface WeekRow { week_start: string; current: boolean; people: number; quality: Partial<WeekQuality> | null; rollout: any; complete: boolean; rules_changed: boolean }
 
@@ -335,7 +335,7 @@ const ROW_FIELDS = ["search_event_id", "at", "key_id", "principal_type", "key_ki
   "is_test", "test_reason", "settled", "algo", "built_at"] as const;
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v === null || v === undefined ? null : new Date(String(v)).toISOString());
 
-/** The white-box test view: an outcome row without person_id, principal_id, on_behalf_of; null — not built. */
+/** One outcome row for GET /internal/search-outcomes/{id}: the row without person_id, principal_id, on_behalf_of; null — not built. */
 export async function outcomeRow(app: App, id: string): Promise<Record<string, unknown> | null> {
   return withAuditRead(app, async (q) => {
     const r = (await q.query(`SELECT ${ROW_FIELDS.join(", ")} FROM search_outcomes WHERE search_event_id = $1 AND instance_id = $2`, [id, app.instanceId])).rows[0];

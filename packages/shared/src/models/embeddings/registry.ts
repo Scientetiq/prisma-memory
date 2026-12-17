@@ -444,7 +444,7 @@ export function embedPhase(rows: readonly EmbedderRow[], coverage: readonly Cove
   return rows.some((r) => isRetained(r, now)) ? "switched" : "idle";
 }
 
-/** The re-embedding at a glance (health, the admin page, tests): rows, the candidate's coverage, the phase. */
+/** The re-embedding at a glance (health, the admin page): rows, the candidate's coverage, the phase. */
 export async function embedderStatus(control: Tx, deps: RegistryDeps): Promise<{ active: EmbedderRow | null; candidate: EmbedderRow | null; retained: EmbedderRow[]; coverage: Coverage[]; phase: RebuildPhase }> {
   const rows = (await control.query(`SELECT ${MOVE_COLUMNS} FROM embedders WHERE active OR candidate OR retire_at IS NOT NULL ORDER BY id`)).rows as EmbedderRow[];
   const now = new Date((await control.query("SELECT now() AS now")).rows[0].now);

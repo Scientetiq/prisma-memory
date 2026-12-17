@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: memory-authcheck — local socket for the gateway
-  version: "1.3.0"
+  version: "1.4.0"
   x-version-notes:
     - "Version 1.1.0: the first public version."
     - "Version 1.2.0: the precheck POST /v1/optin/preflight and its schemas Preflight and PreflightReason are gone: people are admitted by the access group (the directory sweep), and switching access on again after an off is a database function of the gateway. The other routes are unchanged."
     - "Version 1.3.0: an installation without a directory (the signed edge anchors say password_source agents). No route, field or code of the socket changes; the meaning of /v1/status in that variant and the heartbeat the service writes beside the socket (detail.password_source, pdc_emulator null) are described below (\"Without a directory\")."
+    - "Version 1.4.0: the description says which routes carry the label x-stage (1f: the second factor and the recovery codes). No route, field or code of the socket changes."
   description: |
     The server is the sign-in check service `memory-authcheck`,
     the client is the internal gateway `memory-gateway` (`packages/gateway/src/authcheck-client.ts`). The transport is HTTP/1.1 over a
@@ -16,7 +17,7 @@ info:
     The responses hold no passwords, no directory data beyond the listed flags, no e-mail and no full names. There is no revocation through the socket: the gateway
     turns off access itself with database functions (`external_access_disable`, `edge_revoke_person`).
 
-    The sections of stages 1e (status, sweep) and 1f (second factor and recovery codes) are marked `x-stage`.
+    The routes of the second factor and the recovery codes carry the label `x-stage: 1f`.
 
     Without a directory (the edge anchors the service verified say `password_source: agents`; `login-check.md` section
     [S3]): `/v1/status` keeps its shape. `sweep_ok` and `last_sweep_at` are those of the local sweep (no directory is
@@ -61,7 +62,7 @@ paths:
       operationId: authcheckSweepRun
       summary: Run a directory sweep now (test installation only)
       description: |
-        Only when `access.test_sessions = true` (test installation, sweep tests); otherwise `404`, as for a path that does not exist.
+        Only when `access.test_sessions = true`; otherwise `404`, as for a path that does not exist.
         The sweep runs in the background; a repeated start during a sweep gives `started: false`.
       requestBody:
         required: true

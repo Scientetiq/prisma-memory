@@ -3,8 +3,8 @@
 // LocalTime showed the person a shifted time. The time is read in the zone of the person's browser — "by your clock", as
 // LocalTime shows it: ActionForm puts it into the hidden field client_tz. Without JavaScript (a plain POST) there is no
 // zone, and the zone of the installation is used (instanceTz). The algorithm is a copy of zonedWallToInstant of
-// packages/shared/src/zoned-time.ts (the panel image is built without packages/shared); a unit test
-// checks they agree. Imports only the i18n layer of the panel, by relative path and without DOM types.
+// packages/shared/src/zoned-time.ts (the panel image is built without packages/shared); the two give the same
+// instants. Imports only the i18n layer of the panel, by relative path and without DOM types.
 import { instanceTz } from "../i18n/runtime";
 import { systemZone, zonedParts, zoneKnown } from "../i18n/format";
 

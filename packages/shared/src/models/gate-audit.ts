@@ -1,7 +1,7 @@
 // Audit of model calls outside `models.allow_closed`. The facade reports every such
 // call to `Platform.onModelGate` (allowed: an open record to a pair of `models.allow_open`; refused: everything else). How
 // it reaches the audit log is `models.audit_calls`:
-//   each   — one event per call (the earlier behaviour; the code fallback, so an unset key or an unpinned anchor
+//   each   — one event per call (the code fallback, so an unset key or an unpinned anchor
 //            keeps the full journal);
 //   hourly — the allowed calls are summed in memory per role, host, model, data class and hour (UTC) and written as an
 //            event of the same type with `count` and `hour`, when the next hour starts and on shutdown; every refusal is
@@ -10,7 +10,7 @@
 // memory cap write further rows, so one pair may have SEVERAL summary rows for the same `hour` — a reader sums `count`.
 // A summary whose write fails is put back (same hour) and written again after GATE_AUDIT_RETRY_MS or at the next stop, at
 // most GATE_AUDIT_MAX_ATTEMPTS times; then it is given up with the error line `t1_gate_audit_lost` naming its count. A
-// single event (each mode, a refusal) is not retried — as before. `stop()` waits for the writes at most
+// single event (each mode, a refusal) is not retried. `stop()` waits for the writes at most
 // GATE_AUDIT_STOP_WAIT_MS: an audit database that does not answer never holds the shutdown. A crash of the process loses
 // at most the open hour of allowed-call counts (refusals are never held back). At the memory cap a new key is written as
 // a single event instead of being dropped.
@@ -56,9 +56,9 @@ export interface ModelGateAuditOptions {
    * on the caller.
    */
   write: (e: ModelGateAuditEvent) => void | Promise<unknown>;
-  /** The longest wait of `stop()` for the writes it started (tests). */
+  /** The longest wait of `stop()` for the writes it started (default GATE_AUDIT_STOP_WAIT_MS). */
   stopWaitMs?: number;
-  /** Clock (tests). */
+  /** Optional clock. Production uses the system clock. */
   now?: () => number;
 }
 

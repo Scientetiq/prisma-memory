@@ -64,7 +64,7 @@ export const ADMIN_NOT_READY: Readonly<Record<string, { allowed: readonly unknow
     message: "You cannot enable the second signature yet. It is not connected to conditional actions or saving settings" },
 };
 
-/** The texts of ADMIN_NOT_READY in the reader's language; the English of the constant stays for programs and tests. */
+/** The texts of ADMIN_NOT_READY in the reader's language. The constant holds the English texts. */
 const NOT_READY_TEXT: Readonly<Record<string, () => string>> = {
   "admin.local_login": () => tr(SP_ADMIN.localLoginNotReady),
   "admin.second_signature": () => tr(SP_ADMIN.secondSignatureNotReady),

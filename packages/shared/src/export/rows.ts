@@ -6,7 +6,7 @@ import { entityRefOf } from "@memory/mcp-core";
 import type { DataClass } from "../db.ts";
 import type { ExportRecord } from "./render.ts";
 
-/** What a database handle must do here: pg.Pool, pg.PoolClient or a test double. */
+/** What a database handle must do here: pg.Pool, pg.PoolClient or any object with the same query method. */
 export interface ExportQueryable { query(sql: string, args?: unknown[]): Promise<{ rows: any[] }> }
 
 /** One row of `SELECT ${EXPORT_ROW_SQL} FROM records r LEFT JOIN record_content c ON c.record_id = r.id`. */
@@ -30,7 +30,7 @@ export const exportOriginalChecked = (r: { class: DataClass; attrs: Record<strin
 
 /**
  * Reference of an entity in the export — the same as in memory_read and the entity filter of search (gateway
- * space-overview.ts entityKeyOf; a test there keeps the two equal).
+ * space-overview.ts): the entity key uses the rule of `entityKeyOf`.
  */
 // The reference is the shared helper of memory_read and search: `ext:<system>:<kind>:<id>` for an external system.
 export const exportEntityRef = (e: { kind: string; external_system: string | null; external_id: string | null }): string =>

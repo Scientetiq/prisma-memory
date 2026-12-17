@@ -243,7 +243,7 @@ export async function gateReport(app: App, getter?: SettingGet, mode: SecurityMo
   const changes = await profileChanges(app, [...new Set(rows.flatMap((r) => r.profile.map((u) => u.key)))]).catch(() => new Map<string, ProfileChange>());
   const none: ProfileChange = { changed_at: null, changed_by: null, changed_by_human: null };
   // basic: the keys of the profile that stay needed (the second factor) are marked, so the page keeps the gate closed on
-  // them alone; in advanced every key holds and the answer is as before
+  // them alone; in advanced every key holds and none is marked
   const holds = (key: string): { holds?: true } => (mode === "basic" && profileKeyKind(key, mode) === "needed" ? { holds: true } : {});
   return rows.map((r) => ({ ...r, profile: r.profile.map((u) => ({ ...u, ...(changes.get(u.key) ?? none), ...holds(u.key) })) }));
 }

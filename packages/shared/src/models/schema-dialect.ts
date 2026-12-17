@@ -5,7 +5,7 @@
 //
 //   passthrough    today's wire byte for byte: `wireSchema` with the configured keyword list
 //                  (`models.schema_unsupported_keywords`) — the legacy gateway profile;
-//   openai_strict  OpenAI `strict: true`: every property required, formerly optional ones nullable, every object
+//   openai_strict  OpenAI `strict: true`: every property required, optional ones made nullable, every object
 //                  closed; drops `$schema`, `$id`, `$comment`, `uniqueItems`, `minLength`, `maxLength`, `default`,
 //                  `examples` and formats outside the vendor's list; `restore` deletes the nulls of optional properties;
 //   anthropic      Anthropic `output_config.format`: drops `minLength`, `maxLength`, numeric limits, `maxItems`,

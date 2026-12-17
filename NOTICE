@@ -14,6 +14,7 @@ The parts of this repository listed below are published by Scientetiq L.L.C-FZ u
 
 | Path | What it is |
 | --- | --- |
+| `packages/connectors/src/sdk/` | Connector SDK: types, manifest, configuration and item checks, errors, log events, webhook signatures and the conformance kit (it reads the schemas of `contracts/connectors/`) |
 | `packages/connectors/templates/` | Integration templates for n8n, Zapier and Make |
 | `contracts/connectors/` | Connector interface: OpenAPI description, schemas and examples |
 | `contracts/document-engine/` | Document engine interface: OpenAPI description, schemas and examples |
@@ -25,7 +26,7 @@ Everything else in this repository, except the third-party components listed bel
 
 ## Third-party components
 
-The components listed below are not part of the Software as defined in the Prisma Memory License 1.0. They may be included in or downloaded with the distribution and are used under their own licences. The full licence texts of the material included in this repository are in `THIRD-PARTY-NOTICES.md` and the `third_party_licenses/` directory; the packages and images that the build installs or pulls bring their own licence texts.
+The components listed below are not part of the Software as defined in the Prisma Memory License 1.0. They may be included in or downloaded with the distribution and are used under their own licences. The licence texts and additional attributions for third-party material are in `THIRD-PARTY-NOTICES.md`, `third_party_licenses/` and the licence files supplied with the installed packages and images.
 
 ### Included in this repository
 
@@ -39,7 +40,9 @@ The components listed below are not part of the Software as defined in the Prism
 
 ### Installed by the build from the lock file
 
-The build on your server installs the packages pinned in `pnpm-lock.yaml` from the public npm registry. The production set is 144 packages: MIT 117, Apache-2.0 AND MIT 4, ISC 8, Apache-2.0 5, BSD-3-Clause 4, MIT-0 2, CC-BY-4.0 1 (`caniuse-lite`), BlueOak-1.0.0 1, 0BSD 1, MIT OR CC0-1.0 1 (`type-fest`, used under MIT). The full list, with the licence of each package, is in `third_party_licenses/npm-production-packages.md`. The build stages of the images also install the development tools that the lock file pins for them, to build the code; the images that run do not keep them.
+The build on your server installs the packages pinned in `pnpm-lock.yaml` from the public npm registry. The lock file covers all supported platforms; each installation downloads the subset that applies to its system and processor (the build binaries of one platform, for example). The production set is 144 packages: MIT 117, Apache-2.0 AND MIT 4, ISC 8, Apache-2.0 5, BSD-3-Clause 4, MIT-0 2, CC-BY-4.0 1 (`caniuse-lite`), BlueOak-1.0.0 1, 0BSD 1, MIT OR CC0-1.0 1 (`type-fest`, used under MIT). The full list, with the licence of each package, is in `third_party_licenses/npm-production-packages.md`. `next` brings two parts under the Mozilla Public License 2.0: `@vercel/og` in the `next` package and Lightning CSS in its build binaries (`@next/swc`). The build installs both unmodified from the registry (see `THIRD-PARTY-NOTICES.md`). The `@vercel/og` material in `next` includes satori, `resvg.wasm` and the Geist font (SIL Open Font License 1.1). `next` also contains compiled copies of `postcss-preset-env` and `string-hash`, whose package metadata declares CC0-1.0. The build stages of the images also install the development tools that the lock file pins for them, to build the code; the images that run do not keep them.
+
+The product uses `fflate` 0.8.3 (MIT), including portions of UZIP.js (MIT), for ZIP archives: Office files checked before conversion, archives returned by the document converter, and skill packages; see `THIRD-PARTY-NOTICES.md`. `sax` 1.6.1 (BlueOak-1.0.0), reached through the S3 client, includes MIT-licensed parts and HTML entity mappings of documented provenance; see `THIRD-PARTY-NOTICES.md`.
 
 ### Pulled by the build on your server
 

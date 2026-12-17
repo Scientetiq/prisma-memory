@@ -16,7 +16,7 @@
     },
     "method": { "$ref": "#/$defs/Method" },
     "chars": {
-      "description": "Number of Unicode code points of the source text extracted for this unit. Counted: the text of its paragraphs, headings, list items, table cells, speaker-note paragraphs and footnote and endnote bodies, plus the slide title. Not counted: page anchors; the generated part of slide and sheet headings (`## Slide N`, the `. ` before a slide title, and the whole sheet heading line with the sheet name); hidden suffixes and every other marker (figure markers with their captions, the speaker-notes label line, `[^n]` references and labels, hidden row and column suffixes); placeholders and notes an engine adds for unread or recognised content; Markdown markup. The rules only test whether every unit has `chars` = 0, so engines MAY count approximately, but `chars` MUST be 0 when the unit has no extracted source text and MUST be greater than 0 when it has some. DC reports its own count of the unit's text without \"not recognised\" placeholders.",
+      "description": "Number of Unicode code points of the source text extracted for this unit. Counted: the text of its paragraphs, headings, list items, table cells, speaker-note paragraphs and footnote and endnote bodies, plus the slide title. Not counted: page anchors; the generated part of slide and sheet headings (`## Slide N`, the `. ` before a slide title, and the whole sheet heading line with the sheet name); hidden suffixes and every other marker (figure markers with their captions, the speaker-notes label line, `[^n]` references and labels, hidden row and column suffixes); placeholders and notes an engine adds for unread or recognised content; Markdown markup. The rules only test whether every unit has `chars` = 0, so engines MAY count approximately, but `chars` MUST be 0 when the unit has no extracted source text and MUST be greater than 0 when it has some. The converter reports its own count of the unit's text without \"not recognised\" placeholders.",
       "type": "integer",
       "minimum": 0
     },
@@ -48,7 +48,7 @@
   ],
   "$defs": {
     "UnitKind": {
-      "description": "What the unit is. The DC kind `document` is an alias of `file`; adapters map it.",
+      "description": "What the unit is. The converter's kind `document` is an alias of `file`; adapters map it.",
       "enum": ["page", "slide", "sheet", "file"]
     },
     "SnakeCode": {
@@ -74,7 +74,7 @@
       ]
     },
     "RecognitionSet": {
-      "description": "Method values that count as recognition: any of them adds the unit to `ocr_units`, makes extraction `partial` and adds `ocr` to `agent_file_why`. The set is the five recognition codes of `RegisteredMethod` plus the DC alias `ocr`. Planned: today the set is DC's `ocr`, `ocr_failed`, `ocr_unavailable` and `ocr_pending`; `ocr_local` and `ocr_model` join it with the shared outcome rules.",
+      "description": "Method values that count as recognition: any of them adds the unit to `ocr_units`, makes extraction `partial` and adds `ocr` to `agent_file_why`. The set is the five recognition codes of `RegisteredMethod` plus the converter's alias `ocr`. Planned: today the set is the converter's `ocr`, `ocr_failed`, `ocr_unavailable` and `ocr_pending`; `ocr_local` and `ocr_model` join it with the shared outcome rules.",
       "enum": ["ocr_local", "ocr_model", "ocr_unavailable", "ocr_failed", "ocr_pending", "ocr"]
     },
     "WarningCode": {
@@ -96,7 +96,7 @@
         { "const": "broken_text_layer", "description": "The PDF text layer is unreliable (for example fonts without a Unicode map). Planned (not current): extraction `partial`, `agent_file_why` gets `broken_text_layer`. Today the code is only stored." },
         { "const": "text_layer_used", "description": "Informational; its meaning is not defined by this contract. Stored only." },
         { "const": "merged_with_previous", "description": "Informational; its meaning is not defined by this contract. Stored only." },
-        { "pattern": "^content_not_read:[A-Za-z0-9_.+/-]{1,64}$", "description": "`content_not_read:<kind>`: DC did not read a part of the document. Informational, stored only." }
+        { "pattern": "^content_not_read:[A-Za-z0-9_.+/-]{1,64}$", "description": "`content_not_read:<kind>`: the converter did not read a part of the document. Informational, stored only." }
       ]
     }
   },

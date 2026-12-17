@@ -40,10 +40,9 @@ Who calls the module:
 1. **The QR code is an in-place port of `qrcodegen`, not a vendored copy** (`packages/shared/src/qr-encode.ts`,
    `qr-svg.ts`). The file is a reduced port of the qrcodegen library (Project Nayuki, TypeScript 1.8.0, MIT): byte
    mode only, no segments and no ECI. It is a rework, not a verbatim copy, so there is no sha256 to compare. The MIT
-   licence notice is in the file header. Correctness was compared with another implementation, python-qrcode 8.2: the
-   block tables of all 160 "version × level" pairs, the alignment centres, the matrices (640 matched when built; 45
-   remain in the test, `test/fixtures/qr-reference.json`). When built, the zxing-cpp decoder read 320 of 320 codes. The
-   SVG is a single `path`, with no scripts, links or styles; the reference is `test/fixtures/qr-otpauth.svg`.
+   licence notice is in the file header. The byte-mode encoder supports 40 versions and four error-correction levels
+   and returns a module matrix. The SVG renderer `qr-svg.ts` draws a background rectangle and one `path`, without
+   scripts, links or styles.
 2. **The texts of the security mails are the contract `contracts/edge/security-mails.json`** (format
    `memory-security-mails/1`): subject and text of each template, placeholders `{time}` and `{count}`, no links and no
    addresses (the same check as `security_mail()`). It also holds the enrolment and administrator templates
@@ -78,13 +77,13 @@ Who calls the module:
    (`mfa-key`) is not read; it is named in the row `mfa_key_unversioned`. The secret is AES-256-GCM with the AAD
    `memory-mfa-v1|<factor_id>|<person_id>`; the identifiers in the AAD and in the code HMAC are canonical (lower-case)
    uuids.
-7. **The method from the setting comes only from the panel's enumeration** (`totp`). The `radius_otp` stub is
-   selectable only in tests (`allowStubs`; the service calls the registry without it); any other value in the
+7. **The method from the setting comes only from the panel's enumeration** (`totp`). The unavailable
+   `radius_otp` provider is selectable only with `allowStubs` (the service calls the registry without it); any other value in the
    database gives `totp`, the event `mfa_provider_unknown` and the row `setting_out_of_range`. The code app checks only
    rows of kind `totp`.
 8. **Second-factor events are of type `factor` in the `audit_spool` queue** (`events.ts`: `factor_locked`,
-   `recovery_used`, `mfa_provider_unknown`), not in the service code table (`alerts.ts`); they are compared with the
-   `1f` sections of `audit-codes.json` in `factor-registry.test.ts`. `mfa_provider_unknown` carries the setting value
+   `recovery_used`, `mfa_provider_unknown`); their codes and allowed detail keys are defined in `events.ts` and
+   included in `AUTHCHECK_CODES` (`alerts.ts`). `mfa_provider_unknown` carries the setting value
    only if it looks like a code (otherwise `invalid_value`), at most once an hour per value.
 9. **Factor settings** — `factorConfig` on top of `AuthcheckSettings.get`: outside the panel bounds — the strict side
    and the row `setting_out_of_range`.

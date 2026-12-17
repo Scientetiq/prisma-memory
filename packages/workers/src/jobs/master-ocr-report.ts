@@ -1,23 +1,22 @@
-// One-off check of scans the former converter already accepted: had it done so in production, the memory finds
-// such accepted documents and shows their list. The converter's fast mode (master) reads scans with a model and
-// counts unchecked lines as readable (its extraction summary): before the conversion queue such a document
-// got `extraction_state = ready`, its recognized text and the file itself are already given to agents, and a closed one
-// with this mark passes the open check on Open as plain text (open-check-texts.ts looks only at extraction_state).
-// The sign is the converter's fast-mode mark (recognized without a second check) in the record text
-// (normalizeConverterMarkdown does not cut it).
+// Read-only report of completed document conversions (record type document, conversion status done) whose extraction
+// state is ready or absent and whose text contains the fast-scan recognition marker (MASTER_FAST_OCR_NOTE_PG;
+// normalizeConverterMarkdown does not cut it). The report includes record and space identifiers, class, trash status
+// and flags derived from the record attributes. It does not perform an access check or determine whether the document
+// would pass an open-data check.
 //
-// READ ONLY: records are not changed here (the advised action is the one for earlier accepted documents
-// with scans: extraction_state = partial, the file is no longer given to agents, the text stays until the author
-// decides). Output: ids, class, space (address and kind) and signs; no text, no titles, no file names.
-// Run: run-job.ts master_ocr_report (by hand, once).
+// Records are not changed here. extraction_state = partial withholds the original file from agents for an open record and
+// for a closed record with keep_closed_on_findings; other closed records follow their usual access rules; the extracted
+// text stays. Output: record ids, class, space (address and
+// kind), trash status and the flags; no text, no titles, no file names.
+// Run: run-job.ts master_ocr_report (by hand).
 import { MASTER_FAST_OCR_NOTE_PG, type DataClass } from "@memory/shared";
 import { recordsDb, type DbCtx } from "../ctx.ts";
 
 export interface MasterOcrRecord {
   id: string; class: DataClass; space_id: string; space: string | null; space_kind: string | null;
-  /** Agents get the file itself: open class, or closed from the workspace (`keep_closed_on_findings`), not text only. */
+  /** Derived from class, `original_closed` and `keep_closed_on_findings`. */
   file_to_agents: boolean;
-  /** Closed from the workspace: it can be opened or made available to agents — the open check will not see the scan. */
+  /** True when the stored attribute `keep_closed_on_findings` has the text value `true`; a missing attribute gives false. */
   keep_closed_on_findings: boolean;
   in_trash: boolean;
 }

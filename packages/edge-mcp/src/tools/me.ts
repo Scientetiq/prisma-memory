@@ -8,7 +8,7 @@
 // offer tools/list lists: offered — the mark, the offered tools and how to see what became of a write (`writing`); approved
 // before writing was on — one line on connecting again; anything else — read-only, with no word about writing.
 // The address for links to records an administrator set (edge.record_link_base, record-links.ts): `record_links.base` and
-// one line after the writing lines; no address — no field and no line, as before the setting.
+// one line after the writing lines; no address — no field and no line.
 // The copy holds no role of the person in a space, so no space states one. Each space says instead whether this connection
 // can save a new note or file there (`can_write`, and the mark of its line in the text): the projection's can_write_open (the
 // person may write there and a record there would be open, calls.md 15) and a tool of this connection that saves into a

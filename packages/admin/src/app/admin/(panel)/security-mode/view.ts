@@ -22,8 +22,8 @@ export { MODE_TEXT };
 export { PENDING_BADGES };
 
 /**
- * advanced is closed in this release: the button, the anchors draft with a floor advanced and the database
- * refuse it with reason roles_not_split until the role split is ported. The panel's text for that refusal.
+ * advanced is unavailable in this release: the button, the anchors draft with a floor advanced and the database
+ * refuse it with reason roles_not_split. The panel's text for that refusal.
  */
 
 

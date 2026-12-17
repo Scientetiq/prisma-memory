@@ -17,5 +17,5 @@ export default overlay<typeof M>()({
   inbox_prefix:
     "Schlüsselpräfix eingehender Objekte für Dokumente, die per object_key angenommen werden (Upload-Schaltfläche, Konverter): Schlüssel außerhalb des Präfixes werden abgelehnt",
   backup_retention_days:
-    "Wird nur von einem Sicherungsauftrag auf dem Host verwendet, der hierher meldet; eine mit deploy/compose/setup erstellte Installation hat keinen (Sicherungen: docs/backup.md). Wie viele Tage Datenbanksicherungen auf dem Server aufbewahrt werden (7–3.650): Ältere Sicherungen werden nach einer neuen Sicherung, bei der Bereitstellung und jede Nacht gelöscht, und was Personen gelöscht haben, verlässt die Sicherungen mit ihnen. Die drei neuesten konsistenten Sicherungen bleiben immer; gibt es keine frische konsistente Sicherung, wird nichts gelöscht. Um alles aufzubewahren – 3650",
+    "Aufbewahrungsdauer in Tagen für Sicherungsjobs auf dem Server, die diese Einstellung verwenden (7–3.650). Die Einstellung allein plant weder Sicherungen noch die Bereinigung. Siehe docs/backup.md",
 });

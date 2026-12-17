@@ -16,7 +16,7 @@ import { oboReadAllowed } from "./obo-consent.ts";
 /**
  * An open-class document's original is given only after conversion: before it the document text is not
  * checked, and after a check refusal the file is deleted — between upload and check no link is given and none is served.
- * The closed class and documents without conversion (text checked at intake) — as before.
+ * The closed class and documents without conversion (text checked at intake) are given without this condition.
  */
 const CHECKED = "(r.class <> 'open' OR r.attrs->'conversion' IS NULL OR r.attrs->'conversion'->>'status' = 'done')";
 /**
@@ -25,23 +25,22 @@ const CHECKED = "(r.class <> 'open' OR r.attrs->'conversion' IS NULL OR r.attrs-
  * (`unavailable`), and the file of a record shown to agents "as text only" (`attrs.original_closed`: the file lies in the closed
  * bucket) are given to no one but a person in the workplace (a session, `isHumanSession`): not to a personal key, not
  * to the extended one (its scope holds the closed class — a class rule would let it through), not to T0 and T1 services — among
- * keys an agent cannot be told from a service. So in any state of the open check: the old question was about
- * agents ("stop giving the file itself to agents for those already uploaded"); refusing people was an implementation choice.
- * Without a recognition mark (parsed before the mark existed) — given as before. COALESCE — so a missing mark gives no NULL in
+ * keys an agent cannot be told from a service. This holds in any state of the open check.
+ * Without a recognition mark (a document parsed without one) — given. COALESCE — so a missing mark gives no NULL in
  * the condition (the row would then vanish).
  * The same for a closed PDF with scans uploaded by a person in the workplace into an open team or project
- * (`attrs.keep_closed_on_findings`): before, such a file was refused and deleted; now it lies closed
+ * (`attrs.keep_closed_on_findings`): it lies closed
  * until "Make available to agents" — agents do not get the file before the showing either, nor a participant's extended key.
  * And while the conversion of the closed copy is not finished: the fallback path moves such a PDF into closed
  * before the conversion in closed writes `extraction_state` (till then the copy has `conversion.status = pending`, no recognition
  * mark), and on a converter failure — for good; the scan flag is still unknown then — the file is not given to agents
- * until the conversion is `done` with the whole text recognized. To people — as before.
- * Other closed scans (personal, closed spaces) — as before.
+ * until the conversion is `done` with the whole text recognized. People get it.
+ * Other closed scans (personal, closed spaces) are given without this condition.
  * And a document with content that did not become text (`attrs.conversion.agent_file = false`):
  * pages recognized by a model, pictures, comments,
  * attachments and PDF form fields, active content, a cut table, an office file. Agents get the text (it is checked),
  * the file — only people. So in the open class and in closed with `keep_closed_on_findings`; in ordinary closed an agent with
- * an extended key is let to the file on purpose, as before. No mark (a conversion from before it) — as before. The comparison
+ * an extended key is let to the file on purpose. No mark (a conversion without one) — the file is given. The comparison
  * is by string, not a cast to boolean: an unknown value does not drop the request but gives the file, as without a mark.
  * The TS twin of CHECKED and AGENT_FILE is agentFileWithheld (records.ts): by it `conversion.agent_file` in answers says what
  * the serving does. When changing the condition here, change it too.
@@ -71,7 +70,7 @@ export const originalBucket = (cls: DataClass, originalClosed: boolean | null | 
 export const externalWithheld = (cls: DataClass, originalClosed: boolean | null | undefined): boolean => originalBucket(cls, originalClosed) !== "open";
 
 /**
- * `kid` — the key the link was given to: the download event is no longer anonymous. `h` — the link
+ * `kid` — the key the link was given to: the download event names it. `h` — the link
  * was given to a person in the workplace: only by it is a file served that agents do not get. The signature guards the field from
  * forgery; a link without it (given earlier or to an agent) — as for an agent. The bucket of a "text only" record file (closed
  * while the record is open) is read from the row at download, not from the link: showing and hiding between link and download
@@ -86,7 +85,7 @@ interface LinkPayload { rid: string; cls: DataClass; exp: number; kid?: string; 
  * the old setting access.link_signing_key. The check uses the current, the previous and the old setting while it is not retired.
  * A link signed by a key from a file is rechecked at download: the rights of the key or person — at the time of the
  * download, not of the link. `pid` — the person of a workplace link (h), `ob` — the person on whose behalf the service acted.
- * A link by the old setting — as before the file keys (signature and term only), but after the switch (a file key exists) — only
+ * A link by the old setting — signature and term only, but after the switch (a file key exists) — only
  * one given before it (legacyLinkAccepted): its term is no later than the switch time plus the link term. The setting key is
  * held by all who read settings with the settings key (workers, a base copy holder) — the gateway takes no new link from them.
  * Retiring the old setting — a mark in the gateway's key folder; the value
@@ -112,8 +111,8 @@ export const LINK_EXP_SKEW_SEC = 60;
 
 /**
  * The link term is plausible: a link given by the gateway lives no longer than access.original_link_ttl_sec. A term past "now +
- * the link term" is a forgery by a key holder (verifyLink knows no upper bound). It works after the switch to a key
- * from a file: before it the behavior is the old one (off — no changes).
+ * the link term" is a forgery by a key holder (verifyLink knows no upper bound). It applies to links signed by a key
+ * from a file; a link by the setting goes through legacyLinkAccepted.
  */
 function expPlausible(app: App, p: LinkPayload, now: number): boolean {
   return p.exp <= now + app.settings.get("access.original_link_ttl_sec", 600) + LINK_EXP_SKEW_SEC;
@@ -212,8 +211,7 @@ export interface DownloadFrom { ip: string | null; channel: Channel }
  *        "on behalf", the person is active, their read consent (obo-consent.ts) holds; then visibility.
  * Neither pid nor kid — a refusal. A file that agents do not get is checked by originalInfo by the caller's kind.
  * A link by the old setting is rechecked only "on behalf" (ob): the service may still read on behalf, and
- * the person's consent holds; other such links — as before the file keys. The channel rule does not apply (it did not exist then,
- * off — no changes).
+ * the person's consent holds; other such links — signature and term only. The channel rule does not apply to them.
  */
 export async function originalLinkHolds(app: App, p: LinkPayload, from: DownloadFrom): Promise<boolean> {
   try {
@@ -271,7 +269,7 @@ async function personAtDownload(app: App, pid: string, from: DownloadFrom): Prom
 /**
  * The link's key at download time; a service key with ob — with all "on behalf" checks and the read consent.
  * A service key — the channel rule, as at sign-in (T0 and "on behalf" are not accepted from outside), but only for a link
- * signed by a file key (channels): a link by the old setting — as before, one consent. The network binding of a service key by
+ * signed by a file key (channels): a link by the old setting — one consent. The network binding of a service key by
  * the download address is not checked: an "on behalf" key is not issued without a binding, and its link is shown by a bot
  * or a portal to an employee — the person's browser downloads from their workplace, not the service address. Binding is a rule
  * of the key sign-in, not of a link signed for 10 minutes. A person's key — callerForKey in full.
@@ -326,9 +324,7 @@ async function custodianHolds(app: App, caller: Caller, p: LinkPayload): Promise
 }
 
 /**
- * The signed link route (no key). The limit window is by the verified signature: before, the bucket
- * was counted by the signature's first 64 signs — in fact by the record number, and anyone on the network knowing the number,
- * with made-up signatures of the same start, kept the owner from downloading. Wrong, expired signatures: own bucket by address.
+ * The signed link route (no key). The limit window is by the verified signature. Wrong, expired signatures: own bucket by address.
  */
 export function registerOriginals(r: Hono<any>, app: App, remoteOf: (c: Context) => string | null,
                                   refuse?: (c: Context) => Promise<Response | null>): void {

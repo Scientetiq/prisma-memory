@@ -1,6 +1,5 @@
 /**
- * Prisma Memory · code check of extracted events — ports the reference Python implementation
- * («the LLM classifies — code decides»).
+ * Prisma Memory · code check of extracted events ("the LLM classifies — code decides").
  *
  * The model gives events with a verbatim quote. Code:
  *   1. normalizes quote and transcript alike (NFKC, casefold, Cyrillic yo→ye, no combining marks, only letters
@@ -117,7 +116,7 @@ export interface VerifyStats {
   kept: number;
   /**
    * How many quotes were not fuzzy-checked as the check term ran out: they are in quote_not_found too. The key exists
-   * only when the term fired: the reference lacks it, and a usual check matches it word for word.
+   * only when the term fired; without it the report has no such key.
    */
   quote_check_timeout?: number;
 }
@@ -128,7 +127,7 @@ export interface VerifyReport {
   stats: VerifyStats;
 }
 
-/** `(ev.get(name) or "").strip()`; a non-empty non-string is an error (the reference: AttributeError). */
+/** The field stripped of Python whitespace, "" when absent or false by Python truthiness; any other non-string is an error. */
 function textField(ev: RawEvent, name: string): string {
   const v = ev[name];
   if (!pyTruthy(v)) return "";
@@ -167,7 +166,7 @@ export function verifyEvents(
   o: { budgetMs?: number; now?: () => number } = {},
 ): VerifyReport {
   const nt = new NormalizedTranscript(segments);
-  // one term for the whole check: no budgetMs — unbounded, as the reference (golden, prompt-lab)
+  // one term for the whole check: without a time budget the check runs to completion
   const clock = o.now ?? Date.now;
   const budget: pipelineText.QuoteBudget | undefined = o.budgetMs === undefined ? undefined : { deadline: clock() + o.budgetMs, now: clock, abandoned: 0 };
   const kept: VerifiedEvent[] = [];
@@ -201,7 +200,7 @@ export function verifyEvents(
     }
     let certainty: Certainty = isCertainty(ev.certainty) ? ev.certainty : "inferred";
     if (m.kind === "fuzzy" && CERTAINTY_RANK[certainty] > CERTAINTY_RANK.inferred) {
-      certainty = "inferred"; // a fuzzy quote is not «extracted»
+      certainty = "inferred"; // a fuzzy quote is not "extracted"
     }
     stats[m.kind]++;
     const [timeFrom, timeTo] = nt.timeRange(m.wordFrom, m.wordTo);

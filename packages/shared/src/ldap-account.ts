@@ -93,7 +93,7 @@ function attr(e: Record<string, unknown>, name: string): unknown {
   return k === undefined ? undefined : e[k];
 }
 /**
- * @internal — exported for tests.
+ * @internal
  */
 export function attrValues(e: Record<string, unknown>, name: string): string[] {
   const n = name.toLowerCase();
@@ -204,7 +204,7 @@ async function memberOfAny(cfg: LdapConfig, client: Client, user: { dn: string; 
 }
 
 /**
- * @internal — exported for tests.
+ * @internal
  */
 export async function psoFromContainer(cfg: LdapConfig, client: Client, user: { dn: string; memberOf: ReadonlySet<string> }): Promise<AccountState["pso"]> {
   const container = `${PSO_CONTAINER_RDN},${domainRootDn(cfg.base_dn)}`;

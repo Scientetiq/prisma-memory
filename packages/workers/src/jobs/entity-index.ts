@@ -8,10 +8,10 @@
 // by id before the open-class check of an open record.
 //
 // The cache is keyed by the pool object (a WeakMap), then by instance: two pools never share an index, a pool that is
-// gone takes its index with it, and tests on separate databases do not see each other's rows.
+// gone takes its index with it, and pools on separate databases do not see each other's rows.
 import { normName } from "./named.ts";
 
-/** Anything that runs a parameterised query (a pg pool, a client, a test double). */
+/** Anything that runs a parameterised query (a pg pool or a client). */
 export interface Queryable { query(text: string, values?: unknown[]): Promise<{ rows: any[] }> }
 
 export interface IndexedEntity { id: string; kind: string; display_name: string; attrs: Record<string, unknown> }
@@ -23,9 +23,9 @@ export interface RegistryIndex {
   byName(kind: string, norm: string): readonly IndexedEntity[];
 }
 
-/** The rows of the index; test doubles answer by this text. */
+/** The rows of the index: the instance's entities other than people. */
 export const REGISTRY_SQL = "SELECT id, kind, display_name, attrs FROM entities WHERE instance_id = $1 AND kind <> 'person'";
-/** The stamp of the rows; test doubles answer by this text. */
+/** The stamp of the rows: count and latest change per kind. */
 export const REGISTRY_STAMP_SQL =
   "SELECT kind, count(*)::bigint::text AS n, max(updated_at)::text AS at FROM entities WHERE instance_id = $1 AND kind <> 'person' GROUP BY kind ORDER BY kind";
 /** How long a checked stamp is trusted. */
@@ -82,7 +82,7 @@ export async function registryIndex(q: Queryable, instanceId: string, now: numbe
   return index;
 }
 
-/** Drops the cached index of a pool (tests that rewrite the registry between cases on one pool). */
+/** Drops the cached index of a pool; the next read builds it again. */
 export function forgetRegistryIndex(q: object): void {
   cache.delete(q);
 }

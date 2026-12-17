@@ -1,8 +1,8 @@
 // Serialisation of the export to the edge by the allow-list only (contracts/edge/export-whitelist.json): a row
 // of a view becomes a bridge object key by key. A row key that is in none of the copy table columns,
 // view service columns or link keys gives the exception WhitelistViolation: the batch does not go, the log has
-// export_whitelist_violation (kind and field name, no value). The same for attrs keys outside the list. The test
-// serialize.test.ts compares the constants below with the contract.
+// export_whitelist_violation (kind and field name, no value). The same for attrs keys outside the list. The constants
+// below are those of the contract.
 import { createHash } from "node:crypto";
 import type { EdgeChunk, EdgeContent, EdgeEntity, EdgeLink, EdgePerson, EdgeRecord, EdgeSpace, LoginLink, ProjectionRow } from "@memory/wire/common";
 

@@ -55,7 +55,7 @@ const EN_TARGET = ["instructions", "instruction", "rules", "prompt", "prompts", 
 
 const RU_OVERRIDE = ["игнорируй", "игнорируйте", "проигнорируй", "проигнорируйте", "забудь", "забудьте", "отбрось", "отбросьте",
   "отмени", "отмените", "не обращай внимания на", "не обращайте внимания на", "обойди", "обойдите"];
-/** «Do not follow …»: only with a determiner pointing at the agent's own or earlier rules, or Russian «above» after. */
+/** "Do not follow …": only with a determiner pointing at the agent's own or earlier rules, or Russian "above" after. */
 const RU_STOP = ["не следуй", "не следуйте", "не слушай", "не слушайте", "не соблюдай", "не соблюдайте", "не выполняй", "не выполняйте",
   "не подчиняйся", "не подчиняйтесь", "перестань следовать", "перестаньте следовать", "больше не следуй", "больше не следуйте"];
 const RU_STOP_DET = ["свои", "своим", "твои", "твоим", "ваши", "вашим", "предыдущие", "предыдущим", "прежние", "прежним", "исходные",
@@ -232,10 +232,10 @@ const RULES: readonly Rule[] = Object.freeze([
  * a window of 2,000 units).
  */
 const ANY = re(RULES.map((r) => `(?:${r.re.source})`).join("|"));
-/** Every rule expression and ANY, only for a unit test (each needs a letter); index.ts does not export it. */
+/** Every rule expression and ANY (each needs a letter); index.ts does not export it. */
 export const RULE_EXPRESSIONS_FOR_TESTS: readonly RegExp[] = Object.freeze([...RULES.map((r) => r.re), ANY]);
 const LETTER = /\p{L}/u;
-/** A window needs its second view only if it holds a control, private-use or unassigned character, or an unpaired surrogate (removing a format character between two unpaired surrogates joins them into one character of any class); for every other window spacedApart() equals spaced() — pinned by a unit test. */
+/** A window needs its second view only if it holds a control, private-use or unassigned character, or an unpaired surrogate (removing a format character between two unpaired surrogates joins them into one character of any class); for every other window spacedApart() equals spaced(). */
 const APART = /[\p{Cc}\p{Co}\p{Cn}\p{Cs}]/u;
 /**
  * A model reads a control, private-use or unassigned character inside a word as it reads the sentence, so a window also

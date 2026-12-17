@@ -32,7 +32,7 @@ export class Cleanup {
     private readonly schemaOff: () => boolean = () => false,
   ) {}
 
-  /** One cleanup round (tests call it directly). */
+  /** One cleanup round. */
   async runOnce(): Promise<void> {
     const at = new Date(this.now());
     const full = this.round % FULL_GC_EVERY_ROUNDS === 0;

@@ -12,7 +12,7 @@ export const PHASE_TEXT: Record<string, string> = { uploading: "uploading to the
 
 export const STAGE_TEXT: Record<string, string> = { done: "done", failed: "failed", running: "running", pending: "waiting", skipped: "not needed" };
 
-export const DC_TEXT: Record<string, string> = {
+export const CONVERTER_TEXT: Record<string, string> = {
   ACCEPTED: "accepted", PROCESSING: "processing", VERIFYING: "verifying", PASS_AUTOMATED: "ready", PASS_WITH_REVIEW: "ready",
   NEEDS_REVIEW: "ready", REJECTED_AUTOMATED: "ready (draft)", CANCELLED: "cancelled", FAILED: "error",
 };

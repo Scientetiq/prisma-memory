@@ -55,11 +55,11 @@ export const CALLS_PER_DB_CONNECTION = 4;
 export interface MainDeps extends BootDeps {
   /** the service key folder (default $CREDENTIALS_DIRECTORY; null: none) */
   credentialsDirectory?: string | null;
-  /** a ready database (tests): then no pool is created */
+  /** optional ready database: then no pool is created */
   db?: EdgeQueryable & { end?: () => Promise<void> };
-  /** port (tests: 0 means any free one) */
+  /** port (0 means any free one) */
   port?: number;
-  /** anchor report into edge_meta (tests inject timers); default every 30 s */
+  /** anchor report into edge_meta (interval and timers injectable); default every 30 s */
   anchorsSeen?: Pick<AnchorsSeenReporterOptions, "intervalMs" | "setInterval" | "clearInterval">;
 }
 

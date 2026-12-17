@@ -66,17 +66,18 @@ provider's page before you rely on them.
 | --- | --- | --- | --- |
 | One OpenAI API key | `gpt-6-luna` | `text-embedding-3-large` | none named: see the notes |
 | One OpenRouter key | `openai/gpt-6-luna` | `openai/text-embedding-3-large` | `anthropic/claude-haiku-5.5` |
-| Two keys (the best search quality) | as above, with the OpenAI or the OpenRouter key | `voyage-4` (a Voyage key) | as above |
+| Two keys (a separate embedding provider) | as above, with the OpenAI or the OpenRouter key | `voyage-4` (a Voyage key) | as above |
 
 Notes on this table:
 
-- **The criteria.** A chat model must answer by a strict JSON schema (structured outputs) and call tools; the one
-  named is the cheapest such model of the provider. An embedding model is one whose vector size the product knows.
+- **The criteria.** Choose a chat model that supports strict structured outputs and tool calls. The connection test
+  checks the configured model and its structured response. An embedding model is one whose vector size the product
+  knows.
 - **Prices** on 8 December 2026, per million tokens: `gpt-6-luna` 0.10 USD in and 0.50 USD out, directly and
   through OpenRouter; `anthropic/claude-haiku-5.5` on OpenRouter 0.10 USD in and 0.50 USD out;
   `text-embedding-3-large` 0.13 USD; `voyage-4` about 0.06 USD.
 - **The fallback.** When the connection test answers `model_not_found` for the chat model through OpenRouter, use
-  the fallback. The product cannot list the models a key may use; with an OpenAI key, pick the cheapest model with
+  the fallback. The product cannot list the models a key may use; with an OpenAI key, pick a model with
   structured outputs and tool calls that the provider's page shows for that key's project.
 - **One key for both roles.** The OpenAI and the OpenRouter cases use the same key for chat and embeddings; enter it
   in both key settings. Through OpenRouter, `openai/text-embedding-3-large` is the same model and stores 1024
@@ -103,25 +104,23 @@ The settings for the three cases:
 
 List each base URL and model pair in `models.allow_open` (or `models.allow_closed`).
 
-### The embedding models: the evidence
+### The embedding models
 
-The evidence for the embedding models is a lab bench on one synthetic corpus in English and Russian, 338 questions in
-hybrid search, and not an installed product.
-
-| Your situation | Model | Stored dimension | Cost class | Evidence near the top (MRR@10): all / English / Russian |
-| --- | --- | --- | --- | --- |
-| Recommended | `voyage-4` | 2048 | about 0.06 USD per million tokens | 0.575 / 0.599 / 0.536 |
-| You only have an OpenAI key | `text-embedding-3-large` | 1024 | about 0.13 USD per million tokens | 0.547 / 0.589 / 0.481 |
-| Own hardware, open weights | `bge-m3` | 1024 | your hardware | 0.561 / 0.603 / 0.494 |
+| Your situation | Model | Stored dimension | Cost class |
+| --- | --- | --- | --- |
+| Recommended | `voyage-4` | 2048 with the example setting (the preset alone gives 1024) | about 0.06 USD per million tokens |
+| You only have an OpenAI key | `text-embedding-3-large` | 1024 | about 0.13 USD per million tokens |
+| Own hardware, open weights | `bge-m3` | 1024 | your hardware |
 
 Notes on this table:
 
-- The recommended model was in the best group of the bench and the cheaper of that group: no measured model was
-  significantly better. It needs its full dimension, so set `{"dims": 2048, "native_dims": 2048}` in
-  `models.embeddings_params`, as the example file does.
-- The OpenAI model works. It is weaker on material that is not English.
-- The open model runs on any server with an OpenAI-compatible embeddings API, and no text leaves your network.
-- The second and the third model store 1024 numbers per vector, which is half the index size of the first.
+- `voyage-4` is the recommended choice when a separate embedding provider is acceptable. The product has a preset for
+  it. To use 2048 dimensions, set `{"dims": 2048, "native_dims": 2048}` in `models.embeddings_params`, as in the
+  example file.
+- `text-embedding-3-large` needs only the OpenAI or OpenRouter key you already have; the product stores 1024 numbers
+  per vector for it.
+- `bge-m3` has open weights and runs on your own server behind an OpenAI-compatible embeddings API; the product
+  stores 1024 numbers per vector for it.
 - No reranker is recommended yet. Search merges the keyword and the meaning results without one.
 - The chat models are in the table above.
 - Prices in this table are those of the vendors' price lists in November 2026; the table above has the prices of
@@ -149,8 +148,8 @@ The next model fills its vectors in the background and takes over search once ev
   space and vector generation, but never the key. The vector part of a search uses only vectors of the query's source.
 - If you change a connection's address or model, its stored vectors become stale. Search finds those chunks by keyword,
   and the search answer says so in a note. Health counts the stale vectors.
-- Stale vectors are not computed again on their own, because each recomputation is paid. To recompute them, set
-  `recompute_stale` in `retrieval.reembed` to `true`, until the admin page has a «Recompute vectors» action.
+- Stale vectors are not computed again on their own, because each recomputation is paid. To recompute stale vectors,
+  set `retrieval.reembed.recompute_stale` to `true`. The setting resets automatically when recomputation finishes.
 - The setting works once. It applies to the vectors that are stale when you set it. When they are all recomputed,
   the worker sets it back to `false`. After a later change of the connection, set it again.
 - The setting counts only the vectors the backfill can recompute: chunks of current, visible records, in a class the
@@ -196,7 +195,7 @@ Notes on these settings:
 - The next model rejected some chunks, which are then parked.
 
 Health line `embedding_index` says how many chunks would become keyword-only. Only a confirmed switch passes. The
-confirmation will be on the admin page, which is not in the panel yet. Only after a confirmed switch are the previous
+panel has no page for this confirmation yet. Only after a confirmed switch are the previous
 model's vectors deleted after `retain_days`. Without the confirmation they are kept, and health says why.
 
 **How to check.** Read the health line `embedding_index`.

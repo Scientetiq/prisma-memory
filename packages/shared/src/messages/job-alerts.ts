@@ -207,24 +207,24 @@ export const JOB_ALERT = defineMessages("shared.job-alerts", {
     ru: "Корень доверия якорей изменился для службы «{service}»: {before}… → {after}…",
   },
   bridgeCertNotPresented: {
-    en: "The bridge client certificate for {service} was updated on disk over a day ago, but the service still presents the old one. Restart the service",
-    ru: "Клиентский сертификат моста для службы «{service}» обновлён на диске больше суток назад, но служба по-прежнему предъявляет старый. Перезапустите службу",
+    en: "A bridge client certificate mismatch was reported for {service}. Check the running service",
+    ru: "Для службы «{service}» сообщено о несовпадении клиентского сертификата моста. Проверьте работающую службу",
   },
   certDateUnreadable: {
     en: "The expiration date for certificate {label} can no longer be read ({word}). Last known date: {date}",
     ru: "Срок действия сертификата {label} больше не удаётся прочитать ({word}). Последняя известная дата: {date}",
   },
   certDateNotRead: {
-    en: "The expiration date for certificate {label} has not been read in a day{why}",
-    ru: "Срок действия сертификата {label} не читался в течение суток{why}",
+    en: "No usable expiration date for certificate {label} after the waiting period{why}",
+    ru: "После времени ожидания нет пригодного срока действия сертификата {label}{why}",
   },
   certWhyNoRootsRow: {
-    en: ": the edge helper has no tls_roots row. IT root access is required",
-    ru: ": у помощника ребра нет строки tls_roots. Нужен корневой доступ ИТ",
+    en: ": no usable expiration date for this root",
+    ru: ": нет пригодных данных о сроке действия этого корневого сертификата",
   },
   certWhyNoFile: {
-    en: ": no file",
-    ru: ": нет файла",
+    en: ": no file was reported",
+    ru: ": о файле не сообщалось",
   },
   certExpires: {
     en: "Certificate {label} expires in {days} days (level {step}){pre}",
@@ -234,13 +234,21 @@ export const JOB_ALERT = defineMessages("shared.job-alerts", {
     en: " — expiration date from the file, not yet confirmed by the running service",
     ru: " — срок действия взят из файла, работающая служба его ещё не подтвердила",
   },
+  certStillPrevious: {
+    en: "Certificate {label}: a mismatch was reported. Check the installed certificate and the one in use",
+    ru: "Сертификат {label}: сообщено о несовпадении. Проверьте установленный и используемый сертификаты",
+  },
+  certNotYetVerifiable: {
+    en: "Certificate {label}: the reported file date has no confirmation",
+    ru: "Сертификат {label}: срок действия из файла не подтверждён",
+  },
   edgeCertsUnconfirmed: {
-    en: "Edge certificate expiration dates have not been confirmed recently. Last check: {at}",
-    ru: "Сроки действия сертификатов ребра не подтверждались в последнее время. Последняя проверка: {at}",
+    en: "Edge certificate confirmation is incomplete or outdated. Last check: {at}",
+    ru: "Подтверждение сертификатов ребра неполное или устарело. Последняя проверка: {at}",
   },
   edgeCertsUnread: {
-    en: "Edge certificate expiration dates have not been read in the day since edge setup",
-    ru: "Сроки действия сертификатов ребра не прочитаны за сутки после настройки ребра",
+    en: "No usable edge certificate expiration dates were available after the 24-hour wait",
+    ru: "За 24 часа ожидания не появилось пригодных данных о сроках действия сертификатов ребра",
   },
   logpumpSilent: {
     en: "The edge kernel log processor (edge-logpump) has been unresponsive for {minutes} min. Outbound network attempts from the edge are not currently visible",

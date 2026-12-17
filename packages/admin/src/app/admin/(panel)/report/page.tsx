@@ -23,7 +23,7 @@ import { hrefWith, param, slicePage, type SearchParams } from "@/lib/paging";
 import { formatCount, formatDay } from "@/lib/plain";
 import { nightCapLines } from "@/lib/night-cap";
 import { backupSectionShown, backupView } from "@/lib/backup-report";
-import { countedText, groupStateText, reportGroupsStatus, sectionProblems } from "@/lib/report-toc";
+import { countedText, groupStateText, reportGroupsStatus, sectionAvailability, sectionFold, sectionProblems } from "@/lib/report-toc";
 import { custodyDay, DISMISSED_REPORT as DR } from "@/lib/custody-view";
 import type { Health, OboReport, Report, SettingsResponse } from "@/lib/types";
 import { withoutRetired } from "@/lib/retired-settings";
@@ -122,8 +122,9 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const includeTest = param(sp, "include_test") === "true";
   const countedAll = <p className="hint">{countedText("all", includeTest)}</p>;
   const secProblems = d ? sectionProblems(d) : {};
+  const secAvailability = d ? sectionAvailability(d) : {};
   const groups = d ? reportGroupsStatus(d) : [];
-  const fold = (id: string, pages: string[] = []) => ({ open: (secProblems[id] ?? 0) > 0 || pages.some((n) => !!param(sp, n)), state: groupStateText(secProblems[id] ?? 0) });
+  const fold = (id: string, pages: string[] = []) => sectionFold(secProblems[id], secAvailability[id], pages.some((n) => !!param(sp, n)));
   const settingsData = settings?.ok && Array.isArray(settings.data?.items) ? settings.data : null;
   // zone of the installation for the times of the to-do list and the days of the dismissed sections (the gateway sends
   // moments in UTC); for an auditor the settings are not loaded and the zone the gateway sends applies
@@ -146,7 +147,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             <nav className="report-toc" aria-label={reportText.reportSections}>
               {groups.map((g) => (
                 <div key={g.key} className="report-toc-group">
-                  <div className="report-toc-head"><b>{g.title}</b> <span className={g.problems ? "warn-text" : "muted"}>{groupStateText(g.problems)}</span></div>
+                  <div className="report-toc-head"><b>{g.title}</b> <span className={g.problems ? "warn-text" : "muted"}>{groupStateText(g.problems, g.availability)}</span></div>
                   <ul>
                     {g.sections.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.title}</a>{s.problems ? <span className="warn-text"> · {s.problems}</span> : null}</li>)}
                   </ul>

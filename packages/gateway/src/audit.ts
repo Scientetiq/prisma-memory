@@ -158,7 +158,7 @@ export async function audit(app: App, caller: Caller | null, e: AuditEvent, o: {
       `INSERT INTO audit_events (id, instance_id, event_type, key_id, principal_type, principal_id, on_behalf_of, service_id, tier, class,
                                  record_ids, space_id, query_text, filters, result_count, details, client_label, ip)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`, values);
-  /** The journal refused the event: the same log line as before, then the outbox. true — kept; false — lost (counted). */
+  /** The journal refused the event: the log line audit_write_failed, then the outbox. true — kept; false — lost (counted). */
   const onFailed = (err: unknown): Promise<boolean> => {
     log.error("audit_write_failed", { event_type: e.event_type, error: failureClass(err) });
     return spoolAudit(app.db.control, { id, instanceId: app.instanceId, source: "gateway", payload });
@@ -179,7 +179,7 @@ export async function audit(app: App, caller: Caller | null, e: AuditEvent, o: {
 export const AUDIT_UNAVAILABLE_TEXT = "The audit log is temporarily unavailable. Closed records cannot be shown. Try again later";
 
 /**
- * The journal did not take the event of a read of closed data. For MCP — an internal error, as before; REST answers
+ * The journal did not take the event of a read of closed data. For MCP — an internal error; REST answers
  * 503 with a clear text (AUDIT_UNAVAILABLE_TEXT): an employee in the workplace sees the reason, not "internal error".
  */
 export class AuditUnavailable extends Error {}
@@ -292,8 +292,7 @@ export function actionOf(details: Record<string, unknown> | null | undefined): s
 export type OpenRefusal = "changed" | "audience" | "no_write" | "disabled" | "found" | "never_open" | "unchecked" | "consent_needed" | "other";
 const GATE_REFUSALS: ReadonlySet<string> = new Set(["changed", "audience", "no_write", "disabled", "consent_needed"]);
 /**
- * The worker's refusal reason in words for "My actions" ("Not shown to agents: {reason}"; before, there was
- * one shared caption for all reasons). Only the code — no findings, rules or record text: the "never open" rule
+ * The worker's refusal reason in words for "My actions" ("Not shown to agents: {reason}"). Only the code — no findings, rules or record text: the "never open" rule
  * (`denied`), the gate code (`gate`), "not checked" (`unchecked`), a re-check finding (`rules` or `kinds`); the other
  * gates of opening on an agent's word (space, marker, notebook, rules) — other.
  */
@@ -378,7 +377,7 @@ const JS_TRIM_SPACE = String.raw`\t\n\v\f\r    -     　﻿`;
  * event of a workplace session (`details.session` true), `details.mode` the string "recent", query text empty after JS trim
  * (the journal stores it trimmed; old and cleared rows hold anything), filters — an object with the key `space` and besides it
  * at most `types` ("Latest records" of "Common knowledge" without employee cards).
- * Change one — change the other: shared test cases run channelOf and this expression on Postgres.
+ * This expression applies the same channel classification as `channelOf`.
  * A spare boolean expression over the row: the "My actions" query indexes stay; coalesce — so NOT does not lose rows with NULL.
  */
 export const WORKPLACE_AUTO_SQL = `coalesce(a.event_type = 'search' AND a.details->'session' = 'true'::jsonb AND a.details->'mode' = '"recent"'::jsonb
@@ -394,7 +393,7 @@ export const MY_AUDIT_TITLES_OP = "my_audit_titles";
  * Also the read of closed record titles for the "My actions" feed (details.op my_audit_titles): the journal
  * must write it, but it is a page load, not a person's action.
  * Not actions of the person or their agent: in "My actions" they are like automatic lists (the auto field, exclude_auto),
- * in the panel — by the "Hide service entries" flag (exclude_service). Everything is written to the journal, as before.
+ * in the panel — by the "Hide service entries" flag (exclude_service). Everything is written to the journal.
  * A 429 refusal of a change (POST, PATCH, DELETE) and everything done with an agent's key is not service. Kept apart from
  * WORKPLACE_AUTO_SQL: that one is tied to the search outcomes channel and changes only with it. coalesce — NOT keeps NULL rows.
  */
@@ -423,8 +422,8 @@ export const CUSTODY_READS_SQL = `coalesce(a.event_type IN ('read', 'list') AND 
  * and without the person's own reads, searches, browsing and "Whom to invite?" hints in the workplace (those are page loads
  * and typing in a field) — everything agents and services did stays, the person's own changes (delete, open,
  * move, keys) and others' actions on their records; agents — the person's agent keys' actions (not a workplace session, service, preview or system);
- * me — the person in the workplace without service entries (the "View as" preview is the administrator); all — everything, as
- * before (the default: old clients get the old behaviour).
+ * me — the person in the workplace without service entries (the "View as" preview is the administrator); all — everything
+ * (the default, for a request without the filter).
  * The filter is before LIMIT, the page is full. $1 — the person (first query parameter). The same parse for a row — viaOf.
  * Automatic — AUTO_SQL as a whole: showings of closed data in lists the page loaded, in main and me
  * do not appear, like the auto search and service loads.
@@ -461,7 +460,7 @@ export function viaOf(r: Pick<MyAuditSource, "principal_type" | "principal_id" |
  * Order — time and id descending: without the second key, rows of one time came in random order.
  * `cursor` — the parsed page cursor (decodeMyAuditCursor): the old time cursor — `at <`, the new one — `at <=` and OFFSET.
  * (time, id) pairs, as in the panel journal, are absent here on purpose: an event id in the "My actions" cursor
- * would reveal a search's search_id (a guard test keeps that). `view` — the feed view (MY_AUDIT_VIEW_SQL).
+ * would reveal a search's search_id. `view` — the feed view (MY_AUDIT_VIEW_SQL).
  */
 async function myAuditRows(app: App, personId: string, opts: { limit: number; from?: string; to?: string; eventType?: string; cursor?: MyAuditCursor | null; excludeAuto?: boolean; view?: MyAuditView;
                                                                 hideCustody?: boolean }) {
@@ -503,8 +502,8 @@ export async function myAudit(app: App, personId: string, opts: { limit: number;
 
 /**
  * The "My actions" page (GET /me/audit): next_cursor — an opaque string (encodeMyAuditCursor) of the time of the last
- * row with microseconds, as in the base. The cursor used to be the row's `at` via JS Date (ms) with `at <`: events of the same
- * millisecond below the page border and of one time dropped out. Garbage in the cursor — 400.
+ * row with microseconds, as in the base, so no event of the same millisecond or of one time below the page border drops
+ * out. Garbage in the cursor — 400.
  */
 export async function myAuditPage(app: App, personId: string, opts: { limit: number; from?: string; to?: string; eventType?: string; cursor?: string; excludeAuto?: boolean; view?: MyAuditView;
                                                                      hideCustody?: boolean }) {

@@ -1,7 +1,7 @@
 // The `mcp_source` kind: any MCP server as a live entity lookup. The entities stage asks it for a company, a deal or
 // another kind by name; an answer of exactly one hit links the mention. The tool names, their argument names and where
 // the hits lie in the answer are configuration, so one kind serves any CRM or registry that offers a search tool over
-// MCP. Lookup only: no pull or sync in this release (a follow-up task; the config schema refuses a `sync` key).
+// MCP. Lookup only: no pull or sync in this release (the config schema refuses a `sync` key).
 //
 // What a hostile server can do is bounded here: at most `limit` hits are read, an id must be one the connectors contract
 // allows (1–128 characters, no control characters), a title becomes one line of at most 300 characters, anything else
@@ -83,7 +83,6 @@ export const mcpSourceManifest: ConnectorManifest = {
   version: "1.0.0",
   title: "MCP source",
   description: "Looks up companies, deals and other entities by name in any MCP server that offers a search tool: tool names, arguments and result fields are configuration.",
-  // checked against our own MCP mock server only
   verified: "mock_only",
   scopes: ["instance"],
   produces: ["entity"],
@@ -169,7 +168,7 @@ function configProblems(config: McpSourceConfig): Problem[] {
   return out;
 }
 
-/** One lookup through a caller (the connector's own, or a test's). */
+/** One lookup through the given tool caller (the connector uses its HTTP caller). */
 export async function lookupWith(caller: McpToolCaller, config: McpSourceConfig, kind: EntityKind, name: string, limit: number): Promise<EntityHit[]> {
   const t = lookupTool(config, kind);
   if (!t) return [];

@@ -4,7 +4,7 @@
 // TLS: 8480 and 8481 listen only over TLS 1.2+. The key tls.key is created on the edge host, the certificate
 // tls.crt comes from the proxy-to-edge link CA with the release; both are in the process's key folder
 // ($CREDENTIALS_DIRECTORY). One missing — no listener (EdgeTlsMissing; the process logs credentials_missing and exits with
-// code 78). There is no «no TLS» switch. The client (proxy) certificate is asked for only when edge.json sets
+// code 78). There is no "no TLS" switch. The client (proxy) certificate is asked for only when edge.json sets
 // tls.client_ca, the client root: an extra source check on top of the IT firewall when other services also call from
 // the proxy address; it does not replace the firewall. The host preparation turns it on (a proxy clients CA), by
 // default off. A process that passed no tls of its own gets the root from the edge.json read at start

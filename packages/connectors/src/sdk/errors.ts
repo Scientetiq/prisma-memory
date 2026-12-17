@@ -4,7 +4,7 @@
 // connector at once (run-codes.ts). A vendor's Retry-After travels with the error and wins over the runner's backoff.
 // Any other error a connector throws is stored as "internal" (or the code of an egress or secret error).
 import type { EgressResponse } from "./types.ts";
-import { markDeclared } from "../failure.ts";
+import { markDeclared } from "./declared.ts";
 
 /** A code: lowercase words, an optional `:detail` part, at most 64 characters. */
 const CODE = /^[a-z][a-z0-9_]*(:[a-z0-9_*]+)?$/;

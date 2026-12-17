@@ -60,7 +60,7 @@ interface Ctx {
   mfaLevel: MfaLevel; ticket?: HeldTicket; link: RequestLink; sink: RefusalSink;
 }
 
-/** The budget of the agents variant: the settings alone (status file «Directory assumptions»). */
+/** The budget of the agents variant: the settings alone. */
 export function agentsBudget(edge: ReturnType<Core["settings"]["edge"]>): { budget: number; windowEffMin: number; dayCap: number } {
   return { budget: edge.password_failures_per_window, windowEffMin: edge.password_window_min, dayCap: edge.password_failures_per_day };
 }

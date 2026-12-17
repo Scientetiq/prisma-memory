@@ -40,7 +40,7 @@ export default overlay<typeof M>()({
   digestOpenRow: "• {name} : {alerts}, dernière : {time}",
   digestOpenRowRepeats: "• {name} : {alerts}, {repeats} répétitions, dernière : {time}",
   digestOpenMore: "• et {count} autres",
-  digestHostFacts: "Les informations sur l’hôte relatives au mode de sécurité (qui fait partie du groupe docker, sudo sans mot de passe, le runner, le pont) ont été mises à jour le {time} : voir la console d’administration, rubrique « Alertes ».",
+  digestHostFacts: "Date et heure du dernier rapport sur l’hôte traité par le service d’alertes : {time}. Voir la console d’administration, rubrique « Alertes ».",
   transportSubject: "{product} : le canal d’envoi des alertes par e-mail est en cours de modification",
   transportNow: "Le canal d’envoi des alertes par e-mail est en cours de modification : {keys}.",
   transportNowWho: "Le canal d’envoi des alertes par e-mail est en cours de modification : {keys} ({who}).",

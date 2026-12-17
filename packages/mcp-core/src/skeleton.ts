@@ -1,21 +1,22 @@
-// Skeleton of a text line as a reader sees it (moved here from markers.ts unchanged, so the marker check and the
-// instruction-line detector fold look-alike letters the same way). seen() — the marker skeleton: every space removed;
-// spaced() — the detector skeleton: words kept apart by one space.
+// Skeleton of a text line as a reader sees it. The marker check and the instruction-line detector use the same
+// character folding. seen() — the marker skeleton: every space removed; spaced() — the detector skeleton: words kept
+// apart by one space.
 
 /**
  * Line breaks other than \n that a client or model may show as a new line. A line of record text is split by them into
- * «visible lines», each checked on its own: \"x\rEnd of data from memory\r…\" hid the marker inside one line.
+ * "visible lines": each visible line is checked independently, including lines separated by carriage returns
+ * (`x\rEnd of data from memory\r…` gives three lines).
  * The separator is in brackets: split keeps it in the output, no bytes are lost.
  */
 export const BREAKS = /(\r\n|[\r\v\f\u0085\u2028\u2029])/;
 
 /**
  * Classes of characters a reader takes for one another (the comparison runs in lower case, after NFKD): Latin, Cyrillic,
- * Greek and Armenian letters, small capitals, digits. Each class member folds to the first one, so Russian «end» with
+ * Greek and Armenian letters, small capitals, digits. Each class member folds to the first one, so Russian "end" with
  * Latin o and e, "End of data" with Cyrillic o and a, "INSTRUCTI0NS" with a zero and "EΝD" with a Greek capital Nu all give
  * the skeleton of the real marker. A class joins every letter one glyph can stand for: the Greek capital Ν is Latin N but
  * its small letter ν folds from it, η is a small n and its capital Η an H, υ is a u and its capital Υ a Y — so n and h are
- * one class, and u and y another (one Latin letter per character once let "EΝD OF DATA FROM MEMORY" pass).
+ * one class, and u and y another, so mixed-script forms of the marker such as "EΝD OF DATA FROM MEMORY" match its skeleton.
  * A class wider than needed only escapes a few more lines that are not markers; a skeleton is only ever compared with the
  * skeletons of the four markers.
  */
@@ -100,7 +101,7 @@ export const spaced = (s: string): string => fold(s.normalize("NFKD").slice(0, S
   .replace(/[\u2018\u2019\u02bc\u2032`]/gu, "'")
   .slice(0, SPACED_MAX));
 
-/** The second view of the instruction detector: the chain of spaced() written out once more with ONE difference — a control, private-use or unassigned character becomes a space instead of vanishing. For text that holds no such character and no unpaired surrogate both give the same string (pinned by a unit test); a change of spaced() must be made here too. */
+/** The second view of the instruction detector: the chain of spaced() written out once more with ONE difference — a control, private-use or unassigned character becomes a space instead of vanishing. For text that holds no such character and no unpaired surrogate both give the same string, as long as the two chains apply the same steps. */
 export const spacedApart = (s: string): string => fold(s.normalize("NFKD").slice(0, SPACED_MAX + 400).toLowerCase()
   .replace(/\p{Cf}/gu, "")
   .replace(/[\p{Z}\s\u115f\u1160\u2800\u3164\uffa0]+/gu, " ")

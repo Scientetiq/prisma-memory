@@ -53,7 +53,7 @@ function waitForBudget(ctx: Ctx): never {
 /**
  * Chunks of the previous version and of its NON-CURRENT descendants at any depth: a new version
  * of a meeting retires the old one's whole subtree (createRecord), and it leaves the index with event corrections and
- * transcript grandchildren; a correction's version (memory_correct) keeps the old one's children: «wrong» and «outdated»
+ * transcript grandchildren; a correction's version (memory_correct) keeps the old one's children: "wrong" and "outdated"
  * ones stay findable.
  * The chain of previous versions (supersedes_id) is walked whole: a version replaced before it was indexed does not remove its predecessor's chunks itself.
  */
@@ -132,7 +132,7 @@ export async function indexRecord(ctx: Ctx, job: StageJob, claim?: StageClaim): 
   // the first look at a target's vector source comes first — no vector is stored for a row the worker has
   // not followed (its vectors from before the upgrade would no longer be adopted); a look that failed holds the stage,
   // a wait before anything is written, not a failure. A row the SQL rule refuses stores no vector at all: its
-  // stage writes the chunks and fails as before
+  // stage writes the chunks and fails
   const storable = (row: EmbedderRow) => { try { embedderSql(row); return allowed(row); } catch { return false; } };
   const unfollowed = await unfollowedAfterLook(ctx, targets.filter(storable).map((r) => r.id));
   if (unfollowed.size) {
@@ -372,8 +372,8 @@ const LOCKED_WHAT: Record<string, string> = {
  * it again). The bound is the stage's attempts, not N: a pass that paid for vectors (`paid` > 0) keeps its attempt
  * (StageWait `spend`), and on its last attempt (`attempts` ≥ `limit`, processing.retries.limit) it is a failure
  * `index_store_locked` instead — failed with no retry term. Any other wait gives back only its own pass, so it cannot erase
- * the count; the count ends only where the attempts are set to 0 (the code's own list: «Retry», gateway
- * admin.ts; «Process now» and the MCP tool `memory_process_now`, gateway write.ts processNow; a new version is a new
+ * the count; the count ends only where the attempts are set to 0 (the code's own list: "Retry", gateway
+ * admin.ts; "Process now" and the MCP tool `memory_process_now`, gateway write.ts processNow; a new version is a new
  * stage; for a stage that is running, a class move — stages.ts handoffMoved), and a `processing.retries.limit` raised above
  * the attempts lets a failed stage run again. Between two such resets the stage makes at most `limit` passes
  * whose paid vectors this transaction's locks keep from being saved — at most `limit` − 1 waits, then one failure
@@ -430,7 +430,7 @@ const HOLD_TAIL = /^(?:handoff|index_held_long):.*\(wait (\d{1,6}), since (\d{4}
 /**
  * The wait of an indexed stage whose record may not go to a model now: MOVE_WAIT_SEC, doubled per repeat (the
  * count and the first moment ride in the stage's reason, `(wait N, since T)`), at most HOLD_WAIT_CAP_SEC; from
- * HOLD_LONG_AFTER waits the reason is `index_held_long:` — the record card and «Unprocessed» show it (admin
+ * HOLD_LONG_AFTER waits the reason is `index_held_long:` — the record card and "Unprocessed" show it (admin
  * stage-errors.ts) — and the worker logs `index_source_held_long` once. No attempt is spent (StageWait).
  */
 export function holdWait(prev: string | null | undefined, now = Date.now()): StageWait {

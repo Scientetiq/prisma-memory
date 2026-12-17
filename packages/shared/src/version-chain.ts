@@ -40,8 +40,8 @@ export const isChainType = (type: string): boolean => chainTypes.includes(type);
 
 /**
  * CTEs `chain` (the version chain of record `param` by the chain rule, chainLinkSql: agent notes or documents) and `tree`
- * (the chain and all its derived rows, deleted and hidden rows included — callers filter). It replaces the former
- * `WITH RECURSIVE tree AS (SELECT id FROM records WHERE id = $1 UNION ALL …)`: the query then reads `tree`.
+ * (the chain and all its derived rows, deleted and hidden rows included — callers filter). The query after it reads
+ * `tree`.
  */
 export const chainTreeSql = (param = "$1"): string => `WITH RECURSIVE chain AS (
     SELECT id, parent_id, supersedes_id, superseded_by_id, source_kind FROM records WHERE id = ${param}
@@ -49,7 +49,7 @@ export const chainTreeSql = (param = "$1"): string => `WITH RECURSIVE chain AS (
       ON r.id IN (c.supersedes_id, c.superseded_by_id) AND ${chainLinkSql("c", "r")}
   ), tree AS (SELECT id FROM chain UNION SELECT r.id FROM records r JOIN tree t ON r.parent_id = t.id)`;
 
-/** The tree with the version chain of record `$1` (chain rule of chainLinkSql) — the former TREE plus the versions. */
+/** The tree with the version chain of record `$1` (chain rule of chainLinkSql): the record, its versions and the derived rows of each. */
 export const CHAIN_TREE = chainTreeSql("$1");
 
 export const CHAIN_HEAD = `WITH RECURSIVE up AS (

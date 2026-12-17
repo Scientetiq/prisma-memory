@@ -273,7 +273,7 @@ export const reportText = {
   rule: (value1: string | number): string => `rule ${value1}`,
   showingTheFirstOfFixOrArchive: "Showing the first {value1} of {value2}. Fix or archive them; the rest will appear in the next report.",
   serverBackups: "Server backups",
-  memoryDatabaseBackupsOnTheServerCreated: "Memory database backups on the server, as the server's backup job reports them (deployment itself does not create a backup). Expired backups are pruned after backups, during deployment and nightly. The three latest valid backups, backups marked “keep” and backups of unknown age are never removed. A valid backup has been verified as complete and restorable. Independent of the selected period.",
+  memoryDatabaseBackupsOnTheServerCreated: "Latest reported results of backup pruning and nightly backups on the server, independent of the selected period. These reports do not establish that a backup can be restored. Missing or invalid counts and sizes are taken as zero. A count is at least the number of names listed. A missing or unrecognized trigger is shown as a manual run. A failed nightly backup with a missing or unrecognized reason is shown as a general backup failure.",
   andMore2: " and {value1} more",
   testLeftovers: "Test leftovers",
   recordsAndSpacesLeftByChecksUsing: "Records and spaces left by checks using test accounts (addresses at corp.test or a .test domain). After an account is disabled, a job runs every 10 minutes: it deletes the account's records in Company knowledge immediately; in “all their spaces” mode, it also deletes records in the account's own spaces after the grace period, then archives empty teams and projects. Employee records and spaces are never touched. Only test accounts are counted.",

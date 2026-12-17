@@ -42,7 +42,7 @@ export interface AuthcheckPublicKey {
   not_after?: string;
 }
 
-/** Seams for tests and vectors: randomness source and clock. Not set in production. */
+/** Optional randomness source and clock. Production uses the system defaults. */
 export interface WireDeps {
   random?: (n: number) => Uint8Array;
   now?: () => number;

@@ -6,8 +6,9 @@
 // The service's anchor floor is stricter than the DB mode: the service already checked the edge document, but
 // the gateway has not written the edge row of anchors_applied yet (applyEdgeFloor): inside the strict one rules, while edge
 // and exporter go by the written one; no mode switch (revoke of no-factor sessions) yet. Held 10+ min: high alert
-// mfa_floor_unrecorded hourly (floorUnrecorded on every request; mfaFloorWatch is the service timer's pass, which
-// service.ts does not wire yet: while sign-in is closed or nobody signs in, nothing counts).
+// mfa_floor_unrecorded hourly (the request path checks the floor: floorUnrecorded on every request; mfaFloorWatch
+// performs the check without a request and has no periodic caller in this release: while sign-in is closed or nobody
+// signs in, nothing counts).
 //
 // Step code (codeStep) never goes to the directory: a wrong code spends no AD lockout attempts.
 //   1. closed-on-unknown and the inside sign-in switch (core.staticClosed: anchors, keys, edge.login_enabled, protection
@@ -139,8 +140,8 @@ export async function floorUnrecorded(core: Core, policy: MfaMode): Promise<bool
 }
 
 /**
- * The same count without a request (the service's timer pass; that timer in service.ts is not wired yet, so it is not
- * called): the mode from mfa_policy and floorUnrecorded. Mode not read —
+ * The same count without a request (it has no periodic caller in this release): the mode from mfa_policy and
+ * floorUnrecorded. Mode not read —
  * nothing to compare, false (no log line here: a DB failure shows in the heartbeat anyway).
  */
 export async function mfaFloorWatch(core: Core): Promise<boolean> {

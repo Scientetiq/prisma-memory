@@ -15,7 +15,7 @@
 //
 // This module is the only reader of the two variables in the gateway and the workers (contracts/env-allowlist.json); the
 // web service reads MEMORY_PUBLIC_URL itself for the Secure flag of its session cookies (packages/admin/src/lib/
-// workplace-login.ts). A golden test pins both readers.
+// workplace-login.ts) by the same URL rule.
 import { isHostName, NETWORK_WIDEST, parseCidr, wholeNetworkProblem } from "./channel-settings.ts";
 
 export const PUBLIC_URL_ENV = "MEMORY_PUBLIC_URL";
@@ -105,7 +105,7 @@ export function publicAddress(): PublicAddress {
   return (cached ??= parsePublicAddress(process.env.MEMORY_PUBLIC_URL, process.env.MEMORY_TRUSTED_PROXIES));
 }
 
-/** For tests: set the two raw values, or (no argument) forget them so that the next call reads the environment again. */
+/** Sets the two raw values, or (no argument) forgets them so that the next call reads the environment again. */
 export function resetPublicAddressForTests(v?: { url?: string; proxies?: string }): void {
   cached = v === undefined ? null : parsePublicAddress(v.url, v.proxies);
 }

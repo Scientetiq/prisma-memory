@@ -78,8 +78,8 @@ export const ALERT = defineMessages("gateway.alerts", {
     ru: "Запрос на возврат в basic отменён из командной строки сервера",
   },
   edgePreparedUnverified: {
-    en: plural({ one: "The gateway could not verify the “edge prepared” marker {count} time in a row. Until the check passes, a person must use their own session to turn off alert e-mail", other: "The gateway could not verify the “edge prepared” marker {count} times in a row. Until the check passes, a person must use their own session to turn off alert e-mail" }),
-    ru: plural({ one: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раз подряд. Пока проверка не пройдена, отключить письма-оповещения может только человек в своей сессии", few: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раза подряд. Пока проверка не пройдена, отключить письма-оповещения может только человек в своей сессии", many: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раз подряд. Пока проверка не пройдена, отключить письма-оповещения может только человек в своей сессии", other: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раза подряд. Пока проверка не пройдена, отключить письма-оповещения может только человек в своей сессии" }),
+    en: plural({ one: "The gateway could not verify the “edge prepared” marker {count} time in a row. While the check has no outcome, the gateway treats the edge as prepared. Check its connections to both databases", other: "The gateway could not verify the “edge prepared” marker {count} times in a row. While the check has no outcome, the gateway treats the edge as prepared. Check its connections to both databases" }),
+    ru: plural({ one: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раз подряд. Пока нет результата проверки, шлюз считает ребро подготовленным. Проверьте его подключения к обеим базам данных", few: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раза подряд. Пока нет результата проверки, шлюз считает ребро подготовленным. Проверьте его подключения к обеим базам данных", many: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раз подряд. Пока нет результата проверки, шлюз считает ребро подготовленным. Проверьте его подключения к обеим базам данных", other: "Шлюз не смог проверить отметку «ребро подготовлено» {count} раза подряд. Пока нет результата проверки, шлюз считает ребро подготовленным. Проверьте его подключения к обеим базам данных" }),
   },
   routeWithoutClass: {
     en: "Admin API route without a class: {method} {path}",
@@ -206,8 +206,8 @@ export const ALERT = defineMessages("gateway.alerts", {
     ru: "Запрос второй подписи исполнен ({action}), ответ {status}",
   },
   adminListenerAbsent: {
-    en: "The gateway is running without its admin listener (MEMORY_ADMIN_LISTEN is unset) after setup. Personal sessions are unavailable, and the “always” group, alert e-mail and “human only” roles are inactive. Restore the configuration with the admin listener",
-    ru: "После настройки шлюз работает без слушателя администратора (не задана MEMORY_ADMIN_LISTEN). Личные сессии недоступны, а группа «всегда», письма-оповещения и роли «только человек» не действуют. Восстановите настройку вместе со слушателем администратора",
+    en: "The gateway has no separate administrator listener, and preparation signs were found. Check MEMORY_ADMIN_LISTEN",
+    ru: "У шлюза нет отдельного слушателя администратора. Обнаружены признаки подготовки. Проверьте MEMORY_ADMIN_LISTEN",
   },
   roleGrantedUnverified: {
     en: "Role {role} for {login} was granted outside a personal administrator session or before audit logging. Review it and revoke it if in doubt",

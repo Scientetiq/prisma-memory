@@ -48,7 +48,7 @@ export interface AgentView {
   incomplete: Part[];
 }
 
-/** A human workspace session, otherwise 403 with an English text (requireHuman's text is not English yet). */
+/** A human workspace session, otherwise 403 with the human_only text and hint of uploadDefaultText. */
 function human(caller: Caller): void {
   if (!isHumanSession(caller)) throw new MemoryError("forbidden", uploadDefaultText("human_only"), { hint: uploadDefaultText("human_only_hint") });
 }

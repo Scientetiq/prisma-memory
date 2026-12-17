@@ -1,6 +1,6 @@
 // Second-factor events from memory-authcheck: an audit_spool row of type factor (audit_spool_types)
 // with details {code, level, …}; the worker moves it to the journal; the detector raises the alert by code.
-// Codes and details keys — contracts/edge/audit-codes.json, section 1f (checked by factor-events.test.ts);
+// Codes and detail keys — contracts/edge/audit-codes.json, section 1f;
 // details hold only numbers, booleans and short codes: no code, secret, login. A failed event write does not break
 // the check: a service log line remains.
 import type { Logger } from "../log.ts";
@@ -8,10 +8,10 @@ import type { Logger } from "../log.ts";
 type Queryable = { query(sql: string, params?: unknown[]): Promise<unknown> };
 
 /**
- * All section 1f codes with source authcheck: core (factor_locked, recovery_used, mfa_provider_unknown), reset
- * (factor_reset, by enroll-api.ts in the reset transaction) and steps (mfa_step_mismatch, mfa_ticket_person,
- * mfa_grace_expired, mfa_grace_start_unknown). The table
- * is in AUTHCHECK_CODES (alerts.ts): one contract check for all service codes.
+ * The factor events written through the audit spool: core (factor_locked, recovery_used, mfa_provider_unknown), reset
+ * (factor_reset, by enroll-api.ts in the reset transaction), steps (mfa_step_mismatch, mfa_ticket_person, by
+ * check/mfa-steps.ts) and the periodic sweep (mfa_grace_expired, mfa_grace_start_unknown, by factor/grace-sweep.ts). The table is FACTOR_CODES below; its levels and detail keys follow
+ * section 1f of contracts/edge/audit-codes.json. Other alerts of the sign-in service are in AUTHCHECK_CODES (alerts.ts).
  */
 export const FACTOR_CODES = {
   factor_reset: { level: "high", keys: ["person_id", "kind"] },

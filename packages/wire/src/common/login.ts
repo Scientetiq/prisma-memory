@@ -4,7 +4,7 @@
 
 /** Control and invisible characters (general categories Cc and Cf): the same set as the Keycloak sign-in (oidc.ts). */
 const HIDDEN = /[\p{Cc}\p{Cf}]/u;
-/** The final form: local part ≤ 64, domain ≤ 189, in all ≤ 254 characters, no spaces and no second «@». */
+/** The final form: local part ≤ 64, domain ≤ 189, in all ≤ 254 characters, no spaces and no second "@". */
 export const LOGIN_PATTERN = /^[^@\s]{1,64}@[^@\s]{1,189}$/u;
 /** Length limit of the normalised login (the login field of the request). */
 export const LOGIN_MAX = 254;
@@ -17,10 +17,10 @@ export const LOGIN_MAX = 254;
 const fold = (x: string): string => x.normalize("NFC").toLowerCase().normalize("NFC");
 
 /**
- * Trim spaces → NFC → lower case → NFC → refuse control and invisible characters → no «@» and a domain is set:
- * append «@domain» → check the form. A refusal is null (the edge shows the person the sign-in failure after the floor
- * delay and sends no request). domain is the value of edge.login_domain («»: a short login is not extended); a leading
- * «@» of the domain is allowed and removed.
+ * Trim spaces → NFC → lower case → NFC → refuse control and invisible characters → no "@" and a domain is set:
+ * append "@domain" → check the form. A refusal is null (the edge shows the person the sign-in failure after the floor
+ * delay and sends no request). domain is the value of edge.login_domain ("": a short login is not extended); a leading
+ * "@" of the domain is allowed and removed.
  */
 export function normalizeLogin(raw: string, domain = ""): string | null {
   if (typeof raw !== "string" || raw.length > 1024) return null;

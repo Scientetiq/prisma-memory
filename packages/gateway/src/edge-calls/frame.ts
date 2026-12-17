@@ -85,7 +85,7 @@ export function parseFrame(buf: Buffer): Frame {
   return { head, payload: Buffer.from(payload) };
 }
 
-/** The framing as the executor builds it (and the tests). */
+/** The framing used by the executor. */
 export function buildFrame(head: Head, payload: Uint8Array = new Uint8Array()): Buffer {
   const h = Buffer.from(JSON.stringify(head), "utf8");
   const len = Buffer.alloc(4);

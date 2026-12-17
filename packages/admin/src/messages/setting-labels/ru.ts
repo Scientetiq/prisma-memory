@@ -24,7 +24,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Что убрать из схемы ответа для модели"
   },
   "models.t0_aliases": {
-    "label": "Модели внутри компании (больше не читается: допуск — в models.allow_closed и models.allow_open)"
+    "label": "Модели внутри компании (не читается: допуск — в models.allow_closed и models.allow_open)"
   },
   "models.embeddings_provider": {
     "label": "Модель эмбеддингов, подключение 1: API",
@@ -391,7 +391,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Окно фрагмента результата",
     "options": {
       "density": "где больше всего слов запроса",
-      "first": "у первого слова запроса (прежние версии)"
+      "first": "у первого слова запроса"
     }
   },
   "search.org_unreviewed_factor": {
@@ -445,7 +445,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.author_rule": {
     "label": "Когда поиск находит запись её автору",
     "options": {
-      "legacy": "как раньше — если автор читает её пространство",
+      "legacy": "если автор читает её пространство",
       "always": "всегда, и в поиске, и в списках"
     }
   },
@@ -474,14 +474,14 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Личное пространство уволенного сотрудника",
     "options": {
       "keep": "хранить бессрочно",
-      "delete": "удалять по сроку, как до 13.10 — со следующего прохода удалит личное всех, кто уволен дольше срока"
+      "delete": "удалять по сроку — со следующего прохода удалит личное всех, кто уволен дольше срока"
     }
   },
   "access.dismissed_meetings": {
     "label": "Встречи уволенного сотрудника",
     "options": {
       "transfer": "переходят хранителю — он становится организатором",
-      "wait": "остаются у уволенного, как до 13.10; уже переданные вернутся к нему"
+      "wait": "остаются у уволенного; уже переданные вернутся к нему"
     }
   },
   "access.dismissed_custody_after_days": {
@@ -790,7 +790,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "admin.local_login": {
     "label": "Вход admin@local",
     "options": {
-      "open": "Открыт (как раньше)",
+      "open": "Открыт",
       "breakglass": "Только в аварийном доступе",
       "off": "Закрыт"
     }
@@ -828,7 +828,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "access.obo_read_consent": {
     "label": "Чтение от имени людей",
     "options": {
-      "legacy": "Как раньше — без согласия",
+      "legacy": "Без согласия",
       "consent": "Только с согласия человека",
       "off": "Выключено всем"
     }
@@ -926,7 +926,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Тревога: новых подключений у человека за сутки больше"
   },
   "edge.geo_alert_enabled": {
-    "label": "Тревога о новой стране или сети подключения"
+    "label": "Тревога о новом префиксе сети внешнего подключения"
   },
   "edge.probe_enabled": {
     "label": "Зонд внешнего адреса"
@@ -953,7 +953,7 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
     "label": "Как часто синтетический вход, минут"
   },
   "edge.geoip_db_path": {
-    "label": "Файл базы стран и сетей"
+    "label": "Файл базы стран и сетей (зарезервировано)"
   },
   "admin.alert_work_hours": {
     "label": "Рабочее время для тревог «только днём»"

@@ -1,26 +1,26 @@
-// Tested connector-secret spellings, longest first, within REDACTION_BUDGET per secret:
+// Covered connector-secret spellings, longest first, within REDACTION_BUDGET per secret:
 // raw/NFC/NFD; encodeURIComponent, strict RFC 3986, encodeURI, WHATWG query/special-query/path percent sets
 // (including special-URL apostrophes, old/new caret handling and path backslashes); WHATWG, Python/Go, PHP,
 // strict Appendix B form bytes (ASCII letters/digits literal, spaces '+' or '%20'). JSON string contents:
 // ECMAScript short escapes, optional '\/', ASCII-only UTF-16 including DEL (Python ensure_ascii), HTML-safe
-// <>& and U+2028/2029; .NET default fixtures: numeric escapes for "'&+<>`, DEL/non-ASCII and non-short C0,
+// <>& and U+2028/2029; the .NET default encoder: numeric escapes for "'&+<>`, DEL/non-ASCII and non-short C0,
 // short escapes for backspace/tab/LF/FF/CR/backslash, uppercase numeric hex (lowercase spellings retained).
 // Only encoder-introduced hex may mix case in text; a secret's own letters/escape-looking text stay exact.
 // Each concrete upper/lower serializer spelling also becomes UTF-8 base64/base64url, padded/unpadded,
 // whole or at all three offsets in longer base64 (including client_secret_basic). Each text/base64 form gets
-// one further JSON/URI/form layer, without recursion. This enumerates fixtures, not arbitrary serializers.
+// one further JSON/URI/form layer, without recursion. This enumerates the listed spellings, not arbitrary serializers.
 // prepareRedactor refuses over-budget secrets (null); createRedactor then masks every text — the runner and the
 // entity lookup take it, so a run with such a secret writes only constant refusals as diagnostics. Input bytes, individual patterns, distinct count and total regex-source bytes are bounded before
 // compilation. Unexpected construction/replacement errors also fail closed. errorCode keeps codes, not messages.
 // Known gaps: up to two base64 characters sharing secret/neighbour bits; mixed-case escapes BEFORE base64;
 // deeper layers, arbitrary escaped/literal mixtures, further WHATWG trimming/control removal/path normalization,
-// custom encoder allow-lists and malformed-UTF-16 replacement policies beyond the tested spellings;
+// custom encoder allow-lists and malformed-UTF-16 replacement policies beyond the listed spellings;
 // HTML entities (named/decimal/hex), wrapped/MIME base64, repr (\xXX, %uXXXX, util.inspect quoting);
 // hex/base32, case-folded copies, base64 of non-UTF-8 bytes.
 // Values shorter than four UTF-16 units are skipped; there is no entropy check. Common words/numbers may blank
 // unrelated text, and an error code containing one becomes "internal". These are deliberate precision limits.
 // Coverage applies only where this helper is called: connector_log event/field names, admin cursor/state display,
-// gateway delivery logs and the test kit's separate redactor remain outside this repair's sink verification.
+// gateway delivery logs and the test kit use separate redaction paths.
 import { safeLogFields } from "./sdk/ctx.ts";
 import type { LogFields } from "./sdk/types.ts";
 
@@ -155,7 +155,7 @@ function jsonForms(s: Form): Form[] {
     const ascii = encodeForm(json, (c) => c >= "\u0080" ? escape(c) : c);
     const asciiDel = encodeForm(json, (c) => c >= "\u007f" ? escape(c) : c);
     // JavaScriptEncoder.Default: BasicLatin, HTML-sensitive punctuation plus backtick and backslash.
-    // Numeric escapes are uppercase in .NET; keep the earlier lowercase spelling as well.
+    // Numeric escapes are uppercase in .NET; the lowercase spelling is covered as well.
     const numeric = (c: string): boolean => /["'&+<>`\u007f-\uffff]/.test(c);
     const legacyDotnet = encodeForm(s, (c) => numeric(c) ? escape(c) : jsonChar(c));
     const dotnet = encodeForm(s, (c) => numeric(c)

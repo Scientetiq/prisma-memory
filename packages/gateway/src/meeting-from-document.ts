@@ -223,9 +223,9 @@ function envelopeOf(docId: string, text: string, input: FrozenInput) {
 }
 
 export interface AsMeetingHooks {
-  /** Tests: runs after the intake created the meeting and before the state `done` is written (a crash in between). */
+  /** Runs after the intake created the meeting and before the state `done` is written. */
   afterIntake?: () => Promise<void>;
-  /** Tests: the meeting intake itself (an error after it wrote the meeting). */
+  /** The meeting intake itself (default: acceptMeeting). */
   intake?: typeof acceptMeeting;
 }
 

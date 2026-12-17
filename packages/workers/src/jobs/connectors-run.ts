@@ -94,9 +94,9 @@ export interface ConnectorRunDeps {
   workerId: string;
   /** Stop of the process (SIGTERM). */
   abort?: AbortSignal;
-  /** Tests: the egress client of a run (default createEgressClient with the options). */
+  /** Optional egress client of a run (default createEgressClient with the options). */
   egress?: (o: EgressOptions) => EgressClient;
-  /** Tests: shorter lease, heartbeat and deadlines. */
+  /** Optional lease, heartbeat and deadline durations. */
   timing?: Partial<{ leaseSec: number; heartbeatMs: number; runDeadlineMs: number; testDeadlineMs: number }>;
 }
 
@@ -147,7 +147,7 @@ export interface RunConnector {
   config: Record<string, unknown>; policy: Record<string, unknown>; cursor: string | null; state: unknown; failures: number;
 }
 
-/** A claimed run. `token` — the lease owner (absent for tests). */
+/** A claimed run. `token` — the lease owner (absent for test runs). */
 export interface ClaimedRun {
   runId: string;
   kind: "test" | "sync" | "backfill" | "webhook";
@@ -234,7 +234,7 @@ function runDiag(d: ConnectorRunDeps, run: ClaimedRun, p: Prepared, measures?: (
   return bindDiag({ connectorId: run.connector.id, runId: run.runId, kind: run.connector.kind, registry: d.registry(), redact: p.redact, ...(measures ? { measures } : {}) });
 }
 
-/** The ConnectorCtx of a run. `state.set` writes under the lease (tests get a read-only state). */
+/** The ConnectorCtx of a run. `state.set` writes under the lease (test runs get a read-only state). */
 function makeCtx(d: ConnectorRunDeps, run: ClaimedRun, p: Prepared, signal: AbortSignal, onLeaseLost: () => void, diag: DiagBinding): ConnectorCtx<Record<string, unknown>> {
   const m = p.connector.manifest;
   const own = new Set(m.secrets.map((s) => s.name));

@@ -15,7 +15,7 @@ export function intlTagOf(locale: Locale): string {
   return TAGS.get(localeOf(locale)) ?? TAGS.get(DEFAULT_LOCALE)!;
 }
 
-/** A number with the locale's digit grouping: ru 2 895 → «2 895» (no-break space U+00A0), en → "2,895". */
+/** A number with the locale's digit grouping: ru 2 895 → "2 895" (no-break space U+00A0), en → "2,895". */
 export function fmtNumber(locale: Locale, n: number): string {
   const loc = localeOf(locale);
   let f = numbers.get(loc);

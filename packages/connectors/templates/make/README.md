@@ -2,8 +2,9 @@
 
 `workflow.json` is a **manual setup recipe**, not an importable Make blueprint.
 It describes mail → webhook and form → note. Make and code modules are separate
-products and are not included. Signing is tested against the real handler;
-execution in Make is **not verified live** (owner account required).
+products and are not included. Signing (`sign.js`) produces the signature the
+route handler checks; execution in Make is **not verified live** (owner account
+required).
 Runtime built-ins and raw HTTP mappings must be checked in that account.
 
 ## Set up

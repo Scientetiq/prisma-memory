@@ -3,7 +3,7 @@
 // against it. A connector never receives database handles, the settings object, other connectors' secrets or a way to
 // read memory: everything it may use is in ConnectorCtx.
 
-import type { ConnectorLogEvent, ConnectorLogFields } from "../diag.ts";
+import type { ConnectorLogEvent, ConnectorLogFields } from "./log.ts";
 
 /** Version of the SDK interface a manifest is written for. */
 export const SDK_VERSION = 1 as const;
@@ -234,13 +234,13 @@ export interface ConnectorCtx<C = unknown> {
   /** Small connector state (cursors, tokens of the vendor's paging): ≤ 16 KiB of JSON. Files never go here. */
   state: { get(): Promise<unknown>; set(v: unknown): Promise<void> };
   /**
-   * A diagnostic event of the closed set CONNECTOR_LOG_EVENTS (diag.ts) with its own fields: counters, an HTTP status, a
+   * A diagnostic event of the closed set CONNECTOR_LOG_EVENTS (log.ts) with its own fields: counters, an HTTP status, a
    * Retry-After, a listed outcome — never free text. The runtime projects the call by the schema and writes only that
    * projection; a name, a key or a value outside the set refuses the whole call (one constant `connector_log_refused`).
    */
   log<E extends ConnectorLogEvent>(event: E, fields?: ConnectorLogFields<E>): void;
   /**
-   * The former call shape, kept as a compatible adapter: checked at run time against the same closed set, refused before
+   * The untyped call shape, a compatible adapter: checked at run time against the same closed set, refused before
    * anything is copied when it is not in it.
    */
   log(event: string, fields?: LogFields): void;

@@ -12,7 +12,7 @@ export const GROUPS_BY_STAGE: Readonly<Record<Stage, readonly EdgeGroup[]>> = {
       { key: "export_enabled", kind: "bool", label: "Send open records to the edge", category: "edge" },
       { key: "bridge_url", kind: "text", label: "Edge bridge URL", placeholder: "https://bridge.example.test",
         hint: "The bridge receives the copy and revocations; its address is pinned in the internal network anchors. In basic mode use https://memory-relay:8445 (a service on this server, set by deployment); in advanced mode use the address of the bridge server.", category: "edge" },
-      { key: "originals_max_mib", kind: "number", label: "Largest original file on the edge, MiB", hint: "1–20: larger files are available internally only.", category: "edge" },
+      { key: "originals_max_mib", kind: "number", label: "Largest original file on the edge, MiB", hint: "1–20: larger files are available internally only. The link set up by deploy/compose/setup edge-link exports no originals.", category: "edge" },
     ] },
     { title: "Freshness and revocation", hint: "The edge stops serving data if contact with memory is lost for too long; record revocations should arrive within seconds.", fields: [
       { key: "deadman_theta_sec", kind: "number", label: "Seconds without contact before the edge stops serving data", hint: "60–600, within the anchor limits.", category: "edge" },
@@ -42,10 +42,10 @@ export const GROUPS_BY_STAGE: Readonly<Record<Stage, readonly EdgeGroup[]>> = {
       { category: "edge", key: "quota_daily", kind: "json", label: "Daily quotas per person",
         hint: "search, read, list — calls; text_tokens — text delivered; originals and originals_mib — files and MiB; c2_items and c2_mib — write requests and MiB; tz — daily time zone." },
     ] },
-    { title: "Connection alerts", hint: "An alert, not a block: the connection continues and the administrator receives an email.", fields: [
+    { title: "Connection alerts", hint: "The connection continues. Alerts appear on the Alerts page and are included in the daily digest when alert mail is configured.", fields: [
       { category: "edge", key: "max_new_connections_alert_day", kind: "number", label: "Alert if new connections per person per day exceed", hint: "1–100." },
-      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Alert on a new country or provider network" },
-      { category: "edge", key: "geoip_db_path", kind: "text", label: "Country and network database file", placeholder: "/var/lib/memory/geoip/country-asn.mmdb", hint: "Full server path. Empty alerts on a change of /16 network." },
+      { category: "edge", key: "geo_alert_enabled", kind: "bool", label: "Alert on a new network prefix for an external connection" },
+      { category: "edge", key: "geoip_db_path", kind: "text", label: "Country and network database file (reserved)", hint: "Reserved. This release reads the setting but does not open the database. Network alerts use IPv4 /16 and IPv6 /32 prefixes." },
     ] },
     { title: "Alert emails", fields: [
       { category: "admin", key: "alert_work_hours", kind: "json", label: "Working hours for daytime-only alerts", hint: "weekdays — “09:00-19:00” on weekdays; tz — time zone." },
@@ -54,7 +54,7 @@ export const GROUPS_BY_STAGE: Readonly<Record<Stage, readonly EdgeGroup[]>> = {
     { title: "Probe and synthetic sign-in", hint: "External checks that the edge responds and sign-in works. Enable only while the probe runs as a system service or container.", fields: [
       { category: "edge", key: "probe_base_url", kind: "text", label: "External probe URL", placeholder: "https://memory-edge.example.test", hint: "HTTPS only, using the edge host in the anchors: the synthetic sign-in password and code are sent there. Changes require a second signature in advanced mode; in basic mode they are immediate and raise a high alert. Empty disables probe requests." },
       { category: "edge", key: "probe_connect_addr", kind: "text", label: "Shared proxy’s external listener", placeholder: "203.0.113.10:443",
-        hint: "Address and port of the shared proxy’s external listener (IT worksheet row B13). The edge hostname is sent in SNI and Host and used to verify the certificate. Use neither an internal address nor a trusted proxy address. Empty means the proxy has no external address and disables the probe." },
+        hint: "Address and port of the shared proxy’s external listener. The edge hostname is sent in SNI and Host and used to verify the certificate. Use neither an internal address nor a trusted proxy address. With no address configured, neither the probe nor synthetic sign-in runs." },
       { category: "edge", key: "probe_inner_hosts", kind: "lines", label: "Internal hostnames to check at the external address", placeholder: "memory.example.test",
         hint: "One per line, up to 20: memory, panel, employee sign-in and other services. Each must receive a proxy 404 or TLS rejection at the external address. The probe adds a random hostname in the edge domain itself." },
       { category: "edge", key: "probe_interval_min", kind: "number", label: "Probe interval, minutes", hint: "1–60." },

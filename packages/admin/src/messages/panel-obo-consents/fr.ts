@@ -58,7 +58,7 @@ export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   withoutConsentTheServiceCannotReadOnYourBehalf: "sans consentement, le service ne peut pas lire en votre nom",
   value1WillStopReadingMemoryOnYourBehalf: (value1: string | number): string => `« ${value1} » ne lira plus la mémoire en votre nom.`,
   consentRevokedTheServiceCanNoLongerReadOn: "Consentement révoqué : le service ne peut plus lire en votre nom",
-  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Le consentement est actuellement facultatif : les services dotés d’un accès en lecture peuvent lire au nom des personnes comme avant. Vous pouvez accorder votre consentement dès maintenant, pour le jour où l’équipe d’administration le rendra obligatoire.",
+  consentIsCurrentlyOptionalServicesWithReadAccessCan: "Le consentement est actuellement facultatif : les services dotés d’un accès en lecture peuvent lire au nom des personnes sans lui. Vous pouvez accorder votre consentement dès maintenant, pour le jour où l’équipe d’administration le rendra obligatoire.",
   noConsentWhileConsentIsOptionalTheServiceCan: "aucun consentement : tant qu’il est facultatif, le service peut lire sans lui",
   consentWillBeClosedUntilAnAdministratorRequiresConsent: (value1: string | number): string => `Le consentement sera clos. Tant que l’équipe d’administration n’exige pas de consentement, « ${value1} » peut toujours lire au nom des personnes sans lui.`,
   consentRevokedUntilAnAdministratorRequiresConsentTheService: "Consentement révoqué. Tant que l’équipe d’administration n’exige pas de consentement, le service peut toujours lire au nom des personnes sans lui",

@@ -32,7 +32,7 @@ import { exitPreviewAction, logoutAction } from "./actions";
 
 const ROLE_TITLES = derived(() => ({ head: M.manager, employee: M.employee } as const));
 
-/** One item for "Connect an agent"; the old address of the page from outside is current with it. The hint names the agents
+/** One item for "Connect an agent"; /external, which redirects there, is current with it. The hint names the agents
  *  the page covers while sign-in from outside is on in the installation. */
 const connectItem = (outside: boolean) =>
   ({ href: connectTarget(), title: T.connect, icon: I.connect, hint: outside ? SECTION_HINTS.connectOutside : SECTION_HINTS.connect, also: ["/external"] });

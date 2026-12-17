@@ -1,7 +1,7 @@
 // memory-intake: intake from the edge. Here only the edge logs: every 10 s
 // POST /v1/logs/pull {max: 1000} → INSERT audit_events (event_type 'edge_event') into memory_audit → POST /v1/logs/ack.
 // Connections and the back channel: intake/edge-connections.ts (its own loop next to this one); log parsing is this
-// same handler with the same event type; envelopes come in a later stage.
+// same handler with the same event type.
 //
 // The log gets only the event code and fields of the closed list LOG_FIELDS (safeLogFields): the edge sends no content,
 // but the intake does not trust it and drops all that does not look like a code or id. The edge is not trusted on time,

@@ -69,7 +69,7 @@ export function anchorsView(a: EdgeAnchors, role: EdgeHostRole): EdgeAnchorsView
 
 export interface ProcessAnchorsDeps {
   paths?: AnchorsPaths;
-  /** Anchors folder from edge.json (anchors_dir): overrides MEMORY_ANCHORS_DIR of a test setup. */
+  /** Anchors folder from edge.json (anchors_dir): overrides MEMORY_ANCHORS_DIR. */
   anchorsDir?: string;
   log?: LogSink;
 }

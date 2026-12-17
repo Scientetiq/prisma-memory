@@ -124,7 +124,7 @@ const SESSION_COMMANDS = new Set(["CONN", "EHLO", "HELO", "LHLO"]);
 /** Commands of the envelope (nodemailer: "MAIL FROM", "RCPT TO", "DATA"): a reply here is about this letter. */
 const ENVELOPE_COMMAND = /^(MAIL FROM|RCPT TO|DATA)\b/;
 /**
- * The server's reply without the addresses it echoes («550 5.1.1 <cert@example.test>: … rejected»): words are looked up
+ * The server's reply without the addresses it echoes ("550 5.1.1 <cert@example.test>: … rejected"): words are looked up
  * in what the server said, never in a recipient's name.
  */
 const replyWords = (s: string): string => s.replace(/<[^<>]*>/g, "<>").replace(/[^\s<>:;,"]+@[^\s<>:;,"]+/g, "@");
@@ -132,8 +132,8 @@ const replyWords = (s: string): string => s.replace(/<[^<>]*>/g, "<>").replace(/
  * A TLS handshake refused: the reasons OpenSSL gives only in negotiation — an alert of the server
  * about versions or ciphers, no version or cipher in common, a key or a renegotiation the client refuses. nodemailer keeps
  * the OpenSSL fields library and reason (only the code is overwritten); the text is for an error that lost them. Not a
- * sign: «SSL routines» or an «alert» as such — an error of the record layer of an established session («bad record
- * type», «bad record mac», «decryption failed») is one too, and it may come from the letter being sent.
+ * sign: "SSL routines" or an "alert" as such — an error of the record layer of an established session ("bad record
+ * type", "bad record mac", "decryption failed") is one too, and it may come from the letter being sent.
  */
 const TLS_HANDSHAKE_REFUSED = /alert (protocol version|handshake failure|insufficient security)|unsupported protocol|no shared cipher|no protocols available|no ciphers available|no suitable signature algorithm|dh key too small|unsafe legacy renegotiation disabled|version too low/i;
 
@@ -145,9 +145,9 @@ export function smtpFailure(e: unknown, cfg: Pick<SmtpConfig, "host" | "port" | 
   const where = `${cfg.host}:${cfg.port}`;
   const words = replyWords(String(x.response ?? msg));
   // the server's reply on the envelope is decided first and by its code. nodemailer puts that reply
-  // into the message, and the reply echoes the recipient («<cert@…>», «<timeout@…>»): the word rules below would read a
-  // refused recipient as a certificate or a timeout and pause the whole transport. Only 530/538 «encryption needed» and
-  // 534/535 «login» are about the settings here; any other 5xx is a refusal of this letter, 4xx — try later.
+  // into the message, and the reply echoes the recipient ("<cert@…>", "<timeout@…>"): the word rules below would read a
+  // refused recipient as a certificate or a timeout and pause the whole transport. Only 530/538 "encryption needed" and
+  // 534/535 "login" are about the settings here; any other 5xx is a refusal of this letter, 4xx — try later.
   if (rc > 0 && (code === "EENVELOPE" || code === "EMESSAGE" || ENVELOPE_COMMAND.test(cmd))) {
     if (rc === 534 || rc === 535 || (rc === 530 && /auth/i.test(words)))
       return new SmtpFailure("smtp_auth_failed", "The server rejected the username or password. Check the sender account in “Mail (SMTP)”", msg);
@@ -161,12 +161,12 @@ export function smtpFailure(e: unknown, cfg: Pick<SmtpConfig, "host" | "port" | 
         : new SmtpFailure("smtp_rejected", `The server rejected the sender or recipient address: ${(x.response ?? msg).slice(0, 160)}`, msg, true);
   }
   // the login and STARTTLS are decided by the fields of the error before any word rule. nodemailer appends
-  // the server's reply to the message, and a refused login «535 … Authentication failed: timeout» or a refused STARTTLS
-  // «454 … TLS negotiation timeout» / «… ECONNREFUSED» read by words as a timeout or a closed port: no transport hold,
+  // the server's reply to the message, and a refused login "535 … Authentication failed: timeout" or a refused STARTTLS
+  // "454 … TLS negotiation timeout" / "… ECONNREFUSED" read by words as a timeout or a closed port: no transport hold,
   // one login per letter of the pass, the attempt counted. The network words apply only without a server reply.
-  // the server demands encryption the settings do not use (security "none"), on AUTH too («530 5.7.0 Must issue a
-  // STARTTLS command first» is not a wrong password): a settings fault, not the letter's. On AUTH over TLS
-  // encryption is there already: «530 … Authentication failed (TLS connection)» is a refused login — the hour of pause
+  // the server demands encryption the settings do not use (security "none"), on AUTH too ("530 5.7.0 Must issue a
+  // STARTTLS command first" is not a wrong password): a settings fault, not the letter's. On AUTH over TLS
+  // encryption is there already: "530 … Authentication failed (TLS connection)" is a refused login — the hour of pause
   // after it (holdPauseSec) must not shrink to retry_base_sec because the reply names TLS
   const authStep = code === "EAUTH" || cmd.startsWith("AUTH");
   if ((rc === 530 || rc === 538) && /STARTTLS|TLS|encrypt/i.test(words) && !(authStep && cfg.security !== "none"))
@@ -175,7 +175,7 @@ export function smtpFailure(e: unknown, cfg: Pick<SmtpConfig, "host" | "port" | 
     return new SmtpFailure("smtp_auth_failed", "The server rejected the username or password. Check the sender account in “Mail (SMTP)”", msg);
   // the network, DNS and timeouts: by the code of the error, by words only when the server sent no reply and the error is
   // not one of encryption (a reply is the server speaking, not the network failing). They stay before the TLS word
-  // rules below: «getaddrinfo ENOTFOUND mail.cert.example» is a name that does not resolve, not a certificate
+  // rules below: "getaddrinfo ENOTFOUND mail.cert.example" is a name that does not resolve, not a certificate
   const netWords = !rc && code !== "ETLS";
   if (code === "EDNS" || (netWords && /ENOTFOUND|EAI_AGAIN|getaddrinfo/.test(msg)))
     return new SmtpFailure("smtp_dns_failed", `The memory server cannot resolve mail server ${cfg.host}. Check the name or enter an IP address`, msg);
@@ -188,8 +188,8 @@ export function smtpFailure(e: unknown, cfg: Pick<SmtpConfig, "host" | "port" | 
   if (/STARTTLS/i.test(msg) && /not|support|offer/i.test(msg))
     return new SmtpFailure("smtp_tls_failed", STARTTLS_MISSING, msg);
   // errors of the local TLS library (handshake, certificate) carry no reply of the server; a reply that names a host
-  // like «mx.cert.example» is not a certificate, and neither is a reply without a code left over when the server
-  // closed the connection (_onClose: ECONNECTION with «certificate …» in the response)
+  // like "mx.cert.example" is not a certificate, and neither is a reply without a code left over when the server
+  // closed the connection (_onClose: ECONNECTION with "certificate …" in the response)
   const local = !rc && !x.response;
   if (local && /wrong version number|WRONG_VERSION|packet length too long|ssl3_get_record/i.test(msg))
     return new SmtpFailure("smtp_tls_failed", cfg.security === "tls"

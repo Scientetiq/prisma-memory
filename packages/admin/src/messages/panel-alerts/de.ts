@@ -102,8 +102,10 @@ export const PAGE_TEXT: Messages<typeof en.PAGE_TEXT> = {
   aMemoryAdministratorCanSendTestAlertsAndPrepare: "Die Administration kann Testwarnmeldungen senden und eine außerplanmäßige Tagesübersicht vorbereiten.",
   hostFacts: "Angaben zum Host",
   hostFacts2: "Angaben zum Host",
-  theHostCheckHasNotReportedAnyFactsYet: "Die Host-Prüfung hat noch keine Angaben gemeldet.",
-  lastCheckValue1: "Letzte Prüfung: {value1}",
+  theHostCheckHasNotReportedAnyFactsYet: "Im Audit-Protokoll liegt kein Hostbericht vor. Das ist kein Prüfergebnis.",
+  hostFactsStale: "Der letzte Bericht ist älter als 24 Stunden oder seine Zeitangabe ist ungültig.",
+  hostFactsNoneKnown: "Der letzte Bericht enthält keine anzeigbaren Angaben.",
+  lastCheckValue1: "Letzter Bericht: {value1}",
   edgeQuotasRequestsThatWouldBeRefused: "Edge-Kontingente: Anfragen, die abgelehnt würden",
   quotaReport: "Kontingentbericht",
   noRequestsWouldHaveBeenRefusedInTheLast: "In den letzten 14 Tagen wären keine Anfragen abgelehnt worden.",
@@ -121,7 +123,7 @@ export const PAGE_TEXT: Messages<typeof en.PAGE_TEXT> = {
 export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   alertsLead: "Warnmeldungen betreffen Anmeldungen der Administration, Änderungen an Rollen, Schlüsseln und Schutz, die Zustellung des Audit-Protokolls und das Lesen im Auftrag von Personen sowie Ereignisse am Edge-Server und bei der Anmeldung von außen: stumme Dienste, Zertifikate, neue Verbindungen und Netzwerke sowie Zugriffsversuche auf das Edge-Netzwerk. Dringende und hohe Warnmeldungen werden sofort per E-Mail gesendet; mittlere kommen in eine tägliche Übersicht (admin.alert_digest_hour). Wiederholte Warnmeldungen werden in einer Zeile mit Wiederholungszähler zusammengefasst. E-Mails werden gesendet, wenn E-Mail eingeschaltet ist und Empfänger in admin.alert_recipients gesetzt sind; andernfalls erscheinen Warnmeldungen nur hier. Nicht zugestellte hohe Warnmeldungen gehen gesammelt in einer E-Mail hinaus, sobald der E-Mail-Versand wieder läuft. Warnmeldungen enthalten keinen Text von Einträgen, keine Suchanfragen und keine Passwörter.",
   testHint: "Drei Testwarnmeldungen – dringend, hoch und mittel – nehmen denselben Weg wie echte: Dringende und hohe Warnmeldungen kommen innerhalb einer Minute per E-Mail an; die mittlere kommt in die Übersicht („Tagesübersicht jetzt vorbereiten“). So prüfen Sie, ob Warnmeldungen die diensthabende Person erreichen.",
-  hostFactsHint: "Orientierung, kein Beweis: Die Host-Prüfung meldet stündlich, wer Container verwalten kann, sudo ohne Passwort, den Bereitstellungs-Runner und die Brücke zum Edge-Server (im Modus basic auf diesem Server). Die Betriebsbereitschaft zeigt dieselben Angaben.",
+  hostFactsHint: "Hostberichte sind optional. Die Betriebsbereitschaft verwendet ausgewählte Angaben zur Brücke aus höchstens 24 Stunden alten Berichten.",
   quotaHint: "Über 14 Tage: Personen, deren externe Anfragen im Beobachtungsmodus (edge.quota_mode) abgelehnt worden wären oder durch Tageslimits abgelehnt wurden, und an wie vielen Tagen. Prüfen Sie vor dem Wechsel von der Beobachtung zur Durchsetzung, dass legitime Arbeit nicht beeinträchtigt wird.",
   administratorWithoutAProfile: "Admin-Konto ohne Profil",
   repeatedValue1Times: (value1: string | number): string => `${value1} Mal wiederholt`,
@@ -139,5 +141,4 @@ export const VIEW_TEXT: Messages<typeof en.VIEW_TEXT> = {
   notQueuedResponseValue1: (value1: string | number): string => `Nicht eingereiht: Antwort ${value1}`,
   yes: "ja",
   no: "nein",
-  no2: "nein",
 };

@@ -2,7 +2,7 @@
 // language: the code before the colon stays as stored (it is a code, the panel explains it elsewhere), the text after it
 // is matched against the stored English of the area stored-texts — the whole text, then its known pieces — and what is
 // recognised is shown in the reader's language. Whatever is not recognised (a name, a number, a system error, a text of
-// another release, a truncated text) is shown as stored, so old records keep rendering as before.
+// another release, a truncated text) is shown as stored.
 //
 // Text a person chose: the reason an administrator entered for a “never open” rule and the reason of every custom rule of
 // open_check.extra_rules (free text, any characters) reach these columns too. So the rule is all or nothing: a stored text

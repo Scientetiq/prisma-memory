@@ -45,7 +45,7 @@ export default overlay<typeof ADMIN_REFUSAL>()({
   login_appears_more_than_once: "login apparaît plusieurs fois dans la liste (ligne {row})",
   active_must_be_a_boolean: "active doit être une valeur booléenne, et non une chaîne",
   login_e_mail_address_and: "login (adresse e-mail) et display_name sont obligatoires",
-  system_key_removed: "Les clés système ne sont plus délivrées ; pour la maintenance, utilisez une session d’administration ou la ligne de commande",
+  system_key_removed: "Cette route ne délivre pas de clés système ; pour la maintenance, utilisez une session d’administration ou la ligne de commande du serveur (memory-admin), qui délivre et remplace la clé système en mode basic",
   credentials_too_long: "L’identifiant peut compter jusqu’à {login_max} caractères et le mot de passe jusqu’à {password_max}",
   otp_shape: "otp : six chiffres de l’application d’authentification ou un code de secours, 64 caractères au plus",
 });

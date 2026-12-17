@@ -16,7 +16,7 @@ export function formatDay(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return iso;
   const month = Number(m[2]);
-  // a month outside 1–12 keeps its digits, as before (the date pack has no word for it)
+  // a month outside 1–12 keeps its digits (the date pack has no word for it)
   return month >= 1 && month <= 12 ? dates.dayMonthYear(Number(m[3]), month, m[1]) : `${Number(m[3])} ${m[2]} ${m[1]}`;
 }
 

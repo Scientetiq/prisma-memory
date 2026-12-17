@@ -1,6 +1,6 @@
 // Directory probe — a command in the memory-authcheck container, read only:
 //   docker compose exec authcheck node_modules/.bin/tsx packages/authcheck/src/probe.ts --json [--account <sAMAccountName>]
-// Settings «Login and LDAP» and edge.* — the service's (DB memory_control under role memory_authcheck, the settings key
+// Settings "Login and LDAP" and edge.* — the service's (DB memory_control under role memory_authcheck, the settings key
 // and role password from the service credentials dir), the channel — by the mode rule. Output — JSON (--json) or a text
 // summary; no passwords, keys or people's names in the output. Checks — ad/probe.ts. The service is not touched.
 // Exit: 0 — the probe passed (part outcomes in the output); 78 — no credentials dir, role password or instance;

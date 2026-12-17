@@ -31,7 +31,7 @@ export const ALL_CONFIRM: Messages<typeof en.ALL_CONFIRM> = {
 };
 
 export const RECHECK_REASON_TITLES: Messages<typeof en.RECHECK_REASON_TITLES> = {
-  added: "noms ajoutés à la liste", full: "premier contrôle complet", manual: "« Contrôler tout de nouveau »", held: "« Recontrôler les fiches masquées »", nfd: "fiches avec signes diacritiques (NFD)",
+  added: "noms ajoutés à la liste", full: "contrôle complet", manual: "« Contrôler tout de nouveau »", held: "« Recontrôler les fiches masquées »", nfd: "fiches avec signes diacritiques (NFD)",
 };
 
 export const RECHECK_STATE_TITLES: Messages<typeof en.RECHECK_STATE_TITLES> = {
@@ -235,7 +235,7 @@ export const TEXT: Messages<typeof en.TEXT> = {
   fromToCurrentlySmallerBatchesReduceDatabaseLoad: "De <v0></v0> à <v1></v1> ; actuellement <v2></v2>. Des lots plus petits réduisent la charge de la base de données mais prennent plus de temps. <v3></v3>",
   recheckRunning: "Nouveau contrôle en cours (<v0></v0>)<v1></v1> : <v2></v2>.",
   started: ", démarré <v0></v0>",
-  recheckHasNotRunYetTheFirstRun: "Le nouveau contrôle n’a pas encore eu lieu : la première exécution ne fait qu’enregistrer la liste actuelle ; le contrôle complet est une étape du déploiement.",
+  recheckHasNotRunYetTheFirstRun: "Aucune liste de référence n’est disponible. La première exécution automatique enregistre la liste actuelle. Si la liste des clients sous NDA strict n’est pas vide, utilisez « Contrôler tout de nouveau » pour lancer un contrôle complet.",
   lastRecheck: "Dernier nouveau contrôle (<v0></v0>)<v1></v1> : <v2></v2>.",
   finished: ", terminé <v0></v0>",
   hiddenAwaitingReview: "masquées, en attente d’examen",

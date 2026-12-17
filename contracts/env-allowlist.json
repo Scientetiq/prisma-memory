@@ -1,7 +1,7 @@
 {
   "format": "memory-env-allowlist/1",
   "$comment": [
-    "The closed list of environment variables: everything else is settings in the settings table and the panel. A test finds any access to process.env.X (and readEnv(\"X\")) in packages/*/src, except packages/mocks, and requires an entry here with that package in packages.",
+    "The closed list of environment variables: everything else is settings in the settings table and the panel. Each environment variable read by a package under packages/*/src (process.env.X or readEnv(\"X\")), except packages/mocks, has an entry here listing that package in packages.",
     "A new variable is an exception: it needs an entry here with a reason in English.",
     "packages — packages where access is allowed (the directory name in packages/); why — why the variable exists if everything else is in the panel.",
     "Variables of the install path (MEMORY_DEPLOY_PROFILE and others) follow the same rule."
@@ -25,18 +25,18 @@
     "VITEST": { "packages": ["shared", "i18n"], "why": "set by the vitest runner, never by a person or a deployment: the test-only switches of the locale scope and of the fallback time zone refuse to work without it" },
     "MEMORY_LOG_LEVEL": { "packages": ["shared"], "why": "log verbosity before the database is read" },
     "MEMORY_COMMIT": { "packages": ["gateway"], "why": "build version for /api/v1/health; set by the build" },
-    "MEMORY_CONTRACTS_DIR": { "packages": ["shared", "connectors"], "why": "where the contracts are in the image; in connectors: the connector SDK finds contracts/connectors the way shared finds the contracts, without importing shared (connectors test/imports.test.ts keeps the SDK off @memory/shared)" },
+    "MEMORY_CONTRACTS_DIR": { "packages": ["shared", "connectors"], "why": "where the contracts are in the image; in connectors: the connector SDK finds contracts/connectors the way shared finds the contracts, without importing shared: the SDK does not depend on @memory/shared" },
     "MEMORY_FIRST_RUN_CODE": { "packages": ["gateway"], "why": "one-time code of the first run (creating the first administrator), until an administrator exists" },
     "MEMORY_LLM_STUB": { "packages": ["gateway", "shared"], "why": "model stub of a test installation; never set in production" },
-    "MEMORY_LLM_REQUIRE_FLOOR": { "packages": ["gateway", "shared"], "why": "require the model request arbiter (the “no more than one request at a time” rule)" },
+    "MEMORY_LLM_REQUIRE_FLOOR": { "packages": ["gateway", "shared"], "why": "test and check installations, value 1 (MEMORY_LLM_REQUIRE_FLOOR=1): model calls wait for a permission that a check-queue arbiter gives through the admin API; no arbiter program is part of this repository; leave it unset otherwise" },
     "MEMORY_LLM_TURN": { "packages": ["workers"], "why": "flag that probe tools are launched through the queue to the model" },
     "GATEWAY_URL": { "packages": ["admin"], "why": "gateway address for the panel: the panel does not read the settings table" },
     "MEMORY_DISK_GUARD_PATHS": { "packages": ["gateway"], "why": "stop of file intake by location: which directories on the file systems of the database data and the storage are mounted into the gateway read-only (empty marker directories, not the data itself) — the volume layout known to the deployment, not to the administrator; empty — health warns “location stop is not configured”; an entry that is not “/” closes intake" },
     "MEMORY_SCRYPT_PARALLEL": { "packages": ["gateway"], "why": "the number of scrypt runs of local accounts at once, 1 or 2 (unset means 2), read once at start by local-accounts.ts; the start refuses a number whose memory does not fit the cgroup limit of the gateway" },
 
-    "CREDENTIALS_DIRECTORY": { "packages": ["shared", "authcheck", "bridge", "edge-core", "edge-auth", "edge-mcp", "edge-logpump", "edge-sync", "callexec"], "why": "set by systemd (LoadCredential), not by a person: the service secrets directory and the run mode marker" },
-    "RUNTIME_DIRECTORY": { "packages": ["shared", "authcheck", "bridge", "edge-core", "edge-auth", "edge-mcp", "edge-logpump", "edge-sync"], "why": "set by systemd, not by a person: the directory of the service sockets and temporary files" },
-    "XDG_RUNTIME_DIR": { "packages": ["shared", "gateway", "admin"], "why": "set by systemd for user units, not by a person" },
+    "CREDENTIALS_DIRECTORY": { "packages": ["shared", "authcheck", "bridge", "edge-core", "edge-auth", "edge-mcp", "edge-logpump", "edge-sync", "callexec"], "why": "set by the service manager or by the compose file of the installation (deploy/compose/compose.yaml sets it for its services), not by a person: the service secrets directory and the run mode marker" },
+    "RUNTIME_DIRECTORY": { "packages": ["shared", "authcheck", "bridge", "edge-core", "edge-auth", "edge-mcp", "edge-logpump", "edge-sync"], "why": "set by the service manager or by the compose file of the installation (deploy/compose/compose.edge-link.yaml sets it for the sign-in check service), not by a person: the directory of the service sockets and temporary files" },
+    "XDG_RUNTIME_DIR": { "packages": ["shared", "gateway", "admin"], "why": "set by the service manager of the host for a user session, not by a person; the compose files of this repository do not set it" },
     "NODE_EXTRA_CA_CERTS": { "packages": ["shared", "gateway", "admin", "workers", "authcheck", "bridge", "edge-core", "edge-auth", "edge-mcp", "edge-sync"], "why": "Node’s trust in the company root certificate is needed before the database is read" },
     "HTTPS_PORT": { "packages": ["admin"], "why": "port of the panel HTTPS: the panel does not read the settings table (the gateway has the setting access.https_port)" },
 
@@ -52,7 +52,7 @@
     "NEXT_RUNTIME": { "packages": ["admin"], "why": "set by Next.js itself (nodejs | edge), not a setting: instrumentation.ts reads the installation values only in the Node runtime" },
     "MEMORY_ANCHORS_DIR": { "packages": ["shared", "gateway", "bridge", "edge-core"], "why": "where the signed anchors are kept: they must survive a takeover of the panel" },
     "MEMORY_EDGE_LINK_ANCHORS_DIR": { "packages": ["shared"], "why": "the folder of the signed edge anchors document that the gateway only reads for the sign-in links and the program list: a deployment mount of the external-server link (compose.edge-link.yaml), not a panel setting, and kept apart from MEMORY_ANCHORS_DIR and /etc/memory/edge-anchors so that it can neither stop the gateway nor switch on the edge floor" },
-    "MEMORY_EXPORT_DIR": { "packages": ["workers"], "why": "the only directory the whole-instance export job may write to: a deployment mount, not a panel setting, so that a panel administrator cannot redirect closed data" },
-    "MEMORY_RELEASE_UPLOAD": { "packages": ["gateway"], "why": "release through activation by a person is on: the “Readiness” check for advanced only reads the flag, the deployment decides" }
+    "MEMORY_EXPORT_DIR": { "packages": ["workers"], "why": "the only directory the whole-instance export job may write to: a deployment mount, not a panel setting, so that a panel administrator cannot redirect closed data; the compose file of this repository sets no export directory and mounts no persistent output there" },
+    "MEMORY_RELEASE_UPLOAD": { "packages": ["gateway"], "why": "release through activation by a person is on: the “Readiness” check for advanced only reads the flag, the deployment decides; the compose file of this repository does not set it" }
   }
 }

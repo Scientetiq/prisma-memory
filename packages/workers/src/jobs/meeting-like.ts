@@ -45,7 +45,7 @@ export function meetingLikePass(ctx: DbCtx): Promise<MeetingLikeResult> {
   return running;
 }
 
-/** Tests: forget the process-wide «done» (a new sandbox database). */
+/** Clears the process-wide completion flag. */
 export function resetMeetingLikeForTests(): void { finished = false; }
 
 async function runPass(ctx: DbCtx): Promise<MeetingLikeResult> {

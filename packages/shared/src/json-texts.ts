@@ -69,7 +69,7 @@ export const jsonOverlayPath = (lang: string, catalogue: JsonCatalogue, dir = CO
 const loaded = new Map<string, ReadonlyMap<string, string>>();
 let dirForTests: string | null = null;
 
-/** Tests only: read the overlays from another contracts folder (null — the real one) and forget what was read. */
+/** Reads the overlays from another contracts folder (null — the installed one) and forgets what was read. */
 export function setJsonTextsDirForTests(dir: string | null): void {
   dirForTests = dir;
   loaded.clear();

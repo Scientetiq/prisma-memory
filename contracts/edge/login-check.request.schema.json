@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "memory/edge/login-check-request",
   "title": "Plaintext sign-in check request (json after skid ‖ sig)",
-  "description": "contracts/edge/login-check.md: the fields of the kinds password and authorize, the field step and the ticket of the code step; the kind code only with step: code, a login and a code (without a step, or with fields of other kinds, it does not match the contract). This is the json part of the plaintext pt = skid ‖ sig ‖ json. Strict: an unknown field, a field of another kind or a value outside the limit — the request is rejected without a response, an alert. Checked in code by validateRequestPayload (@memory/wire); the vectors packages/wire/vectors/login-check-*.json pass this schema (test login-check.test.ts). Beyond the schema the code checks: secret ≤ 1024 bytes of UTF-8 (not characters), login is already normalized by normalizeLogin (normalizing again changes nothing), base64url is canonical, resource has no spaces. Sign-in links (links.md, section 9): password, code and authorize carry link_id and link_kind; ping carries neither; with link_kind personal the kinds password and code carry no login (the person is the link's), otherwise they carry one.",
+  "description": "contracts/edge/login-check.md: the fields of the kinds password and authorize, the field step and the ticket of the code step; the code kind requires step: code and secret; for password and code, a team link requires a normalized login and a personal link forbids it because the link identifies the person; authorize carries no login. A code request without step: code, or a request with fields of other kinds, is invalid; a password request without step uses the password step. This is the json part of the plaintext pt = skid ‖ sig ‖ json. Strict: an unknown field, a field of another kind or a value outside the limit — the request is rejected without a response, an alert. validateRequestPayload (@memory/wire) implements the request checks in TypeScript. Beyond the schema the code checks: secret ≤ 1024 bytes of UTF-8 (not characters), login is already normalized by normalizeLogin (normalizing again changes nothing), base64url is canonical. Sign-in links (links.md, section 9): password, code and authorize carry link_id and link_kind; ping carries neither; with link_kind personal the kinds password and code carry no login (the person is the link's), otherwise they carry one.",
   "x-stage": "1e",
   "type": "object",
   "additionalProperties": false,
@@ -39,7 +39,7 @@
         "password_unenrolled"
       ],
       "x-stage": "1f",
-      "description": "Sign-in step: password — one e-mail-and-password screen (off mode); code — second factor code (first step in optional and required, code kind); password_ticket — password after a valid code, with a code-step ticket; password_unenrolled — password in optional when the person selected “second factor is not configured”. Absent means password (an edge of an earlier version). memory-authcheck checks the step against its own mode (mfa_policy) and returns fail on mismatch, as for any e-mail (mfa_step_mismatch event if the mismatch persists for more than 5 minutes)"
+      "description": "Sign-in step: password — one e-mail-and-password screen (off mode); code — second factor code (first step in optional and required, code kind); password_ticket — password after a valid code, with a code-step ticket; password_unenrolled — password in optional when the person selected “second factor is not configured”. Absent on a password request means password. memory-authcheck checks the step against its own mode (mfa_policy) and returns fail on mismatch, as for any e-mail (mfa_step_mismatch event if the mismatch persists for more than 5 minutes)"
     },
     "login": {
       "type": "string",
@@ -236,7 +236,7 @@
       }
     },
     {
-      "$comment": "Sign-in step: code kind requires step: code, normalized login and code (login, secret), without fields of other kinds (ticket, session, resource, challenge_hash, purpose); no step violates the contract (@memory/wire: login_payload, memory-authcheck: request_bad_payload); password kind allows password, password_ticket or password_unenrolled; ticket is allowed only with password_ticket and is required then; other kinds have no step",
+      "$comment": "Sign-in step: code kind requires step: code and secret (a team link also a normalized login, a personal link none), without fields of other kinds (ticket, session, resource, challenge_hash, purpose); omitting step on a code request violates the contract (@memory/wire: login_payload, memory-authcheck: request_bad_payload); password kind allows password, password_ticket or password_unenrolled; ticket is allowed only with password_ticket and is required then; other kinds have no step",
       "if": {
         "properties": {
           "kind": {

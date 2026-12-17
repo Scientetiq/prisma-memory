@@ -53,7 +53,7 @@ function edgeUploadKind(caller: Caller, declared: string, converting: boolean): 
 
 /**
  * A repeat of an own record closed by the check: outside own personal (view `foreign`) — no reasons or positions, only that it
- * is hidden and who can show it; otherwise — the reason, as before.
+ * is hidden and who can show it; otherwise — the reason too.
  */
 const repeatMarkTail = (view: OpenCheckView | null, mark: OpenCheckFallback | null, closedWord: string): string =>
   !mark || !view ? "" : !view.kinds ? " · hidden from agents; only the author can show it to agents, in the workspace" : ` · ${closedWord} by the open check: ${openCheckWhy(mark)}`;
@@ -101,7 +101,7 @@ export function cloudAgentBaseUrl(app: App): string | null {
 /**
  * The memory address for this caller — one function for the "Skill archive" line, the install-skill prompt and
  * memory_me.public_base_url: to a cloud agent (cloudAgentCaller) — `access.cloud_agent_base_url`, to everyone else and with
- * an empty setting — `access.public_base_url`, as before. It lives here, next to personalModeForKey, not in workplace.ts:
+ * an empty setting — `access.public_base_url`. It lives here, next to personalModeForKey, not in workplace.ts:
  * workplace.ts is imported by auth.ts and a score of modules, and write.ts itself imports workplace.ts — no import cycle.
  */
 export function agentBaseUrl(app: App, caller: Caller): string | null {
@@ -199,7 +199,7 @@ export function redirectedAnswer<R extends Record<string, unknown>>(app: App, ca
 /**
  * The write space. Resolved by the map with the archive: an archived one the caller reads — refusal class_denied with
  * details.archived (no writing "next door": the agent asks the person, as the refusal hint says); another's and a missing one —
- * not_found, as before. One point for memory_remember (a repeat of the same text included), memory_upload (including
+ * not_found. One point for memory_remember (a repeat of the same text included), memory_upload (including
  * "the same file") and /ingest/documents — before idempotency and placement.
  * A service with a write space — refusal forbidden for any other space right here, before the search for "the same
  * file": otherwise a known document of the person was placed in another of their spaces bypassing admitRecord.
@@ -479,7 +479,7 @@ export interface UploadArgs { filename: string; mime: string; bytes: Buffer; spa
 /** How long the gateway remembers the converter fast-lane sign from the switch row, ms (the worker refreshes it every 10 min). */
 export const CONVERTER_CAPS_CACHE_MS = 30_000;
 const capsCache = new Map<string, { at: number; caps: ConverterCaps | null }>();
-/** Tests only: forget the fast-lane sign. */
+/** Clears the process-wide cache of the fast-lane sign. */
 export const resetConverterCapsCache = (): void => capsCache.clear();
 
 /**
@@ -549,7 +549,7 @@ export async function uploadCapabilities(app: App, formats?: readonly ConverterF
   const now = formats ?? await acceptedConverterFormats(app, caller);
   return {
     accepted_mime: [...TEXT_MIME, ...convertibleMime(now)],
-    // the exact list for the agent and the workplace (contract 0.17.0): extension and kind — from the same decision as intake
+    // the exact list for the agent and the workplace: extension and kind — from the same decision as intake
     accepted_formats: acceptedFormatsList(now),
     max_bytes: app.settings.get("limits.upload_max_bytes", 20_971_520),
     converter_configured: converterConfigured,
@@ -582,7 +582,7 @@ const ownRows = async (app: App, caller: Caller, cls: DataClass, ids: readonly s
  * switches the locator — the record is not lost, it is mid-move. The locator is reread: deleted — no record; the class
  * changed (the move has just finished) — the row is in the new class. Otherwise a move is running — in_progress (retry in
  * a few seconds), not a second document. No move, but the row is in another class's database — the move failed after deleting
- * the source: it is the same record. Nowhere — null, as before (the record is deleted).
+ * the source: it is the same record. Nowhere — null (the record is deleted).
  */
 async function movedOwn(app: App, caller: Caller, own: OwnCandidate): Promise<{ cls: DataClass; rec: OwnRow } | null> {
   const loc = (await app.db.control.query("SELECT class, deleted FROM record_locations WHERE record_id = $1", [own.record_id])).rows[0] as { class: DataClass; deleted: boolean } | undefined;
@@ -709,7 +709,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   let mime = a.mime.split(";")[0]!.trim().toLowerCase();
   // Text goes into the record as is; a converter format is accepted only when the converter is configured — then the record
   // gets the `converted` stage, and has no text before it. Without a configured converter a binary file is not accepted at all
-  // (the converter_url setting used to only lift the MIME check, and a PDF was indexed as "text").
+  // (a PDF is never indexed as "text").
   // The format is decided by the name and bytes (sniffDocument), the type is only a hint; intake — by
   // the list accepted now (the setting and the converter fast lane), a refusal — in plain words listing what is allowed.
   // `original_mime` holds the normalized type of the recognized format, not the one the browser sent.
@@ -750,8 +750,8 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
     return uploadVersion(app, caller, a, { mime, converting, ...(format ? { format } : {}), hashes: uploadHashes(a.bytes, sentName), entityKeys }, headCaller);
   const space = await spaceForWrite(app, caller, a.space);
   const cls: DataClass = space.default_class;
-  // the first — by the NFC name (the new record writes it), the others — by the name as sent and in NFD: a file from a Mac
-  // before the fix is recognized
+  // the first — by the NFC name (the new record writes it), the others — by the name as sent and in NFD: a record whose
+  // fingerprint was taken over an NFD name (a file from a Mac) is recognized
   const hashes = uploadHashes(a.bytes, sentName), hash = hashes[0]!;
   const mode = personalMode(caller, space);
   // a person in the workspace whose default for the own personal space is open takes the same "personal open" path;
@@ -773,7 +773,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
 
   // the same file is not a duplicate but a placement. The match is sought only among records the caller sees anyway:
   // otherwise the already_known answer would reveal that another's file exists. A placement is a write into the space: it needs
-  // the right to write there (an org reader used to "place" a document for the whole company), and it goes into the log.
+  // the right to write there (an org reader cannot "place" a document for the whole company), and it goes into the log.
   const spaces = await readableSpaces(app, caller);
   if (mode !== null) {
     // one's own personal space with a personal key (personal open, script, off): "the same file"
@@ -816,7 +816,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
       if (rec.space_id !== space.id) {
         if (!canWrite(space)) throw classDenied(tr(WORKPLACE_REQUEST.space_read_only));
         // a document of an archived space is not placed into another: its reader circle only narrows. One already
-        // placed here — the earlier already_known answer
+        // placed here — the already_known answer
         const home = await spaceArchived(app, rec.space_id as string);
         if (home && !(await db.query("SELECT 1 FROM record_placements WHERE record_id = $1 AND space_id = $2", [rec.id, space.id])).rowCount)
           throw archivedDenied(home.slug, home.archived_at, `This file is already in the archived space ${home.slug} (archived on ${home.archived_at.toISOString().slice(0, 10)}). An archived document cannot be placed in other spaces. The space owner or memory administrator can restore the space.`);
@@ -836,8 +836,8 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
             // copy from another space with a finding (shown there "despite" or opened by word) or one shown there
             // "as text only" is not placed here — the consent was for its circle. The file lands as a new record here, as if
             // there were no first copy: a finding that may be shown — closed with a mark (admitRecord → guardOpenKeepClosed),
-            // the rest — the earlier refusal; the worker checks a PDF. The source record and its placements stay, there is no
-            // open_check_refused event for another's record. "Not checked" (busy, the original unreadable) — the earlier refusal
+            // the rest — the ordinary refusal; the worker checks a PDF. The source record and its placements stay, there is no
+            // open_check_refused event for another's record. "Not checked" (busy, the original unreadable) — the ordinary refusal
             const out = await openCheckOutcome(app, caller, guard);
             if (out.unchecked && out.unchecked !== "partial_text") await refuseOpen(app, caller, guard, out);
             if (out.unchecked || out.findings.length) { placeMark = null; continue; }
@@ -959,7 +959,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
                    ...(outsideView(caller, created.openCheck) ? { open_check: outsideView(caller, created.openCheck)! } : {}),
                    // an upload by an agent with extended access by the administrator's permission: marked and in the log
                    ...(created.extended ? { extended_write: true as const } : {}),
-                   // explicit entities of the call (contract 0.20.0): what did not link — as in memory_remember
+                   // explicit entities of the call: what did not link — as in memory_remember
                    ...(entityKeys?.length ? { entities_unresolved: entities.unresolved } : {}) };
   const marked = created.extended ? MARKED_TAIL : "", unresolved = unresolvedTail(entities.unresolved) + originalTail;
   // headed for a shared open space, a finding in the name or the text sent it closed to the author's personal space (calls.md 11)
@@ -1028,7 +1028,7 @@ export async function processNow(app: App, caller: Caller, id: string) {
   if (!rec || !(await recordVisible(db, caller, rec, spaces))) throw notFound();
   app.limiter.check(caller, "memory_process_now");
 
-  // a long transcript runs in the day too — in parts, one long meeting at a time (it used to be night only).
+  // a long transcript runs in the day too — in parts, one long meeting at a time (not only at night).
   // The button is an explicit request: the daily token cap does not apply, the earlier night move (deferred_*) is lifted
   const before = await stagesOf(db, id);
   const raised = Boolean((await db.query("SELECT 1 FROM records WHERE id = $1 AND attrs ? 'process_now_at'", [id])).rowCount);
@@ -1086,11 +1086,11 @@ export function meExpiresWarning(app: App, caller: Caller, now = Date.now()): st
 /**
  * `o.mcp` — the answer of tools/call memory_me: the text gets the first-minute lines in the words of `texts`, and the
  * latest personal notes are read (their ids join the read event; `recent_notes` goes into a lean answer, mcp-shape.ts).
- * Without it (REST GET /me) — the answer, the journal and the text as before.
+ * Without it (REST GET /me) — the plain answer, journal and text, without those lines and notes.
  */
 export async function me(app: App, caller: Caller, tools: string[], o: { mcp?: { texts: McpTexts } } = {}) {
   if (!caller.person) throw notFound();
-  // spaces — only active ones (the meaning and counts as before); archived_spaces — readable archived ones with records
+  // spaces — only active ones (with their counts); archived_spaces — readable archived ones with records
   const all = [...(await readableSpaces(app, caller, { archived: true })).values()];
   const spaces = all.filter((s) => !s.archived_at);
   const archivedSpaces = (await archivedWithRecords(app, all.filter((s) => s.archived_at).map((s) => s.id))).size;
@@ -1121,7 +1121,7 @@ export async function me(app: App, caller: Caller, tools: string[], o: { mcp?: {
   // the work profile: only to the person's agent with its own key and with the switch on — otherwise no field
   const prof = await meProfile(app, caller, new Map(all.map((s) => [s.id, s])));
   // the "How we work" map: the path of a map visible to the caller — with the switch on and not for a workplace
-  // session; otherwise no guide_path field (the answer as before)
+  // session; otherwise no guide_path field
   const guides = await meGuidePaths(app, caller, spaces);
   const result = {
     person: mePerson(caller.person, app.instanceId),
@@ -1243,7 +1243,7 @@ export interface MeTextResult {
   now?: string; timezone?: string;
 }
 
-/** The gateway part of the line for meText: its key and profile lines start with « · » — mcp-core puts the separator. */
+/** The gateway part of the line for meText: strips a leading " · " from the open-write and profile fragments; meText joins the nonempty fragments. */
 const mePart = (s: string): string => s.replace(/^ · /, "");
 
 /**
@@ -1263,9 +1263,9 @@ export function meTextArgs(result: MeTextResult, archivedSpaces: number, hiddenT
 }
 
 /**
- * The memory_me answer text (pinned by golden files): one line about the person, key and spaces, then —
- * a key-term warning. `profileLine` — the profile line from meProfile (with « · » first) or empty. `firstMinute` —
- * the lines after them (the MCP answer); absent — the text of 0.27.0.
+ * The memory_me answer text: the summary line about the person, key and spaces is followed by the optional expiry
+ * warning, the optional memory clock and the first-minute lines when supplied. `profileLine` — the profile line from
+ * meProfile (with " · " first) or empty. `firstMinute` — the first-minute lines (the MCP answer); absent — no such lines.
  */
 export function meResultText(result: MeTextResult, archivedSpaces: number, hiddenTotal: number, profileLine: string, texts: McpTexts, firstMinute?: MeFirstMinute): string {
   return meText(...meTextArgs(result, archivedSpaces, hiddenTotal, profileLine, firstMinute), texts);
