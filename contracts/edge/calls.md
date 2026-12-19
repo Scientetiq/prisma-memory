@@ -41,7 +41,7 @@ The values of the list setting `edge.c2_actions` (registry: `mcp-tools-edge.json
 |---|---|---|
 | `note` | `memory_remember` | a note or an event into a space of the open class |
 | `text_file` | `memory_upload` | `text/markdown`, `text/plain` |
-| `document` | `memory_upload` | the formats the document converter accepts |
+| `document` | `memory_upload` | PDF, and the formats the document converter accepts when one is connected |
 | `correct_own` | `memory_correct` | a record whose author is the caller: applied at once |
 | `suggest_correction` | `memory_correct` | another person's record: always a proposal |
 | `delete_own` | `memory_delete` | a record whose author is the caller, to the trash |
@@ -464,7 +464,7 @@ Input `{call_id}`. The edge looks at its own row first (`id = call_id AND connec
 | Tool | Class | Actions | Body | Input on the edge | Output: dropped, set | Served inside by | What changes inside |
 |---|---|---|---|---|---|---|---|
 | `memory_remember` | C2 → C2 (now defined) | `note` | — | `kind` without `profile`; no `section`, `mode`; `text` ≤ 40 000 characters as inside | drop `open_check`, `extended_write`, `profile`; set `saved_closed` | `rememberTool` → `remember` (`gateway/src/write.ts`), `admitRecord` (`records.ts`) | a finding in a shared open space saves closed in the author's personal space (section 11), for every caller; for an edge caller: a closed target is refused, the profile is refused, the text has no address |
-| `memory_upload` | C2 → C2 (now defined) | `text_file`, `document` | `content` (`content_base64` decoded) | `content_base64` optional and ≤ 4 194 304 characters; without it — an upload link | drop `open_check`, `extended_write`; set `saved_closed` | `upload` (`write.ts`); text after conversion — `workers/src/jobs/convert.ts` | the same as for a note; the file comes as the payload of the call; the action is chosen by `mime`; a document that fails the check after conversion moves to the author's personal space closed |
+| `memory_upload` | C2 → C2 (now defined) | `text_file`, `document` | `content` (`content_base64` decoded) | `content_base64` optional and ≤ 4 194 304 characters; without it — an upload link | drop `open_check`, `extended_write`; set `saved_closed` | `upload` (`write.ts`); text after extraction — `workers/src/jobs/convert.ts` | the same as for a note; the file comes as the payload of the call; the action is chosen by `mime`; processing is asynchronous and the text may be unavailable; when the open check is enabled, it runs after extraction, and what happens if the document cannot be checked or a finding is reported depends on the space and the installation's settings |
 | `memory_correct` | never → C2 | `correct_own`, `suggest_correction` | — | as inside | drop `workplace_url` | `correctTool`, `decideStatus` (`corrections.ts`) | for an edge caller: the author's own record — as inside; anyone else's — always `proposed`, whatever the role; `own_note` only by the author; counted as a change |
 | `memory_delete` | C2 → C2 (now defined) | `delete_own` | — | as inside | drop `trash_url` | `deleteRecord`, `ownedLocator` (`owner.ts`) | for an edge caller: only `owner_id` = the caller; counted as deletions (`affected`) |
 | `memory_close` | C2 → C2 (now defined) | `close_own` | — | as inside | — | `close` (`owner.ts`) | for an edge caller: only `owner_id` = the caller; counted as changes |

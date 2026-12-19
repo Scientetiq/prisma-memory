@@ -17,10 +17,9 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
 
   /** The page of a converted new version that the worker has not finished yet. */
   pendingLead: "Новая версия, обрабатывается.",
-  pendingText: "Она заменит текущую версию, когда файл будет преобразован и проверен. До тех пор поиск и агенты используют текущую версию.",
   /** A converted new version that did not replace the current one. */
   refusedLead: "Эта новая версия не принята.",
-  refusedFallback: "Текущей остаётся прежняя версия.",
+  refusedFallback: "Новая версия не добавлена.",
   forDocument: "Открыть документ",
 
   upload: {
@@ -31,9 +30,9 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
     busy: "Загружаем…",
     noFile: "Сначала выберите файл",
     accepted: (n: number): string => `Версия ${n} загружена и теперь текущая.`,
-    acceptedPending: (n: number): string => `Версия ${n} загружена. Она станет текущей, когда файл будет обработан; до тех пор используется текущая версия.`,
+    acceptedPending: (n: number): string => `Версия ${n} загружена.`,
     same: "Этот файл уже является текущей версией документа.",
-    samePending: (n: number): string => `Этот файл уже обрабатывается как версия ${n}. Она станет текущей, когда обработка закончится; до тех пор используется прежняя версия.`,
+    samePending: (n: number): string => `Этот файл уже загружен как версия ${n}.`,
     failed: "Новая версия не загружена.",
     notCurrent: "У этого документа есть более новая версия. Откройте текущую версию и загрузите файл там.",
     network: "Загрузка не дошла до памяти. Проверьте соединение и попробуйте ещё раз.",
@@ -47,10 +46,10 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
 
   /** Delete of a document with earlier versions: the whole chain goes to the trash and comes back together. */
   deleteConfirm: (n: number): string =>
-    `Удалить этот документ вместе с ${n === 1 ? "прежней версией" : `${n} ${pluralRu(n, ["прежней версией", "прежними версиями", "прежними версиями"])}`}? Они сразу исчезнут из поиска и чтения и вместе попадут в корзину; вернуть их можно тоже вместе, пока не истечёт срок хранения в корзине (30 дней).`,
+    `Удалить этот документ вместе с ${n === 1 ? "прежней версией" : `${n} ${pluralRu(n, ["прежней версией", "прежними версиями", "прежними версиями"])}`}? Они сразу исчезнут из поиска и чтения и вместе попадут в корзину; вернуть их можно тоже вместе, пока не истечёт срок хранения в корзине.`,
 
-  /** Delete on the page of a new version still being processed or not accepted: only this upload goes, not the document. */
-  deletePendingConfirm: "Удалить эту загруженную новую версию? В корзину попадёт только эта загрузка; документ и его версии останутся как есть. Вернуть её можно, пока не истечёт срок хранения в корзине (30 дней).",
+  /** Delete on the page of a new version still being processed or not accepted. */
+  deletePendingConfirm: "Удалить эту загруженную новую версию? Вернуть её можно, пока не истечёт срок хранения в корзине.",
 
   /** Stage hints of the worker's finisher (codes `version_wait:*` and `version_refused`). */
   stageWait: { title: "ждёт текущую версию документа", advice: "Делать ничего не нужно: попытки не расходуются; новая версия завершится, как только документ освободится." },

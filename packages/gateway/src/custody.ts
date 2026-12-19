@@ -47,7 +47,7 @@
 // meeting material (a meeting event, a detached decision, a meeting retelling, a copy of such a copy) gets attrs.meeting_origin:
 // "Make available to agents" does not show it, just as the source.
 import type { Hono } from "hono";
-import { archivedDenied, custodyCurrentSql, custodyPolicy, estimateTokens, handedKey, handedParts, inCustodyScope, invalid, log, meetingOriginOf, meetingOriginOfSources, meetingSharedSql, MemoryError,
+import { archivedDenied, CONVERSION_ROUTE_READER, custodyCurrentSql, custodyPolicy, estimateTokens, handedKey, handedParts, inCustodyScope, invalid, log, meetingOriginOf, meetingOriginOfSources, meetingSharedSql, MemoryError,
          notFound, recordPath, showcaseSql, testLoginSql, type ClassScope, type CustodyBasis, type CustodyPolicy, type DataClass, type EntityKind, logText } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
 import { readableSpaces, resolveSpace } from "./access.ts";
@@ -342,7 +342,16 @@ interface CustodyRow {
   /** Domain tags — only for the copy (the "never open" rules); they do not go into answers (head is an explicit field list). */
   domain_tags: string[] | null;
   parent_id: string | null;
+  /** The conversion route stored at intake (`attrs.conversion.route`), or null. */
+  route: string | null;
 }
+
+/**
+ * The route of a record's text for the answers that carry text: `pdf_text` when the stored mark names the built-in PDF
+ * reader; `null` for a document of the external converter, any other stored value and a record that is not a document.
+ */
+const routeOf = (rec: CustodyRow): { route: typeof CONVERSION_ROUTE_READER | null } =>
+  ({ route: rec.route === CONVERSION_ROUTE_READER ? CONVERSION_ROUTE_READER : null });
 
 /**
  * A record of personal P: a row of that space (top or derived — a meeting summary opens from "What came of it"), current, not
@@ -357,7 +366,8 @@ async function custodyRecord(app: App, caller: Caller, held: Held, id: string, p
   if (loc.class === "closed" && !closedShown(policy, caller)) throw notFound();
   const pool = app.db.records(loc.class, caller.scope);
   const rec = (await pool.query(
-    `SELECT id, title, type, event_kind, class, occurred_at, deleted_at, token_count, domain_tags, parent_id FROM records WHERE id = $1 AND space_id = $2 AND is_current AND hidden_at IS NULL`,
+    `SELECT id, title, type, event_kind, class, occurred_at, deleted_at, token_count, domain_tags, parent_id, attrs->'conversion'->>'route' AS route
+       FROM records WHERE id = $1 AND space_id = $2 AND is_current AND hidden_at IS NULL`,
     [id, held.space_id])).rows[0] as CustodyRow | undefined;
   if (!rec) throw notFound();
   if ((await sharedTrees(app, held)).includes(rec.id)) throw notFound();
@@ -445,14 +455,14 @@ export async function custodyRead(app: App, caller: Caller, slug: string, id: st
   const { rec, pool } = await custodyRecord(app, caller, held, id, policy);
   const person = { login: held.person.login, display_name: held.person.display_name };
   if (rec.class === "closed")
-    return { ...head(rec), title: null, text: null, truncated: false, confirm_required: true, original: await hasOriginal(pool, rec.id), original_url: null, derived: [],
+    return { ...head(rec), title: null, text: null, truncated: false, route: null, confirm_required: true, original: await hasOriginal(pool, rec.id), original_url: null, derived: [],
              copyable: copyable(app, rec), person, transcript_id: null };
   const [{ text, original }, derived] = await Promise.all([textOf(pool, rec.id), derivedOf(pool, held, rec)]);
   await readEvent(app, caller, held, rec);
   // the first part only with a file link given: no link (no signing key, the file failed
   // the check) — the text as without a file
   const url = original ? await originalUrl(app, caller, rec) : null;
-  return { ...head(rec), title: rec.title ?? null, ...shownPart(app, text, rec.type, url !== null), confirm_required: false, original,
+  return { ...head(rec), title: rec.title ?? null, ...shownPart(app, text, rec.type, url !== null), ...routeOf(rec), confirm_required: false, original,
            original_url: url, derived,
            copyable: copyable(app, rec) && text.trim() !== "", person, transcript_id: await transcriptOf(app, caller, held, rec, policy) };
 }
@@ -471,7 +481,7 @@ export async function custodyConfirmRead(app: App, caller: Caller, slug: string,
   await readEvent(app, caller, held, rec, { confirmed: true }, derived.map((d) => d.id));
   const { text, original } = await textOf(pool, rec.id);
   const url = original ? await originalUrl(app, caller, rec) : null;
-  return { id: rec.id, title: rec.title ?? null, ...shownPart(app, text, rec.type, url !== null), original_url: url, derived,
+  return { id: rec.id, title: rec.title ?? null, ...shownPart(app, text, rec.type, url !== null), ...routeOf(rec), original_url: url, derived,
            transcript_id: await transcriptOf(app, caller, held, rec, policy) };
 }
 

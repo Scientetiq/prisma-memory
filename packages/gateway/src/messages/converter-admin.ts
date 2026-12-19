@@ -5,8 +5,8 @@ import { defineMessages } from "./define.ts";
 
 export const CONV = defineMessages("gateway.converter-admin", {
   theConverterIsNotConfiguredIn: {
-    en: "The converter is not configured: memory accepts text and Markdown. PDF and office files need a document converter service of the kind this release supports, which is not publicly available in this release. If you have one, provide its address, account and password in “Settings”, under integrations.",
-    ru: "Конвертер не настроен: память принимает текст и Markdown. Для PDF и офисных файлов нужен сервис-конвертер документов того вида, который поддерживает этот выпуск; в открытом доступе такого сервиса в этом выпуске нет. Если он у вас есть, укажите его адрес, учётную запись и пароль в «Настройках», в разделе интеграций.",
+    en: "No converter is connected: memory reads the text of PDF files itself. Recognising scans and reading office files need a document converter service of the kind this release supports, which is not publicly available in this release. If you have one, provide its address, account and password in “Settings”, under integrations.",
+    ru: "Конвертер не подключён: текст PDF-файлов память читает сама. Для распознавания сканов и чтения офисных файлов нужен сервис-конвертер документов того вида, который поддерживает этот выпуск; в открытом доступе такого сервиса в этом выпуске нет. Если он у вас есть, укажите его адрес, учётную запись и пароль в «Настройках», в разделе интеграций.",
   },
   theConverterAccountChangedTheNew: {
     en: "The converter account changed. The new account cannot see documents sent by the old one, so new copies are not created. If the change was intentional, select “account changed intentionally” and choose “Check connection” to resend the documents.",
@@ -41,12 +41,16 @@ export const CONV = defineMessages("gateway.converter-admin", {
     ru: "Конвертер не отвечает{value}. Документы ждут и продолжатся сами{value2}.",
   },
   anAdministratorPausedAllConversionSelect: {
-    en: "An administrator paused all conversion. Select “Resume” to continue.",
-    ru: "Администратор приостановил всю конвертацию. Чтобы продолжить, нажмите «Возобновить».",
+    en: "An administrator paused all conversion, including the built-in reading of PDF files. Select “Resume” to continue.",
+    ru: "Администратор приостановил всю конвертацию, в том числе встроенное чтение PDF-файлов. Чтобы продолжить, нажмите «Возобновить».",
   },
   anAdministratorPausedNewDocumentsDocuments: {
-    en: "An administrator paused new documents. Documents already sent to the converter will finish processing. Select “Resume” to lift the pause.",
-    ru: "Администратор приостановил новые документы. Документы, уже отправленные конвертеру, дообработаются. Чтобы снять паузу, нажмите «Возобновить».",
+    en: "An administrator paused new documents. Documents already sent to the converter will finish processing; the built-in reading of PDF files is paused too. Select “Resume” to lift the pause.",
+    ru: "Администратор приостановил новые документы. Документы, уже отправленные конвертеру, дообработаются; встроенное чтение PDF-файлов тоже приостановлено. Чтобы снять паузу, нажмите «Возобновить».",
+  },
+  anAdministratorPausedNewDocumentsNoConverter: {
+    en: "An administrator paused new documents; the built-in reading of PDF files is paused too. Select “Resume” to lift the pause.",
+    ru: "Администратор приостановил новые документы; встроенное чтение PDF-файлов тоже приостановлено. Чтобы снять паузу, нажмите «Возобновить».",
   },
   newDocumentsArePausedBecauseThe: {
     en: "New documents are paused because the converter returned unexpected responses several times in a row. It may have been updated. Documents already sent will finish processing. Check the converter and select “Resume”.",
@@ -61,8 +65,8 @@ export const CONV = defineMessages("gateway.converter-admin", {
     ru: "Работа возобновлена. Конвертер отвечает и будет получать документы по одному, пока не будет готов первый.",
   },
   theDocumentConverterIsNotConfigured: {
-    en: "the document converter is not configured",
-    ru: "конвертер документов не настроен",
+    en: "no converter is connected; the memory reads the text of PDF files itself; recognising scans and reading office files need a converter",
+    ru: "конвертер не подключён; текст PDF-файлов память читает сама; для распознавания сканов и чтения офисных файлов нужен конвертер",
   },
   theConverterAccountChangedAndNeeds: {
     en: "the converter account changed and needs administrator confirmation (“Processing”, “Check connection”){waitTail}",
@@ -89,8 +93,8 @@ export const CONV = defineMessages("gateway.converter-admin", {
     ru: "документ ждёт конвертер больше суток{waitTail}",
   },
   theDocumentConverterIsNotConfigured2: {
-    en: "the document converter is not configured{waitTail}",
-    ru: "конвертер документов не настроен{waitTail}",
+    en: "no converter is connected; documents that need the external converter cannot be processed{waitTail}",
+    ru: "конвертер не подключён; документы, которым нужен внешний конвертер, не могут быть обработаны{waitTail}",
   },
   theConverterHasBeenUnresponsiveDocuments: {
     en: "the converter has been unresponsive{value}. Documents are waiting{waitTail}",
@@ -109,12 +113,12 @@ export const CONV = defineMessages("gateway.converter-admin", {
     ru: "документы приняты конвертером, но слишком долго не начинаются: {suspect}{waitTail}",
   },
   anAdministratorPausedConversion: {
-    en: "an administrator paused conversion",
-    ru: "администратор приостановил конвертацию",
+    en: "an administrator paused conversion, including the built-in reading of PDF files",
+    ru: "администратор приостановил конвертацию, в том числе встроенное чтение PDF-файлов",
   },
   anAdministratorPausedNewDocuments: {
-    en: "an administrator paused new documents",
-    ru: "администратор приостановил новые документы",
+    en: "an administrator paused new documents and the built-in reading of PDF files",
+    ru: "администратор приостановил новые документы и встроенное чтение PDF-файлов",
   },
   runningWaiting: {
     en: "running; waiting: {waiting}",
@@ -192,6 +196,10 @@ export const CONV = defineMessages("gateway.converter-admin", {
   waitKind_config: {
     en: "the converter denied access to the memory’s account",
     ru: "конвертер отказал в доступе учётной записи памяти",
+  },
+  waitKind_config_none: {
+    en: "no document converter is connected",
+    ru: "конвертер документов не подключён",
   },
   waitKind_hold: {
     en: "paused by an administrator",

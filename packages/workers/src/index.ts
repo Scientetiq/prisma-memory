@@ -3,7 +3,7 @@ import { PgBoss } from "pg-boss";
 import pg from "pg";
 import { AnchorsError, Databases, deployProfile, DeployProfileError, gateConnect, nightWindowOf, initAnchors, inWindow, listenSecurityMode, LLM_GATE_DEFAULTS, LlmGate, loadServiceSecrets, log, PgTlsConfigError, makeS3Client, pgTls, Platform, readEnv, registerInstanceLocale, registerInstanceProduct, Settings, WORKER_DB_ROLES, UsageRecorder, type DataClass, type NightWindow, logText } from "@memory/shared";
 import { auditWorker, recordsDb, stageChat, wireModelGate, wireUsage, type Ctx } from "./ctx.ts";
-import { LLM_STAGES, QUEUE_OF, type Stage, type StageClaim, type StageJob } from "./stages.ts";
+import { LLM_STAGES, QUEUE_OF, type RunStageInfo, type Stage, type StageClaim, type StageJob } from "./stages.ts";
 import { LLM_QUEUES, makeScheduler, reclaimOnStart } from "./scheduler.ts";
 import { makeStageLoop } from "./stage-loop.ts";
 import { startLlmDispatcher } from "./llm-dispatch.ts";
@@ -144,12 +144,13 @@ await reclaimOnStart(ctx);
 
 // claim — a model-free stage claim: indexing and conversion renew it and write the result only under it
 // (conversion — on every converter poll and in every `conversion` mark)
-const HANDLERS: Record<Stage, (c: Ctx, j: StageJob, claim?: StageClaim) => Promise<"done" | "skipped" | "handoff">> = { converted: convertPass, indexed: indexRecord, summary: summarize, events: extractEvents, described: describe, entities: linkEntities };
+// info — what the handler tells runStage's caller (the conversion route; only `converted` sets it)
+const HANDLERS: Record<Stage, (c: Ctx, j: StageJob, claim?: StageClaim, info?: RunStageInfo) => Promise<"done" | "skipped" | "handoff">> = { converted: convertPass, indexed: indexRecord, summary: summarize, events: extractEvents, described: describe, entities: linkEntities };
 // model-free stages — pg-boss handlers; model stages — the dispatcher under the slot (below, after the rest)
 for (const [stage, queue] of Object.entries(QUEUE_OF) as Array<[Stage, string]>) {
   if (LLM_STAGES.has(stage)) continue;
   await boss.work<StageJob>(queue, { batchSize: 1, localConcurrency: stage === "indexed" || stage === "converted" ? 2 : 1 } as any,
-    makeStageLoop(ctx, (c, j, claim) => HANDLERS[stage](c, j, claim), sched.afterStage));
+    makeStageLoop(ctx, (c, j, claim, info) => HANDLERS[stage](c, j, claim, info), sched.afterStage));
 }
 
 /**

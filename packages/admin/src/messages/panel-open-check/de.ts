@@ -14,13 +14,13 @@ export const TOGGLES: Messages<typeof en.TOGGLES> = [
   { id: "projects", title: "In Teams und Projekten", key: "open_check.despite_projects",
     hint: "Dasselbe gilt in Team- und Projektbereichen und für persönliche Einträge, die auch andere sehen: Alle Mitglieder und ihre KI-Agenten sehen sie dann. Reisepässe, Personalausweisnummern und Kartennummern können so nicht gezeigt werden. Eine am Arbeitsplatz in ein offenes Team oder Projekt hochgeladene Datei mit einem solchen Fund wird vor Agenten verborgen gespeichert (Menschen sehen sie), statt abgewiesen zu werden. Ist die Einstellung aus, kommen nur persönliche Einträge infrage, die allein ihre Verfasserin oder ihr Verfasser sieht; solche Dateien werden wieder abgewiesen." },
   { id: "scansText", title: "Scans nur als Text", key: "open_check.despite_scans_text",
-    hint: "PDFs mit gescannten Seiten: Agenten erhalten nur erkannten und geprüften Text. Die Datei und die gescannten Seiten selbst erhalten sie nie; Menschen sehen sie. Ein solches PDF, das in ein offenes Team oder Projekt hochgeladen wird, wird vor Agenten verborgen gespeichert. Ist die Einstellung aus, können neue Dateien dieser Art weder Agenten gezeigt noch in ein offenes Team oder Projekt hochgeladen werden. Agenten sehen bereits gezeigten Text weiterhin (in Teams und Projekten verbirgt ihn „Vor Agenten verbergen“ unten, sobald das Zeigen dort ausgeschaltet ist)." },
+    hint: "PDFs, die nicht vollständig geprüft werden konnten (einige Seiten lieferten keinen Text oder ihr Text wurde nicht geprüft): Agenten erhalten nur den extrahierten und geprüften Text. Die Datei selbst erhalten sie nie; Menschen sehen sie. Ein solches PDF, das in ein offenes Team oder Projekt hochgeladen wird, wird vor Agenten verborgen gespeichert. Ist die Einstellung aus, können neue Dateien dieser Art weder Agenten gezeigt noch in ein offenes Team oder Projekt hochgeladen werden. Agenten sehen bereits gezeigten Text weiterhin (in Teams und Projekten verbirgt ihn „Vor Agenten verbergen“ unten, sobald das Zeigen dort ausgeschaltet ist)." },
 ];
 
 export const DESPITE_ON_CONFIRM: Messages<typeof en.DESPITE_ON_CONFIRM> = {
   enabled: "„Für Agenten freigeben“ einschalten? Die Verfassenden können Agenten Einträge zeigen, die die Prüfung geschlossen gehalten hat.",
   projects: "Zeigen in Teams und Projekten einschalten? Alle Mitglieder des Bereichs und ihre KI-Agenten sehen diese Einträge.",
-  scansText: "Scans als Text zeigen? Agenten erhalten erkannten und geprüften Text aus diesen Dateien.",
+  scansText: "Solche PDFs als Text zeigen? Agenten erhalten den extrahierten und geprüften Text dieser Dateien.",
 };
 
 export const ALL_CONFIRM: Messages<typeof en.ALL_CONFIRM> = {
@@ -206,7 +206,7 @@ export const TEXT: Messages<typeof en.TEXT> = {
   author: "Verfasst von",
   whenShown: "Gezeigt am",
   whatWasAccepted: "Was angenommen wurde",
-  textOnlyScan: "nur Text (Scan)",
+  textOnlyScan: "nur Text (nicht vollständig geprüft)",
   records: "Einträge",
   hiding: "Wird verborgen …",
   iUnderstandAIAgentsWillNoLongerSee2: "<v0></v0> Ich verstehe: KI-Agenten sehen diese Einträge nicht mehr; was sie bereits gelesen haben, bleibt bei ihnen",

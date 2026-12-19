@@ -22,17 +22,17 @@ export default overlay<typeof DESPITE_OPEN>()({
   meeting:
     "Las reuniones y los registros derivados de ellas no se pueden mostrar así. Tampoco los registros cuyo origen se eliminó o cuyo vínculo de origen está incompleto: la memoria no puede comprobar si proceden de una reunión.",
   org_space:
-    "No puedes mostrar a los agentes un registro de «Conocimiento de la empresa» con esta detección. Guarda lo que necesites sin el contenido marcado {anew}.",
+    "No puedes mostrar a los agentes un registro de «Conocimiento de la empresa» de esta forma. Guarda lo que necesiten los agentes como nota nueva.",
   org_placement:
-    "Este registro está en «Conocimiento de la empresa», por lo que no se puede mostrar a los agentes con esta detección.",
+    "Este registro está en «Conocimiento de la empresa», por lo que no se puede mostrar a los agentes de esta forma.",
   other_spaces:
     "Algunos registros extraídos de este registro están en otro espacio, por lo que no se pueden mostrar todos juntos.",
   disabled:
-    "La administración desactivó «Hacer accesible a los agentes». Guarda lo que necesites sin el contenido marcado {anew}, o consulta a la administración.",
+    "La administración desactivó «Hacer accesible a los agentes». Guarda lo que necesiten los agentes como nota nueva o consulta a la administración.",
   projects_disabled:
-    "La administración desactivó «Hacer accesible a los agentes» para los espacios de equipo y los proyectos. Guarda lo que necesites sin el contenido marcado {anew}, o consulta a la administración.",
+    "La administración desactivó «Hacer accesible a los agentes» para los espacios de equipo y los proyectos. Guarda lo que necesiten los agentes como nota nueva o consulta a la administración.",
   scans_disabled:
-    "La administración desactivó la visualización de escaneos como texto. Solo las personas pueden ver el archivo.",
+    "La administración ha desactivado la opción de mostrar como texto los documentos que no se pudieron comprobar por completo.",
   never_refusal:
     "No puedes mostrar este registro a los agentes, ni siquiera con tu consentimiento. Parece contener {reasons}",
   never_hint:

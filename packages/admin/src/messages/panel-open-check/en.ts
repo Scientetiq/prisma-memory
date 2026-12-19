@@ -11,13 +11,13 @@ export const TOGGLES: ReadonlyArray<{ id: DespiteToggle; title: string; hint: st
   { id: "projects", title: "In teams and projects", key: "open_check.despite_projects",
     hint: "The same applies in team and project spaces and to personal records also visible to others: all members and their AI agents will see them. Passports, national ID numbers and card numbers cannot be shown this way. A file uploaded in the workspace to an open team or project with such a finding is saved hidden from agents (people can see it), rather than rejected. When off, only personal records visible to their author alone qualify; such files are rejected again." },
   { id: "scansText", title: "Scans as text only", key: "open_check.despite_scans_text",
-    hint: "PDFs with scanned pages: agents receive only recognised and checked text. They never receive the file or scanned pages themselves; people can see them. Such a PDF uploaded to an open team or project is saved hidden from agents. When off, new files of this kind cannot be shown to agents or uploaded to an open team or project. Agents still see previously shown text (in teams and projects, “Hide from agents” below hides it once showing there is off)." },
+    hint: "PDFs that could not be checked in full (some pages gave no text, or their text was not verified): agents receive only the extracted, checked text. They never receive the file itself; people can see it. Such a PDF uploaded to an open team or project is saved hidden from agents. When off, new files of this kind cannot be shown to agents or uploaded to an open team or project. Agents still see previously shown text (in teams and projects, “Hide from agents” below hides it once showing there is off)." },
 ];
 
 export const DESPITE_ON_CONFIRM: Record<DespiteToggle, string> = {
   enabled: "Enable “Make available to agents”? Authors will be able to show agents records the check kept closed.",
   projects: "Enable showing in teams and projects? All space members and their AI agents will see these records.",
-  scansText: "Show scans as text? Agents will receive recognised and checked text from these files.",
+  scansText: "Show such PDFs as text? Agents will receive the extracted, checked text of these files.",
 };
 
 export const ALL_CONFIRM: ConfirmSpec = {
@@ -203,7 +203,7 @@ export const TEXT = {
   author: "Author",
   whenShown: "When shown",
   whatWasAccepted: "What was accepted",
-  textOnlyScan: "text only (scan)",
+  textOnlyScan: "text only (not checked in full)",
   records: "records",
   hiding: "Hiding…",
   iUnderstandAIAgentsWillNoLongerSee2: "<v0></v0> I understand: AI agents will no longer see these records; anything already read stays with them",

@@ -34,20 +34,20 @@ export default overlay<typeof DOC_VERSION>()({
   accepted:
     "Versión {v} del documento aceptada: {path} · clase {cls} · indexación iniciada; la versión anterior se puede leer por su identificador",
   accepted_pending:
-    "Versión {v} del documento aceptada: {path} · clase {cls} · sustituirá a la versión actual cuando se convierta y se compruebe; hasta entonces la búsqueda encuentra la versión actual",
-  pending_same_bytes: "Este archivo ya se está procesando como versión {v} del documento",
+    "Versión {v} del documento aceptada: {path} · clase {cls} · aún no se ha convertido ni comprobado; no es la versión actual",
+  pending_same_bytes: "Este archivo ya se ha subido como versión {v} del documento",
   placements_dropped_pending:
     "Cuando se procese, la versión nueva no se mostrará en {count} espacio(s) más donde está la versión anterior: ya no puedes escribir en ellos",
   pending_conversion_failed:
-    "No se pudo convertir la versión nueva, por lo que la versión anterior sigue siendo la actual",
+    "No se pudo convertir la versión nueva",
   pending_open_check:
-    "La versión nueva no superó la comprobación de secretos, por lo que la versión anterior sigue siendo la actual",
+    "La versión nueva no superó la comprobación de secretos",
   pending_head_gone:
-    "El documento se eliminó mientras este archivo se procesaba como su versión nueva: el archivo no se añadió y solo tú puedes verlo. Elimínalo o súbelo como un documento aparte",
+    "El documento se eliminó mientras este archivo se procesaba como su versión nueva: el archivo no se añadió. Elimínalo o súbelo como un documento aparte",
   pending_head_moved:
-    "El documento se movió a otro espacio, o se ocultó o se mostró a los agentes, mientras este archivo se procesaba como su versión nueva: el archivo no se añadió y solo tú puedes verlo. Súbelo de nuevo como versión nueva del documento donde está ahora, o elimínalo",
+    "El documento se movió a otro espacio, o se ocultó o se mostró a los agentes, mientras este archivo se procesaba como su versión nueva: el archivo no se añadió. Súbelo de nuevo como versión nueva del documento donde está ahora, o elimínalo",
   pending_head_changed:
-    "La persona titular o el público del documento cambió mientras este archivo se procesaba como su versión nueva: el archivo no se añadió y solo tú puedes verlo. Súbelo de nuevo como versión nueva o elimínalo",
+    "La persona titular o el público del documento cambió mientras este archivo se procesaba como su versión nueva: el archivo no se añadió. Súbelo de nuevo como versión nueva o elimínalo",
   pending_head_newer:
-    "Se añadió una versión más reciente del documento después de que este archivo fallara al procesarse, por lo que el archivo no se añadió y solo tú puedes verlo. Súbelo de nuevo como versión nueva si aún hace falta, o elimínalo",
+    "Se añadió una versión más reciente del documento, por lo que el archivo no se añadió. Súbelo de nuevo como versión nueva si aún hace falta, o elimínalo",
 });

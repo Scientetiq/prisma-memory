@@ -41,9 +41,12 @@ export function parseConverterFormats(v: unknown): ConverterFormat[] {
 
 export interface ConverterCaps { fast_lane: boolean; version: string | null; checked_at?: string }
 
+// Without an external converter the memory reads the text layer of PDF files itself, so PDF is accepted either way.
+// `converterConfigured`, when given, is the caller's captured reading of the three converter settings; the function
+// then does not read them again.
 export function convertibleFormats(settings: Pick<Settings, "get" | "str">, caps: Pick<ConverterCaps, "fast_lane"> | null | undefined,
-                                   o: { allOffice?: boolean } = {}): ConverterFormat[] {
-  if (!converterConfigured(settings)) return [];
+                                   o: { allOffice?: boolean; converterConfigured?: boolean } = {}): ConverterFormat[] {
+  if (!(o.converterConfigured ?? converterConfigured(settings))) return ["pdf"];
   const fast = caps?.fast_lane === true;
   const want = new Set(parseConverterFormats(settings.get<unknown>(CONVERTER_FORMATS_SETTING, DEFAULT_CONVERTER_FORMATS)));
   return CONVERTER_FORMATS.filter((f) => f === "pdf" || (fast && (o.allOffice === true || want.has(f))));

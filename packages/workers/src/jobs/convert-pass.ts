@@ -25,16 +25,15 @@
 import { randomUUID } from "node:crypto";
 import { capsChanged, capsChangedEvent, claimConverterProbe, classifyConverterErrorWithHealth, ConverterClient, converterConfig, ConverterError, converterGateDecision, converterHealth,
          converterSession, converterSettingsFingerprint, docErrorWaitSec, fetchConverterCaps, gateAfterConfig, gateAfterLocked, gateAfterOk, gateAfterUnavailable, gateNeedsAlert, gateWithCaps, log,
-         patienceExceeded, readConverterGate, readConverterHolds, storageWaitSec, throttledWaitSec, updateConverterGate, type ConverterClassified, type ConverterConfig, type ConverterGateDecision,
+         patienceExceeded, readConverterGate, readConverterHolds, throttledWaitSec, updateConverterGate, type ConverterClassified, type ConverterConfig, type ConverterGateDecision,
          type ConverterGateState, type ConverterLoginEvent, logText } from "@memory/shared";
 import { conversionEvent, noteConversionMismatch } from "../conversion-queue.ts";
 import { conversionPhase, CYCLE_END_DROP, LONG_WAIT_ALERT_EVERY_MS, longWaitCheck, nextActionFor, pendingAction } from "../conversion-rules.ts";
 import { auditWorker, recordsDb, type Ctx } from "../ctx.ts";
-import { StageClaimLost, StageRefused, StageWait, type StageClaim, type StageJob } from "../stages.ts";
+import { StageClaimLost, StageRefused, StageWait, type RunStageInfo, type StageClaim, type StageJob } from "../stages.ts";
 import { convertDocument, patchConversion, type ConvertOutcome } from "./convert.ts";
-
-/** How long to wait after a request is aborted by a worker stop (`aborted`). */
-const ABORTED_WAIT_SEC = 15;
+import { selectRoute } from "./convert-pdf-reader.ts";
+import { abortedWait, firstBusyAt, storageWait } from "./convert-waits.ts";
 
 /** Fingerprint of the login settings as they are (also for an unset converter: filling the settings changes it). */
 function settingsFp(ctx: Ctx): string {
@@ -113,12 +112,6 @@ function sessionFor(ctx: Ctx, cfg: ConverterConfig) {
   const session = converterSession(cfg);
   if (!session.onLogin) session.onLogin = (ev) => recordPrincipal(ctx, ev);
   return session;
-}
-
-/** Stage's first mark of waiting for a busy service (`first_busy_at`; kept by StageWait busy). */
-async function firstBusyAt(ctx: Ctx, job: StageJob): Promise<{ firstBusyAt: Date | null; busyRetries: number }> {
-  const r = (await recordsDb(ctx, job.class).query("SELECT first_busy_at, busy_retries FROM record_stages WHERE record_id = $1 AND stage = 'converted'", [job.record_id])).rows[0];
-  return { firstBusyAt: r?.first_busy_at ? new Date(r.first_busy_at) : null, busyRetries: Number(r?.busy_retries ?? 0) };
 }
 
 /**
@@ -289,13 +282,10 @@ async function afterError(ctx: Ctx, job: StageJob, claim: StageClaim | undefined
       return waitForClass(ctx, job, c, claim);
     case "doc_error":
       return docError(ctx, job, claim, c, e);
-    case "storage": {
-      const { busyRetries } = await firstBusyAt(ctx, job);
-      log.warn("converter_storage_wait", { record_id: job.record_id, code: c.code, busy_retries: busyRetries });
-      return new StageWait(new Date(Date.now() + storageWaitSec(busyRetries) * 1000), "converter_wait:storage", true);
-    }
+    case "storage":
+      return storageWait(ctx, job, c.code);
     case "aborted":
-      return new StageWait(new Date(Date.now() + ABORTED_WAIT_SEC * 1000), "converter_wait:aborted", false);
+      return abortedWait();
     default:
       return e;                                                    // step error and final refusal — runStage
   }
@@ -329,11 +319,16 @@ async function noteLongWait(ctx: Ctx, job: StageJob, claim: StageClaim | undefin
 }
 
 /**
- * Pass of stage `converted` (worker HANDLERS): breaker and pause → convertDocument → error classes. Outcomes — as in
- * convertDocument; a wait — StageWait (runStage: pending with a term, the attempt returned), with it — the soft wait
- * term check.
+ * Pass of stage `converted` (worker HANDLERS). First the record's stored route (selectRoute), handed to the caller in
+ * `info.route`: no row — "skipped" at once, nothing read or written; the built-in PDF reader — readerPass; else the
+ * external converter: breaker and pause → convertDocument → error classes. Outcomes — as in convertDocument; a wait —
+ * StageWait (runStage: pending with a term, the attempt returned), with it — the soft wait term check.
  */
-export async function convertPass(ctx: Ctx, job: StageJob, claim?: StageClaim): Promise<ConvertOutcome> {
+export async function convertPass(ctx: Ctx, job: StageJob, claim?: StageClaim, info?: RunStageInfo): Promise<ConvertOutcome> {
+  const route = await selectRoute(ctx, job);
+  if (route.kind === "none") return "skipped";
+  if (info) info.route = route.kind;
+  if (route.kind === "reader") return readerPass(ctx, job, claim);
   try { return await passOnce(ctx, job, claim); }
   catch (e) {
     if (e instanceof StageWait)
@@ -345,6 +340,17 @@ export async function convertPass(ctx: Ctx, job: StageJob, claim?: StageClaim): 
   }
 }
 
+/**
+ * A pass of the built-in PDF reader: no breaker, no window, no long-wait marks. The administrator's pause (either value,
+ * `all` or `new`) holds the record for 5 min before anything starts; then convertDocument on the reader route, whose
+ * errors reach runStage as they are (it raises its own waits).
+ */
+async function readerPass(ctx: Ctx, job: StageJob, claim?: StageClaim): Promise<ConvertOutcome> {
+  const holds = await readConverterHolds(ctx.db.control, ctx.instanceId, ctx.settings.get<unknown>("processing.converter_holds", null));
+  if (holds === "all" || holds === "new") throw new StageWait(new Date(Date.now() + 300_000), "converter_wait:hold");
+  return convertDocument(ctx, job, claim, "reader");
+}
+
 async function passOnce(ctx: Ctx, job: StageJob, claim?: StageClaim): Promise<ConvertOutcome> {
   const cfg = converterConfig(ctx.settings);
   const fp = settingsFp(ctx);
@@ -352,7 +358,7 @@ async function passOnce(ctx: Ctx, job: StageJob, claim?: StageClaim): Promise<Co
   await gateBefore(ctx, job, cfg, fp, claim);
   let out: ConvertOutcome;
   try {
-    out = await convertDocument(ctx, job, claim);
+    out = await convertDocument(ctx, job, claim, "external");
   } catch (e) {
     if (e instanceof StageClaimLost || e instanceof StageRefused || e instanceof StageWait) throw e;
     throw await afterError(ctx, job, claim, cfg, fp, e);

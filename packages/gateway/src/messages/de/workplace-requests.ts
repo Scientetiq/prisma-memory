@@ -200,7 +200,6 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
   the_file_is_not_utf: "Die Datei ist kein UTF-8-Text",
   initiator_does_not_match_the_2: "initiator stimmt nicht mit der Person überein, der der Schlüssel gehört",
   the_transcript_is_not_sent: "Das Transkript wird beim Ausstellen eines Links nicht mitgesendet: nur die Beschreibung der Besprechung; die Datei selbst geht per PUT an den Link (curl -T)",
-  the_document_converter_is_not: "Der Dokumentkonverter ist nicht eingerichtet ({value}). Akzeptierte Formate sind markdown und text ({value2})",
   derived_from_a_record_is: "derived_from: Ein Eintrag ist keine Nacherzählung seiner selbst. Entfernen Sie seine Kennung aus derived_from",
   section_and_mode_are_for: "section und mode gelten nur für das Schreiben ins Arbeitsprofil (kind: profile)",
   to_write_to_the_work: "Um ins Arbeitsprofil zu schreiben, verwenden Sie memory_remember mit kind: profile",

@@ -576,8 +576,9 @@ save. Allowing an action needs the Readiness confirmation; removing one applies 
 
 Start narrow. A first set that covers most use: **Save notes and events in open spaces** (`note`), **Upload text and
 Markdown files** (`text_file`), **Correct their own records** (`correct_own`) and **Propose corrections to other
-people's records** (`suggest_correction`). Add deletions and hiding (`delete_own`, `close_own`), documents through the
-converter (`document`, which needs a connected converter, see [document formats](configuration.md#document-formats)),
+people's records** (`suggest_correction`). Add deletions and hiding (`delete_own`, `close_own`), documents (`document`:
+PDF, and office files when a converter is connected; the text of a document is processed after the upload and may be
+unavailable, see [document formats](configuration.md#document-formats)),
 projects (`project_create`), bulk changes (`bulk`) and meetings (`meeting`) when people ask for them. With
 `project_create`, **Name colleagues of a new project** (`project_members`) lets an agent name up to 20 colleagues of a
 project it creates for the person: a person with an account joins at once, a person of the company directory is

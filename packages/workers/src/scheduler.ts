@@ -36,7 +36,12 @@ export type StageStatus = LlmStageResult["status"] | "done" | "skipped" | "hando
 
 export interface Scheduler {
   schedule(cls: DataClass, recordId: string, laneHint?: "now" | "night" | "index", queued?: Set<string>, delaySec?: number): Promise<void>;
-  afterStage(job: StageJob, res: LlmStageResult, used: StageUsage): Promise<void>;
+  /**
+   * `route`: the conversion route the `converted` handler read, as the stage loop hands it on (null: no route is known);
+   * of a `converted` stage only the external route wakes the conversion queue. A caller that passes no route at all
+   * (not the stage loop) reports the end of an external pass.
+   */
+  afterStage(job: StageJob, res: LlmStageResult, used: StageUsage, route?: "reader" | "external" | null): Promise<void>;
   scan(): Promise<void>;
   /**
    * "Wake the next" in the conversion queue: the first candidates for free places lose their term,
@@ -203,7 +208,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
    * Stage outcome: processing journal, derived records, next stage. handoff — the stage went to a class move (personal
    * open) or to the record's new class: kick ends the move under the record lock and plans the stage there.
    */
-  async function afterStage(job: StageJob, res: LlmStageResult, used: StageUsage): Promise<void> {
+  async function afterStage(job: StageJob, res: LlmStageResult, used: StageUsage, route?: "reader" | "external" | null): Promise<void> {
     if (res.status === "handoff") {
       await boss.send("kick", { instance: ctx.instanceId, class: job.class, record_id: job.record_id, lane: "now" }, { priority: 10, singletonKey: `${job.record_id}:now`, retryLimit: 3, expireInSeconds: 900 });
       return;
@@ -229,7 +234,7 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
     // (retry_at): a job with startAfter = retry_at in this job's lane; stately allows it next to a still active
     if (res.status === "retry" || res.status === "failed" || res.status === "refused") {
       await schedule(job.class, job.record_id, job.lane);
-      if (res.status !== "retry") await wakeAfterConversion(job);
+      if (res.status !== "retry") await wakeAfterConversion(job, route);
       return;
     }
     // derived (summary, events) pass indexed on their own; then the parent's next stage, with no wait for the scheduler
@@ -238,16 +243,18 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
       for (const d of (await recordsDb(ctx, job.class).query("SELECT r.id FROM records r JOIN record_stages s ON s.record_id = r.id AND s.stage = 'indexed' AND s.status = 'pending' WHERE r.parent_id = $1", [job.record_id])).rows) await schedule(job.class, d.id, "now");
     }
     await schedule(job.class, job.record_id, job.lane);
-    await wakeAfterConversion(job);
+    await wakeAfterConversion(job, route);
   }
 
   /**
    * Conversion ended (done, failed, refused; skipped — the record was removed mid-conversion): a place in window K is free —
    * wake the next at once, without waiting for its term and scan. A wake failure — only to the log:
-   * the next comes by its own term.
+   * the next comes by its own term. Only a pass whose route is known to be external takes a place in the window: a pass
+   * of the built-in PDF reader, a pass over a record whose row is gone and a pass whose route was not read (the stage
+   * loop hands those on as "reader" or null) wake nothing. No route passed at all — the end of an external pass.
    */
-  async function wakeAfterConversion(job: StageJob): Promise<void> {
-    if (job.stage !== "converted") return;
+  async function wakeAfterConversion(job: StageJob, route: "reader" | "external" | null | undefined): Promise<void> {
+    if (job.stage !== "converted" || (route !== undefined && route !== "external")) return;
     await wakeConversion().catch((e) => log.warn("converter_wake_failed", { record_id: job.record_id, error: logText(e, "message").slice(0, 120) }));
   }
 

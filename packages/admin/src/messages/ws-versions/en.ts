@@ -16,10 +16,9 @@ export const VERSIONS_TEXT = {
 
   /** The page of a converted new version that the worker has not finished yet. */
   pendingLead: "New version, being processed.",
-  pendingText: "It replaces the current version once the file is converted and checked. Until then search and agents use the current version.",
   /** A converted new version that did not replace the current one. */
   refusedLead: "This new version was not accepted.",
-  refusedFallback: "The previous version is still the current one.",
+  refusedFallback: "The new version was not added.",
   forDocument: "Open the document",
 
   upload: {
@@ -30,9 +29,9 @@ export const VERSIONS_TEXT = {
     busy: "Uploading…",
     noFile: "Choose a file first",
     accepted: (n: number): string => `Version ${n} is uploaded and is now the current version.`,
-    acceptedPending: (n: number): string => `Version ${n} is uploaded. It becomes the current version once the file is processed; until then the current version stays in use.`,
+    acceptedPending: (n: number): string => `Version ${n} is uploaded.`,
     same: "This file is already the current version of the document.",
-    samePending: (n: number): string => `This file is already being processed as version ${n}. It becomes the current version once processing ends; until then the previous version stays in use.`,
+    samePending: (n: number): string => `This file is already uploaded as version ${n}.`,
     failed: "The new version was not uploaded.",
     notCurrent: "A newer version of this document exists. Open the current version and upload the file there.",
     network: "The upload did not reach the memory. Check the connection and try again.",
@@ -46,10 +45,10 @@ export const VERSIONS_TEXT = {
 
   /** Delete of a document with earlier versions: the whole chain goes to the trash and comes back together. */
   deleteConfirm: (n: number): string =>
-    `Delete this document with ${n === 1 ? "its previous version" : `its ${n} previous versions`}? They disappear from search and reading at once and go to the trash together; you can restore them together until the trash period ends (30 days).`,
+    `Delete this document with ${n === 1 ? "its previous version" : `its ${n} previous versions`}? They disappear from search and reading at once and go to the trash together; you can restore them together until the trash period ends.`,
 
-  /** Delete on the page of a new version still being processed or not accepted: only this upload goes, not the document. */
-  deletePendingConfirm: "Delete this uploaded new version? Only this upload goes to the trash; the document and its versions stay as they are. You can restore it until the trash period ends (30 days).",
+  /** Delete on the page of a new version still being processed or not accepted. */
+  deletePendingConfirm: "Delete this uploaded new version? You can restore it until the trash period ends.",
 
   /** Stage hints of the worker's finisher (codes `version_wait:*` and `version_refused`). */
   stageWait: { title: "waits for the current version of the document", advice: "Nothing to do: attempts are not spent; the new version is finished as soon as the document is free." },

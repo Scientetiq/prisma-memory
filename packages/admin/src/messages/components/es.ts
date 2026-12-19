@@ -57,7 +57,7 @@ export const CONVERTER_BLOCK_TEXT: Messages<typeof en.CONVERTER_BLOCK_TEXT> = {
   probing: "Comprobando…",
   accountChangedHint: "Marca esta casilla solo si el cambio de la cuenta de la memoria en el conversor fue intencional. Se volverán a enviar los documentos que se enviaron con la cuenta anterior.",
   accountChanged: " Cambio de cuenta intencional",
-  lead: "El conversor extrae el texto de los documentos PDF. Es de uso compartido y procesa los documentos por orden. Si está ocupado o no está disponible, los documentos quedan en espera. El procesamiento se reanuda automáticamente sin contar como un intento.",
+  lead: "Un conversor configurado de forma adecuada puede procesar los archivos que admite, entre ellos escaneos y archivos de ofimática, y los archivos PDF subidos mientras está conectado. Sin él, la memoria lee por sí misma la capa de texto de los archivos PDF. El conversor es de uso compartido y procesa los documentos por orden. Si está ocupado o no está disponible, los documentos quedan en espera. El procesamiento se reanuda automáticamente sin contar como un intento. Una pausa también detiene la lectura integrada de los archivos PDF.",
   confirmNewAccount: "Para reenviar los documentos con la nueva cuenta, marca «Cambio de cuenta intencional» y selecciona «Comprobar conexión».",
   recent: "Conversiones recientes ({value1})",
   record: "Registro",
@@ -226,7 +226,7 @@ export const REPORT_DESPITE_TEXT: Messages<typeof en.REPORT_DESPITE_TEXT> = {
   accepted: "Detecciones aceptadas",
   authorOnly: "visible solo para quien lo creó",
   shared: "visible para otras personas",
-  textOnly: "solo texto (escaneo)",
+  textOnly: "solo texto (no comprobado por completo)",
 };
 
 export const REPORT_QUALITY_TEXT: Messages<typeof en.REPORT_QUALITY_TEXT> = {

@@ -1,5 +1,9 @@
-// Stage `converted`: the document original goes to the external converter and comes back as markdown.
-// No model here — this is a wrapper around another service, so the stage version is fixed (`converter-v1`).
+// Stage `converted`: the document original becomes the record's text by the route fixed at upload in the pending mark.
+// A PDF uploaded while no converter was configured (`route: "pdf_text"`) is read by the built-in PDF reader
+// (convert-pdf-reader.ts); every other document goes to the external converter and comes back as markdown. FAST MODE,
+// FAST LANE, QUEUE and RESUME below describe the external route; the open check, PERSONAL OPEN and the fallback to
+// closed serve both, and there a "scan" stands for the extraction states `unavailable` (no text) and `partial`.
+// No model here on either route, so the stage version is fixed (`converter-v1`).
 //
 // Order: original from storage → upload to the converter → wait for the run → export of the profile → archive →
 // `document.md` → record text. Then it follows the usual chain (`indexed` → `described` → `entities`).
@@ -16,8 +20,8 @@
 // ConverterNoText (`converter_no_text` in `conversion`). In the open class `unavailable` is "text not checked" (empty_text):
 // a scan's `document.md` keeps page markup, images and rejected OCR reads, and nobody read the original's images.
 // This is a check after the export, like empty text, not an early refusal: the closed class takes the draft.
-// The same for `partial` — some pages are scans (partial_text): a signature page or a passport copy
-// was read by nobody, yet the whole original would go to agents; in personal open — the fallback to closed.
+// The same for `partial` — some pages were not read, or their text was not verified (partial_text): a signature page or
+// a passport copy was read by nobody, yet the whole original would go to agents; in personal open — the fallback to closed.
 //
 // FAST LANE. A `fast-extraction` run uses the profile `fast-lane`; exporting it returns 409 `export_assurance_conflict`.
 // The run's `run.processing_profile` selects the result path: `fast-lane` — JSON `GET /runs/{id}/fast-lane` (the archive
@@ -82,7 +86,7 @@
 // open, the original is NOT deleted: the file was accepted by design; it stays in the open bucket under its own key,
 // is given to nobody (rows hidden, conversion unfinished), and "Retry" on the move takes it to closed.
 import { createHash } from "node:crypto";
-import { acceptedSettings, chooseExportProfile, classifyConverterError, converterActionBase, converterDedup, converterDocumentRunBody, CONVERTER_FAST_LANE_PROFILE, CONVERTER_FAST_PROFILE, CONVERTER_FAST_PROFILES, CONVERTER_PRINCIPAL_CHANGED, principalAcked,
+import { acceptedSettings, chooseExportProfile, classifyConverterError, CONVERSION_ROUTE_READER, converterActionBase, converterDedup, converterDocumentRunBody, CONVERTER_FAST_LANE_PROFILE, CONVERTER_FAST_PROFILE, CONVERTER_FAST_PROFILES, CONVERTER_PRINCIPAL_CHANGED, principalAcked,
          CONVERTER_MAX_GEN_BUMPS, ConverterClient, ConverterError, converterConfig, converterExportGone, converterHealth, converterIdempotencyBase, converterMissing, ConverterNoText, converterSession,
          ConverterStorageError, converterUploadLost, DEFAULT_CONVERTER_MAX_RERUNS, despiteSettings, estimateTokens, exportPathExtraction, extractionState, fastLaneBundleLowerBound, fastLaneBundleReason, fastLaneOutcome,
          formatOfMime,
@@ -100,6 +104,8 @@ import { CONVERSION_INLINE_WAIT, conversionPhase, CYCLE_END_DROP, CYCLE_MARK, CY
 import { auditWorker, recordsDb, type Ctx } from "../ctx.ts";
 import { StageClaimLost, StageRefused, StageWait, type StageClaim, type StageJob } from "../stages.ts";
 import { loadRecord, type Rec } from "./common.ts";
+import { PDF_READER, READER_RESULT_PATH, readerAborted, readerDeps, readerDiagnostics, readerFailedResult, toReaderResult, withReaderSlot } from "./convert-pdf-reader.ts";
+import { abortedWait, storageWait } from "./convert-waits.ts";
 import { withDocVersionFinish } from "./doc-version-finish.ts";
 import { originalRefs, wakeHeldIndex, withRecordLock } from "./maintenance.ts";
 import { recordIdOfKey } from "./storage-orphans.ts";
@@ -216,7 +222,8 @@ async function originalOutOfOpen(ctx: Ctx, recordId: string, original: { key: st
  * as in personal open; no personal space — null (the refusal without a closed-space fallback).
  */
 async function fallbackToClosed(ctx: Ctx, job: StageJob, rec: Rec, db: pg.Pool, found: Omit<OpenCheckFallback, "tries" | "move_id">,
-                                original: { key: string | null; mime: string | null }, shared: boolean | "redirect" = false, claim?: StageClaim): Promise<ConvertOutcome | null> {
+                                original: { key: string | null; mime: string | null }, shared: boolean | "redirect" = false, claim?: StageClaim,
+                                drop: readonly string[] = []): Promise<ConvertOutcome | null> {
   const limit = ctx.settings.get<{ limit: number }>("processing.retries", { limit: 3 }).limit;
   return withRecordLock(ctx, rec.id, async (): Promise<ConvertOutcome | null> => {
     const loc = (await ctx.db.control.query("SELECT class, deleted, space_id FROM record_locations WHERE record_id = $1", [rec.id])).rows[0];
@@ -245,7 +252,8 @@ async function fallbackToClosed(ctx: Ctx, job: StageJob, rec: Rec, db: pg.Pool, 
         // the rows stay hidden: agents do not see a document with a finding until an admin retries the move
         await c.query(`${TREE} UPDATE records SET hidden_at = COALESCE(hidden_at, now()) WHERE id IN (SELECT id FROM tree)`, [rec.id]);
         if (moved === "removed") await c.query("UPDATE record_content SET original_key = NULL WHERE record_id = $1", [rec.id]);
-        await mergeConversion(c, rec.id, { status: "failed", error_kind: "open_check_fallback_failed" });
+        // `drop` — the built-in reader's further keys: the outcome fields of an earlier failure and its next action
+        await mergeConversion(c, rec.id, { status: "failed", error_kind: "open_check_fallback_failed" }, drop);
       });
       await auditWorker(ctx, { event_type: "processing", class: job.class, record_ids: [rec.id], space_id: rec.space_id,
                                details: { op: "open_check_fallback_failed", via: "convert", tries, kinds: found.kinds, rules: found.rules, author: rec.owner_id, ...(moved ? { original: moved } : {}) } });
@@ -392,6 +400,27 @@ async function holdClaim(claim: StageClaim | undefined, c?: pg.PoolClient): Prom
   if (claim && !(await claim.touch(c))) throw new StageClaimLost();
 }
 
+/**
+ * The claim the built-in reader writes under: its renewal holds only while the stage row carries this pass's token AND is
+ * still `running`, so a pass whose stage was given back (by the start of the service or by the scheduler's return of a
+ * stuck stage) renews and writes nothing of its own.
+ */
+function runningClaim(claim: StageClaim, db: pg.Pool, recordId: string): StageClaim {
+  return {
+    ...claim,
+    touch: async (c: pg.Pool | pg.PoolClient = db) => ((await c.query(
+      "UPDATE record_stages SET updated_at = now() WHERE record_id = $1 AND stage = 'converted' AND claim_token = $2 AND status = 'running'",
+      [recordId, claim.token])).rowCount ?? 0) > 0,
+  };
+}
+
+/** The stored conversion route of a record (`attrs.conversion.route`), or null. */
+function conversionRouteOf(attrs: unknown): string | null {
+  const conv = (attrs as { conversion?: unknown } | null | undefined)?.conversion;
+  const route = conv && typeof conv === "object" && !Array.isArray(conv) ? (conv as Record<string, unknown>).route : null;
+  return typeof route === "string" ? route : null;
+}
+
 /** A non-negative integer from `conversion` (counters, generation); else 0. */
 const count = (v: unknown): number => Math.max(0, Math.floor(Number(v) || 0));
 
@@ -441,6 +470,11 @@ interface Converted {
   fields: Record<string, unknown>;
 }
 
+/** What the tail of a pass knows of its route: the facts of the external converter's run, or none for the built-in reader. */
+type FinishContext =
+  | { route: "external"; runId: string | null; docId: string | null; verdict: string; profile: string }
+  | { route: "reader" };
+
 /**
  * The file to agents on the export path: a fast-OCR mark in `document.md` (lines read by a model with no
  * second check) — `agent_file = false`, reason `ocr`, as for a recognized fast-lane scan. A run's `partial` and
@@ -475,11 +509,13 @@ function fastLaneFailure(o: Pick<FastLaneOutcome, "error_code">, terminal: boole
 /**
  * The original from class storage for the converter. No file under the key — terminal "original not found" (a retry
  * is useless); another storage failure — ConverterStorageError: the stage waits for storage, no attempts spent and
- * the converter breaker is not touched (class `storage`).
+ * the converter breaker is not touched (class `storage`). `maxBytes` and `ms` go to the storage helper (its size bound
+ * and its time limit; omitted, the helper's own); the helper's error for an object over `maxBytes` passes through as it is.
  */
-async function readOriginal(s3: NonNullable<ReturnType<Ctx["s3"]>>, key: string): Promise<Buffer> {
-  try { return await s3GetBuffer(s3, key); }
+async function readOriginal(s3: NonNullable<ReturnType<Ctx["s3"]>>, key: string, maxBytes?: number, ms?: number): Promise<Buffer> {
+  try { return await s3GetBuffer(s3, key, ms, maxBytes); }
   catch (e) {
+    if (e instanceof MemoryError && e.code === "too_large") throw e;
     const code = String((e as { code?: unknown }).code ?? "");
     if (code === "NoSuchKey" || code === "NotFound")
       throw new ConverterError("rejected", "original file was not found in storage. Upload the document again", undefined, true, undefined, "original_missing");
@@ -551,11 +587,24 @@ function errorKindOf(e: unknown): string {
  *   fetching  — the result, the open check, the outcome in one fenced transaction.
  * Waits are StageWait (no attempt spent): polling by schedule, the queue by position, result publishing once a minute.
  * A final failure (terminal refusal, attempts used up, watchdog failure) drops the phase and writes `next_action`.
+ *
+ * `route` — the route convertPass read from the record's mark. "reader": the built-in PDF reader (a PDF uploaded while no
+ * converter was configured): no converter setting, breaker, window or phase; it needs the stage claim, and its own writes
+ * require the stage to be still `running` under that claim. Absent or "external": the external converter; a record whose
+ * mark names the reader is skipped then, whoever calls.
  */
-export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClaim): Promise<ConvertOutcome> {
+export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClaim, route?: "reader" | "external"): Promise<ConvertOutcome> {
+  const onReader = route === "reader";
+  if (onReader) {
+    // a programming mistake, before anything is read: the reader writes only under the claim of its own pass
+    if (!claim) throw new Error("the built-in PDF reader runs only under a stage claim");
+    claim = runningClaim(claim, recordsDb(ctx, job.class), job.record_id);
+  }
   const loaded = await loadRecord(ctx, job.class, job.record_id);
   if (!loaded) return "skipped";                                   // record gone or no longer current
   const { rec, original } = loaded;
+  // the external path never takes a record of the built-in reader, whoever calls it
+  if (!onReader && conversionRouteOf(rec.attrs) === CONVERSION_ROUTE_READER) return "skipped";
   if (rec.type !== "document") return "skipped";                   // only documents of convertible formats get this stage
   // a duplicate job during a running move (rows hidden) — leave the stage to the move
   const early = await handoffIfMoving(ctx, job, rec.id);
@@ -579,10 +628,17 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
     throw new StageRefused("open_check", await inOwnPersonal(ctx, rec)
       ? "the document was refused because its text was not checked or failed the check. Upload it again"
       : "document text did not pass the open check. Upload the document to a closed team space");
+  // the built-in reader over a record held by a fallback to the closed class that failed for good: its original may lie
+  // in closed storage already (maintenance.ts keeps that copy by this mark); the move's recovery resumes the conversion.
+  // Nothing is read from storage and nothing is written: the stage stays a terminal refusal
+  if (onReader && conv.status === "failed" && conv.error_kind === "open_check_fallback_failed")
+    throw new StageRefused("open_check_fallback_failed", "the document is hidden and waits for its move to the closed class. “Retry” in “Data class moves” continues it");
   // the result path and its facts — into both the outcome and the final refusal mark: for analysis, with no content
   const meta: Record<string, unknown> = {};
   // extraction state of the JSON path: there the run's `extraction_summary` is not read
   let onJson = false, jsonExtraction: ExtractionState | null = null;
+  // the built-in reader's diagnostic fields for its done mark (readerDiagnostics)
+  let readerDiag: Record<string, unknown> = {};
   let run: ConverterRun | null = null;
   // stage attempt number (runStage's claim raised it): the last — final failed, a refusal with no findings in the open
   // check
@@ -607,14 +663,15 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
   };
 
   try {
-    // not configured — a wait under the `config` breaker (convertPass), not spent attempts
-    const cfg = converterConfig(ctx.settings);
-    if (!cfg) throw new ConverterError("auth", `document converter is not configured: ${converterMissing(ctx.settings).join(", ") || "integrations.converter_*"}`, undefined, false, undefined, "not_configured");
+    // not configured — a wait under the `config` breaker (convertPass), not spent attempts. The reader reads no converter
+    // setting
+    const configured = onReader ? null : converterConfig(ctx.settings);
+    if (!onReader && !configured) throw new ConverterError("auth", `document converter is not configured: ${converterMissing(ctx.settings).join(", ") || "integrations.converter_*"}`, undefined, false, undefined, "not_configured");
+
+    // ---------------------------------------------------------- what every pass needs
     const s3 = ctx.s3(job.class);
     if (!s3) throw new ConverterStorageError(`storage for class ${job.class} is not configured. The original file cannot be read`, "storage_not_configured");
     attempt = Number((await db.query("SELECT attempts FROM record_stages WHERE record_id = $1 AND stage = 'converted'", [rec.id])).rows[0]?.attempts ?? 0);
-    // a client per job, one login session per process; SIGTERM aborts the request (`aborted`)
-    const session = converterSession(cfg);
     const signal = ctx.abort;
     // upload generation: the base of upload keys is the record and generation, no attempt number; it grows only when
     // the old upload is lost (bumpGen), at most CONVERTER_MAX_GEN_BUMPS times per cycle, never reset
@@ -622,6 +679,323 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
     const filename = String(rec.attrs?.filename ?? rec.source_ref ?? `${rec.id}.pdf`);
     /** Fault hook: a pass point — a failure on request via `processing.conversion_fault`; no test hooks — nothing. */
     const fault = (point: ConversionFaultPoint): Promise<void> => conversionFaultAt(ctx, point, [rec.title, filename]);
+    // the stage claim is renewed on every converter poll: claim lost — StageClaimLost, the late one writes nothing
+    const touch = async (): Promise<void> => { if (claim && !(await claim.touch())) throw new StageClaimLost(); };
+    /** A pause inside a pass; a process stop breaks it (`aborted`). */
+    const pause = (ms: number): Promise<void> => new Promise((resolve, reject) => {
+      if (signal?.aborted) { reject(new ConverterError("network", "the run was interrupted because the worker stopped", undefined, false, undefined, "aborted")); return; }
+      const t = setTimeout(() => { signal?.removeEventListener("abort", stop); resolve(); }, ms);
+      const stop = () => { clearTimeout(t); reject(new ConverterError("network", "the run was interrupted because the worker stopped", undefined, false, undefined, "aborted")); };
+      signal?.addEventListener("abort", stop, { once: true });
+    });
+
+    /**
+     * The original from class storage with its checks, in this order: no stored key — the terminal `original_missing`;
+     * the read (`readOriginal`, with its size bound and time limit when given); bytes that are not those accepted — the
+     * terminal `original_changed`; an old record without the fingerprint gets it written (fenced by the claim).
+     */
+    const loadOriginal = async (maxBytes?: number, ms?: number): Promise<{ bytes: Buffer; sha: string }> => {
+      if (!original.key) throw new ConverterError("rejected", "the original file was not saved to storage. There is nothing to convert", undefined, true, undefined, "original_missing");
+      const bytes = await readOriginal(s3, original.key, maxBytes, ms);
+      // original bytes not as accepted: terminal refusal; an old record with no fingerprint — write it
+      const sha = createHash("sha256").update(bytes).digest("hex");
+      const known = str(rec.attrs?.source_sha256);
+      if (known && known !== sha) throw new ConverterError("rejected", "the file in storage has changed — upload it again", undefined, true, undefined, "original_changed");
+      if (!known) await writeSourceSha(db, rec.id, sha, claim);
+      return { bytes, sha };
+    };
+
+    // ---------------------------------------------------------- the tail: open check and outcome
+    const finish = async (fc: FinishContext, res: Converted): Promise<ConvertOutcome> => {
+      const external = fc.route === "external" ? fc : null;
+      const profileName = external ? external.profile : CONVERTER_FAST_PROFILE;
+      await fault("after_fetch");
+      const { text, pages, extraction } = res;
+
+      // the fallback to closed took place — this record's run at the converter is left without it
+      let fellBack = false;
+      const fallback = async (...args: Parameters<typeof fallbackToClosed>): Promise<ConvertOutcome | null> => {
+        const o = await fallbackToClosed(args[0], args[1], args[2], args[3], args[4], args[5], args[6] ?? false, claim, external ? undefined : [...OUTCOME_KEYS, "next_action"]);
+        if (o === "handoff") fellBack = true;
+        return o;
+      };
+      const openCheck = async (): Promise<ConvertOutcome | null> => {
+        // Text goes into the open class only after the check (like a gateway write): a finding — the text is not written,
+        // the original leaves open storage (else the space's readers would download it), the stage fails with no retries.
+        // Empty text (a textless scan) cannot be checked — also a refusal: the original with data would reach readers.
+        // The same for text the converter itself calls "not extracted" (`unavailable`): it holds page markup, images and
+        // rejected OCR reads, and the content of image pages is not checked.
+        // The check did not fit open_check.timeout_sec or did not run — a stage error (retry later), and on the last
+        // attempt — refusal without findings: else conversion is "pending" forever with no journal trace. The original is
+        // not served until conversion ends (gateway, originals.ts). Journal and `conversion` keep rules and kinds, no content.
+        if (job.class === "open") {
+          const settings = openCheckSettings(ctx.settings);
+          let findings: OpenCheckFinding[] = [];
+          // "never open" rules that fired: the refusal reason names them first
+          let never: FallbackFinding[] = [];
+          // page marks alone are also "text not extracted" (a scan with no text layer: the converter gives only page markup);
+          // the converter's `unavailable` mark too, whatever is left in the text
+          const bare = text.replace(/<!--\s*page:\s*\d+\s*-->/gu, "").trim();
+          let unchecked: OpenCheckUnchecked | null = settings.enabled && (!bare || extraction === "unavailable") ? "empty_text" : null;
+          // a person's file from the workspace into a team or project: panel switches as of conversion time
+          const ds = rec.attrs?.keep_closed_on_findings === true ? despiteSettings(ctx.settings) : null;
+          const keep = !!ds && ds.enabled && ds.projects;
+          // …and some of its pages are scans, with scan text display on: the recognized text is checked as usual (findings
+          // decide between close and refuse), but the document itself never gets into open — only by the fallback to closed
+          const scans = keep && ds!.scansText && settings.enabled && extraction === "partial";
+          // some pages are scans or images (`partial`): the recognized text
+          // can be checked, but image pages (signature page, passport copy) cannot, and the whole original would reach agents.
+          // Such a document is not taken into open; in personal open — the fallback to closed (like a scan with no text)
+          if (settings.enabled && !unchecked && extraction === "partial" && !scans) unchecked = "partial_text";
+          // title and file name were checked at upload, but readers see them with the text: a client's name in the title
+          // and their email at the start of the file give no findings apart — so they are also checked joined, like at the
+          // gateway (openFindings) and move (maintenance.ts); joined findings map to field and position (joinedTexts().map)
+          const checked = joinedTexts([{ field: "title", value: rec.title }, { field: "filename", value: typeof rec.attrs?.filename === "string" ? rec.attrs.filename : null },
+                                       { field: "text", value: text }]);
+          if (!unchecked) {
+            try {
+              // test hook: "check server busy" for records with the substring in title or file name
+              if (settings.enabled && openCheckFaultHit(await openCheckFault(ctx), [{ field: "title", value: rec.title }, { field: "filename", value: filename }]))
+                throw new OpenCheckTimeout(settings.timeout_sec, "queue_full");
+              findings = checked.map(await runOpenCheck(settings, checked.texts));
+            }
+            catch (e) {
+              // check server busy or out of time — a stage error, retry later; on the last attempt — refusal with no findings:
+              // the check itself ran out of time — timeout; server busy or stream unavailable — busy
+              if (attempt < ctx.settings.get<{ limit: number }>("processing.retries", { limit: 3 }).limit) throw e;
+              unchecked = e instanceof OpenCheckTimeout ? openCheckTimeoutUnchecked(e) : "check_failed";
+            }
+          }
+          // personal open: a finding or a scan with no text — the fallback to closed, not a refusal; "busy" and "out of time" —
+          // the refusal without a closed-space fallback. The space is checked under the lock in fallbackToClosed
+          if (rec.attrs?.personal_open === true && (findings.length || unchecked === "empty_text" || unchecked === "partial_text")) {
+            // some pages are scans: the recognized text is checked for the reason in the mark (findings next to "scans");
+            // a failure of this check decides nothing — the record goes to closed anyway, its mark says "text not checked"
+            let textChecked = unchecked !== "empty_text";
+            if (unchecked === "partial_text")
+              findings = await runOpenCheck(settings, checked.texts).then(checked.map, () => { textChecked = false; return []; });
+            // the list is cut — a second pass with the secrets, NDA and custom rules: openable by the uncut kinds
+            const strict = openCheckTruncated(findings)
+              ? await runOpenCheck(strictOpenCheckSettings(settings), checked.texts).then(checked.map, () => null) : undefined;
+            const mark = openCheckFallback("convert", findings, { strict, ...(unchecked === "empty_text" || unchecked === "partial_text" ? { unchecked, textChecked } : {}) });
+            const out = await fallback(ctx, job, rec, db, mark, original);
+            if (out) return out;
+          }
+          // a person's file from the workspace into a team or project: findings that may be shown "despite" in a
+          // team or project (all rules — even those past the list limit), or a scan of some pages — the fallback to
+          // closed in the same space; "no" (secret, NDA, custom rule, passport, insurance number, card, a "never
+          // open" rule) — the refusal without a closed-space fallback, naming them. The pass failed to run — as the main check: a stage retry; on the
+          // last attempt — refusal, no findings
+          if (keep && !unchecked && (findings.length || scans)) {
+            let sweep: { never: OpenCheckFinding[]; more: OpenCheckFinding[]; complete: boolean } | null = null;
+            try {
+              sweep = await sweepRules(findings, "shared", async (accepted) => ({ findings: checked.map(await runOpenCheck(acceptedSettings(settings, accepted), checked.texts)), unchecked: null }));
+            } catch (e) {
+              if (attempt < ctx.settings.get<{ limit: number }>("processing.retries", { limit: 3 }).limit) throw e;
+              unchecked = e instanceof OpenCheckTimeout ? openCheckTimeoutUnchecked(e) : "check_failed";
+            }
+            // "never open" rules — only when the rest allows keeping it closed (a read failure — a stage retry)
+            if (sweep && !sweep.never.length && sweep.complete) never = await neverOpenHere(ctx, db, rec);
+            if (sweep && !sweep.never.length && sweep.complete && !never.length) {
+              // the mark also gets one finding per rule past the list limit: the mark's kind carries no rules
+              const mark = openCheckFallback("convert", sampleEveryRule(findings, sweep.more, OPEN_CHECK_MAX_FINDINGS),
+                                             { ...(openCheckTruncated(findings) ? { strict: sweep.more } : {}), ...(scans ? { unchecked: "partial_text" as const } : {}) });
+              const out = await fallback(ctx, job, rec, db, mark, original, true);
+              if (out) return out;
+            }
+            if (sweep?.never.length) findings = [...sweep.never.filter((f) => !findings.includes(f)), ...findings];
+            // fallback not taken (the record left the team or project) and no findings — a scan is still not open: refusal
+            if (scans && !unchecked && !findings.length && !never.length) unchecked = "partial_text";
+          }
+          // headed for a shared open space (calls.md 11): a finding in the text moves the document closed to its author's
+          // personal space with the intended space as a mark, the original to closed storage; "not checked" (busy, out of time,
+          // a textless or part-scanned file) stays the refusal without a closed-space fallback
+          if (rec.attrs?.redirect_on_findings === true && !unchecked && findings.length) {
+            const strict = openCheckTruncated(findings)
+              ? await runOpenCheck(strictOpenCheckSettings(settings), checked.texts).then(checked.map, () => null) : undefined;
+            const out = await fallback(ctx, job, rec, db, openCheckFallback("convert", findings, { strict }), original, "redirect");
+            if (out) return out;
+          }
+          if (unchecked || findings.length || never.length) {
+            // the record is moving or has moved ("Close" during conversion): not a refusal — the move takes the
+            // original and stage (pending); the closed class completes it with no open check. Deleting the original here
+            // would move into closed a record with no file and a failed conversion
+            const moving = await handoffIfMoving(ctx, job, rec.id);
+            if (moving) return moving;
+            const rules = [...new Set([...never, ...findings].map((f) => f.rule))], kinds = [...new Set([...never, ...findings].map((f) => f.kind))];
+            // the original key is cleared only if the file is deleted: else it stays in storage unreferenced (the trash cleanup
+            // removes it). A file under the same key that another open-DB record needs (identical files share a key) — it
+            // stays with it, and this record's key is cleared: the refused document has no original now. If refs could not
+            // be checked — as with a failed delete: file and key stay, not a "foreign file" with the key cleared from the record
+            const refs = original.key ? await openRefs(ctx, rec.id, original.key) : null;
+            if (refs === "unknown") log.warn("open_check_original_remove_failed", { record_id: rec.id, error: logText(UNCHECKED_REFS, "message") });
+            // fenced by the claim: the stage row is under the transaction lock from the claim check until commit —
+            // a late pass (its stage was taken over, maybe already done) neither deletes the original nor writes a refusal.
+            // The mark is MERGED with the old one (generation, action number, prior runs, lost documents stay); dropped:
+            // last cycle's outcome, phase
+            await tx(db, async (c) => {
+              await holdClaim(claim, c);
+              const removed = !original.key || refs === "unknown" ? false
+                : refs === "used" ? true
+                : await s3Remove(s3, original.key).then(() => true, (e) => { log.warn("open_check_original_remove_failed", { record_id: rec.id, error: logText(e, "message").slice(0, 120) }); return false; });
+              if (removed) await c.query("UPDATE record_content SET original_key = NULL WHERE record_id = $1", [rec.id]);
+              // extraction state also goes with a refusal: by `partial` the workspace names the reason ("some pages are scans")
+              await mergeConversion(c, rec.id, {
+                status: "failed", error_kind: "open_check", profile: profileName, ...(external ? { run_id: external.runId, document_id: external.docId } : {}), gen,
+                ...(extraction ? { extraction_state: extraction } : {}),
+                ...(unchecked ? { unchecked } : { findings: [...never, ...findings].map((f) => ({ rule: f.rule, kind: f.kind })) }) }, [...OUTCOME_KEYS, ...CYCLE_END_DROP, "next_action"]);
+            });
+            await auditWorker(ctx, { event_type: "processing", class: "open", record_ids: [rec.id], space_id: rec.space_id,
+                                     details: { op: "open_check_refused", via: "convert", kinds, rules, ...(unchecked ? { unchecked } : {}) } });
+            log.info("converter_open_check_refused", { record_id: rec.id, ...(external ? { run_id: external.runId } : {}), rules, unchecked });
+            // check server busy every attempt: the document is not bad, just unchecked — the original already left open
+            // storage, so "upload again", not "retry". In one's own personal space
+            // no "to the team's closed space" advice: a refusal there never has findings; the same upload again
+            // is taken anew (a dead record is not "the same file", write.ts)
+            // Words for an employee (the stage in the workspace, "Unprocessed"): "shared space", not "open class"
+            if (unchecked && await inOwnPersonal(ctx, rec))
+              throw new StageRefused("open_check", `${OPEN_CHECK_UNCHECKED[unchecked]}: the document was refused because its text was not checked. The original file was deleted. Upload it again ${unchecked === "check_failed" ? "later" : "in a few minutes"}`);
+            throw new StageRefused("open_check", unchecked === "busy"
+              ? `${OPEN_CHECK_UNCHECKED.busy}: the document could not be checked on any attempt and was refused by the shared space. Upload it again later or to a closed team space`
+              : unchecked
+              ? `${OPEN_CHECK_UNCHECKED[unchecked]}: this document cannot be accepted in a shared space. Upload it to a closed team space`
+              : `${[never.length ? `“never open” rule: ${[...new Set(never.map((f) => f.reason))].join(", ")}` : null,
+                   findings.length ? `appears to contain ${openCheckReasons(findings)}` : null].filter(Boolean).join("; ")}; upload the document to a closed team space`);
+          }
+        }
+        return null;
+      };
+      let checked: ConvertOutcome | null;
+      try { checked = await openCheck(); }
+      catch (e) {
+        // an open check refusal: the original leaves open storage, but the copy at the converter stays
+        if (external && e instanceof StageRefused && e.kind === "open_check") await orphanRun("open_check_refused");
+        throw e;
+      }
+      if (checked) { if (external && fellBack) await orphanRun("open_check_fallback"); return checked; }
+
+      // "Certified" is a property of the export (export path) or always false (the fast lane does not certify).
+      // The extra fields — result path, file to agents (the AGENT_FILE condition in originals.ts), format, converter release,
+      // reruns; not shown outside (`conversionView`): the contract holds. The outcome replaces the whole mark (phase, wait
+      // and past refusal fields go), while upload generation, action number and lost documents stay: they are never
+      // reset. A mark of the built-in reader holds its route and no run of a converter
+      const certified = res.certified, profile = res.exportProfile;
+      const conversion = {
+        status: "done", ...(external ? { run_id: external.runId, document_id: external.docId, verdict: external.verdict } : { route: CONVERSION_ROUTE_READER }),
+        ...(extraction ? { extraction_state: extraction } : {}),
+        ...(res.exportId ? { export_id: res.exportId } : {}), export_profile: profile, profile: profileName, certified,
+        converted_at: new Date().toISOString(), processing_profile: meta.processing_profile ?? null, ...res.fields,
+        ...(external && str(conv.parent_run_id) ? { parent_run_id: conv.parent_run_id } : {}), ...(external && count(conv.reruns) ? { reruns: count(conv.reruns) } : {}),
+        ...(external && str(conv.rerun_why) ? { rerun_why: conv.rerun_why } : {}), ...(Array.isArray(conv.source_flags) ? { source_flags: strList(conv.source_flags) } : {}),
+        ...(external && str(conv.principal) ? { principal: conv.principal } : {}), ...(external && str(conv.submitted_at) ? { submitted_at: conv.submitted_at } : {}),
+        ...(Array.isArray(conv.prior_runs) && conv.prior_runs.length ? { prior_runs: conv.prior_runs } : {}),
+        ...(strList(conv.lost_document_ids).length ? { lost_document_ids: strList(conv.lost_document_ids) } : {}),
+        ...(external && count(conv.ocr_reruns) ? { ocr_reruns: count(conv.ocr_reruns) } : {}),
+        gen, action_seq: count(conv.action_seq),
+        // the reader's diagnostics: the package's marks and the pages it did not read
+        ...(external ? {} : readerDiag),
+      };
+      // the record may have moved during conversion ("Close"): the text is written only where the record lives now,
+      // under the record lock (a move holds it all along) and with the "stage done" mark — else the text would land in
+      // rows the move already deleted, or a move between the text write and runStage's mark would copy the stage
+      // as `running`
+      await fault("before_final");
+      const out = await withRecordLock(ctx, rec.id, async (): Promise<ConvertOutcome> => {
+        const loc = (await ctx.db.control.query("SELECT class, deleted FROM record_locations WHERE record_id = $1", [rec.id])).rows[0];
+        if (!loc || loc.deleted) return "skipped";
+        if (loc.class !== job.class) { await stagePending(ctx, loc.class, rec.id, "handoff: the record moved to the other data class during the conversion"); return "handoff"; }
+        if ((await ctx.db.control.query(IN_FLIGHT, [rec.id])).rowCount) { await stagePending(ctx, job.class, rec.id, "handoff: a class move is in progress — the conversion goes on after it"); return "handoff"; }
+        // a new version of a converted document replaces the current one in this same transaction (doc-version-finish.ts)
+        await withDocVersionFinish(ctx, job.class, rec.id, (finishVersion) => tx(db, async (c) => {
+          // the outcome is claim-fenced and written first — the stage row is locked until commit: another process took the
+          // stage — rollback, no text, no mark. claim_token is not cleared: runStage's fenced mark does that. The reader
+          // writes only while its stage is still `running` (a stage given back is not this pass's any more)
+          const stage = await c.query(`UPDATE record_stages SET status = 'done', version = $2, last_error = NULL, updated_at = now()
+                                       WHERE record_id = $1 AND stage = 'converted'${claim ? " AND claim_token = $3" : ""}${external ? "" : " AND status = 'running'"}`,
+                                      claim ? [rec.id, job.version, claim.token] : [rec.id, job.version]);
+          if (claim && !stage.rowCount) throw new StageClaimLost();
+          await c.query("UPDATE record_content SET text = $2, pages = $3 WHERE record_id = $1", [rec.id, text, pages]);
+          await c.query("UPDATE records SET token_count = $2, attrs = attrs || jsonb_build_object('conversion', $3::jsonb) WHERE id = $1",
+            [rec.id, estimateTokens(text), JSON.stringify(conversion)]);
+          await finishVersion(c);
+          // the reader's refusal of a version also drops the outcome fields of an earlier failure
+        }), external ? { claim } : { claim, drop: OUTCOME_KEYS });
+        return "done";
+      });
+      if (out !== "done") return out;
+      log.info("converter_done", { record_id: rec.id, ...(external ? { run_id: external.runId, verdict: external.verdict } : {}), extraction_state: extraction, export_profile: profile,
+                                   certified, pages, chars: text.length, result_path: res.fields.result_path, agent_file: res.fields.agent_file,
+                                   ...(external ? { reruns: count(conv.reruns) } : {}), ms: Date.now() - started });
+      await event({ op: "applied", run_id: external ? external.runId : null, result_path: res.fields.result_path ?? null, extraction_state: extraction ?? null, ms: Date.now() - started });
+      return "done";
+    };
+
+    // ---------------------------------------------------------- the built-in PDF reader
+    if (onReader) {
+      /** The worker is stopping: the pass ends as the `aborted` wait. */
+      const stopCheck = (): void => { if (signal?.aborted) throw readerAborted(); };
+      /** The reader's outcome as the fast lane's: the facts go into `meta` for the done or the failure mark. */
+      const outcomeOf = (result: FastLaneResult, sourceFlags: readonly string[]): FastLaneOutcome => {
+        const outcome = fastLaneOutcome(result, { sourceFlags: [...sourceFlags], sourceFormat: "pdf" });
+        onJson = true; jsonExtraction = outcome.extraction;
+        Object.assign(meta, { result_path: READER_RESULT_PATH, source_format: outcome.source_format, converter_release: outcome.converter_release,
+                              dc_status: outcome.dc_status, warning_codes: outcome.warning_codes, ocr_units: outcome.ocr_units });
+        if (outcome.dc_status === "failed") meta.error_code = outcome.error_code;
+        return outcome;
+      };
+      /** A failed outcome: a terminal refusal at once, or a repeatable failure that is final on the last attempt. */
+      const failure = (outcome: FastLaneOutcome): ConverterError => {
+        if (outcome.error_class === "terminal") return fastLaneFailure(outcome, true);
+        const code = outcome.error_code ?? "conversion_failed";
+        const message = `converter could not process the document (${code})`;
+        return attempt >= limit ? new ConverterError("http", message, undefined, false, undefined, code, { exhausted: true })
+          : new ConverterError("http", message, undefined, false, undefined, code);
+      };
+      let res: Converted;
+      try {
+        // the count of passes, the first fenced write of the pass: a repeated pass leaves evidence (doc-version-finish.ts)
+        await patch({ reader_pass: count(conv.reader_pass) + 1 });
+        await touch();
+        stopCheck();
+        // one extraction, with the handling of its result, at a time in this worker process
+        res = await withReaderSlot(async (): Promise<Converted> => {
+          let bytes: Buffer;
+          try { ({ bytes } = await loadOriginal(PDF_READER.maxInputBytes, PDF_READER.storageMs)); }
+          catch (err) {
+            // an original over the input bound: a refusal, never a storage wait
+            if (err instanceof MemoryError && err.code === "too_large") throw failure(outcomeOf(readerFailedResult("input_too_large"), []));
+            throw err;
+          }
+          stopCheck();
+          const sourceFlags = pdfSourceFlags(bytes);
+          stopCheck();
+          await patch({ source_flags: sourceFlags });
+          const got = await readerDeps.extract(bytes, { timeoutMs: PDF_READER.timeoutMs, maxPayload: PDF_READER.maxPayload, ...(signal ? { signal } : {}) });
+          if (!got.ok && got.code === "aborted") throw readerAborted();
+          stopCheck();
+          const result = !got.ok ? readerFailedResult(got.code)
+            : got.pages.length > PDF_READER.maxPages ? readerFailedResult("too_many_pages")
+            : toReaderResult(got, sourceFlags);
+          const outcome = outcomeOf(result, sourceFlags);
+          if (outcome.dc_status === "failed") throw failure(outcome);
+          if (got.ok) readerDiag = readerDiagnostics(got);
+          return { text: outcome.text, pages: outcome.pages, extraction: outcome.extraction, certified: false, exportProfile: "DRAFT_UNCERTIFIED", exportId: null,
+                   fields: { result_path: READER_RESULT_PATH, warning_codes: outcome.warning_codes, agent_file: outcome.agent_file, agent_file_why: outcome.agent_file_why,
+                             source_format: outcome.source_format, converter_release: outcome.converter_release, ocr_units: outcome.ocr_units, dc_status: outcome.dc_status } };
+        }, { signal, touch });
+        stopCheck();
+      } catch (err) {
+        // whatever leaves the reader's own part while the worker stops is the `aborted` wait; a lost claim stays one
+        if (!(err instanceof StageClaimLost) && signal?.aborted) throw readerAborted();
+        throw err;
+      }
+      return await finish({ route: "reader" }, res);
+    }
+
+    // ---------------------------------------------------------- the external converter
+    const cfg = configured!;
+    // a client per job, one login session per process; SIGTERM aborts the request (`aborted`)
+    const session = converterSession(cfg);
     const hooks = testHooksEnabled();
     /** Dedupe by sha is on (`integrations.converter_dedup`): only then does the upload intent carry the search flag. */
     const dedupOn = converterDedup(ctx.settings) === "document";
@@ -635,15 +1009,6 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       deadlineHours: Number(ctx.settings.get("integrations.converter_run_deadline_hours", 10)) || 10,
       maxReruns,
     };
-    // the stage claim is renewed on every converter poll: claim lost — StageClaimLost, the late one writes nothing
-    const touch = async (): Promise<void> => { if (claim && !(await claim.touch())) throw new StageClaimLost(); };
-    /** A pause inside a pass; a process stop breaks it (`aborted`). */
-    const pause = (ms: number): Promise<void> => new Promise((resolve, reject) => {
-      if (signal?.aborted) { reject(new ConverterError("network", "the run was interrupted because the worker stopped", undefined, false, undefined, "aborted")); return; }
-      const t = setTimeout(() => { signal?.removeEventListener("abort", stop); resolve(); }, ms);
-      const stop = () => { clearTimeout(t); reject(new ConverterError("network", "the run was interrupted because the worker stopped", undefined, false, undefined, "aborted")); };
-      signal?.addEventListener("abort", stop, { once: true });
-    });
     /** "At the converter since …": the cycle's first send time — the wait code's tail; the workspace shows it as HH:MM. */
     const since = (): string => str(conv.submitted_at) ?? str(conv.run_started_at) ?? new Date().toISOString();
 
@@ -859,13 +1224,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
     // ---------------------------------------------------------- uploading: upload
     const stepUpload = async (): Promise<ConversionPhase> => {
       // the original is needed only for a new upload (the closed copy after the fallback is finished by the same run)
-      if (!original.key) throw new ConverterError("rejected", "the original file was not saved to storage. There is nothing to convert", undefined, true, undefined, "original_missing");
-      const bytes = await readOriginal(s3, original.key);
-      // original bytes not as accepted: terminal refusal; an old record with no fingerprint — write it
-      const sha = createHash("sha256").update(bytes).digest("hex");
-      const known = str(rec.attrs?.source_sha256);
-      if (known && known !== sha) throw new ConverterError("rejected", "the file in storage has changed — upload it again", undefined, true, undefined, "original_changed");
-      if (!known) await writeSourceSha(db, rec.id, sha, claim);
+      const { bytes, sha } = await loadOriginal();
       // a new upload: first an already uploaded document with the same sha — the record gets its own run on it
       const intent = pendingAction(conv);
       if (intent?.kind === "upload" && intent.dedup) {
@@ -1204,218 +1563,7 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
                 fields: { result_path: got.path, warning_codes: outcome.warning_codes, agent_file: outcome.agent_file, agent_file_why: outcome.agent_file_why,
                           source_format: outcome.source_format, converter_release: outcome.converter_release, ocr_units: outcome.ocr_units, dc_status: outcome.dc_status } };
       }
-      await fault("after_fetch");
-      const { text, pages, extraction } = res;
-      const verdict = run!.status;
-
-      // the fallback to closed took place — this record's run at the converter is left without it
-      let fellBack = false;
-      const fallback = async (...args: Parameters<typeof fallbackToClosed>): Promise<ConvertOutcome | null> => {
-        const o = await fallbackToClosed(args[0], args[1], args[2], args[3], args[4], args[5], args[6] ?? false, claim);
-        if (o === "handoff") fellBack = true;
-        return o;
-      };
-      const openCheck = async (): Promise<ConvertOutcome | null> => {
-        // Text goes into the open class only after the check (like a gateway write): a finding — the text is not written,
-        // the original leaves open storage (else the space's readers would download it), the stage fails with no retries.
-        // Empty text (a textless scan) cannot be checked — also a refusal: the original with data would reach readers.
-        // The same for text the converter itself calls "not extracted" (`unavailable`): it holds page markup, images and
-        // rejected OCR reads, and the content of image pages is not checked.
-        // The check did not fit open_check.timeout_sec or did not run — a stage error (retry later), and on the last
-        // attempt — refusal without findings: else conversion is "pending" forever with no journal trace. The original is
-        // not served until conversion ends (gateway, originals.ts). Journal and `conversion` keep rules and kinds, no content.
-        if (job.class === "open") {
-          const settings = openCheckSettings(ctx.settings);
-          let findings: OpenCheckFinding[] = [];
-          // "never open" rules that fired: the refusal reason names them first
-          let never: FallbackFinding[] = [];
-          // page marks alone are also "text not extracted" (a scan with no text layer: the converter gives only page markup);
-          // the converter's `unavailable` mark too, whatever is left in the text
-          const bare = text.replace(/<!--\s*page:\s*\d+\s*-->/gu, "").trim();
-          let unchecked: OpenCheckUnchecked | null = settings.enabled && (!bare || extraction === "unavailable") ? "empty_text" : null;
-          // a person's file from the workspace into a team or project: panel switches as of conversion time
-          const ds = rec.attrs?.keep_closed_on_findings === true ? despiteSettings(ctx.settings) : null;
-          const keep = !!ds && ds.enabled && ds.projects;
-          // …and some of its pages are scans, with scan text display on: the recognized text is checked as usual (findings
-          // decide between close and refuse), but the document itself never gets into open — only by the fallback to closed
-          const scans = keep && ds!.scansText && settings.enabled && extraction === "partial";
-          // some pages are scans or images (`partial`): the recognized text
-          // can be checked, but image pages (signature page, passport copy) cannot, and the whole original would reach agents.
-          // Such a document is not taken into open; in personal open — the fallback to closed (like a scan with no text)
-          if (settings.enabled && !unchecked && extraction === "partial" && !scans) unchecked = "partial_text";
-          // title and file name were checked at upload, but readers see them with the text: a client's name in the title
-          // and their email at the start of the file give no findings apart — so they are also checked joined, like at the
-          // gateway (openFindings) and move (maintenance.ts); joined findings map to field and position (joinedTexts().map)
-          const checked = joinedTexts([{ field: "title", value: rec.title }, { field: "filename", value: typeof rec.attrs?.filename === "string" ? rec.attrs.filename : null },
-                                       { field: "text", value: text }]);
-          if (!unchecked) {
-            try {
-              // test hook: "check server busy" for records with the substring in title or file name
-              if (settings.enabled && openCheckFaultHit(await openCheckFault(ctx), [{ field: "title", value: rec.title }, { field: "filename", value: filename }]))
-                throw new OpenCheckTimeout(settings.timeout_sec, "queue_full");
-              findings = checked.map(await runOpenCheck(settings, checked.texts));
-            }
-            catch (e) {
-              // check server busy or out of time — a stage error, retry later; on the last attempt — refusal with no findings:
-              // the check itself ran out of time — timeout; server busy or stream unavailable — busy
-              if (attempt < ctx.settings.get<{ limit: number }>("processing.retries", { limit: 3 }).limit) throw e;
-              unchecked = e instanceof OpenCheckTimeout ? openCheckTimeoutUnchecked(e) : "check_failed";
-            }
-          }
-          // personal open: a finding or a scan with no text — the fallback to closed, not a refusal; "busy" and "out of time" —
-          // the refusal without a closed-space fallback. The space is checked under the lock in fallbackToClosed
-          if (rec.attrs?.personal_open === true && (findings.length || unchecked === "empty_text" || unchecked === "partial_text")) {
-            // some pages are scans: the recognized text is checked for the reason in the mark (findings next to "scans");
-            // a failure of this check decides nothing — the record goes to closed anyway, its mark says "text not checked"
-            let textChecked = unchecked !== "empty_text";
-            if (unchecked === "partial_text")
-              findings = await runOpenCheck(settings, checked.texts).then(checked.map, () => { textChecked = false; return []; });
-            // the list is cut — a second pass with the secrets, NDA and custom rules: openable by the uncut kinds
-            const strict = openCheckTruncated(findings)
-              ? await runOpenCheck(strictOpenCheckSettings(settings), checked.texts).then(checked.map, () => null) : undefined;
-            const mark = openCheckFallback("convert", findings, { strict, ...(unchecked === "empty_text" || unchecked === "partial_text" ? { unchecked, textChecked } : {}) });
-            const out = await fallback(ctx, job, rec, db, mark, original);
-            if (out) return out;
-          }
-          // a person's file from the workspace into a team or project: findings that may be shown "despite" in a
-          // team or project (all rules — even those past the list limit), or a scan of some pages — the fallback to
-          // closed in the same space; "no" (secret, NDA, custom rule, passport, insurance number, card, a "never
-          // open" rule) — the refusal without a closed-space fallback, naming them. The pass failed to run — as the main check: a stage retry; on the
-          // last attempt — refusal, no findings
-          if (keep && !unchecked && (findings.length || scans)) {
-            let sweep: { never: OpenCheckFinding[]; more: OpenCheckFinding[]; complete: boolean } | null = null;
-            try {
-              sweep = await sweepRules(findings, "shared", async (accepted) => ({ findings: checked.map(await runOpenCheck(acceptedSettings(settings, accepted), checked.texts)), unchecked: null }));
-            } catch (e) {
-              if (attempt < ctx.settings.get<{ limit: number }>("processing.retries", { limit: 3 }).limit) throw e;
-              unchecked = e instanceof OpenCheckTimeout ? openCheckTimeoutUnchecked(e) : "check_failed";
-            }
-            // "never open" rules — only when the rest allows keeping it closed (a read failure — a stage retry)
-            if (sweep && !sweep.never.length && sweep.complete) never = await neverOpenHere(ctx, db, rec);
-            if (sweep && !sweep.never.length && sweep.complete && !never.length) {
-              // the mark also gets one finding per rule past the list limit: the mark's kind carries no rules
-              const mark = openCheckFallback("convert", sampleEveryRule(findings, sweep.more, OPEN_CHECK_MAX_FINDINGS),
-                                             { ...(openCheckTruncated(findings) ? { strict: sweep.more } : {}), ...(scans ? { unchecked: "partial_text" as const } : {}) });
-              const out = await fallback(ctx, job, rec, db, mark, original, true);
-              if (out) return out;
-            }
-            if (sweep?.never.length) findings = [...sweep.never.filter((f) => !findings.includes(f)), ...findings];
-            // fallback not taken (the record left the team or project) and no findings — a scan is still not open: refusal
-            if (scans && !unchecked && !findings.length && !never.length) unchecked = "partial_text";
-          }
-          // headed for a shared open space (calls.md 11): a finding in the text moves the document closed to its author's
-          // personal space with the intended space as a mark, the original to closed storage; "not checked" (busy, out of time,
-          // a textless or part-scanned file) stays the refusal without a closed-space fallback
-          if (rec.attrs?.redirect_on_findings === true && !unchecked && findings.length) {
-            const strict = openCheckTruncated(findings)
-              ? await runOpenCheck(strictOpenCheckSettings(settings), checked.texts).then(checked.map, () => null) : undefined;
-            const out = await fallback(ctx, job, rec, db, openCheckFallback("convert", findings, { strict }), original, "redirect");
-            if (out) return out;
-          }
-          if (unchecked || findings.length || never.length) {
-            // the record is moving or has moved ("Close" during conversion): not a refusal — the move takes the
-            // original and stage (pending); the closed class completes it with no open check. Deleting the original here
-            // would move into closed a record with no file and a failed conversion
-            const moving = await handoffIfMoving(ctx, job, rec.id);
-            if (moving) return moving;
-            const rules = [...new Set([...never, ...findings].map((f) => f.rule))], kinds = [...new Set([...never, ...findings].map((f) => f.kind))];
-            // the original key is cleared only if the file is deleted: else it stays in storage unreferenced (the trash cleanup
-            // removes it). A file under the same key that another open-DB record needs (identical files share a key) — it
-            // stays with it, and this record's key is cleared: the refused document has no original now. If refs could not
-            // be checked — as with a failed delete: file and key stay, not a "foreign file" with the key cleared from the record
-            const refs = original.key ? await openRefs(ctx, rec.id, original.key) : null;
-            if (refs === "unknown") log.warn("open_check_original_remove_failed", { record_id: rec.id, error: logText(UNCHECKED_REFS, "message") });
-            // fenced by the claim: the stage row is under the transaction lock from the claim check until commit —
-            // a late pass (its stage was taken over, maybe already done) neither deletes the original nor writes a refusal.
-            // The mark is MERGED with the old one (generation, action number, prior runs, lost documents stay); dropped:
-            // last cycle's outcome, phase
-            await tx(db, async (c) => {
-              await holdClaim(claim, c);
-              const removed = !original.key || refs === "unknown" ? false
-                : refs === "used" ? true
-                : await s3Remove(s3, original.key).then(() => true, (e) => { log.warn("open_check_original_remove_failed", { record_id: rec.id, error: logText(e, "message").slice(0, 120) }); return false; });
-              if (removed) await c.query("UPDATE record_content SET original_key = NULL WHERE record_id = $1", [rec.id]);
-              // extraction state also goes with a refusal: by `partial` the workspace names the reason ("some pages are scans")
-              await mergeConversion(c, rec.id, {
-                status: "failed", error_kind: "open_check", profile: cfg.profile, run_id: runId, document_id: docId, gen, ...(extraction ? { extraction_state: extraction } : {}),
-                ...(unchecked ? { unchecked } : { findings: [...never, ...findings].map((f) => ({ rule: f.rule, kind: f.kind })) }) }, [...OUTCOME_KEYS, ...CYCLE_END_DROP, "next_action"]);
-            });
-            await auditWorker(ctx, { event_type: "processing", class: "open", record_ids: [rec.id], space_id: rec.space_id,
-                                     details: { op: "open_check_refused", via: "convert", kinds, rules, ...(unchecked ? { unchecked } : {}) } });
-            log.info("converter_open_check_refused", { record_id: rec.id, run_id: runId, rules, unchecked });
-            // check server busy every attempt: the document is not bad, just unchecked — the original already left open
-            // storage, so "upload again", not "retry". In one's own personal space
-            // no "to the team's closed space" advice: a refusal there never has findings; the same upload again
-            // is taken anew (a dead record is not "the same file", write.ts)
-            // Words for an employee (the stage in the workspace, "Unprocessed"): "shared space", not "open class"
-            if (unchecked && await inOwnPersonal(ctx, rec))
-              throw new StageRefused("open_check", `${OPEN_CHECK_UNCHECKED[unchecked]}: the document was refused because its text was not checked. The original file was deleted. Upload it again ${unchecked === "check_failed" ? "later" : "in a few minutes"}`);
-            throw new StageRefused("open_check", unchecked === "busy"
-              ? `${OPEN_CHECK_UNCHECKED.busy}: the document could not be checked on any attempt and was refused by the shared space. Upload it again later or to a closed team space`
-              : unchecked
-              ? `${OPEN_CHECK_UNCHECKED[unchecked]}: this document cannot be accepted in a shared space. Upload it to a closed team space`
-              : `${[never.length ? `“never open” rule: ${[...new Set(never.map((f) => f.reason))].join(", ")}` : null,
-                   findings.length ? `appears to contain ${openCheckReasons(findings)}` : null].filter(Boolean).join("; ")}; upload the document to a closed team space`);
-          }
-        }
-        return null;
-      };
-      let checked: ConvertOutcome | null;
-      try { checked = await openCheck(); }
-      catch (e) {
-        // an open check refusal: the original leaves open storage, but the copy at the converter stays
-        if (e instanceof StageRefused && e.kind === "open_check") await orphanRun("open_check_refused");
-        throw e;
-      }
-      if (checked) { if (fellBack) await orphanRun("open_check_fallback"); return checked; }
-
-      // "Certified" is a property of the export (export path) or always false (the fast lane does not certify).
-      // The extra fields — result path, file to agents (the AGENT_FILE condition in originals.ts), format, converter release,
-      // reruns; not shown outside (`conversionView`): the contract holds. The outcome replaces the whole mark (phase, wait
-      // and past refusal fields go), while upload generation, action number and lost documents stay: they are never
-      // reset
-      const certified = res.certified, profile = res.exportProfile;
-      const conversion = {
-        status: "done", run_id: runId, document_id: docId, verdict, ...(extraction ? { extraction_state: extraction } : {}),
-        ...(res.exportId ? { export_id: res.exportId } : {}), export_profile: profile, profile: cfg.profile, certified,
-        converted_at: new Date().toISOString(), processing_profile: meta.processing_profile ?? null, ...res.fields,
-        ...(str(conv.parent_run_id) ? { parent_run_id: conv.parent_run_id } : {}), ...(count(conv.reruns) ? { reruns: count(conv.reruns) } : {}),
-        ...(str(conv.rerun_why) ? { rerun_why: conv.rerun_why } : {}), ...(Array.isArray(conv.source_flags) ? { source_flags: strList(conv.source_flags) } : {}),
-        ...(str(conv.principal) ? { principal: conv.principal } : {}), ...(str(conv.submitted_at) ? { submitted_at: conv.submitted_at } : {}),
-        ...(Array.isArray(conv.prior_runs) && conv.prior_runs.length ? { prior_runs: conv.prior_runs } : {}),
-        ...(strList(conv.lost_document_ids).length ? { lost_document_ids: strList(conv.lost_document_ids) } : {}),
-        ...(count(conv.ocr_reruns) ? { ocr_reruns: count(conv.ocr_reruns) } : {}),
-        gen, action_seq: count(conv.action_seq),
-      };
-      // the record may have moved during conversion ("Close"): the text is written only where the record lives now,
-      // under the record lock (a move holds it all along) and with the "stage done" mark — else the text would land in
-      // rows the move already deleted, or a move between the text write and runStage's mark would copy the stage
-      // as `running`
-      await fault("before_final");
-      const out = await withRecordLock(ctx, rec.id, async (): Promise<ConvertOutcome> => {
-        const loc = (await ctx.db.control.query("SELECT class, deleted FROM record_locations WHERE record_id = $1", [rec.id])).rows[0];
-        if (!loc || loc.deleted) return "skipped";
-        if (loc.class !== job.class) { await stagePending(ctx, loc.class, rec.id, "handoff: the record moved to the other data class during the conversion"); return "handoff"; }
-        if ((await ctx.db.control.query(IN_FLIGHT, [rec.id])).rowCount) { await stagePending(ctx, job.class, rec.id, "handoff: a class move is in progress — the conversion goes on after it"); return "handoff"; }
-        // a new version of a converted document replaces the current one in this same transaction (doc-version-finish.ts)
-        await withDocVersionFinish(ctx, job.class, rec.id, (finishVersion) => tx(db, async (c) => {
-          // the outcome is claim-fenced and written first — the stage row is locked until commit: another process took the
-          // stage — rollback, no text, no mark. claim_token is not cleared: runStage's fenced mark does that
-          const stage = await c.query(`UPDATE record_stages SET status = 'done', version = $2, last_error = NULL, updated_at = now()
-                                       WHERE record_id = $1 AND stage = 'converted'${claim ? " AND claim_token = $3" : ""}`, claim ? [rec.id, job.version, claim.token] : [rec.id, job.version]);
-          if (claim && !stage.rowCount) throw new StageClaimLost();
-          await c.query("UPDATE record_content SET text = $2, pages = $3 WHERE record_id = $1", [rec.id, text, pages]);
-          await c.query("UPDATE records SET token_count = $2, attrs = attrs || jsonb_build_object('conversion', $3::jsonb) WHERE id = $1",
-            [rec.id, estimateTokens(text), JSON.stringify(conversion)]);
-          await finishVersion(c);
-        }), { claim });
-        return "done";
-      });
-      if (out !== "done") return out;
-      log.info("converter_done", { record_id: rec.id, run_id: runId, verdict, extraction_state: extraction, export_profile: profile, certified, pages, chars: text.length,
-                                   result_path: res.fields.result_path, agent_file: res.fields.agent_file, reruns: count(conv.reruns), ms: Date.now() - started });
-      await event({ op: "applied", run_id: runId, result_path: res.fields.result_path ?? null, extraction_state: extraction ?? null, ms: Date.now() - started });
-      return "done";
+      return finish({ route: "external", runId, docId, verdict: run!.status, profile: cfg.profile }, res);
     };
 
     // ---------------------------------------------------------- the pass: phase to phase until a wait or outcome
@@ -1451,9 +1599,13 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
       if (moving) return moving;
     }
     if (e instanceof StageWait || e instanceof StageRefused) throw e;
-    // mismatch: an unexpected outcome — the counter; under its block — a wait with no attempt spent
     const c = classifyConverterError(e);
-    if (c.cls === "job_error" && c.mismatch) {
+    // the built-in reader raises its waits itself, before any decision about finality: storage that did not return the
+    // original, and a worker stop. A wait writes no failure mark, on the last attempt too
+    if (onReader && c.cls === "storage") throw await storageWait(ctx, job, c.code);
+    if (onReader && c.cls === "aborted") throw abortedWait();
+    // mismatch: an unexpected outcome — the counter; under its block — a wait with no attempt spent. The reader has none
+    if (!onReader && c.cls === "job_error" && c.mismatch) {
       const m = await noteConversionMismatch(ctx, job, c.code).catch((err) => { log.warn("converter_mismatch_note_failed", { error: logText(err, "message").slice(0, 120) }); return { blocked: false }; });
       if (m.blocked) throw new StageWait(new Date(Date.now() + BLOCK_WAIT_MS), "converter_wait:mismatch");
     }
@@ -1461,7 +1613,21 @@ export async function convertDocument(ctx: Ctx, job: StageJob, claim?: StageClai
     // stage: else the record is "pending" forever. The phase is dropped, `next_action` by the reason: "Retry"
     // fetches the result again, starts a new run or uploads the file again
     const final = (e instanceof ConverterError && (e.terminal || e.exhausted === true)) || (c.cls === "job_error" && attempt >= limit);
-    if (final) {
+    if (final && onReader) {
+      // the reader's failure mark, in one fenced write: the outcome fields of an earlier failure go, the fields of this one
+      // are laid over what is left (route, reader_pass, source_flags, gen, action_seq and profile stay)
+      const code = e instanceof ConverterError ? e.code ?? null : null;
+      let lost = false;
+      await patchConversion(db, rec.id, {
+        status: "failed", error_kind: errorKindOf(e), ...(code ? { error_code: code } : {}), next_action: "upload", profile: CONVERTER_FAST_PROFILE,
+        ...((onJson as boolean) && jsonExtraction ? { extraction_state: jsonExtraction } : {}), ...meta,
+      }, claim, [...OUTCOME_KEYS, ...CYCLE_END_DROP]).catch((err) => {
+        if (err instanceof StageClaimLost) lost = true;
+        else log.warn("conversion_failed_mark_failed", { record_id: rec.id, error: logText(err, "message").slice(0, 120) });
+      });
+      if (lost) throw new StageClaimLost();
+      await event({ op: "failed", code: code ?? c.code, error_kind: errorKindOf(e), next_action: "upload", run_id: null });
+    } else if (final) {
       const code = e instanceof ConverterError ? e.code ?? null : null;
       // the pass steps (closures) assign the run — the compiler can't see that
       const lastRun = run as ConverterRun | null;

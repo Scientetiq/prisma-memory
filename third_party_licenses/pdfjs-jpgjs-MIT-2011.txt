@@ -1,0 +1,70 @@
+The 2011 JPEG decoder (jpgjs) and the modified pdf.js worker
+
+These texts are shipped as a precaution. They cover any part of the 2011 JPEG decoder's work that may remain in the modified worker. Shipping them does not mean that the decoder is shipped: the decoder was removed from this build.
+
+What remains of it in packages/converter/vendor/pdfjs/pdf.worker.mjs is the five lines of the class JpegError
+(published lines 4208-4212), which are the pdf.js project's Apache-2.0 material.
+
+Repository: https://github.com/notmasteryet/jpgjs
+
+Credit lines (lines 2-5 of its LICENSE at commit f1d30922fda93417669246f5a25cf2393dd9c108):
+
+   Copyright (C) 2011 notmasteryet
+
+   Contributors: Yury Delendik <ydelendik@mozilla.com>
+                 Brendan Dahl <bdahl@mozilla.com>
+
+First text: LICENSE at commit 497faf70c07a93a0d73e8c84957396e7d88e0919 (2011-08-09), verbatim:
+
+----------------------------------------------------------------------
+
+Copyright (C) 2011 by notmasteryet
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+----------------------------------------------------------------------
+
+Second text: LICENSE at commit 71fa3d6caa00e569e0096da9f22113adc810c8c2 (2011-11-22), verbatim:
+
+----------------------------------------------------------------------
+
+Copyright (C) 2011 by notmasteryet
+
+Contributors: Yury Delendik
+              Brendan Dahl <bdahl@mozilla.com>
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+----------------------------------------------------------------------

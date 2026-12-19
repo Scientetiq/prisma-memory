@@ -168,14 +168,14 @@ export const LABELS_TEXT = {
     clientKindHint: "A cloud agent (Claude Code, Codex, Cursor and others) writes notes and documents to your personal space as open records while agent records in personal space are open (see “Agent records in personal space” on this page). Your agents can find them; colleagues cannot see them. A record with open check findings (phone numbers, passwords, NDA…) is saved as closed; meetings there are always closed. A script or local program uploads without the model: everything it writes to personal space is closed, and this switch does not affect it. You can show a record to agents here in the workspace.",
     searchSliceOther: "other",
     unknown: "unknown",
-    conversionTextPartial: "some pages are scans: their text was read automatically without verification, or was not read — check the original",
-    conversionOpenPartial: "some pages are scans and could not be checked: this file cannot be accepted into a shared space — upload it to a closed team space",
-    conversionOpenPartialKept: "some pages are scans and cannot be checked, so the file itself is unavailable; recognised text is on this page",
-    conversionTextNotFound: "no text found in the file — the record cannot be found by words in the document; it appears to contain scans or photos of pages: upload a PDF with text you can select and copy",
+    conversionTextPartial: "the extracted text may be incomplete or unverified — check the original",
+    conversionOpenPartial: "the document could not be checked in full: this file cannot be accepted into a shared space — upload it to a closed team space",
+    conversionOpenPartialKept: "the document could not be checked in full, so the file itself is unavailable; the extracted text is on this page",
+    conversionTextNotFound: "no readable text was obtained from the file — the record cannot be found by words in the document: upload a PDF with text you can select and copy. If its pages are pictures, reading it needs a document converter that can recognise text",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head}: ${why}` : head,
-    originalPartial: "The file itself is unavailable: some pages are scans and cannot be checked. Recognised text is on this page.",
-    originalUnavailable: "The file itself is unavailable: its text was not recognised, and scanned pages cannot be checked.",
+    originalPartial: "The file itself is unavailable: the document could not be checked in full. The extracted text is on this page.",
+    originalUnavailable: "The file itself is unavailable: no readable text was obtained, and the document could not be checked in full.",
     agentFileLine: (reasons: readonly string[]): string => `The text is available to agents. The file itself is for people only: ${reasons.length ? reasons.join("; ") : "it contains material missing from the text that was not checked"}.`,
     queueLine: (lane: string | null | undefined, hint: string, minutes: number | null): string => `${lane ? `Queue: ${lane}` : "Processing queue"}. ${lane ? hint : "Stages update automatically."}${minutes !== null ? ` Estimated wait: ${formatCount(minutes)} ${pluralEn(minutes, "minute", "minutes")}.` : ""}`.trim(),
     graceTitle: (minutes: number): string => {
@@ -300,14 +300,14 @@ export const SEARCH_MODE_HINTS: Record<string, string> = { hybrid: "ask in your 
 export const CONVERSION_STATUS_TITLES: Record<string, string> = { pending: "conversion in progress", done: "conversion complete", failed: "conversion failed" };
 
 export const CONVERSION_ERROR_TITLES: Record<string, string> = {
-    converter_too_large: "the file exceeds the document converter’s size limit",
+    converter_too_large: "the document could not be processed within the available resources",
     converter_unsupported: "the converter does not support this format",
     converter_auth: "the converter rejected the credentials — contact your administrator",
     converter_timeout: "the converter did not respond in time",
     converter_rejected: "the converter refused to process the file",
-    converter_no_text: "no text found in the file — it appears to contain scans or photos of pages; upload a PDF with text you can select and copy",
+    converter_no_text: "no text found in the file — it appears to contain scans or photos of pages; upload a PDF with text you can select and copy. If its pages are pictures, reading it needs a document converter that can recognise text",
     converter_run_gone: "the conversion run was lost — upload the file again",
-    converter_http: "conversion failed: the converter returned an error — an administrator can retry",
+    converter_http: "conversion failed with an error — an administrator can retry",
     converter_network: "the converter did not respond — an administrator can retry",
     converter_fail_retryable: "the converter could not process the file — you can click “Process now”",
     converter_cancelled: "processing was stopped by the converter — you can click “Process now”",
@@ -445,7 +445,7 @@ export const OPEN_CHECK_FIELD_TITLES: Record<string, string> = {
 
 export const OPEN_CHECK_UNCHECKED_TITLES: Record<string, string> = {
     timeout: "timed out", conversion_pending: "still converting", conversion_failed: "conversion failed", empty_text: "no text",
-    partial_text: "some pages are scans",
+    partial_text: "not checked in full",
     original_unavailable: "original not read", original_too_large: "original too large", check_failed: "check failed",
     busy: "check server busy",
     tree_too_large: "edit history too long",

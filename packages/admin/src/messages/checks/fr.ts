@@ -9,7 +9,7 @@ export const CHECK_EFFECTS: Messages<typeof en.CHECK_EFFECTS> = {
     embedder: "les nouvelles fiches ne sont pas préparées pour la recherche sémantique",
     storage: "les fichiers d’origine ne sont ni enregistrés ni servis",
     llm: "les requêtes au modèle sont suspendues ou en file d’attente",
-    converter: "les documents PDF attendent leur conversion en texte",
+    converter: "les documents qui nécessitent le convertisseur externe peuvent être retardés",
     edge_export: "l’export vers le périmètre externe s’est arrêté de lui-même : le périmètre externe ne reçoit plus de fiches",
     ldap: "la connexion avec le compte professionnel est indisponible",
     oidc: "la connexion via le fournisseur d’identité est indisponible",

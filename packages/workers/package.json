@@ -1,6 +1,6 @@
 {
   "name": "@memory/workers",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "type": "module",
@@ -9,6 +9,7 @@
   "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run", "dev": "tsx watch src/index.ts", "start": "tsx src/index.ts" },
   "dependencies": {
     "@memory/connectors": "workspace:*",
+    "@memory/converter": "workspace:*",
     "@memory/i18n": "workspace:*",
     "@memory/shared": "workspace:*",
     "@modelcontextprotocol/client": "2.4.0",

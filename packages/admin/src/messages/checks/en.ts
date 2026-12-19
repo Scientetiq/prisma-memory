@@ -6,7 +6,7 @@ export const CHECK_EFFECTS: Record<string, string> = {
     embedder: "new records are not being prepared for semantic search",
     storage: "original files are not being saved or served",
     llm: "model requests are paused or queued",
-    converter: "PDF documents are waiting for text conversion",
+    converter: "documents that need the external converter may be delayed",
     edge_export: "edge export stopped automatically: the edge is not receiving records",
     ldap: "company-account sign-in is unavailable",
     oidc: "sign-in through the identity provider is unavailable",

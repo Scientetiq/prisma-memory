@@ -9,7 +9,7 @@
 // text stays. Output: record ids, class, space (address and
 // kind), trash status and the flags; no text, no titles, no file names.
 // Run: run-job.ts master_ocr_report (by hand).
-import { MASTER_FAST_OCR_NOTE_PG, type DataClass } from "@memory/shared";
+import { MASTER_FAST_OCR_NOTE_PG, notReaderRecordSql, type DataClass } from "@memory/shared";
 import { recordsDb, type DbCtx } from "../ctx.ts";
 
 export interface MasterOcrRecord {
@@ -31,7 +31,7 @@ export async function masterOcrReport(ctx: DbCtx): Promise<{ total: number; by_c
          FROM records r JOIN record_content c ON c.record_id = r.id
         WHERE r.type = 'document' AND r.attrs->'conversion'->>'status' = 'done'
           AND COALESCE(r.attrs->'conversion'->>'extraction_state', 'ready') = 'ready'
-          AND c.text ~ $1
+          AND c.text ~ $1 AND ${notReaderRecordSql("r")}
         ORDER BY r.id`, [MASTER_FAST_OCR_NOTE_PG])).rows;
     for (const r of rows)
       found.push({ id: r.id, class: cls, space_id: r.space_id, in_trash: r.in_trash === true, keep_closed_on_findings: r.keep_closed === true,

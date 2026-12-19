@@ -43,29 +43,31 @@ export const DESPITE_OPEN = defineMessages("gateway.despite-open", {
     en: "Meetings and records derived from them cannot be shown this way. Neither can records whose source was deleted or whose source link is incomplete: memory cannot verify whether they came from a meeting.",
     ru: "Встречи и записи, полученные из них, так показать нельзя. Нельзя и записи, у которых источник удалён или ссылка на источник неполная: память не может проверить, получены ли они из встречи.",
   },
+  // the place alone, like the switches: nothing is said about findings or the file
   org_space: {
-    en: "You cannot show a record in “Company knowledge” to agents with this finding. Save what you need without the flagged content {anew}.",
-    ru: "Нельзя показать агентам запись в «Общих знаниях компании» с этой находкой. Сохраните нужное без отмеченного содержимого {anew}.",
+    en: "You cannot show a record in “Company knowledge” to agents this way. Save what agents need as a new note.",
+    ru: "Запись в «Общих знаниях компании» так показать агентам нельзя. Сохраните нужное агентам новой заметкой.",
   },
   org_placement: {
-    en: "This record is placed in “Company knowledge”, so it cannot be shown to agents with this finding.",
-    ru: "Эта запись лежит в «Общих знаниях компании», поэтому её нельзя показать агентам с этой находкой.",
+    en: "This record is placed in “Company knowledge”, so it cannot be shown to agents this way.",
+    ru: "Эта запись лежит в «Общих знаниях компании», поэтому так её показать агентам нельзя.",
   },
   other_spaces: {
     en: "Some records extracted from this record are in another space, so they cannot all be shown together.",
     ru: "Часть записей, извлечённых из этой записи, лежит в другом пространстве, поэтому показать их все вместе нельзя.",
   },
+  // the switch alone: nothing is said about findings or the file
   disabled: {
-    en: "The administrator turned off “Make available to agents”. Save what you need without the flagged content {anew}, or ask the administrator.",
-    ru: "Администратор отключил «Сделать доступным агентам». Сохраните нужное без отмеченного содержимого {anew} или обратитесь к администратору.",
+    en: "The administrator turned off “Make available to agents”. Save what agents need as a new note, or ask the administrator.",
+    ru: "Администратор отключил «Сделать доступным агентам». Сохраните нужное агентам новой заметкой или обратитесь к администратору.",
   },
   projects_disabled: {
-    en: "The administrator turned off “Make available to agents” for team spaces and projects. Save what you need without the flagged content {anew}, or ask the administrator.",
-    ru: "Администратор отключил «Сделать доступным агентам» для командных пространств и проектов. Сохраните нужное без отмеченного содержимого {anew} или обратитесь к администратору.",
+    en: "The administrator turned off “Make available to agents” for team spaces and projects. Save what agents need as a new note, or ask the administrator.",
+    ru: "Администратор отключил «Сделать доступным агентам» для командных пространств и проектов. Сохраните нужное агентам новой заметкой или обратитесь к администратору.",
   },
   scans_disabled: {
-    en: "The administrator has disabled showing scans as text. Only people can see the file.",
-    ru: "Администратор отключил показ сканов в виде текста. Файл видят только люди.",
+    en: "The administrator has disabled showing documents that could not be checked in full as text.",
+    ru: "Администратор выключил показ текстом документов, которые не удалось проверить целиком.",
   },
   never_refusal: {
     en: "You cannot show this record to agents, even if you consent. It appears to contain {reasons}",

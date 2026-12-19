@@ -182,6 +182,31 @@ export function converterMissing(settings: Settings): string[] {
   return out;
 }
 
+/** The route of the built-in PDF text reader, stored in the `conversion` mark of a record at intake. */
+export const CONVERSION_ROUTE_READER = "pdf_text";
+
+export interface PendingConversionMark { status: "pending"; profile: string; route?: typeof CONVERSION_ROUTE_READER }
+
+/**
+ * The pending `conversion` mark of a new record (or a new version). The route is chosen here, once, from the caller's
+ * captured reading of the converter settings (the same value that accepted the format): a PDF uploaded while no external
+ * converter is configured belongs to the built-in reader for good; every other document belongs to the external path.
+ */
+export function pendingConversionMark(o: { profile: string; format: string | null | undefined; converterConfigured: boolean }): PendingConversionMark {
+  return !o.converterConfigured && o.format === "pdf"
+    ? { status: "pending", profile: o.profile, route: CONVERSION_ROUTE_READER }
+    : { status: "pending", profile: o.profile };
+}
+
+/**
+ * SQL condition "not a record of the built-in reader" for a row alias of `records`: the external queue, its panel and
+ * its wakes select only such records.
+ */
+export function notReaderRecordSql(alias: string): string {
+  if (!/^[a-z_][a-z0-9_]*$/u.test(alias)) throw new Error(`notReaderRecordSql: bad alias ${JSON.stringify(alias)}`);
+  return `COALESCE(${alias}.attrs->'conversion'->>'route', '') <> '${CONVERSION_ROUTE_READER}'`;
+}
+
 export interface ConverterUser { user_id: string; username: string; roles: string[]; permissions: string[] }
 export interface ConverterUpload { document_id: string; run_id: string; status: RunStatus }
 export interface ConverterRun {

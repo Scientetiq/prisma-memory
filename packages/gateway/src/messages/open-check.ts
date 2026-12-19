@@ -70,6 +70,11 @@ export const OPEN_CHECK_REFUSAL = defineMessages("gateway.open-check", {
     en: "appears to contain {reasons}",
     ru: "похоже, содержит {reasons}",
   },
+  /** The reason of a live refusal for `partial_text`: it says only that the check is incomplete, not why. */
+  partialTextWhy: {
+    en: "the document could not be checked in full",
+    ru: "документ не удалось проверить целиком",
+  },
   hiddenFindings: {
     en: "the record contains information agents cannot see. The author can see the details",
     ru: "в записи есть сведения, которые агентам видеть нельзя. Подробности видит автор",
@@ -108,17 +113,18 @@ export const OPEN_CHECK_REFUSAL = defineMessages("gateway.open-check", {
     en: "The check failed. Try again later with the same text: {nothingSaved}",
     ru: "Проверка не удалась. Повторите позже с тем же текстом: {nothingSaved}",
   },
+  /** The page decides what it offers (switches, findings that are never shown, the record's place): the hint names no button. */
   humanOpenHint: {
-    en: "The record stays closed: agents cannot see it, people in the workspace can. If agents need it, select “Make available to agents” on the record page. The memory will show its findings and ask for your confirmation",
-    ru: "Запись остаётся закрытой: агенты её не видят, люди в рабочем месте видят. Если она нужна агентам, нажмите «Сделать доступным агентам» на странице записи. Память покажет, что нашла, и попросит вашего подтверждения",
+    en: "The record stays closed: agents cannot see it, people in the workspace can. The record page shows what can be done",
+    ru: "Запись остаётся закрытой: агенты её не видят, люди в рабочем месте видят. Что можно сделать, видно на странице записи",
   },
   humanOpenUncheckedHint: {
     en: "The record stays closed: agents cannot see it, people in the workspace can. Put what agents need in a new text note",
     ru: "Запись остаётся закрытой: агенты её не видят, люди в рабочем месте видят. Нужное агентам запишите в новую текстовую заметку",
   },
   humanOpenScansHint: {
-    en: "The record stays closed: agents cannot see it, people in the workspace can. If agents need it, select “Make available to agents” on the record page. Agents will only get the extracted text the memory checked. The file and scanned pages stay visible only to people",
-    ru: "Запись остаётся закрытой: агенты её не видят, люди в рабочем месте видят. Если она нужна агентам, нажмите «Сделать доступным агентам» на странице записи. Агенты получат только извлечённый текст, проверенный памятью. Файл и отсканированные страницы останутся видны только людям",
+    en: "The record stays closed: agents cannot see it, people in the workspace can. The record page shows what can be done",
+    ru: "Запись остаётся закрытой: агенты её не видят, люди в рабочем месте видят. Что можно сделать, видно на странице записи",
   },
   humanOpenOffHint: {
     en: "The record stays closed: agents cannot see it, people in the workspace can. Put what agents need in a new note without this information",
@@ -281,9 +287,12 @@ export const OPEN_CHECK_REFUSAL = defineMessages("gateway.open-check", {
     en: "This confirmation cannot make the record open. The new check found more: {why}",
     ru: "Это подтверждение не может сделать запись открытой. Новая проверка нашла больше: {why}",
   },
-  /** {where} — the address of the record in the workspace. */
+  /**
+   * {where} — the address of the record in the workspace. The hint cannot know what the workspace will allow (the
+   * switches, a finding that is never shown, a document without text): it names no button, only where the person decides.
+   */
   wordMoreHint: {
-    en: "The person did not approve this finding. They can show the record to agents by selecting “Make available to agents” in the workspace: {where}. Do not open the link or select the button on their behalf",
-    ru: "Человек не одобрил эту находку. Показать запись агентам он может, нажав «Сделать доступным агентам» в рабочем месте: {where}. Не открывайте ссылку и не нажимайте кнопку вместо него",
+    en: "The person did not approve this finding. They see in the workspace what can be done with the record: {where}. Do not open the link or act there on their behalf",
+    ru: "Человек не одобрил эту находку. Что можно сделать с записью, он видит в рабочем месте: {where}. Не открывайте ссылку и не действуйте там вместо него",
   },
 });

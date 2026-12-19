@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prisma Memory · Gateway REST API
-  version: 0.54.0
+  version: 0.55.0
   summary: 'Complete REST contract of the gateway: ingest, records, self-service, admin API, first start'
   description: |
     The same gateway that serves MCP on `/mcp` serves REST on `/api/v1/…`. The document describes **all** routes
@@ -5046,12 +5046,16 @@ paths:
 
         A service with a write space (`write_space`) writes only there: any other space gives `403 forbidden` at once, before the incoming zone is read and before “the same file” is searched for: such a service does not place a person’s already known document into another of the service’s spaces.
 
-        **Accepted types.** Always — `text/markdown`, `text/plain`, `text/x-markdown`: the text goes into the record as it is. Additionally `application/pdf` — **only when a document converter is configured**
-        (`integrations.converter_url`): then the record gets a `converted` stage, there is no text before it, and
-        `attrs.conversion` holds `{status: pending, profile}`. Everything else gives `400 invalid_argument`
-        with `details.accepted` (the list depends on whether the converter is configured). Without a configured converter a binary
-        file is not accepted at all. A document is not accepted for conversion if the original could not be saved in storage —
-        the converter reads the file from there.
+        **Accepted types.** Always — `text/markdown`, `text/plain`, `text/x-markdown`: the text goes into the record as it is. Also always —
+        `application/pdf`: the record gets a `converted` stage, there is no text before it, and `attrs.conversion` holds
+        `{status: pending, profile}`. The route is fixed at upload: when a document converter is configured
+        (`integrations.converter_url`), the PDF goes to the converter; otherwise the memory’s built-in PDF reader reads its text
+        layer, `attrs.conversion.route` is `pdf_text`, and the record keeps that route also after a converter is connected. The
+        built-in reader does not recognise pages that are pictures, so such a document can end without text. Word, PowerPoint
+        and Excel are accepted only when a converter is configured and an administrator enabled them. Everything else gives
+        `400 invalid_argument` with `details.accepted` (the list depends on whether the converter is configured). A document is
+        not accepted for conversion if the original could not be saved in storage — the converter or the built-in reader reads
+        the file from there.
 
         **The same file is a placement, not a duplicate**: a match by the source hash is looked up only among records
         that the caller can see anyway — otherwise `already_known` would reveal that someone else’s file exists. The response is
@@ -5064,13 +5068,13 @@ paths:
         does not count as “the same file”: a repeat after such a refusal creates a new record — one.
 
         **Open check**: a document into an open project or org space is checked after the check of the right to write and before the original is saved — the title, file name, source, entity names and text (markdown and text — at once,
-        `422 open_check`; a text file with a UTF-16 byte-order mark is decoded as UTF-16; legacy text that cannot be read as UTF-8 is decoded using locale.legacy_charset, which defaults to windows-1252). Placing an already known document in another open space widens the circle of readers — its texts are checked by the current rules. The PDF text appears after the converter — the worker checks it: on a finding or empty text (a scan without a text layer; the converter itself marked “no text extracted” — `extraction_state: unavailable`), and also when some of the pages are scans or pictures (`extraction_state: partial`, `unchecked: partial_text`: they cannot be checked, and the whole original would go to agents) the text is not written into the memory, the original is deleted from the open storage, the `converted` stage is
-        `failed` with no retries, `attrs.conversion.error_kind: open_check` (the record is visible in “Unprocessed”). Until the conversion ends, the original of an open-class document is not served (`original.url: null`, `GET …/original` — `404`); for an open-class document not recognized from all pages (`extraction_state: partial` — accepted before the decision, or `unavailable` — accepted while the check was off), it is never served to agents: with no key and in any state of the check (the recognized text stays); to a person in the workspace (session) it is served. A document without an `extraction_state` mark (parsed by an earlier version) is served as a fully recognized one.
+        `422 open_check`; a text file with a UTF-16 byte-order mark is decoded as UTF-16; legacy text that cannot be read as UTF-8 is decoded using locale.legacy_charset, which defaults to windows-1252). Placing an already known document in another open space widens the circle of readers — its texts are checked by the current rules. The PDF text appears after extraction by the converter or the built-in PDF reader. In an open project or org space the worker checks the text: on a finding or empty text (no readable text was obtained — `extraction_state: unavailable`), and also when the document could not be checked in full (`extraction_state: partial`, `unchecked: partial_text`: the whole original would go to agents) the text is not written into the memory, the original is deleted from the open storage, the `converted` stage is
+        `failed` with no retries, `attrs.conversion.error_kind: open_check` (the record is visible in “Unprocessed”). Until the conversion ends, the original of an open-class document is not served (`original.url: null`, `GET …/original` — `404`); for an open-class document whose text may be incomplete or unverified (`extraction_state: partial` — accepted before the decision, or `unavailable` — accepted while the check was off), it is never served to agents: with no key and in any state of the check (the extracted text stays); to a person in the workspace (session) it is served. A document without an `extraction_state` mark (parsed by an earlier version) is served as one with complete text.
         A closed document is not checked.
 
-        **“Make available to agents”**: a person in the workspace (session) uploads a file into an open team or project, and the finding is one that the author may show to agents “despite” (personal data other than a passport, a national ID number and a card, a contract number, an amount; for a PDF, also scans of some of the pages) — this is not a refusal: the document is saved as closed in the same space (`201`, `class: closed`, `open_check` with the findings; a PDF — after conversion, the original is not deleted), the people of the space see it in the workspace, agents do not; the author can show it to agents with the “Make available to agents” button (`POST /records/{id}/open/preview`). The same file into the same place again gives `already_known` with the same record, without a second copy. A secret, a strict NDA, the administrator’s own rules, “never open”, a passport, a national ID number, a card — the refusal `422 open_check`, nothing saved; in the text of a PDF they, like a file without text or scans while showing scans is off, get the worker’s refusal after conversion (`failed`, `error_kind: open_check`). For agents’ keys — the refusal `422 open_check`.
+        **“Make available to agents”**: a person in the workspace (session) uploads a file into an open team or project: a `201` response with `class: closed` and `open_check` with the findings means the document is saved closed in the space named by `space`, the people of that space see it in the workspace, agents do not; whether the author can show it to agents is decided by the preview of “Make available to agents” (`POST /records/{id}/open/preview`). A converted document can also be closed after its conversion.
 
-        **Personal open**: a document of a personal T2 key into its owner’s personal space is checked the same way, but a finding is not a refusal. A finding in the title, file name, entities or markdown text — the document is saved as closed (`201`, `class: closed`, `open_check.result: closed`), the original goes at once into the closed storage, the open one is not touched. Clean markdown is open (`open_check.result: passed`). A PDF is open with `open_check.result: pending`: the original lies in the open storage but is not served until the text is converted and checked; on a finding in the text after the converter, the worker, under the record lock, starts a move to closed (`class_moves.via: open_check_fallback`, the requester is the owner), the converter’s text is written only to the closed database, with the event `processing` with `details.op: open_check_fallback`. A PDF without a text layer is closed too (`openable: false`), and so is a PDF in which some of the pages are scans (`unchecked: partial_text`). A move that failed `processing.retries.limit` times in a row makes the `converted` stage `failed` terminal (`open_check_fallback_failed`), and the original is not served. If the check server is busy or did not finish in time — `422 open_check` with no findings, nothing saved.
+        **Personal open**: a document of a personal T2 key into its owner’s personal space is checked the same way, but a finding is not a refusal. A finding in the title, file name, entities or markdown text — the document is saved as closed (`201`, `class: closed`, `open_check.result: closed`), the original goes at once into the closed storage, the open one is not touched. Clean markdown is open (`open_check.result: passed`). A PDF is open with `open_check.result: pending`: the original lies in the open storage but is not served until the text is extracted and checked; on a finding in the text after extraction, the worker, under the record lock, starts a move to closed (`class_moves.via: open_check_fallback`, the requester is the owner), the extracted text is written only to the closed database, with the event `processing` with `details.op: open_check_fallback`. A PDF from which no readable text was obtained is closed too (`openable: false`), and so is a PDF that could not be checked in full (`unchecked: partial_text`). A move that failed `processing.retries.limit` times in a row makes the `converted` stage `failed` terminal (`open_check_fallback_failed`), and the original is not served. If the check server is busy or did not finish in time — `422 open_check` with no findings, nothing saved.
         A script key and switched-off agent records — closed without a check. Closed documents uploaded earlier are not rechecked.
 
         The file limit is `limits.upload_max_bytes` (20 MB by default), the body limit is `×1.4 + 1 MB`.
@@ -5147,22 +5151,22 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               examples:
                 mime_no_converter:
-                  summary: Converter is not configured
+                  summary: "converter not configured: an office file is refused with the accepted list"
                   value:
                     code: invalid_argument
-                    message: "Document converter not configured (integrations.converter_url): markdown and text accepted (text/markdown, text/plain, text/x-markdown)"
-                    details: { accepted: ["text/markdown", "text/plain", "text/x-markdown"] }
+                    message: "This file type is not accepted. Accepted formats: PDF, text and markdown."
+                    details: { accepted: ["text/markdown", "text/plain", "text/x-markdown", "application/pdf"], refusal: not_enabled }
                 mime_with_converter:
                   summary: converter configured but format currently unavailable (office formats disabled or converter lacks fast lane)
                   value:
                     code: invalid_argument
-                    message: "These files are not accepted. Allowed: PDF, text and markdown."
+                    message: "This file type is not accepted. Accepted formats: PDF, text and markdown."
                     details: { accepted: ["text/markdown", "text/plain", "text/x-markdown", "application/pdf"], refusal: not_enabled }
                 format_refused:
                   summary: "format detected from bytes and never accepted (macros, password, .xls, filename/content mismatch)"
                   value:
                     code: invalid_argument
-                    message: "Legacy Excel files (.xls) are not accepted: save as .xlsx and upload again."
+                    message: "Older Excel spreadsheets (.xls) are not accepted. Save the spreadsheet as PDF and upload it again."
                     details: { accepted: ["text/markdown", "text/plain", "text/x-markdown", "application/pdf"], refusal: xls }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ClassDenied' }
@@ -5192,7 +5196,7 @@ paths:
                           - { rule: phone, kind: pii, reason: "phone number", field: text, at: 109 }
         '503': { $ref: '#/components/responses/FailClosed' }
       x-note: |
-        The format is decided by the file’s name and bytes (`sniffDocument` in `packages/shared/src/document-formats.ts`); the MIME type is a hint; the record’s `original_mime` holds the normalized type of the recognized format. Accepted now: PDF when a converter is configured; Word, PowerPoint and Excel from `integrations.converter_formats` (default `["pdf"]`) — only with the converter’s fast lane (`converter_gate.caps.fast_lane`). Never: macros, password-protected files, `.xls`/`.xlsb`, HTML and EPUB. Check the connection to the converter: `POST /api/v1/admin/integrations/converter/check`. A declared `text/plain` or `text/markdown` is a hint too: a file with a document signature (PDF, ZIP, OLE, RTF) or a binary file is checked as a document (the same refusals and format list), and only real text is stored as text. Macros are visible in OLE `.doc` (entries of the VBA project directory), in OpenDocument (Basic modules, `Scripts/`) and in a nested `.xlsm`/`.docm` file. The test hook `integrations.converter_office_test_hook` (off by default; when on, health is `degraded`) accepts all converter formats with the fast lane only for a test person (attrs.test, a test domain, not a demo, no directory link) — for a check before office formats are enabled for everyone.
+        The format is decided by the file’s name and bytes (`sniffDocument` in `packages/shared/src/document-formats.ts`); the MIME type is a hint; the record’s `original_mime` holds the normalized type of the recognized format. Accepted now: PDF always (without a configured converter the memory’s built-in PDF reader reads its text layer); Word, PowerPoint and Excel from `integrations.converter_formats` (default `["pdf"]`) — only with a configured converter and its fast lane (`converter_gate.caps.fast_lane`). Never: macros, password-protected office files, `.xls`/`.xlsb`, HTML and EPUB. Check the connection to the converter: `POST /api/v1/admin/integrations/converter/check`. A declared `text/plain` or `text/markdown` is a hint too: a file with a document signature (PDF, ZIP, OLE, RTF) or a binary file is checked as a document (the same refusals and format list), and only real text is stored as text. Macros are visible in OLE `.doc` (entries of the VBA project directory), in OpenDocument (Basic modules, `Scripts/`) and in a nested `.xlsm`/`.docm` file. The test hook `integrations.converter_office_test_hook` (off by default; when on, health is `degraded`) accepts all converter formats with the fast lane only for a test person (attrs.test, a test domain, not a demo, no directory link) — for a check before office formats are enabled for everyone.
 
   # ------------------------------------------------------------------ records
   /api/v1/records/status:
@@ -5278,10 +5282,10 @@ paths:
                           required: [state, reason, note]
                           description: >-
                             A PDF or office new version waiting for the worker (`is_current` is false). `state`
-                            processing — being converted and checked; failed — it did not replace the current version
+                            processing; failed — it did not replace the current version
                             (`reason` and a sentence for the author in `note`). `head_gone` / `head_moved` / `head_changed` /
                             `head_newer`: the document was deleted, moved (space or class) or got another owner or audience
-                            meanwhile, or a newer version was added after this file had failed to convert and was retried —
+                            meanwhile, or a newer version was added —
                             the worker refused: the converted text is not published, the record is a failed upload of its own
                             visible only to its author and uploader (`is_current` is then the record's own: true), and
                             retrying it refuses again.
@@ -5349,10 +5353,8 @@ paths:
         invalid_argument`, `details.reason: derived` (a correction record — `correction_note`) and `details.root_id`: the original record is opened as a whole. The rules “never open” (`409 never_open` with the reason) and the content are checked with fresh settings: the title, text, summary, source, file name, text original, the names of linked entities and the derivatives (summaries, events — `field: derived`), together with the deleted rows of the tree — the move copies them too; the move worker checks the same texts. A finding gives `422 open_check`, the record stays closed, and the move is not started. A document that is still being converted, was not converted, or has no text is not opened — `422 open_check` with no findings (`unchecked`). The move goes in the background: `202` and `status: in_progress`; a record that is already of the open class gives `200` and `status: done` (a repeat is idempotent).
         In the log — the event `open` with `confirmation: human_workplace`. Irreversible: an open record is read by external models and open services.
 
-        “Make available to agents”: the body `{"despite_findings": true, "consent": "<token>"}` — only a workspace session and only the author of the record, in a personal space, a team or a project; not in “Company knowledge”, not placed there, not a meeting and not what is derived from one. `consent` is a token from `POST /records/{id}/open/preview` (15 minutes): consent to a VERSION — the content of the tree (texts, titles, colleagues’ “wrong/outdated” marks, deleted rows, entity names), the circle of readers (spaces, placements, readers) and the space of the root. Before the move the gateway checks the token (signature, author, key, expiry), the space and the scope, the content and the circle, and makes one check with the accepted rules switched off; under the record lock it checks that there was no move and that the circle is the same; the worker checks all of this once more on the copy (`open_check:gate=…`). Personal data, a contract number and an amount can be accepted — the rule as a whole, all such findings in the record and in the records extracted from it, as they are now; a passport, a national ID number and a card number — only where the record is seen by the author alone. A secret, a customer from the strict NDA list, the administrator’s own rule or “never open” gives `422
-        open_check` with `never_by_word: true`. A PDF in which some of the pages are scans is shown “text only” (`OpenResult.text_only`): agents get the recognized, checked text, and the file stays in the closed storage and is never given to agents. The panel’s switches: `open_check.despite_enabled`, `despite_projects` (teams, projects and personal records that others see too), `despite_scans_text`. In the log — `open` with `confirmation:
-        human_workplace`, `accepted_rules`, `despite`, `scope`, `space_kind`, `audience_total`, `text_only`; in “My actions” — “shown to agents despite a finding”. Without a body (or with an empty body, or `false`) — any finding gives `422`. A body that is not JSON, not an object, has an extra field, a `despite_findings` that is not boolean, or a `consent` that is not a string of up to 4096 characters gives `400 invalid_argument`; `despite_findings: true` without `consent` gives `400` with `details.reason:
-        consent_required`, and a forged or foreign token gives `consent_invalid`.
+        “Make available to agents”: the body `{"despite_findings": true, "consent": "<token>"}` — only a workspace session and only the author of the record, in a personal space, a team or a project; not in “Company knowledge”, not placed there, not a meeting and not what is derived from one. `consent` is a token from `POST /records/{id}/open/preview` (15 minutes): consent to a VERSION — the content of the tree (texts, titles, colleagues’ “wrong/outdated” marks, deleted rows, entity names), the circle of readers (spaces, placements, readers) and the space of the root. Before the move the gateway checks the token (signature, author, key, expiry), the space and the scope, the content and the circle, and makes one check with the accepted rules switched off; under the record lock it checks that there was no move and that the circle is the same. Personal data, a contract number and an amount can be accepted — the rule as a whole, all such findings in the record and in the records extracted from it, as they are now; a passport, a national ID number and a card number — only where the record is seen by the author alone. A document that could not be checked in full is shown “text only” (`OpenResult.text_only`): agents get the extracted, checked text, and the file stays in the closed storage and is never given to agents. The panel’s switches: `open_check.despite_enabled`, `despite_projects` (teams, projects and personal records that others see too), `despite_scans_text`. In the log — `open` with `confirmation:
+        human_workplace`, `accepted_rules`, `despite`, `scope`, `space_kind`, `audience_total`, `text_only`. Without a body (or with an empty body, or `false`) — any finding gives `422`. A body that is not JSON, not an object, has an extra field, a `despite_findings` that is not boolean, or a `consent` that is not a string of up to 4096 characters gives `400 invalid_argument`.
 
         A record in an archived space gives `403 class_denied` with `details.archived`: opening widens the circle of the archive’s readers. The exception is a record closed after archiving (cancellation of an agent’s action): a person opens it.
       parameters:
@@ -5397,7 +5399,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '422':
           description: |
-            The record or its derived records failed the open check: resembles personal data, a contract number, a secret or a customer from the NDA list; or there is nothing to check (`unchecked`: the document is still being converted, conversion failed, there is no text) or the check did not finish within `open_check.timeout_sec`. The record stays closed; `details.open_check` is the schema `OpenCheckRefusal`, the matched text is not in the response. The audit log gets `write` with `details.op: open_check_refused`. With `despite_findings: true` the consent is out of date — `details.open_check.stale`: `changed` (the record changed, including a colleague’s mark or showing and hiding), `audience` (who sees it changed: space, placement, reader), `more_found` (the check found something new), `expired` (the token is older than 15 minutes); there are no findings in such a response — the workspace shows a new preview.
+            The open check refused. The record stays closed; `details.open_check` (the schema `OpenCheckRefusal`) carries the reason, without the matched text.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5432,8 +5434,8 @@ paths:
         The “Make available to agents” panel on the record page. Workspace session only (otherwise `403` with a link) and only the record’s author: another person’s or nonexistent — `404`, part of the tree (event, summary, correction record) — `400 invalid_argument` with `details.reason: derived` and `root_id`. The body is empty or `{}`.
 
         The check runs with fresh settings, round by round with already found rules switched off (at most 9 rounds): ALL rules are found, not only the first. The response is `state`:
-        * `clean` — no findings: shown with the usual “Show to agents” button;
-        * `show_anyway` — can be shown despite a finding: `findings` (rule, kind, reason in words, count, `more` — over 20, `in_record` and `in_extracted` — in the record itself and in the records extracted from it), `audience` (how many people will see it, the spaces the author sees too, `other_spaces` — how many more spaces, `people`), `tree` (extracted records and colleagues’ marks), `scope` (`solo` — only the author sees it, `shared` — not only the author), `space`, `text_only` (a PDF with scans: agents get only the recognized text), `consent` — the token for `POST /records/{id}/open`, `expires_at` — its expiry (15 minutes);
+        * `clean` — no findings;
+        * `show_anyway` — showing needs the author's consent: `findings` (rule, kind, reason in words, count, `more` — the list of findings reached its limit of 20 and there may be more, `in_record` and `in_extracted` — in the record itself and in the records extracted from it), `audience` (how many people will see it, the spaces the author sees too, `other_spaces` — how many more spaces, `people`), `tree` (extracted records and colleagues’ marks), `scope` (`solo`, `shared`), `space`, `text_only` (a document that could not be checked in full: agents get only the extracted text), `consent` — the token for `POST /records/{id}/open`, `expires_at` — its expiry (15 minutes);
         * `never` — not allowed even with consent: `reason` `never_rule` (a secret, a strict NDA, the administrator’s own rule, “never open” — `never`), `sensitive_pii` (passport, national ID number, card where the record is seen by more than you), `empty_text`, `too_large`, `scans_disabled`;
         * `not_allowed` — it cannot be shown this way here: `reason` as in the `403` of `POST /records/{id}/open`;
         * `unchecked` — cannot be checked now (`busy`, `check_failed`, `conversion_pending`): retry later;
@@ -5879,7 +5881,7 @@ paths:
       description: |
         A signed link to the original through the gateway (`GET /api/v1/originals/{signed}`); the expiry is `access.original_link_ttl_sec` (default 600 s); each issue is written to the log as `read` (`details.op = original_link`); for a closed class, no link is issued unless it is logged. Requires the operation `original`: for a key without it (for example “search only”), search and read also return `original_url` and `original.url` empty (`null`) — only a key that is allowed to may download a whole document.
 
-        Records without an original (notes, events, transcripts without audio) and an unconfigured `access.link_signing_key` give `404` — as does another person’s record. `404` is also returned for an open-class document that is still being converted. The file of a document that was not recognized on every page (`extraction_state` `partial` or `unavailable`) and the file of a record shown to agents “text only” is given only to a person in the workspace (session): agents — a personal or extended key — and T0 and T1 services get `404` in any state of the open check; the recognized text is in the record. The file of a “text only” record lies in closed storage — issuing the link and downloading are logged as a closed class.
+        Records without an original (notes, events, transcripts without audio) and an unconfigured `access.link_signing_key` give `404` — as does another person’s record. `404` is also returned for an open-class document that is still being converted. The file of a document whose text may be incomplete or unverified (`extraction_state` `partial` or `unavailable`) and the file of a record shown to agents “text only” is given only to a person in the workspace (session): agents — a personal or extended key — and T0 and T1 services get `404` in any state of the open check; the extracted text is in the record. The file of a “text only” record lies in closed storage — issuing the link and downloading are logged as a closed class.
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/OnBehalfOf'
@@ -7762,7 +7764,8 @@ paths:
       x-admin-listener: true
       summary: "“Check now”: records waiting for the converter"
       description: |
-        The “Check now” button (conversion queue): it only clears the converter wait. Without `record_id` — the group
+        The “Check now” button (conversion queue): it only clears the converter wait, and it applies to records of external
+        conversion only (the stored route decides: a record of the built-in PDF reader is never woken or marked here). Without `record_id` — the group
         “Waiting for the converter” of both databases (`converted` in `pending` with the code `converter_wait:*`), the oldest first, at most 200 at a
         time; `left` — how many waiting ones remain when the limit is used up (they are checked at their own time). With `record_id` — the converter wait
         of this record (a pass in progress gets the mark `wake_requested_at`). The retry time is cleared, the records get
@@ -7874,7 +7877,7 @@ paths:
         meetings are raised to “now” (like “Process now”), documents stay in their lane. `waiting` — how many
         waiting ones were reset. The hold and the model backoff apply after the reset too.
 
-        Converter waiters (conversion queue): `include_waiting: true` together with `stage: converted` or with
+        Converter waiters (conversion queue, records of external conversion only): `include_waiting: true` together with `stage: converted` or with
         `record_ids` — along with the retry of the failed ones — clears the retry time of `converted` in `pending` waiting for the converter
         (`converter_wait:*`), writes `wake_requested_at` to the record (a pass in progress ends the wait at once) and kicks the queue in the record lane:
         a queued job is moved to now (`start_after`), the pass starts within seconds. Without `record_ids` — at most
@@ -15015,7 +15018,7 @@ components:
             kinds: { type: array, items: { type: string, enum: [pii, money, contract] } }
             reasons: { type: array, items: { type: string } }
         confirmation: { type: string, enum: [human_workplace, agent_relayed], description: 'Opening confirmation: person in workspace or agent following explicit human answer (memory_open)' }
-        text_only: { type: boolean, description: '“Make available to agents”: a PDF where some pages are scans, shared “text only” — agents get the recognized, checked text; the file stays in closed storage and is not given to agents' }
+        text_only: { type: boolean, description: '“Make available to agents”: a document that could not be checked in full, shared “text only” — agents get the extracted, checked text; the file stays in closed storage and is not given to agents' }
     OpenPreview:
       type: object
       description: 'Preview of “Make available to agents” (`POST /records/{id}/open/preview`): the state, what the check found (without matches and positions), who will see it, and a consent token valid for 15 minutes'
@@ -15033,7 +15036,7 @@ components:
           type: string
           enum: [org_space, org_placement, other_spaces, meeting, archived, no_write, disabled, projects_disabled,
                  never_rule, sensitive_pii, empty_text, too_large, scans_disabled, conversion_pending, busy, check_failed]
-        scope: { type: string, enum: [solo, shared], description: '`solo` — author alone sees record; `shared` — others too (team, project, personal with placements/readers)' }
+        scope: { type: string, enum: [solo, shared] }
         space:
           type: object
           additionalProperties: false
@@ -15053,7 +15056,7 @@ components:
               kind: { type: string }
               reason: { type: string }
               count: { type: integer, minimum: 0, description: 'Checked record locations (field, text variant, extracted record) where rule matched at least once — not match count: one location may contain several, consent covers entire rule' }
-              more: { type: boolean, description: 'true means the check scope is truncated (more than 20 findings): more locations exist than shown' }
+              more: { type: boolean, description: 'true means the list of findings reached its limit of 20: there may be more locations than shown' }
               in_record: { type: integer, minimum: 0, description: 'Locations in the record itself' }
               in_extracted: { type: integer, minimum: 0, description: 'Locations in records extracted from it' }
         never:
@@ -15472,7 +15475,7 @@ components:
           enum: [indexed, converted, summary, events, entities, described, moved]
           description: |
             Values of the `stage_name` enumeration (`contracts/schema/02-records.sql`). `converted` — the conversion
-            stage, only for documents accepted through the converter.
+            stage, only for PDF and office documents (text extraction by the converter or by the built-in PDF reader).
         status: { type: string, enum: [pending, running, done, failed, skipped] }
         version: { type: [string, 'null'], description: 'Prompt or model version used to complete the stage' }
         attempts: { type: integer, minimum: 0 }
@@ -15681,8 +15684,7 @@ components:
         version_pending:
           type: boolean
           description: >-
-            Present (true) when the file is a PDF or office new version — it replaces the current version once it is
-            converted and checked; until then search finds the current version, `version` is the provisional number and
+            Present (true) when the file is a PDF or office new version — `version` is the provisional number and
             `supersedes_id` is null. See GET /api/v1/records/{id}/versions for its state.
         already_known: { type: boolean, description: 'Same record already existed; nothing created (except a placement for documents)' }
         placed:
@@ -15699,7 +15701,7 @@ components:
         queue: { $ref: '#/components/schemas/Queue' }
         open_check:
           $ref: '#/components/schemas/OpenCheckOutcome'
-          description: 'Only for a document of a personal key into its own personal space (open personal), and only for the author. Also for a document of a person from the workspace (a session) into an open team or project: a finding that the author may share with agents “despite” (a phone number, an e-mail next to a full name, a tax ID, a contract number, an amount) — `result: closed` with the reasons and `by_word: false`, the document is saved closed in the same space (a repeat of the same file — `already_known` with the same mark); a secret, a strict NDA, a custom rule, a passport, a national insurance number, a card number and “never open” — the refusal `422 open_check`. PDF: the text is checked after conversion (a finding there moves the document to closed in the same space), and a finding in the title or the file name is the refusal `422 open_check`: unchecked text is not stored closed in a shared space'
+          description: 'Only for the author. A document of a person from the workspace (a session) into an open team or project with `result: closed`, the reasons and `by_word: false` is saved closed in the space named by `space`. A converted document can also be closed after its conversion'
         extended_write:
           const: true
           description: 'Document uploaded open by extended key under administrator permission: record marked, action logged. Field absent — normal upload'
@@ -16473,13 +16475,13 @@ components:
       type: object
       required: [file]
       properties:
-        file: { type: string, contentEncoding: binary, description: 'File up to `limits.upload_max_bytes` (default 20 MB); markdown or text' }
+        file: { type: string, contentEncoding: binary, description: 'File up to `limits.upload_max_bytes` (default 20 MB): markdown, text or PDF; Word, PowerPoint and Excel when a document converter is configured and an administrator enabled them (`upload.accepted_formats` of `GET /api/v1/me`)' }
         space: { type: string, default: me, description: 'slug, `me` or `org`' }
         title: { type: string, maxLength: 300 }
         occurred_at: { type: string, format: date-time }
         entities: { type: string, description: 'Entity keys separated by commas, at most 20 (the 21st gives 400). `project:<slug>` is set automatically for records whose home space is a project (role `space`); it is given explicitly for a record outside a project. It is linked only if the caller reads that active project; otherwise it is returned in `entities_unresolved`, like a nonexistent one.' }
         domains: { type: string, description: 'Comma-separated domains' }
-        replaces: { type: string, format: uuid, description: 'Upload this file as a new version of the document with this id (the current version). The new version stays in the document''s space and class and belongs to the document''s author; title, domains, explicit entities, audience and placements (where the uploader may still write) are carried over unless given anew. A PDF or office file becomes the new version only after conversion and the checks (`version_pending: true` in the answer; the previous version stays current until then, and stays current if conversion or the check fails); not in "Company knowledge". Who may: the author with any credential that may write to the space; an owner of the space only in the workplace. Uploading the bytes of an older version with replaces brings that content back as a new version' }
+        replaces: { type: string, format: uuid, description: 'Upload this file as a new version of the document with this id (the current version). The new version stays in the document''s space and class and belongs to the document''s author; title, domains, explicit entities, audience and placements (where the uploader may still write) are carried over unless given anew. A PDF or office file becomes the new version only after conversion and the checks (`version_pending: true` in the answer); not in "Company knowledge". Who may: the author with any credential that may write to the space; an owner of the space only in the workplace. Uploading the bytes of an older version with replaces brings that content back as a new version' }
 
     DocumentByObjectKey:
       type: object
@@ -16495,7 +16497,7 @@ components:
         source_ref: { type: string, maxLength: 1024, description: 'Watched-folder path or link in the source system' }
         entities: { type: array, items: { type: string }, maxItems: 20, description: '`project:<slug>` is set automatically for records whose home space is a project (role `space`); it is passed explicitly for a record outside a project. It is linked only if the caller reads this active project; otherwise it is returned in `entities_unresolved`, as a nonexistent one.' }
         domains: { type: array, items: { type: string }, maxItems: 10 }
-        replaces: { type: string, format: uuid, description: 'Upload this file as a new version of the document with this id (the current version). The new version stays in the document''s space and class and belongs to the document''s author; title, domains, explicit entities, audience and placements (where the uploader may still write) are carried over unless given anew. A PDF or office file becomes the new version only after conversion and the checks (`version_pending: true` in the answer; the previous version stays current until then, and stays current if conversion or the check fails); not in "Company knowledge". Who may: the author with any credential that may write to the space; an owner of the space only in the workplace. Uploading the bytes of an older version with replaces brings that content back as a new version' }
+        replaces: { type: string, format: uuid, description: 'Upload this file as a new version of the document with this id (the current version). The new version stays in the document''s space and class and belongs to the document''s author; title, domains, explicit entities, audience and placements (where the uploader may still write) are carried over unless given anew. A PDF or office file becomes the new version only after conversion and the checks (`version_pending: true` in the answer); not in "Company knowledge". Who may: the author with any credential that may write to the space; an owner of the space only in the workplace. Uploading the bytes of an older version with replaces brings that content back as a new version' }
 
     ReconcileResult:
       type: object
@@ -16556,19 +16558,21 @@ components:
         conversion:
           type: [object, 'null']
           description: |
-            The document received by the converter: `pending` — there is no text yet, `done` — markdown is received, `failed` —
-            the converter refused for good and there will be no text (the kind of refusal is `error_kind`). `null` — the record
-            did not go through the converter. `certified: false` — a draft marked “not certified”. While the document waits — `phase`, `since`, `position`; once the text is accepted —
+            The document whose text is extracted by the converter or, with `route: pdf_text`, by the memory’s built-in PDF reader:
+            `pending` — there is no text yet, `done` — the text is received, `failed` — the document was refused for good and
+            there will be no text (the kind of refusal is `error_kind`). `null` — the record has no conversion (it is not a PDF or
+            office document). `certified: false` — a draft marked “not certified”. While the document waits — `phase`, `since`, `position`; once the text is accepted —
             `agent_file` and `agent_file_why`. The fields are the same as `metadata.conversion` in `memory_read`.
           required: [status]
           additionalProperties: false
           properties:
             status: { type: string, enum: [pending, done, failed] }
-            error_kind: { type: string, description: 'Terminal refusal code (`converter_no_text` — converter export has no document text, scan without recognized text; `converter_rejected`, `converter_auth`, …; `open_check` — converted text failed open check; `version_refused` — the file was uploaded as a new version of a PDF or office document, and the document was deleted, moved, changed owner or audience, or got a newer version while it was being processed: the text was not added, the reason is in the version history): no external service text' }
+            route: { type: string, enum: [pdf_text], description: 'How the text is obtained, fixed at upload: `pdf_text` — the built-in PDF reader reads the text layer of the PDF (it was uploaded while no document converter was connected) and does not recognise pages that are pictures. No field — the document converter' }
+            error_kind: { type: string, description: 'Terminal refusal code (`converter_no_text` — converter export has no document text, scan without recognized text; `converter_rejected`, `converter_auth`, …; `open_check` — the extracted text failed open check; `version_refused` — a PDF or office file was uploaded as a new version of a document, and the document was deleted, moved, changed owner or audience, or got a newer version while it was being processed: the text was not added, the reason is in the version history): no external service text' }
             profile: { type: string, description: 'Processing profile: the memory works only in the fast mode `fast-extraction`' }
-            export_profile: { type: string, description: 'Run export profile: `DRAFT_UNCERTIFIED` for `REJECTED_AUTOMATED`/`NEEDS_REVIEW`, `MARKDOWN_PACKAGE` for `PASS_*`' }
+            export_profile: { type: string, description: 'Run export profile: `DRAFT_UNCERTIFIED` for `REJECTED_AUTOMATED`/`NEEDS_REVIEW`, `MARKDOWN_PACKAGE` for `PASS_*`; for `route: pdf_text` always `DRAFT_UNCERTIFIED`: the text is the built-in reader’s plain page text and there is no run' }
             verdict: { type: string, description: 'Converter run result: `REJECTED_AUTOMATED` — normal fast-mode result (text exists, no full check; not refusal), `NEEDS_REVIEW`, `PASS_*`; possible with `failed` for investigation' }
-            extraction_state: { type: string, enum: [ready, partial, unavailable], description: 'Text availability from converter (ExtractionSummary.state), not correctness assessment; absent in old runs' }
+            extraction_state: { type: string, enum: [ready, partial, unavailable], description: 'Availability of the extracted text, as the converter or the built-in PDF reader gives it: `ready` — there is text, `partial` — the text may be incomplete or unverified, `unavailable` — no readable text was obtained; not a correctness assessment; absent in old runs' }
             certified: { type: boolean }
             run_id: { type: string }
             document_id: { type: string }
@@ -16577,9 +16581,9 @@ components:
             phase:
               type: [string, 'null']
               enum: [queued, uploading, at_converter, retry_later, null]
-              description: 'Document location before text (`status: pending`): `queued` — waiting for converter queue (or unavailable/paused converter); `uploading` — sending; `at_converter` — parsing/waiting for result; `retry_later` — converter will retry later; finished — `null`. External names without converter statuses: people see “queued”, “at converter since 14:05”'
+              description: 'Document location before text (`status: pending`): `queued` — waiting for converter queue (or unavailable/paused converter); `uploading` — sending; `at_converter` — parsing/waiting for result; `retry_later` — converter will retry later; finished — `null`. A document with `route: pdf_text` waits only as `queued`, for the built-in PDF reader. External names without converter statuses: people see “queued”, “at converter since 14:05”'
             since: { type: [string, 'null'], format: date-time, description: 'Document waiting since — queue wait start, or first converter submission; only `status: pending`' }
-            position: { type: [integer, 'null'], minimum: 0, description: 'Converter queue documents ahead, only `phase: queued`, otherwise `null`; count only' }
+            position: { type: [integer, 'null'], minimum: 0, description: 'Converter queue documents ahead, only `phase: queued`, otherwise `null` (with `route: pdf_text` — `null`); count only' }
             agent_file: { type: [boolean, 'null'], description: 'Whether the file itself is given to agents once the text is accepted; `false` — agents get the text, the file is for people only; no field — unknown' }
             agent_file_why:
               type: array
@@ -16650,17 +16654,14 @@ components:
     OpenCheckAccepted:
       type: object
       description: |
-        The trace of an earlier opening on a person’s word (`attrs.open_check_accepted` of the record): the record was once opened
-        on a person’s word (`confirmation`, the accepted rules `rules` and their reasons `reasons`) and then closed — it no longer has
-        check marks. An agent cannot open it again on a word (one use only), and the ordinary “Show to agents” refuses because of the same finding;
-        only the author can show it again — “Make available to agents” (`POST /records/{id}/open/preview`, then
-        `POST /records/{id}/open` with `despite_findings` and `consent`). Only for the author and only for a closed record without the mark, in
-        any space (`scope` — the scope of the earlier showing, `text_only` — the “text only” showing); it appears in the full view of
-        the record (`memory_read.metadata`) and in the status.
+        The trace of an earlier showing to agents (`attrs.open_check_accepted` of the record): the record was shown to agents before
+        (`confirmation`, the accepted rules `rules` and their reasons `reasons`) and then closed — it no longer has check marks. An agent
+        cannot open it again through `memory_open`; the author sees in the workspace what can be done. Only for the author and only for a
+        closed record without the mark, in any space; it appears in the full view of the record (`memory_read.metadata`) and in the status.
       required: [at, confirmation, rules, reasons]
       additionalProperties: false
       properties:
-        at: { type: string, description: 'When the record was opened by a keyword (ISO 8601)' }
+        at: { type: string, description: 'When the record was shown to agents (ISO 8601)' }
         confirmation: { type: string, enum: [agent_relayed, human_workplace] }
         rules: { type: array, items: { type: string } }
         reasons: { type: array, items: { type: string } }
@@ -16812,7 +16813,7 @@ components:
         reasons:
           type: array
           items: { type: string }
-          description: 'Only for `action: open_check_fallback` of the worker after processing a PDF that was saved closed in an open team or project (the message “File saved. Agents cannot see it yet: …”): what the check found — in words, as after “the check found” (names of built-in rules: “phone number”, “price or amount”; last — “page scans”, if some of the pages are scans). Without matches, positions and the administrator’s own rules. Only for the person’s own workspace session: for agent keys (personal, script, extended, through a company account), for the service “on behalf of” and for the panel preview the field is absent — outside their own personal space an agent does not learn what the check found. Not returned in `recent_actions` (memory_me, GET /me); no field — the earlier action label'
+          description: 'Only for `action: open_check_fallback` of the worker after processing a document that was saved closed in an open team or project (the message “File saved. Agents cannot see it yet: …”): what the check found — in words, as after “the check found”. Without matches, positions and the administrator’s own rules. Only for the person’s own workspace session: for agent keys (personal, script, extended, through a company account), for the service “on behalf of” and for the panel preview the field is absent — outside their own personal space an agent does not learn what the check found. Not returned in `recent_actions` (memory_me, GET /me); no field — the earlier action label'
         auto: { const: true, description: 'The workspace loaded it by itself. A list: `memory_search` by a workspace session, `mode: recent`, without a query text, `filters` exactly `{space}` (the `workplace_auto` channel of search outcomes). A utility load: reading the profile by a session (`read` `memory_me`), reading titles for the “My actions” feed (`read` `my_audit_titles`), and a `rate_limited` refusal of a background read of a session (`memory_me` or `GET`). Showing closed data in a list loaded by a workspace page (`details.auto: true` — only for a workspace session; an agent and a service have no mark). It is not an action of the person or of their agent; `exclude_auto=true` removes such rows, and they are absent from `recent_actions` (memory_me, GET /me). No field — an ordinary action' }
         via:
           type: string
@@ -17455,10 +17456,10 @@ components:
             accepted_mime:
               type: array
               items: { type: string }
-              description: 'Markdown/text always; converter formats (`application/pdf`, also Word/PowerPoint/Excel when administrator enables) only when configured; extensions in `accepted_formats`'
+              description: 'Markdown, text and PDF (`application/pdf`) always; Word/PowerPoint/Excel only when a converter is configured and an administrator enables them; extensions in `accepted_formats`'
             accepted_formats:
               type: array
-              description: 'Exact formats currently accepted, extension/kind. Markdown/text always; PDF with converter; Word/PowerPoint/Excel with administrator-enabled `integrations.converter_formats` and fast mode. Same decision as `accepted_mime` and ingestion validation'
+              description: 'Exact formats currently accepted, extension/kind. Markdown, text and PDF always (without a converter the built-in PDF reader reads the text layer of a PDF); Word/PowerPoint/Excel with a configured converter, administrator-enabled `integrations.converter_formats` and fast mode. Same decision as `accepted_mime` and ingestion validation'
               items:
                 type: object
                 required: [ext, kind]
@@ -18327,7 +18328,7 @@ components:
     CustodyRecord:
       type: object
       description: 'A record of a departed employee seen by the custodian (`GET /me/custody/{slug}/records/{id}`): a closed one — without title and text'
-      required: [id, title, type, event_kind, class, occurred_at, deleted_at, text, truncated, confirm_required, original, original_url, derived, copyable, person, transcript_id]
+      required: [id, title, type, event_kind, class, occurred_at, deleted_at, text, truncated, route, confirm_required, original, original_url, derived, copyable, person, transcript_id]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
@@ -18339,6 +18340,7 @@ components:
         deleted_at: { type: [string, 'null'], format: date-time }
         text: { type: [string, 'null'], description: 'The text. When a link to the file is issued (`original_url` is not `null`) — the beginning, like the first part of `memory_read`: no longer than `limits.read_max_tokens` × 4 characters, cut at the last line break in the second half of the limit, otherwise exactly at the limit. Without a link — up to 2,000,000 characters, the limit for taking in a meeting text without a file. For a closed record — `null`: the text is given by `POST …/read`' }
         truncated: { type: boolean, description: 'The text is longer than the limit, the beginning is shown: with the file — the whole text through “Download file”; without a file — only beyond 2,000,000 characters (a document whose original was not kept). There is no continuation. For a closed record before confirmation — `false`' }
+        route: { type: [string, 'null'], enum: [pdf_text, null], description: 'The route by which the document’s text is obtained, chosen when the document is accepted: `pdf_text` — the built-in PDF reader (the text layer of the PDF; what it gives is plain page text, not Markdown); `null` — any other record, and a closed record before confirmation. The value does not say whether any text has been obtained: a document that is waiting or failed carries `pdf_text` too' }
         confirm_required: { type: boolean, description: 'Closed: human confirmation required' }
         original: { type: boolean, description: 'File exists (link here for open records, after confirmation for closed records)' }
         original_url: { type: [string, 'null'], description: 'Signed “Download file” link; closed — `null` (link in `POST …/read`); employee-deleted — custodian link, sole way to serve deleted file until row purged; link event `details.deleted: true`' }
@@ -18349,13 +18351,14 @@ components:
     CustodyRecordText:
       type: object
       description: 'The text after confirmation (`POST /me/custody/{slug}/records/{id}/read`)'
-      required: [id, title, text, truncated, original_url, derived, transcript_id]
+      required: [id, title, text, truncated, route, original_url, derived, transcript_id]
       additionalProperties: false
       properties:
         id: { type: string, format: uuid }
         title: { type: [string, 'null'] }
         text: { type: string, description: 'Text as in `CustodyRecord.text`: initial part for a file link' }
         truncated: { type: boolean, description: 'As in `CustodyRecord.truncated`: text exceeds the limit, initial part shown' }
+        route: { type: [string, 'null'], enum: [pdf_text, null], description: 'The route by which the document’s text is obtained, chosen when the document is accepted, as in `CustodyRecord.route`: `pdf_text` — the built-in PDF reader; `null` — any other record. The value does not say whether any text has been obtained' }
         original_url: { type: [string, 'null'] }
         derived: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/CustodyDerived' } }
         transcript_id: { type: [string, 'null'], format: uuid, description: 'As in `CustodyRecord.transcript_id`' }
@@ -18611,7 +18614,7 @@ components:
           description: 'Who ordered the move: `person` — a person or an administrator (`requested_by`); `open_check_fallback` — the memory: a finding in the text of a PDF of the personal open space after conversion (`requested_by` — the owner of the record); `agent_relayed` — an agent on the person’s explicit answer (`memory_open`); `human_workplace` — a person with the button “Make available to agents”; `despite_rollback` — closing by an administrator’s rollback (`POST /admin/despite/hide`, `requested_by` — the author; and restoring from the Trash something shown while showing is switched off); `resume_refused` — the memory returned the record to closed: a move to open resumed after a failure did not pass the recheck (the switch, the author’s right, “never open”, the open check; `requested_by` — whoever ordered the earlier move). A retry by an administrator keeps the value'
         accepted_rules: { type: [array, 'null'], items: { type: string }, description: 'Open check rules the person accepted for this move: the worker skips these and rechecks everything else' }
         confirmation: { type: [string, 'null'], enum: [human_workplace, agent_relayed, null], description: 'How opening was confirmed' }
-        text_only: { type: boolean, description: 'The “text only” showing: agents get the recognized text of the scan, the file stays in closed storage' }
+        text_only: { type: boolean, description: 'The “text only” showing: agents get the extracted text of the document, the file stays in closed storage' }
         accepted_scope: { type: [string, 'null'], enum: [solo, shared, null], description: 'The scope of the author’s consent: `solo` — the record is seen by the author alone, `shared` — by others too. Fingerprints of the consent are not returned' }
         requested_at: { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }
@@ -19373,7 +19376,7 @@ components:
         record_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid } }
         failed_since: { type: string, format: date-time, description: 'Only stages updated no earlier than this time' }
         error_contains: { type: string, maxLength: 200, description: '`last_error` substring (case-insensitive)' }
-        include_waiting: { type: boolean, default: false, description: 'Also reset the jobs waiting for the model; with `stage: converted` or `record_ids`, also “Check now” for the jobs waiting for the converter. The record lane does not change' }
+        include_waiting: { type: boolean, default: false, description: 'Also reset the jobs waiting for the model; with `stage: converted` or `record_ids`, also “Check now” for the jobs waiting for the converter (records of external conversion only). The record lane does not change' }
         now: { type: boolean, default: false, description: 'Only with `record_ids` (up to 20): meetings into the “now” lane' }
         skip_terminal: { type: boolean, default: false, description: 'Do not touch final refusals (`terminal`) — a retry would give the same result. The panel sends it in a bulk retry until “and final refusals” is checked; a record’s “Retry anyway” sends it without that' }
 
@@ -19425,7 +19428,7 @@ components:
         registered_at: { type: string, format: date-time }
     WaitingConverterGroup:
       type: object
-      description: 'Waiting for the converter (the conversion queue): `converted` in `pending` with a `converter_wait:*` code, by kind of wait — a separate group, not “problems”'
+      description: 'Waiting for the converter (the conversion queue): `converted` in `pending` with a `converter_wait:*` code, by kind of wait — a separate group, not “problems”; records of external conversion only'
       required: [total, oldest_since, kinds]
       additionalProperties: false
       properties:
@@ -20538,11 +20541,11 @@ components:
             refused: { type: integer, minimum: 0 }
             by_kind:
               type: object
-              description: 'Finding kind (`secret`, `pii`, `money`, `contract`, `nda`, `custom`) → refusals containing it; `unchecked` — no-finding refusals (timeout, unconverted document, no text); `never_open` — word-based opening refusal from “never open” mark (`via: open_word`)'
+              description: 'Finding kind (`secret`, `pii`, `money`, `contract`, `nda`, `custom`) → refusals containing it; `unchecked` — refusals where the check could not be completed; `never_open` — word-based opening refusal from “never open” mark (`via: open_word`)'
               additionalProperties: { type: integer, minimum: 0 }
             by_via:
               type: object
-              description: 'Write path → number of refusals: `remember`, `upload`, `promote`, `open` (gateway), `convert` (PDF text after the converter), `move` (class move by the worker), `derive` (generated by the model for an open record — summary, events, brief summary, link to an entity — not written), `space` (name, description or slug of a space on creation and renaming), `open_word` (open on a person’s word — the agent’s `memory_open` and “Make available to agents” in the workspace), `link` (quotes and rationale of an open link), `correct` (correction of an open-class record)'
+              description: 'Write path → number of refusals: `remember`, `upload`, `promote`, `open` (gateway, the consent of “Make available to agents” included), `convert` (the document’s text after conversion), `move` (class move by the worker), `derive` (generated by the model for an open record — summary, events, brief summary, link to an entity — not written), `space` (name, description or slug of a space on creation and renaming), `open_word` (open on a person’s word — the agent’s `memory_open`), `link` (quotes and rationale of an open link), `correct` (correction of an open-class record)'
               additionalProperties: { type: integer, minimum: 0 }
             items:
               type: array
@@ -20556,7 +20559,7 @@ components:
                   via: { type: [string, 'null'], enum: [remember, upload, promote, open, convert, move, derive, space, open_word, link, correct, handover, null] }
                   kinds:
                     type: array
-                    description: 'Finding kinds (`OpenCheckKind`); word-based opening refusal from mark (`via: open_word`) uses mark kinds, also `never_open` (“never open”) and `unchecked` (PDF without text)'
+                    description: 'Finding kinds (`OpenCheckKind`); word-based opening refusal from mark (`via: open_word`) uses mark kinds, also `never_open` (“never open”) and `unchecked`'
                     items: { type: string, enum: [secret, pii, money, contract, nda, custom, never_open, unchecked] }
                   rules: { type: array, items: { type: string }, description: 'Names of matched rules' }
                   unchecked: { $ref: '#/components/schemas/OpenCheckUnchecked' }
@@ -20927,7 +20930,7 @@ components:
     OpenCheckOutcome:
       type: object
       description: |
-        Open check of a personal key’s record in its own personal space (open personal), for the record’s author only. `passed` — the check passed, the record is open: the person and all their agents see it; `pending` — a PDF is waiting for conversion, the text will be checked after it; `closed` — a finding: the record was saved closed and is not readable with a personal key. No matches are given — only the rule, kind, reason, field and position. `openable: false` — the agent does not open it on the person’s word (`memory_open`; a secret, NDA, the administrator’s own rule, “never open”, text not extracted, some pages are scans, more than 20 findings without a second pass): remove that and save again. Except for a document where some pages are scans (`unchecked: partial_text`), without a secret, NDA, own rules and “never open”: do not save it again (a repeat returns the same document — `already_known`); the author can show agents only the recognized and checked text in the workspace with the “Make available to agents” button (`POST /records/{id}/open/preview` → `state: show_anyway`, `text_only: true`, then consent). Agents do not get the file or the scan pages; the preview makes the final decision (switches, a passport outside “only you”). `text_checked: false` — closed by the title, the file name or the “never open” rule before the text was checked. The same mark is in `record_locations.open_check` (only on a closed record; a move to the open class clears it) and in the record’s `attrs.open_check_fallback`. Outside the author’s personal space (team, project) there are only `result`, `at` and `by_word: false`: the author sees the reasons in the workspace.
+        Open check of the record, for the record’s author only. `passed` — the check passed, the record is open; `pending` — a document is waiting for text extraction; `closed` — the check found something (`findings`) or could not be completed. No matches are given — only the rule, kind, reason, field and position. `openable: false` — the mark holds something an agent does not open even on the person’s word (`memory_open`). Whether and how the author can show the record in the workspace is decided by the preview (`POST /records/{id}/open/preview`) with the current settings. `text_checked: false` — the text of the record has no completed check. The same mark is in `record_locations.open_check` (only on a closed record; a move to the open class clears it) and in the record’s `attrs.open_check_fallback`. Whoever reads closed records (a workspace session, a T0 service on the author’s behalf) gets the whole mark in any space, the full view of the record included; to a key that does not read them, outside the author’s personal space (team, project) there are only `result`, `at` and `by_word: false`: the author sees the reasons in the workspace.
       required: [result]
       additionalProperties: false
       properties:
@@ -20954,12 +20957,12 @@ components:
               reason: { type: string }
               field: { type: string }
               at: { type: integer, minimum: 0 }
-        openable: { type: boolean, description: 'false — the agent does not open it on the person’s word; except for a document where some pages are scans (`unchecked: partial_text`), without a secret, NDA, own rules and “never open”: do not rewrite it — the author shows the recognized text with the “Make available to agents” button (see the schema description)' }
+        openable: { type: boolean, description: 'false — the mark holds something an agent does not open even on the person’s word (see the schema description)' }
         by_word:
           type: boolean
-          description: 'Whether an agent may open the record on the person’s explicit answer: `memory_open`. false — a secret, NDA, the administrator’s own rule, “never open”, text not extracted or some pages are scans, or the record is no longer in the owner’s personal space (moved, placed in another space or it has other readers). The author shows such a record in the workspace with the “Make available to agents” button (in personal, team and project spaces, except secrets, NDA, own rules and “never open”; a passport, a national insurance number and a payment card — only where the author alone sees the record). Outside the caller’s own personal space (the view without findings) — always false'
+          description: 'Whether an agent may open the record on the person’s explicit answer: `memory_open`. false — `memory_open` does not open it, even on the person’s word. Whether and how the author can show it in the workspace is decided by the preview (`POST /records/{id}/open/preview`). Outside the caller’s own personal space (the view without findings) — always false'
         text_checked: { type: boolean }
-        unchecked: { type: string, enum: [empty_text, partial_text], description: 'empty_text — the PDF has no text layer; partial_text — some pages are scans or pictures that cannot be checked: the document is closed, the agent does not open it on the person’s word, and the author can show agents only the recognized and checked text with the “Make available to agents” button in the workspace; do not save it again' }
+        unchecked: { type: string, enum: [empty_text, partial_text], description: 'empty_text — no readable text was obtained from the document; partial_text — the document could not be checked in full: the document is closed, the agent does not open it on the person’s word; whether the author can show agents only the extracted and checked text is decided by the preview, and the person sees in the workspace what can be done; do not save it again' }
 
     LinkRelation:
       type: string
@@ -21308,23 +21311,23 @@ components:
 
     OpenCheckRefusal:
       type: object
-      description: '`details.open_check` of an `open_check` refusal (HTTP 422): the write path and the findings (one rule — one finding per field, up to 20); with no findings — `unchecked`. `space` — space metadata on creation and renaming, for open and closed spaces; `open_word` — open on a person’s word: the agent’s `memory_open` and “Make available to agents” in the workspace; `link` — quotes and rationale of an open-class link; `correct` — correction of an open-class record; `handover` — a meeting decision handed over into an open project'
+      description: '`details.open_check` of an `open_check` refusal (HTTP 422): the write path and the findings (up to 20). `space` — space metadata on creation and renaming, for open and closed spaces; `open` — showing to agents (`POST /records/{id}/open`), the consent of “Make available to agents” included; `open_word` — open on a person’s word: the agent’s `memory_open`; `link` — quotes and rationale of an open-class link; `correct` — correction of an open-class record; `handover` — a meeting decision handed over into an open project'
       required: [via, findings]
       additionalProperties: false
       properties:
         via: { type: string, enum: [remember, upload, promote, open, space, open_word, link, correct, handover] }
         findings: { type: array, items: { $ref: '#/components/schemas/OpenCheckFinding' } }
         unchecked: { $ref: '#/components/schemas/OpenCheckUnchecked' }
-        never_by_word: { type: boolean, description: 'true — the findings include a secret, a customer from the strict NDA list, the administrator’s own rule or “never open”: it cannot be opened even on a person’s word — remove that and save again. Except for a document where some pages are scans (`unchecked: partial_text`), without such findings: the agent does not open it on the word, but do not save it again — the author shows the recognized text with the “Make available to agents” button (the `hint` leads to it)' }
-        accepted: { type: array, items: { type: string }, description: 'Human-accepted rules (skipped by check); findings are new, outside accepted rules: person opens in workspace' }
+        never_by_word: { type: boolean, description: 'true — the record is not opened on this path even with the person’s word or consent. `open_word` (the agent’s `memory_open`): the reason is in the message, `findings` and `unchecked`. `open` (consent in the workspace, together with `stale: more_found`): the fresh check found something that is never shown to agents where the record is (`findings`), and the consent does not cover it. false (only `open_word`) — the fresh check found something outside the accepted rules (`accepted`). Without the flag on `open_word` — the check could not be completed (`unchecked`). `hint` says what can be done' }
+        accepted: { type: array, items: { type: string }, description: 'Human-accepted rules (skipped by check)' }
         stale:
           type: string
           enum: [changed, more_found, audience, expired]
-          description: '“Make available to agents”: the author’s consent is out of date, there are no findings in the response — the workspace shows a new preview. `changed` — the record changed (text, a colleague’s mark, showing and hiding); `more_found` — the check found something new; `audience` — who sees it changed (space, placement, reader); `expired` — the token is older than 15 minutes'
+          description: '“Make available to agents”: the author’s consent is out of date. The response has no findings and no `unchecked`, except `more_found` with `never_by_word: true`: then `findings` are what is never shown to agents where the record is. `changed` — the record changed (text, a colleague’s mark, showing and hiding); `more_found` — the check found something new; `audience` — who sees it changed (space, placement, reader); `expired` — the token is older than 15 minutes'
 
     OpenCheckUnchecked:
       type: string
-      description: 'A refusal without findings — only checked content is written to the open class: `timeout` — the check started and did not finish within `open_check.timeout_sec` (counted from the moment it entered the check queue; usually the cause is a huge text or a heavy custom pattern); `busy` — the check server is busy: the check queue is full, the check did not wait for its turn, or the check thread cannot start — try again in a minute; `conversion_pending` — the document is still being converted; `conversion_failed` — conversion failed, there is no text; `empty_text` — the document has no recognized text; `partial_text` — some pages of the document are scans or pictures that cannot be checked (such a document is not accepted into the open class; the author can show agents the recognized and checked text without the file with the “Make available to agents” button); `original_unavailable` — the text original cannot be read from storage now (try again later); `original_too_large` — the text original is larger than 25 MB; `tree_too_large` — the record together with its edit history is larger than 48 million characters of text: the size is estimated before reading, and such a record is not checked as a whole — write what the agents need as a new note; `check_failed` — the check did not run (try again later)'
+      description: 'Only checked content is written to the open class: `timeout` — the check started and did not finish within `open_check.timeout_sec` (counted from the moment it entered the check queue); `busy` — the check server is busy — try again in a minute; `conversion_pending` — the document is still being converted; `conversion_failed` — conversion failed, there is no text; `empty_text` — no readable text was obtained from the document; `partial_text` — the document could not be checked in full (whether the author can show agents the extracted and checked text without the file is decided by the preview of “Make available to agents”); `original_unavailable` — the text original cannot be read from storage now (try again later); `original_too_large` — the text original is larger than 25 MB; `tree_too_large` — the record together with its edit history could not be checked whole — write what the agents need as a new note; `check_failed` — the check did not run (try again later)'
       enum: [timeout, busy, conversion_pending, conversion_failed, empty_text, partial_text, original_unavailable, original_too_large, tree_too_large, check_failed]
 
     OpenCheckRule:

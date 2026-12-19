@@ -26,7 +26,7 @@
 //   record there would enter the curators' review as a separate write.
 import { archivedDenied, binder, CHAIN_HEAD, CHAIN_MEMBERS, CONVERTER_FAST_PROFILE, decodeVariants, legacyScanCharsetsOf, DOC_CHAIN_KINDS, legacyCharsetOf, inProgress, instanceTz, invalid, isChainType, jsonTextVariants, log,
          MARK_VERSION_RETRIED_SQL, MemoryError, newId,
-         notFound, recordPath, recordText, textCharset, tx, versionPendingOf, visibleSql, type ConverterFormat, type DataClass, type VersionPending, logText } from "@memory/shared";
+         notFound, pendingConversionMark, recordPath, recordText, textCharset, tx, versionPendingOf, visibleSql, type ConverterFormat, type DataClass, type VersionPending, logText } from "@memory/shared";
 import type pg from "pg";
 import type { Hono } from "hono";
 import type { App, Caller } from "./context.ts";
@@ -48,6 +48,11 @@ export interface VersionPrep {
   mime: string;
   converting: boolean;
   format?: ConverterFormat;
+  /**
+   * The reading of "a converter is configured" that accepted the format of this request (converterFormatsFor in
+   * write.ts): the pending mark chooses the route of the new version by it, and no setting is read again.
+   */
+  converterConfigured: boolean;
   /** "Same file" hashes of upload() (uploadHashes): the first one is over the NFC name and is stored with the new version. */
   hashes: Buffer[];
   entityKeys?: string[];
@@ -219,7 +224,7 @@ async function writeVersion(app: App, caller: Caller, a: VersionArgs, p: Version
     return answer(app, caller, t, { id: t.rec.id, version: t.rec.version, supersedes_id: t.rec.supersedes_id, already: true, cls, occurred: t.rec.occurred_at, dropped: 0, bytes: a.bytes.length });
   const converting = p.converting;
   if (converting && t.space.kind === "org") throw invalid(docVersionText("version_format_org"), { reason: "version_format_org", field: "replaces" });
-  // the same file is already being processed as a new version of this document (a second click, a retried
+  // the same file is already uploaded as a new version of this document (a second click, a retried
   // request) — uploaded on top of this head or of an older version of the chain (a text version landed meanwhile)
   if (converting) {
     const chain = [t.rec.id, ...(await headDb.query(CHAIN_MEMBERS, [[t.rec.id]])).rows.map((r) => String(r.id))];
@@ -255,7 +260,8 @@ async function writeVersion(app: App, caller: Caller, a: VersionArgs, p: Version
     domains: a.domains !== undefined ? checkDomains(app, a.domains) : [...(t.rec.domain_tags ?? [])], entities, ownerId: t.rec.owner_id,
     ...(audience ? { audiencePeople: audience } : {}),
     attrs: pendingMark
-      ? { filename: a.filename, conversion: { status: "pending", profile: CONVERTER_FAST_PROFILE }, uploaded_by: me.id, version_pending: pendingMark }
+      ? { filename: a.filename, conversion: pendingConversionMark({ profile: CONVERTER_FAST_PROFILE, format: p.format, converterConfigured: p.converterConfigured }),
+          uploaded_by: me.id, version_pending: pendingMark }
       : { filename: a.filename, original_charset: textCharset(a.bytes, legacy), uploaded_by: me.id },
     openCheckExtra: [...otherReadings, ...jsonReadings].map((value) => ({ field: "text" as const, value })),
     ...(converting ? { needsConversion: true, ...(p.format ? { convertFormat: p.format } : {}) } : {}),

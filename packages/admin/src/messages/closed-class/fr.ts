@@ -13,7 +13,7 @@ export const text: Messages<typeof en.text> = {
     if (more > 0) parts[parts.length - 1] += text.andMore(more);
     if (mark.unchecked === "empty_text") parts.push(text.noTextCouldBeExtractedFrom);
     else if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
-    if (!parts.length) parts.push((mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
+    if (!parts.length) parts.push(!mark.unchecked && (mark.kinds ?? []).includes("unchecked") ? text.theCheckCouldNotBeCompleted : (mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
     return parts.join("; ");
   },
   checkLead: (source: string | null, origin: string | null, personal: boolean, space: string | null): string => {
@@ -31,14 +31,16 @@ export const text: Messages<typeof en.text> = {
   neverAdvice: (reasons: string): string => text.thisRecordCannotBeShownTo(reasons, text.asANewNoteOrUpload),
   sensitiveAdvice: (): string => text.passportDetailsSnilsAndBankCard(text.asANewNoteOrUpload),
   noWriteAdvice: (space: string | null): string => text.youCanNoLongerChangeRecords(space ? text.inTheSpace(space) : text.inThisSpace),
-  orgAdvice: (): string => text.recordsWithThisFindingCannotBe(text.asANewNoteOrUpload),
-  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3(text.asANewNoteOrUpload) : text.theAdministratorHasDisabledMakeAvailable2(text.asANewNoteOrUpload),
+  orgAdvice: (): string => text.recordsWithThisFindingCannotBe,
+  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3 : text.theAdministratorHasDisabledMakeAvailable2,
   ownerChange: (previous: string | null, department: boolean): string => [text.theNewOwnerManagesMembershipAnd, previous ? text.thePreviousOwnerWillRemainA(previous) : "", department ? text.theOrgTableAlsoSetsThe : ""].filter(Boolean).join(" "),
   keptReasons: (reasons: readonly string[]): string => !reasons.length ? text.informationThatIsUsuallyHiddenFrom : reasons.length === 1 ? reasons[0]! : text.and(reasons.slice(0, -1).join(", "), reasons[reasons.length - 1]),
   keptWhy: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">): string => {
-    const reasons = [...new Set((mark.findings ?? []).filter(f => f.kind !== "never_open").map(f => f.reason))];
-    const parts = reasons.length || mark.unchecked !== "partial_text" ? [`le contrôle a détecté ${text.keptReasons(reasons)}${mark.via === "convert" && reasons.length ? " dans le texte" : ""}`] : [];
-    if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
+    const found = (mark.findings ?? []).filter(f => f.kind !== "never_open"), reasons = [...new Set(found.map(f => f.reason))];
+    const inText = mark.via === "convert" && mark.unchecked !== "empty_text" && found.length > 0 && found.every(f => f.field === "text");
+    const unread = mark.unchecked === "empty_text" ? text.noTextCouldBeExtractedFrom : mark.unchecked || mark.kinds?.includes("unchecked") ? text.somePagesAreScansAndCould : null;
+    const parts = reasons.length || !unread ? [`le contrôle a détecté ${text.keptReasons(reasons)}${inText ? " dans le texte" : ""}`] : [];
+    if (unread) parts.push(unread);
     return parts.join("; ");
   },
   keptUpload: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">, kind: string | null, name: string | null): string => text.fileSavedButAgentsCannotSee(text.keptWhy(mark), text.peopleIn(kind, name)),
@@ -65,19 +67,26 @@ export const text: Messages<typeof en.text> = {
   thisRecordWasSavedButThe: (value0: string | number | null | undefined): string => `Cette fiche a été enregistrée ${value0}, mais le contrôle a détecté`,
   andMore: (value0: string | number | null | undefined): string => ` et ${value0} autres`,
   noTextCouldBeExtractedFrom: "aucun texte n’a pu être extrait du fichier : il n’y a rien à contrôler",
-  somePagesAreScansAndCould: "certaines pages sont des scans et n’ont pas pu être contrôlées",
+  somePagesAreScansAndCould: "le document n’a pas pu être contrôlé en entier",
   aCheckFinding: "une détection du contrôle",
+  theCheckCouldNotBeCompleted: "le contrôle n’a pas pu être mené à terme",
+  disabledNoFindingsAdvice: "L’équipe d’administration a désactivé « Rendre accessible aux agents ». Si les agents en ont besoin, enregistrez ce dont ils ont besoin dans une nouvelle note.",
+  noFindingConsentAdvice: "Si les agents en ont besoin, sélectionnez « Rendre accessible aux agents ».",
+  noFindingOpenAdvice: "Sélectionnez « Rendre accessible aux agents » pour voir ce qui peut être fait.",
+  noFindingScope: "Uniquement cette fiche dans son état actuel : le texte extrait que la mémoire a contrôlé. La mémoire redemandera votre consentement si cette fiche ou les fiches qui en sont extraites changent, si un collègue ajoute une annotation, si la fiche est déplacée ou placée dans un autre espace, ou si quelqu’un reçoit un accès distinct. Les éléments détectés plus tard ne seront pas montrés aux agents.",
+  noFindingAck: "J’ai créé la fiche et je comprends que les agents verront le texte extrait contrôlé par la mémoire",
   ifAgentsNeedThisTellYour: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `Si les agents en ont besoin, dites à votre agent « montrer la fiche aux agents » ou sélectionnez « ${value0} » ici. Votre consentement couvrira ${value1}.`,
   ifAgentsNeedThisTellYour2: (value0: string | number | null | undefined): string => `Si les agents en ont besoin, dites à votre agent « montrer la fiche aux agents ». Votre consentement couvrira ${value0}.`,
-  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `Si les agents en ont besoin, sélectionnez « ${value0} » : la mémoire montrera ce qu’elle a détecté et qui verra la fiche, puis demandera votre consentement.`,
+  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `Si les agents en ont besoin, sélectionnez « ${value0} ».`,
   thisCannotBeShownEvenWith: "Cela ne peut pas être montré, même avec votre consentement. Retirez-le et enregistrez une nouvelle fiche.",
+  noReadableTextAdvice: "Vous pouvez importer à la place un PDF dont le texte peut être sélectionné et copié ; si les pages sont des images, leur lecture nécessite un convertisseur de documents qui reconnaît le texte.",
   asANewNoteOrUpload: "créez une nouvelle note, ou importez de nouveau un fichier corrigé (modifier cette fiche n’y changera rien : la mémoire contrôle aussi ses versions antérieures)",
   theAdministratorHasDisabledMakeAvailable: (value0: string | number | null | undefined): string => `L’équipe d’administration a désactivé « Rendre accessible aux agents ». Si les agents en ont besoin, enregistrez ce dont ils ont besoin sans les éléments détectés : ${value0}.`,
   allFindingsOfTheseKindsIn: "tous les éléments détectés de ces types dans la fiche et dans les fiches qui en sont extraites, dans leur état actuel",
-  theUsualShowToAgentsAction: "L’action habituelle « Montrer aux agents » sera refusée à cause de cette détection. Sélectionnez « Rendre accessible aux agents » pour examiner les éléments détectés et donner votre consentement.",
-  showToAgentsWillCheckThe: "« Montrer aux agents » contrôlera de nouveau la fiche et refusera si l’élément détecté est toujours là.",
+  theUsualShowToAgentsAction: "Sélectionnez « Rendre accessible aux agents ».",
+  showToAgentsWillCheckThe: "« Montrer aux agents » contrôlera de nouveau la fiche et refusera si le contrôle détecte encore quelque chose ou ne peut pas la contrôler en entier.",
   makeAvailableToAgents: "Rendre accessible aux agents",
-  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `Cette fiche a déjà été montrée aux agents, puis masquée. Pour la montrer de nouveau, sélectionnez « ${value0} » : la mémoire affichera de nouveau les éléments détectés et demandera votre consentement.`,
+  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `Cette fiche a déjà été montrée aux agents, puis masquée. Pour la montrer de nouveau, sélectionnez « ${value0} ».`,
   showTheRecordToAgents2: "Montrer la fiche aux agents ?",
   aiAgentsOfEveryoneWhoCan2: "Les agents IA de toutes les personnes qui peuvent voir cette fiche, comme Claude Code ou Codex, pourront la lire. Ces agents utilisent des modèles cloud externes : le texte de la fiche sera donc envoyé hors de votre entreprise.",
   youCanHideTheRecordFrom: "Vous pourrez masquer de nouveau la fiche aux agents, mais ils conserveront ce qu’ils ont déjà lu.",
@@ -106,29 +115,29 @@ export const text: Messages<typeof en.text> = {
   agentsUseExternalCloudModelsSo: "Les agents utilisent des modèles cloud externes : le texte de la fiche sera donc envoyé hors de votre entreprise.",
   onlyThisRecordAsItIs: "Uniquement cette fiche dans son état actuel, et uniquement les types d’informations listés ci-dessus, où qu’ils apparaissent dans la fiche. La mémoire redemandera votre consentement si cette fiche ou les fiches qui en sont extraites changent, si un collègue ajoute une annotation, si la fiche est déplacée ou placée dans un autre espace, ou si quelqu’un reçoit un accès distinct. Les éléments détectés plus tard ne seront pas montrés aux agents.",
   theCountShowsHowManyPlaces: "Le nombre indique dans combien d’endroits de la fiche (titre, résumé, texte, fichier et fiches extraites) l’élément a été détecté. Le résumé est un endroit à part, même s’il reprend le début du texte : les agents le voient dans les résultats de recherche. Un endroit peut contenir plusieurs occurrences de cette information, et les agents les verront toutes.",
-  theFileContainsScannedPagesAgents: "Le fichier contient des pages numérisées. Les agents ne recevront que le texte reconnu et contrôlé par la mémoire. Le fichier lui-même et les pages numérisées resteront visibles uniquement par les personnes.",
+  theFileContainsScannedPagesAgents: "Le document n’a pas pu être contrôlé en entier. Les agents ne recevront que le texte extrait et contrôlé par la mémoire. Le fichier lui-même restera visible uniquement par les personnes.",
   iAmTheRecordAuthorAnd: "J’ai créé la fiche et je comprends que les agents verront les informations détectées par le contrôle",
   keepHidden: "Garder masquée",
   ifThisPageHasBeenOpen: "Si cette page est ouverte depuis plus de 15 minutes, actualisez-la pour que la mémoire puisse contrôler de nouveau la fiche.",
   thisRecordCannotBeShownTo: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `Cette fiche ne peut pas être montrée aux agents, même avec votre consentement, car elle contient ${value0}. Si les agents en ont besoin, enregistrez ce dont ils ont besoin sans cela : ${value1}.`,
   passportDetailsSnilsAndBankCard: (value0: string | number | null | undefined): string => `Les données de passeport, les numéros d’identification nationaux et les numéros de carte bancaire ne peuvent être montrés aux agents que dans votre espace personnel, quand personne d’autre ne le voit. Les autres informations peuvent l’être : enregistrez-les sans ces données : ${value0}.`,
-  noTextWasFoundInThe: "Aucun texte n’a été trouvé dans le fichier : il s’agit sans doute d’un scan ou de photos de pages. Il n’y a rien à montrer aux agents ; seules les personnes voient le fichier.",
+  noTextWasFoundInThe: "Ce document ne peut pas être montré aux agents : aucun texte lisible n’a été obtenu à partir de lui ou d’une version antérieure.",
   theRecordAndItsEditHistory: "La fiche et son historique de modifications sont trop volumineux pour être contrôlés en entier. Enregistrez ce dont les agents ont besoin dans une nouvelle note.",
-  theAdministratorHasDisabledShowingScans: "L’équipe d’administration a désactivé l’affichage des scans sous forme de texte. Seules les personnes voient le fichier.",
+  theAdministratorHasDisabledShowingScans: "Ce document ne peut pas être montré aux agents : une version antérieure n’a pas pu être contrôlée en entier, ou l’équipe d’administration a désactivé l’affichage sous forme de texte des documents qui n’ont pas pu être contrôlés en entier.",
   inTheSpace: (value0: string | number | null | undefined): string => `dans l’espace « ${value0} »`,
   inThisSpace: "dans cet espace",
   youCanNoLongerChangeRecords: (value0: string | number | null | undefined): string => `Vous ne pouvez plus modifier de fiches ${value0} : cette fiche ne peut donc pas être montrée aux agents.`,
-  recordsWithThisFindingCannotBe: (value0: string | number | null | undefined): string => `Les fiches comportant cette détection ne peuvent pas être montrées aux agents dans « Connaissances de l’entreprise ». Enregistrez ce dont les agents ont besoin sans les éléments détectés : ${value0}.`,
-  thisRecordIsPlacedInCompany: "Cette fiche est placée dans « Connaissances de l’entreprise » : elle ne peut pas être montrée aux agents avec cette détection.",
+  recordsWithThisFindingCannotBe: "Une fiche de « Connaissances de l’entreprise » ne peut pas être montrée aux agents de cette façon. Enregistrez ce dont les agents ont besoin dans une nouvelle note.",
+  thisRecordIsPlacedInCompany: "Cette fiche est placée dans « Connaissances de l’entreprise » : elle ne peut pas être montrée aux agents de cette façon.",
   someRecordsExtractedFromThisRecord: "Certaines fiches extraites de cette fiche sont dans un autre espace : elles ne peuvent donc pas toutes être montrées ensemble.",
   meetingsAndRecordsDerivedFromThem: "Les réunions et les fiches qui en dérivent ne peuvent pas être montrées ainsi. C’est aussi le cas des fiches dont la source a été supprimée ou dont le lien vers la source est incomplet : la mémoire ne peut pas vérifier si elles viennent d’une réunion.",
-  theAdministratorHasDisabledMakeAvailable2: (value0: string | number | null | undefined): string => `L’équipe d’administration a désactivé « Rendre accessible aux agents ». Enregistrez ce dont les agents ont besoin sans les éléments détectés : ${value0}. Vous pouvez aussi contacter l’équipe d’administration.`,
-  theAdministratorHasDisabledMakeAvailable3: (value0: string | number | null | undefined): string => `L’équipe d’administration a désactivé « Rendre accessible aux agents » dans les équipes et les projets. Enregistrez ce dont les agents ont besoin sans les éléments détectés : ${value0}. Vous pouvez aussi contacter l’équipe d’administration.`,
+  theAdministratorHasDisabledMakeAvailable2: "L’équipe d’administration a désactivé « Rendre accessible aux agents ». Enregistrez ce dont les agents ont besoin dans une nouvelle note. Vous pouvez aussi contacter l’équipe d’administration.",
+  theAdministratorHasDisabledMakeAvailable3: "L’équipe d’administration a désactivé « Rendre accessible aux agents » dans les équipes et les projets. Enregistrez ce dont les agents ont besoin dans une nouvelle note. Vous pouvez aussi contacter l’équipe d’administration.",
   theRecordCouldNotBeChecked: "La fiche n’a pas pu être contrôlée pour le moment. Réessayez dans une minute.",
   theFileIsStillBeingProcessed: "Le fichier est encore en cours de traitement. Rouvrez cette page quand le traitement sera terminé.",
   theRecordCouldNotBeChecked2: "La fiche n’a pas pu être contrôlée. Actualisez la page dans une minute.",
   onlyTheRecordAuthorCanMake: "Seule la personne qui a créé la fiche peut la rendre accessible aux agents.",
-  agentsSeeOnlyRecognisedTextThey: "Les agents ne voient que le texte reconnu ; ils ne reçoivent ni le fichier lui-même ni ses pages numérisées.",
+  agentsSeeOnlyRecognisedTextThey: "Les agents ne voient que le texte extrait ; ils ne reçoivent pas le fichier lui-même.",
   saveAsANewNote: "Enregistrer comme nouvelle note",
   uploadAgain: "Importer de nouveau",
   informationThatIsUsuallyHiddenFrom: "des informations normalement masquées aux agents IA",

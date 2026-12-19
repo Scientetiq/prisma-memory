@@ -10,7 +10,8 @@ export const text = {
     if (more > 0) parts[parts.length - 1] += text.andMore(more);
     if (mark.unchecked === "empty_text") parts.push(text.noTextCouldBeExtractedFrom);
     else if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
-    if (!parts.length) parts.push((mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
+    // the kind "unchecked" with no findings and no reason: the check could not be completed
+    if (!parts.length) parts.push(!mark.unchecked && (mark.kinds ?? []).includes("unchecked") ? text.theCheckCouldNotBeCompleted : (mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
     return parts.join("; ");
   },
   checkLead: (source: string | null, origin: string | null, personal: boolean, space: string | null): string => {
@@ -28,14 +29,17 @@ export const text = {
   neverAdvice: (reasons: string): string => text.thisRecordCannotBeShownTo(reasons, text.asANewNoteOrUpload),
   sensitiveAdvice: (): string => text.passportDetailsSnilsAndBankCard(text.asANewNoteOrUpload),
   noWriteAdvice: (space: string | null): string => text.youCanNoLongerChangeRecords(space ? text.inTheSpace(space) : text.inThisSpace),
-  orgAdvice: (): string => text.recordsWithThisFindingCannotBe(text.asANewNoteOrUpload),
-  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3(text.asANewNoteOrUpload) : text.theAdministratorHasDisabledMakeAvailable2(text.asANewNoteOrUpload),
+  orgAdvice: (): string => text.recordsWithThisFindingCannotBe,
+  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3 : text.theAdministratorHasDisabledMakeAvailable2,
   ownerChange: (previous: string | null, department: boolean): string => [text.theNewOwnerManagesMembershipAnd, previous ? text.thePreviousOwnerWillRemainA(previous) : "", department ? text.theOrgTableAlsoSetsThe : ""].filter(Boolean).join(" "),
   keptReasons: (reasons: readonly string[]): string => !reasons.length ? text.informationThatIsUsuallyHiddenFrom : reasons.length === 1 ? reasons[0]! : text.and(reasons.slice(0, -1).join(", "), reasons[reasons.length - 1]),
   keptWhy: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">): string => {
-    const reasons = [...new Set((mark.findings ?? []).filter(f => f.kind !== "never_open").map(f => f.reason))];
-    const parts = reasons.length || mark.unchecked !== "partial_text" ? [`the check found ${text.keptReasons(reasons)}${mark.via === "convert" && reasons.length ? " in the text" : ""}`] : [];
-    if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
+    const found = (mark.findings ?? []).filter(f => f.kind !== "never_open"), reasons = [...new Set(found.map(f => f.reason))];
+    // the mark decides: "in the text" only when every finding is there, and the file's own reason when nothing was found
+    const inText = mark.via === "convert" && mark.unchecked !== "empty_text" && found.length > 0 && found.every(f => f.field === "text");
+    const unread = mark.unchecked === "empty_text" ? text.noTextCouldBeExtractedFrom : mark.unchecked || mark.kinds?.includes("unchecked") ? text.somePagesAreScansAndCould : null;
+    const parts = reasons.length || !unread ? [`the check found ${text.keptReasons(reasons)}${inText ? " in the text" : ""}`] : [];
+    if (unread) parts.push(unread);
     return parts.join("; ");
   },
   keptUpload: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">, kind: string | null, name: string | null): string => text.fileSavedButAgentsCannotSee(text.keptWhy(mark), text.peopleIn(kind, name)),
@@ -62,19 +66,26 @@ export const text = {
   thisRecordWasSavedButThe: (value0: string | number | null | undefined): string => `This record was saved ${value0}, but the check found`,
   andMore: (value0: string | number | null | undefined): string => ` and ${value0} more`,
   noTextCouldBeExtractedFrom: "no text could be extracted from the file, so there is nothing to check",
-  somePagesAreScansAndCould: "some pages are scans and could not be checked",
+  somePagesAreScansAndCould: "the document could not be checked in full",
   aCheckFinding: "a check finding",
+  theCheckCouldNotBeCompleted: "the check could not be completed",
+  disabledNoFindingsAdvice: "The administrator has disabled “Make available to agents”. If agents need this, save what they need as a new note.",
+  noFindingConsentAdvice: "If agents need this, select “Make available to agents”.",
+  noFindingOpenAdvice: "Select “Make available to agents” to see what can be done.",
+  noFindingScope: "Only this record as it is now: the extracted text that memory has checked. Memory will ask again if this record or records extracted from it change, a colleague adds an annotation, the record is moved or placed in another space, or someone receives separate access. Findings discovered later will not be shown to agents.",
+  noFindingAck: "I am the record author and understand that agents will see the extracted text that memory has checked",
   ifAgentsNeedThisTellYour: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `If agents need this, tell your agent “show it” or select “${value0}” here. Your consent will cover ${value1}.`,
   ifAgentsNeedThisTellYour2: (value0: string | number | null | undefined): string => `If agents need this, tell your agent “show it”. Your consent will cover ${value0}.`,
-  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `If agents need this, select “${value0}”: memory will show what it found and who will see the record, and ask for your consent.`,
+  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `If agents need this, select “${value0}”.`,
   thisCannotBeShownEvenWith: "This cannot be shown even with your consent. Remove it and save a new record.",
+  noReadableTextAdvice: "Instead, you can upload a PDF with text that can be selected and copied; if the pages are pictures, reading them needs a document converter that can recognise text.",
   asANewNoteOrUpload: "as a new note, or upload a corrected file again (editing this record will not help: memory checks its earlier versions too)",
   theAdministratorHasDisabledMakeAvailable: (value0: string | number | null | undefined): string => `The administrator has disabled “Make available to agents”. If agents need this, save what they need without the findings ${value0}.`,
   allFindingsOfTheseKindsIn: "all findings of these kinds in the record and records extracted from it, as they are now",
-  theUsualShowToAgentsAction: "The usual “Show to agents” action will refuse because of this finding. Select “Make available to agents” to review the findings and give consent.",
-  showToAgentsWillCheckThe: "“Show to agents” will check the record again and refuse if the finding is still there.",
+  theUsualShowToAgentsAction: "Select “Make available to agents”.",
+  showToAgentsWillCheckThe: "“Show to agents” will check the record again and refuse if the check still finds something or cannot check all of it.",
   makeAvailableToAgents: "Make available to agents",
-  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `This record was previously shown to agents and then hidden. To show it again, select “${value0}”: memory will show the findings again and ask for your consent.`,
+  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `This record was previously shown to agents and then hidden. To show it again, select “${value0}”.`,
   showTheRecordToAgents2: "Show the record to agents?",
   aiAgentsOfEveryoneWhoCan2: "AI agents of everyone who can see this record, such as Claude Code or Codex, will be able to read it. These agents use external cloud models, so the record text will be sent outside your company.",
   youCanHideTheRecordFrom: "You can hide the record from agents again, but they will keep what they have already read.",
@@ -103,29 +114,29 @@ export const text = {
   agentsUseExternalCloudModelsSo: "Agents use external cloud models, so the record text will be sent outside your company.",
   onlyThisRecordAsItIs: "Only this record as it is now, and only the kinds of information listed above, wherever they occur in the record. Memory will ask again if this record or records extracted from it change, a colleague adds an annotation, the record is moved or placed in another space, or someone receives separate access. Findings discovered later will not be shown to agents.",
   theCountShowsHowManyPlaces: "The count shows how many places in the record (title, summary, text, file and extracted records) contain the finding. The summary is a separate place even if it repeats the start of the text: agents see it in search results. A place may contain several instances of this information, and agents will see them all.",
-  theFileContainsScannedPagesAgents: "The file contains scanned pages. Agents will receive only recognised text that memory has checked. The file itself and scanned pages will remain visible only to people.",
+  theFileContainsScannedPagesAgents: "The document could not be checked in full. Agents will receive only the extracted text that memory has checked. The file itself will remain visible only to people.",
   iAmTheRecordAuthorAnd: "I am the record author and understand that agents will see the information the check found",
   keepHidden: "Keep hidden",
   ifThisPageHasBeenOpen: "If this page has been open for more than 15 minutes, refresh it so memory can check the record again.",
   thisRecordCannotBeShownTo: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `This record cannot be shown to agents even with your consent because it contains ${value0}. If agents need this, save what they need without it ${value1}.`,
   passportDetailsSnilsAndBankCard: (value0: string | number | null | undefined): string => `Passport details, national ID numbers and bank card numbers can be shown to agents only in your personal space when only you can see it. Other information can be shown: save it without these details ${value0}.`,
-  noTextWasFoundInThe: "No text was found in the file. It appears to be a scan or photos of pages. There is nothing to show agents; only people can see the file.",
+  noTextWasFoundInThe: "This document cannot be shown to agents: no readable text was obtained from it or from an earlier version of it.",
   theRecordAndItsEditHistory: "The record and its edit history are too large to check in full. Save what agents need as a new note.",
-  theAdministratorHasDisabledShowingScans: "The administrator has disabled showing scans as text. Only people can see the file.",
+  theAdministratorHasDisabledShowingScans: "This document cannot be shown to agents: an earlier version of it could not be checked in full, or the administrator has disabled showing documents that could not be checked in full as text.",
   inTheSpace: (value0: string | number | null | undefined): string => `in the space “${value0}”`,
   inThisSpace: "in this space",
   youCanNoLongerChangeRecords: (value0: string | number | null | undefined): string => `You can no longer change records ${value0}, so this record cannot be shown to agents.`,
-  recordsWithThisFindingCannotBe: (value0: string | number | null | undefined): string => `Records with this finding cannot be shown to agents in “Company knowledge”. Save what agents need without the findings ${value0}.`,
-  thisRecordIsPlacedInCompany: "This record is placed in “Company knowledge”, so it cannot be shown to agents with this finding.",
+  recordsWithThisFindingCannotBe: "You cannot show a record in “Company knowledge” to agents this way. Save what agents need as a new note.",
+  thisRecordIsPlacedInCompany: "This record is placed in “Company knowledge”, so it cannot be shown to agents this way.",
   someRecordsExtractedFromThisRecord: "Some records extracted from this record are in another space, so they cannot all be shown together.",
   meetingsAndRecordsDerivedFromThem: "Meetings and records derived from them cannot be shown this way. Neither can records whose source was deleted or whose source link is incomplete: memory cannot verify whether they came from a meeting.",
-  theAdministratorHasDisabledMakeAvailable2: (value0: string | number | null | undefined): string => `The administrator has disabled “Make available to agents”. Save what agents need without the findings ${value0}, or ask your administrator.`,
-  theAdministratorHasDisabledMakeAvailable3: (value0: string | number | null | undefined): string => `The administrator has disabled “Make available to agents” in teams and projects. Save what agents need without the findings ${value0}, or ask your administrator.`,
+  theAdministratorHasDisabledMakeAvailable2: "The administrator has disabled “Make available to agents”. Save what agents need as a new note, or ask your administrator.",
+  theAdministratorHasDisabledMakeAvailable3: "The administrator has disabled “Make available to agents” in teams and projects. Save what agents need as a new note, or ask your administrator.",
   theRecordCouldNotBeChecked: "The record could not be checked right now. Try again in a minute.",
   theFileIsStillBeingProcessed: "The file is still being processed. Reopen this page when processing is complete.",
   theRecordCouldNotBeChecked2: "The record could not be checked. Refresh the page in a minute.",
   onlyTheRecordAuthorCanMake: "Only the record author can make it available to agents.",
-  agentsSeeOnlyRecognisedTextThey: "Agents see only recognised text; they do not receive the file itself or its scanned pages.",
+  agentsSeeOnlyRecognisedTextThey: "Agents see only the extracted text; they do not receive the file itself.",
   saveAsANewNote: "Save as a new note",
   uploadAgain: "Upload again",
   informationThatIsUsuallyHiddenFrom: "information that is usually hidden from AI agents",

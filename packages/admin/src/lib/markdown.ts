@@ -175,6 +175,26 @@ const FENCE_OPEN = /^\s*(```|~~~)/;
 /** The due date of a line of the summary actions section: "…, due date: X [05:00](#t-300)" (workers pipeline/render.ts). */
 const ACTION_DUE = /, due date: (.+?)(?:\s+\[[^\]]*\](?:\([^)]*\))?)?\s*$/u;
 
+/**
+ * The text of a document read by the built-in PDF reader, shown literally: the part is split at line feeds; a page anchor
+ * line becomes the page separator `renderMarkdown` emits, and every other run of lines becomes one block of the structure of
+ * its code block, `<pre><code>…</code></pre>`, with the lines HTML-encoded and joined by line feeds. Nothing is read as
+ * Markdown. The inner element keeps a line feed that directly follows the opening tag (an HTML parser drops one right after
+ * `<pre>`), so the text content of the blocks equals the lines of the part, empty lines and a cut inside a line included.
+ */
+export function renderLiteralPages(content: string): string {
+  const out: string[] = [];
+  let run: string[] | null = null;
+  const flush = () => { if (run) { out.push(`<pre><code>${esc(run.join("\n"))}</code></pre>`); run = null; } };
+  for (const l of content.split("\n")) {
+    const pm = PAGE.exec(l);
+    if (pm) { flush(); out.push(M.page(pm[1], pm[1])); continue; }
+    (run ??= []).push(l);
+  }
+  flush();
+  return out.join("\n");
+}
+
 export function renderMarkdown(src: string, type = "document", o: RenderOptions = {}): string {
   const lines = src.replace(/\r\n?/g, "\n").split("\n").map((l) => (o.untimed ? untimedLine(l) : l));
   const out: string[] = [];

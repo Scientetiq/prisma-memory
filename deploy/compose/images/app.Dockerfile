@@ -7,6 +7,7 @@ WORKDIR /app
 
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc tsconfig.base.json ./
 COPY packages/connectors/package.json ./packages/connectors/
+COPY packages/converter/package.json ./packages/converter/
 COPY packages/gateway/package.json ./packages/gateway/
 COPY packages/i18n/package.json ./packages/i18n/
 COPY packages/mcp-core/package.json ./packages/mcp-core/
@@ -20,6 +21,11 @@ RUN corepack enable \
 COPY contracts ./contracts
 COPY packages/connectors/tsconfig.json ./packages/connectors/
 COPY packages/connectors/src ./packages/connectors/src
+# The PDF text reader of the workers: its sources, and in vendor the two pdf.js files, their character maps and the
+# licence texts that travel beside them. Tests, tools and type declarations of the package stay out.
+COPY packages/converter/tsconfig.json ./packages/converter/
+COPY packages/converter/src ./packages/converter/src
+COPY packages/converter/vendor ./packages/converter/vendor
 COPY packages/gateway/tsconfig.json ./packages/gateway/
 COPY packages/gateway/src ./packages/gateway/src
 COPY packages/i18n/tsconfig.json ./packages/i18n/

@@ -178,10 +178,10 @@ const PERSONAL_LEAD: Partial<Record<OpenVia, Message<any>>> = { remember: T.pers
 
 /**
  * "Show to agents" by a person in the workplace: the hint has no "T0 services" — they mean
- * nothing to a person. A finding — the "Make available to agents" button on the record page; nothing to check — as text again.
- * Some pages of the file are scans (`partial_text`), and showing scans as text is on here: a scan uploaded
- * by a person to a personal or closed space gets no check mark, and only this refusal leads it to "Make available to agents"
- * — the workplace opens the panel ("text only"). The hint must not contradict the link to it (humanOpenScansHint).
+ * nothing to a person. A finding, or a document that could not be checked in full (`partial_text`) while showing such
+ * documents as text is on here: the hint sends the person to the record page, which shows what can be done (humanOpenHint, humanOpenScansHint) —
+ * no button and no outcome are named, since the page decides (switches, findings never shown, the record's place).
+ * Nothing to check — as text again.
  * A file from the workplace is not accepted: where to upload instead of open — without "T0" and space addresses (humanUploadClosed).
  * Showing despite a finding is turned off here by the administrator ("no button anywhere") — we do not name the button (humanOpenOffHint).
  */
@@ -238,15 +238,15 @@ export async function refuseOpen(app: App, caller: Caller, a: GuardArgs, out: Ou
     hint = say(T.uploadPartial, { closed: closedHere });
   else if (unchecked === "busy") hint = say(T.tryMinute);
   else if (unchecked === "original_unavailable" || unchecked === "check_failed") hint = say(T.tryMinutes);
-  // a scan for a person in the workplace: "text only" — the "Make available to agents" button, unless the administrator turned
-  // it or showing scans as text off; otherwise, and for keys, the texts below
-  // a scan in an older version of the chain: "text only" relaxes the head alone — no button named
+  // a document not checked in full, for a person in the workplace, showing such documents as text on: the record page shows
+  // what can be done; otherwise, and for keys, the texts below. An older version not checked in full: "text only" relaxes
+  // the head alone
   else if (unchecked === "partial_text" && a.via === "open" && !a.uncheckedVersion && isHumanSession(caller) && despiteSettings(app.settings).scansText && await despiteHere(app, a.spaceId))
     hint = say(T.humanOpenScansHint);
-  // some pages are scans: as a scan without text — image pages cannot be checked, the original with them does not go to agents
+  // not checked in full: as a document without text — the original does not go to agents
   else if (unchecked === "conversion_failed" || unchecked === "empty_text" || unchecked === "partial_text" || (unchecked === "original_too_large" && (a.via === "open" || a.via === "open_word")))
     hint = a.via === "open" && isHumanSession(caller) ? say(T.humanOpenUncheckedHint) : say(T.closedUnchecked);
-  // for a person in the workplace — the "Make available to agents" button unless the administrator turned it off; keys: the texts below
+  // for a person in the workplace — the record page unless the administrator turned showing despite a finding off; keys: the texts below
   else if (a.via === "open" && isHumanSession(caller)) hint = await despiteHere(app, a.spaceId) ? say(T.humanOpenHint) : say(T.humanOpenOffHint);
   else if (a.via === "open" || a.via === "open_word") hint = say(T.openStaysClosed);
   else if (a.via === "promote") hint = say(T.promoteHint);
@@ -282,7 +282,9 @@ export async function refuseOpen(app: App, caller: Caller, a: GuardArgs, out: Ou
   // the "never open" rule — first and in its own words: "looks like a phone number" would say the wrong thing —
   // in a team or project a phone by itself keeps the file closed, it does not refuse
   const neverWhy = never.length ? say(T.neverWhy, { reasons: [...new Set(never.map((f) => f.reason))].join(", ") }) : null;
-  const why = unchecked ? openCheckUncheckedText(lang, unchecked)
+  // `partial_text`: the reader gives it without saying why (a page with text can fail too), so the live reason names no cause;
+  // the worker's stored text and its lookups keep their own words (OPEN_CHECK_UNCHECKED)
+  const why = unchecked === "partial_text" ? say(T.partialTextWhy) : unchecked ? openCheckUncheckedText(lang, unchecked)
     : [neverWhy, findings.length ? say(T.appearsToContain, { reasons: openCheckReasonsIn(lang, findings) }) : null].filter(Boolean).join("; ");
   throw openCheckRefused(say(T.refusal, { lead, why }), hint, { via: a.via, findings, ...(unchecked ? { unchecked } : {}) });
 }
@@ -370,7 +372,7 @@ export const neverByWord = (findings: readonly OpenCheckFinding[]): boolean => f
  * a secret, NDA, an own rule — `never_by_word: true`; a new finding of an openable kind (to the agent) — a link to the workplace:
  * `details.workplace_path` always (the agent passes the path even without a set address) and `details.workplace_url`,
  * if the workplace address is set; the person decides. Not checked (conversion, busy, out of time) — the refuseOpen refusal without findings.
- * The hint names the "Make available to agents" button and the link to its panel; without a workplace address —
+ * The hint names the link to the record's panel, where the person sees what can be done; without a workplace address —
  * a relative path and "the administrator knows the address", as with the forbidden refusal.
  */
 export async function guardOpenWord(app: App, caller: Caller, a: { texts: OpenCheckText[]; spaceId: string; recordId: string; unchecked: OpenCheckUnchecked | null;

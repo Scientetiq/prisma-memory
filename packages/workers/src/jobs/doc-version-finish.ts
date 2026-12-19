@@ -18,7 +18,7 @@
 // The mark `version_pending.final` with the reason stays; a retried conversion of such a record refuses again.
 // A chain therefore never spans two spaces, classes or audiences. A failed conversion or a refusal of the open check
 // never reaches this point: the old version simply stays current (versionPendingOf shows the state).
-import { CHAIN_HEAD, CHAIN_MEMBERS, carryOrgReview, log, supersedeInTx, tx, undoCarryOrgReview, versionPendingOf, versionRetried, watchLock, type DataClass, type OrgReviewState,
+import { CHAIN_HEAD, CHAIN_MEMBERS, carryOrgReview, CONVERSION_ROUTE_READER, log, supersedeInTx, tx, undoCarryOrgReview, versionPendingOf, versionRetried, watchLock, type DataClass, type OrgReviewState,
          SUPERSEDED_STAGE_NOTE, type VersionPendingReason, logText } from "@memory/shared";
 import type pg from "pg";
 import { CYCLE_END_DROP, CYCLE_MARK } from "../conversion-rules.ts";
@@ -111,11 +111,13 @@ async function audienceOf(c: Pick<pg.PoolClient, "query">, id: string, mode: str
  * without being decided) and "Retry" / "Process now" started a new cycle. The marks are read BEFORE the `converted`
  * transaction replaces `attrs.conversion` with the result. Besides the conversion's own marks, the gateway's "Process now"
  * marks `version_pending.retried` when the stage had failed (versionRetried): a stage failed by the scheduler's sweep of a
- * stuck pass, or one whose failure mark was lost, leaves `conversion` as it was.
+ * stuck pass, or one whose failure mark was lost, leaves `conversion` as it was. A record of the built-in PDF reader
+ * (`route: "pdf_text"`) counts its passes in `reader_pass`: more than one counted pass is a retried conversion too.
  */
 const conversionRetried = (attrs: unknown): boolean => {
   const conv = (attrs as { conversion?: Record<string, unknown> } | null | undefined)?.conversion;
-  return versionRetried(attrs) || (!!conv && typeof conv === "object" && (conv.status === "failed" || typeof conv[CYCLE_MARK] === "string"));
+  return versionRetried(attrs) || (!!conv && typeof conv === "object" && (conv.status === "failed" || typeof conv[CYCLE_MARK] === "string"
+    || (conv.route === CONVERSION_ROUTE_READER && Number(conv.reader_pass) > 1)));
 };
 
 interface Outcome { kind: "superseded"; head: string; version: number; space: string | null }
@@ -130,9 +132,11 @@ interface Nothing { kind: "none" }
  * written); after the commit the decision is journaled. The org-review row of the head moves to the new version inside the
  * transaction (control database) and moves back when the transaction does not commit. A refusal rolls the transaction
  * back and ends the stage as a terminal refusal (StageRefused, see refuse); `claim` fences that write like the result.
+ * `drop` — further keys of `attrs.conversion` that the refusal mark removes (the built-in PDF reader: the outcome fields
+ * of an earlier failure); without it the refusal mark is merged as always.
  */
 export async function withDocVersionFinish<T>(ctx: Ctx, cls: DataClass, recordId: string, fn: (finish: FinishVersion) => Promise<T>,
-                                              o: { claim?: StageClaim } = {}): Promise<T> {
+                                              o: { claim?: StageClaim; drop?: readonly string[] } = {}): Promise<T> {
   const db = recordsDb(ctx, cls);
   const attrs = (await db.query("SELECT attrs FROM records WHERE id = $1", [recordId])).rows[0]?.attrs;
   const pending = versionPendingOf(attrs);
@@ -141,7 +145,7 @@ export async function withDocVersionFinish<T>(ctx: Ctx, cls: DataClass, recordId
     // refused once — refused for good: a retried conversion ("Process now") does not publish the text after all
     const reason = pending.reason ?? "head_gone";
     try { return await fn(async () => { throw new VersionRefusal(reason, null); }); }
-    catch (e) { if (e instanceof VersionRefusal) return refuse(ctx, cls, recordId, { of: pending.of, reason, space: null, claim: o.claim, journal: false }); throw e; }
+    catch (e) { if (e instanceof VersionRefusal) return refuse(ctx, cls, recordId, { of: pending.of, reason, space: null, claim: o.claim, drop: o.drop, journal: false }); throw e; }
   }
   const retried = conversionRetried(attrs);
   // the chain of the head as it is now: its locks, then everything is read again inside the transaction
@@ -179,7 +183,7 @@ export async function withDocVersionFinish<T>(ctx: Ctx, cls: DataClass, recordId
       }
       if (e instanceof VersionRefusal) {
         if (locks.alive) await locks.alive();
-        return await refuse(ctx, cls, recordId, { of: pending.of, reason: e.reason, space: e.space, claim: o.claim, journal: true });
+        return await refuse(ctx, cls, recordId, { of: pending.of, reason: e.reason, space: e.space, claim: o.claim, drop: o.drop, journal: true });
       }
       throw e;
     }
@@ -220,7 +224,7 @@ async function carryReview(q: Pick<pg.PoolClient, "query">, head: string, next: 
  * audience the document had before the owner's action. Then the decision is journaled and the stage refused.
  */
 async function refuse(ctx: Ctx, cls: DataClass, recordId: string,
-                      a: { of: string; reason: VersionPendingReason; space: string | null; claim?: StageClaim; journal: boolean }): Promise<never> {
+                      a: { of: string; reason: VersionPendingReason; space: string | null; claim?: StageClaim | undefined; drop?: readonly string[] | undefined; journal: boolean }): Promise<never> {
   const db = recordsDb(ctx, cls);
   const space = await tx(db, async (c) => {
     if (a.claim && !(await a.claim.touch(c))) throw new StageClaimLost();
@@ -229,7 +233,7 @@ async function refuse(ctx: Ctx, cls: DataClass, recordId: string,
               attrs = jsonb_set(attrs, '{version_pending}', (attrs -> 'version_pending') || jsonb_build_object('final', true, 'reason', $2::text))
                       || jsonb_build_object('conversion', (COALESCE(attrs -> 'conversion', '{}'::jsonb) - $3::text[]) || jsonb_build_object('status', 'failed', 'error_kind', $4::text))
         WHERE id = $1 AND attrs ? 'version_pending' RETURNING space_id, owner_id, attrs ->> 'uploaded_by' AS uploaded_by`,
-      [recordId, a.reason, [...CYCLE_END_DROP, "next_action"], VERSION_REFUSED])).rows[0];
+      [recordId, a.reason, [...CYCLE_END_DROP, "next_action", ...(a.drop ?? [])], VERSION_REFUSED])).rows[0];
     if (!r) return a.space;
     await c.query("DELETE FROM record_people WHERE record_id = $1", [recordId]);
     // the uploader (an owner of the space who replaced a member's document) keeps seeing the file it uploaded

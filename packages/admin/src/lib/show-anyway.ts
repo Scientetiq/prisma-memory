@@ -59,6 +59,11 @@ export function despiteHere(t: ShowAnywayToggles | null | undefined, spaceKind: 
 }
 
 export const EDIT_HELPS = new Set(["never_rule", "sensitive_pii", "org_space", "org_placement", "disabled", "projects_disabled"]);
+/** Refusals by the record's place or the panel's switches alone: they say nothing about its content, so no corrected file is suggested. */
+export const GATE_ONLY = new Set(["org_space", "org_placement", "disabled", "projects_disabled"]);
+/** The new-note form of the same space, for a document too (editOf gives a document the upload form). */
+export const newNoteEdit = (e: { kind: "note" | "file"; href: string }): { kind: "note"; href: string } =>
+  ({ kind: "note", href: e.href.replace(/#upload$/, "#note") });
 
 export const DESPITE_SETTING_KEYS = { enabled: "despite_enabled", projects: "despite_projects", scansText: "despite_scans_text" } as const;
 export type DespiteToggle = keyof typeof DESPITE_SETTING_KEYS;

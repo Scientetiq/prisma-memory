@@ -7,13 +7,13 @@ const RETRY = "Cliquez sur « Réessayer » sur la fiche, ou relancez toutes l
 const DEV = "Si une nouvelle tentative ne change rien, transmettez le code à l’équipe de développement.";
 export const STAGE_ERROR_INFO: Messages<typeof en.STAGE_ERROR_INFO> = {
     converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Une nouvelle tentative échouera de nouveau. Demandez à la personne qui a créé la fiche d’enregistrer le fichier dans un autre format et de l’importer de nouveau." },
-    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Une nouvelle tentative échouera de nouveau. Découpez le fichier ou relevez la limite de taille dans les paramètres du convertisseur." },
+    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Causes possibles : la taille du fichier, le nombre de ses pages, la quantité de son texte, le volume de données après décompression, la taille du résultat ou une mémoire insuffisante. Découper le fichier peut aider. Si ce document a été envoyé à un convertisseur externe, l’équipe d’administration de ce convertisseur peut en vérifier la limite de taille." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Une nouvelle tentative échouera de nouveau. Demandez à la personne qui a créé la fiche d’enregistrer le fichier au format PDF ou DOCX." },
     converter_no_text: { title: "aucun texte trouvé dans le fichier : il s’agit sans doute d’un scan", advice: "Une nouvelle tentative échouera de nouveau. Importez une version du scan avec texte reconnu." },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Vérifiez la clé du convertisseur dans « Paramètres », puis réessayez." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `Le convertisseur était occupé ou le fichier est volumineux. ${RETRY}` },
     converter_network: { title: "le convertisseur est injoignable sur le réseau", advice: `Vérifiez que le convertisseur fonctionne, puis réessayez. ${RETRY}` },
-    converter_http: { title: "le convertisseur a renvoyé une erreur", advice: `${RETRY} ${DEV}` },
+    converter_http: { title: "la conversion s’est terminée par une erreur", advice: `${RETRY} ${DEV}` },
     converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Demandez à la personne qui a créé la fiche d’importer de nouveau le fichier." },
     converter_assurance_conflict: { title: "le convertisseur n’a pas fourni d’export pour cette exécution", advice: `${RETRY} Si l’erreur persiste, transmettez le code à l’équipe de développement : la voie rapide n’a pas rendu de texte non plus.` },
     converter_wait: { title: "attente du convertisseur de documents", advice: "Aucune action nécessaire : les tentatives ne sont pas consommées, et le traitement reprendra automatiquement quand le convertisseur acceptera le document." },

@@ -792,10 +792,6 @@ export const WORKPLACE_REQUEST = defineMessages("gateway.workplace-requests", {
     en: "The transcript is not sent when a link is issued: only the meeting description; the file itself goes by PUT to the link (curl -T)",
     ru: "При выдаче ссылки стенограмма не отправляется: только описание встречи; сам файл передаётся командой PUT на ссылку (curl -T)",
   },
-  the_document_converter_is_not: {
-    en: "The document converter is not configured ({value}). Accepted formats are markdown and text ({value2})",
-    ru: "Конвертер документов не настроен ({value}). Принимаются форматы markdown и текст ({value2})",
-  },
   derived_from_a_record_is: {
     en: "derived_from: a record is not a retelling of itself. Remove its id from derived_from",
     ru: "derived_from: запись не пересказ самой себя. Уберите её id из derived_from",

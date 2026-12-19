@@ -46,10 +46,24 @@ export function despiteOffered(mark: OpenCheckMark): boolean {
   return mark.unchecked !== "empty_text";
 }
 
-export const openCheckAdviceText = (mark: OpenCheckMark, o: { offered?: boolean } = {}): string => {
+/**
+ * Closed only because no readable text was obtained: nothing else in the mark keeps it closed for good (the same kinds and
+ * rules as despiteOffered). There is nothing to remove, and the same file gives the same mark again.
+ */
+export function noReadableTextOnly(mark: Pick<OpenCheckMark, "result" | "kinds" | "findings" | "unchecked">): boolean {
+  return mark.result === "closed" && mark.unchecked === "empty_text" && !(mark.kinds ?? []).some((k) => DESPITE_NEVER_KINDS.has(k))
+    && !(mark.findings ?? []).some((f) => DESPITE_NEVER_KINDS.has(f.kind) || !(DESPITE_ACCEPTABLE_RULES as readonly string[]).includes(f.rule));
+}
+
+/** `panel`: the page shows the "Make available to agents" panel in place of its link, so the advice to select it is left out. */
+export const openCheckAdviceText = (mark: OpenCheckMark, o: { offered?: boolean; panel?: boolean } = {}): string => {
   const offered = o.offered !== false;
   if (mark.by_word === true) return M.wordAdvice(offered);
-  if (despiteOffered(mark)) return offered ? M.consentAdvice() : M.disabledAdvice();
+  // a mark without findings (not checked in full, or the recheck could not check) names no findings and no corrected file:
+  // with the switch on, the panel checks it again and says what agents would receive
+  const found = (mark.findings ?? []).length > 0;
+  if (despiteOffered(mark)) return offered ? o.panel ? "" : found ? M.consentAdvice() : M.noFindingConsentAdvice : found ? M.disabledAdvice() : M.disabledNoFindingsAdvice;
+  if (noReadableTextOnly(mark)) return M.noReadableTextAdvice;
   return M.thisCannotBeShownEvenWith;
 };
 
@@ -179,6 +193,7 @@ export const CLOSED_CLASS_COPY = derived(() => ({
   openCheckOpenRefuses: M.theUsualShowToAgentsAction,
   openCheckRecheck: M.showToAgentsWillCheckThe,
   openDespiteButton: M.makeAvailableToAgents,
+  openDespiteNoFinding: M.noFindingOpenAdvice,
   openAcceptedReopen: M.reopenAdvice(),
   hideAgentsLine: M.agentsWillImmediatelyStopFindingAnd2,
   showAnywayTitle: M.makeAvailableToAgents2,
@@ -189,9 +204,11 @@ export const CLOSED_CLASS_COPY = derived(() => ({
   showAnywayCloud: M.agentsUseExternalCloudModelsSo,
   showAnywayUndo: M.youCanHideTheRecordFrom,
   showAnywayScope: M.onlyThisRecordAsItIs,
+  showAnywayScopeText: M.noFindingScope,
   showAnywayCountNote: M.theCountShowsHowManyPlaces,
   showAnywayScans: M.theFileContainsScannedPagesAgents,
   showAnywayAck: M.iAmTheRecordAuthorAnd,
+  showAnywayAckText: M.noFindingAck,
   showAnywayCancel: M.keepHidden,
   showAnywayRefresh: M.ifThisPageHasBeenOpen,
   showAnywayUnchecked: M.theRecordCouldNotBeChecked,

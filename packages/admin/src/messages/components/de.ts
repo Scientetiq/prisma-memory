@@ -57,7 +57,7 @@ export const CONVERTER_BLOCK_TEXT: Messages<typeof en.CONVERTER_BLOCK_TEXT> = {
   probing: "Wird geprüft …",
   accountChangedHint: "Wählen Sie dies nur, wenn das Konto des Gedächtnisses beim Konverter absichtlich geändert wurde. Dokumente, die vom bisherigen Konto gesendet wurden, werden erneut gesendet.",
   accountChanged: " Konto absichtlich geändert",
-  lead: "Der Konverter wandelt PDF-Dokumente in Text um. Er wird von allen gemeinsam genutzt und verarbeitet Dokumente der Reihe nach. Ist er ausgelastet oder nicht erreichbar, warten die Dokumente und werden automatisch fortgesetzt, ohne Versuche zu verbrauchen.",
+  lead: "Ein passend eingerichteter Konverter kann die von ihm unterstützten Dateien verarbeiten, darunter Scans und Office-Dateien, sowie die PDF-Dateien, die hochgeladen werden, während er verbunden ist; ohne ihn liest das Gedächtnis die Textebene von PDF-Dateien selbst. Der Konverter wird von allen gemeinsam genutzt und verarbeitet Dokumente der Reihe nach. Ist er ausgelastet oder nicht erreichbar, warten die Dokumente und werden automatisch fortgesetzt, ohne Versuche zu verbrauchen. Eine Pause hält auch das integrierte Lesen von PDF-Dateien an.",
   confirmNewAccount: "Um Dokumente mit dem neuen Konto erneut zu senden, wählen Sie „Konto absichtlich geändert“ und „Verbindung prüfen“.",
   recent: "Letzte Konvertierungen ({value1})",
   record: "Eintrag",
@@ -226,7 +226,7 @@ export const REPORT_DESPITE_TEXT: Messages<typeof en.REPORT_DESPITE_TEXT> = {
   accepted: "Akzeptierte Funde",
   authorOnly: "nur für die verfassende Person sichtbar",
   shared: "für andere sichtbar",
-  textOnly: "nur Text (Scan)",
+  textOnly: "nur Text (nicht vollständig geprüft)",
 };
 
 export const REPORT_QUALITY_TEXT: Messages<typeof en.REPORT_QUALITY_TEXT> = {

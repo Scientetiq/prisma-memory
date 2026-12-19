@@ -47,7 +47,7 @@ agent the skill in one of three ways:
    /plugin install prisma-memory-setup@prisma-memory
    ```
 
-   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.3`. The command from a terminal
+   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.4`. The command from a terminal
    is the form `claude plugin install --help` showed on 8 December 2026; that help names neither a tag after `#`
    nor the commands inside Claude Code, so check those in Claude Code itself (`/plugin`).
 
@@ -57,7 +57,7 @@ agent the skill in one of three ways:
    run the same lines in Git Bash:
 
    ```bash
-   git clone --depth 1 --branch v0.4.3 https://github.com/Scientetiq/prisma-memory.git
+   git clone --depth 1 --branch v0.4.4 https://github.com/Scientetiq/prisma-memory.git
    mkdir -p ~/.agents/skills
    cp -R prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install ~/.agents/skills/
    ```
@@ -149,9 +149,11 @@ keys, the audit log and the health of the installation.
 
 **📄 Documents and meetings**<br>
 Upload documents and meeting transcripts in the workplace. Each one keeps its original, its versions and its
-place in a space. Markdown and plain text work out of the box. PDF and office files need a document converter
-service, and none is publicly available in this release; the open engine contract in `contracts/document-engine/` is
-the planned way in.
+place in a space. Markdown, plain text and PDF files with a text layer work out of the box. The built-in PDF reader
+does not recognise pages that are pictures, though a scan that already carries a text layer can give text. A suitably
+configured external document converter can process the files it supports (recognising scans, reading office files);
+no such service is publicly available in this release, and the open engine contract in `contracts/document-engine/`
+is the planned way in.
 
 </td>
 </tr>

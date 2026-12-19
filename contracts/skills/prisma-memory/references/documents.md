@@ -6,11 +6,18 @@ Read before `memory_upload` and when a read shows `conversion`. Connected from o
 
 ## What is accepted
 
-- Formats: only by `memory_me.upload.accepted_formats`, not by what you know. Markdown and plain text always; PDF and
-  office files when the instance has a converter and the administrator enabled them. Size: `memory_me.upload.max_bytes`.
-  No `upload` field: don't name formats or a size in advance; the tool's schema, its answer or a refusal says.
-- Refused: macros, a password, old `.xls`, a name that does not match the content, a damaged archive. The refusal
-  already says in plain words what to do: retell it.
+- Formats: only by `memory_me.upload.accepted_formats`, not by what you know. Markdown, plain text and PDF always;
+  office files when the instance has a converter with that capability and the administrator enabled them. Size:
+  `memory_me.upload.max_bytes`. No `upload` field: don't name formats or a size in advance; the tool's schema, its
+  answer or a refusal says.
+- Refused: macros, a password-protected office file, old `.xls`, a name that does not match the content, a damaged
+  archive. The refusal already says in plain words what to do: retell it. Intake does not check whether a PDF needs a
+  password; the built-in PDF reader reports password protection when it detects it.
+- Without a converter the memory's built-in PDF reader reads the text layer of a PDF (`conversion.route: pdf_text`).
+  It does not recognise pages that are pictures, so such a document can end without text, while a scan that carries a
+  text layer can give text. Recognising text in pictures requires a suitably configured external converter. To have
+  a PDF processed again after connecting one, upload a separate copy. Choose a new file name for this copy. If the
+  upload finds an existing record, that record keeps its previous processing route.
 - Don't go around a refusal: no renaming, no changed type, no rewriting a spreadsheet as a note, no converting the
   file yourself. The person decides.
 - A meeting transcript is not a document: `memory_meeting_upload` (`meetings.md`).
@@ -36,15 +43,17 @@ words:
 
 | `phase` | Say |
 |---|---|
-| `queued` | "Waiting in the queue for the converter", with `position`: "3 documents ahead of it" |
+| `queued` | "Waiting in the queue for the converter", with `position`: "3 documents ahead of it"; with `route: pdf_text`: "Waiting for the built-in PDF reader" |
 | `uploading` | "Being sent to the converter" |
 | `at_converter` | "At the converter since 14:05" (`since`, the person's local time); not "being recognized" |
 | `retry_later` | "Some pages are not recognized yet — the converter will process the document again later" |
 
-- Don't upload the file again, under any name: it returns `already_known` and keeps its place.
-- `memory_process_now` only on the person's request; for a waiting document it only checks the state. Don't promise
+- While processing is pending, do not repeat the upload. A repeat with the same filename normally finds the existing
+  record. A different filename can create another record.
+- `memory_process_now` only on the person's request. Don't promise
   a speed-up.
-- `status: failed`: retell the reason from the answer; the author can run "Process now" on the record page.
+- For `status: failed`, explain the reason from the answer. The author can use Process now when the record page
+  offers it. An administrator can retry a failed conversion.
 
 ## The file and the text
 
@@ -55,5 +64,5 @@ words:
 - Answer from the text. Say "I cannot open the file itself — it is available to you in the workspace" and link the
   record (`/records/<id>`). Don't invent what the pictures show.
 - Speaker notes, hidden slides and hidden sheets are in the text: say so when you rely on them.
-- A document with scanned pages is not accepted into a shared space. In personal it is closed; only the author can
-  show its text to agents, in the workspace (`open-check.md`).
+- A document that could not be checked in full is not accepted into a shared space. In personal it is closed; only
+  the author can show its text to agents, in the workspace (`open-check.md`).

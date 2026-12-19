@@ -172,14 +172,14 @@ export const LABELS_TEXT: Messages<typeof en.LABELS_TEXT> = {
     clientKindHint: "Un agente en la nube (Claude Code, Codex, Cursor u otros) guarda notas y documentos como registros abiertos en tu espacio personal mientras esté activada la opción correspondiente (consulta «Registros de agentes en tu espacio personal» en esta página). Tus agentes pueden encontrarlos, pero tus colegas no pueden verlos. Si la comprobación previa a la apertura detecta algo en un registro (números de teléfono, contraseñas, datos sujetos a un NDA…), se guarda como registro cerrado. En ese espacio, las reuniones siempre son cerradas. Los scripts y las aplicaciones locales suben datos sin usar el modelo. Todo lo que guardan en el espacio personal queda cerrado, con independencia de esta opción. Aquí, en el portal, puedes mostrar un registro a los agentes.",
     searchSliceOther: "otro",
     unknown: "se desconoce",
-    conversionTextPartial: "algunas páginas están escaneadas. Su texto se leyó automáticamente sin comprobarlo o no se pudo leer. Revisa el archivo original",
-    conversionOpenPartial: "algunas páginas están escaneadas y no se pudieron comprobar. Este archivo no se admite en un espacio compartido. Súbelo a un espacio de equipo cerrado",
-    conversionOpenPartialKept: "algunas páginas están escaneadas y no se pueden comprobar, así que el archivo no está disponible. El texto que se pudo reconocer está en esta página",
-    conversionTextNotFound: "no se encontró texto en el archivo. El registro no se puede encontrar por las palabras del documento. Parece que contiene páginas escaneadas o fotografiadas. Sube un PDF con texto que puedas seleccionar y copiar",
+    conversionTextPartial: "el texto extraído puede estar incompleto o sin comprobar. Revisa el archivo original",
+    conversionOpenPartial: "no se pudo comprobar el documento por completo. Este archivo no se admite en un espacio compartido. Súbelo a un espacio de equipo cerrado",
+    conversionOpenPartialKept: "no se pudo comprobar el documento por completo, así que el archivo no está disponible. El texto extraído está en esta página",
+    conversionTextNotFound: "no se obtuvo texto legible del archivo. El registro no se puede encontrar por las palabras del documento. Sube un PDF con texto que puedas seleccionar y copiar. Si las páginas del archivo son imágenes, para leerlo hace falta un conversor de documentos capaz de reconocer texto",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head}: ${why}` : head,
-    originalPartial: "El archivo no está disponible: algunas páginas están escaneadas y no se pueden comprobar. El texto que se pudo reconocer está en esta página.",
-    originalUnavailable: "El archivo no está disponible: no se pudo reconocer su texto y las páginas escaneadas no se pueden comprobar.",
+    originalPartial: "El archivo no está disponible: no se pudo comprobar el documento por completo. El texto extraído está en esta página.",
+    originalUnavailable: "El archivo no está disponible: no se obtuvo texto legible y no se pudo comprobar el documento por completo.",
     agentFileLine: (reasons: readonly string[]): string => `El texto está disponible para los agentes. El archivo está reservado a personas: ${reasons.length ? reasons.join("; ") : "contiene material que no aparece en el texto y que no se comprobó"}.`,
     queueLine: (lane: string | null | undefined, hint: string, minutes: number | null): string => `${lane ? `Cola: ${lane}` : "Cola de procesamiento"}. ${lane ? hint : "Las etapas se actualizan automáticamente."}${minutes !== null ? ` Espera estimada: ${formatCount(minutes)} ${pluralOf("es", minutes, { one: "minuto", other: "minutos" })}.` : ""}`.trim(),
     graceTitle: (minutes: number): string => {
@@ -304,14 +304,14 @@ export const SEARCH_MODE_HINTS: Messages<typeof en.SEARCH_MODE_HINTS> = { hybrid
 export const CONVERSION_STATUS_TITLES: Messages<typeof en.CONVERSION_STATUS_TITLES> = { pending: "conversión en curso", done: "conversión completada", failed: "error de conversión" };
 
 export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES> = {
-    converter_too_large: "el archivo supera el tamaño máximo que admite el conversor de documentos",
+    converter_too_large: "no se pudo procesar el documento con los recursos disponibles",
     converter_unsupported: "el conversor no admite este formato",
     converter_auth: "el conversor rechazó las credenciales. Consulta con la administración",
     converter_timeout: "el conversor no respondió a tiempo",
     converter_rejected: "el conversor rechazó el archivo y no lo procesó",
-    converter_no_text: "no se encontró texto en el archivo. Parece que contiene páginas escaneadas o fotografiadas. Sube un PDF con texto que puedas seleccionar y copiar",
+    converter_no_text: "no se encontró texto en el archivo. Parece que contiene páginas escaneadas o fotografiadas. Sube un PDF con texto que puedas seleccionar y copiar. Si las páginas del archivo son imágenes, para leerlo hace falta un conversor de documentos capaz de reconocer texto",
     converter_run_gone: "se perdió el intento de conversión. Vuelve a subir el archivo",
-    converter_http: "la conversión falló porque el conversor devolvió un error. La administración puede reintentarla",
+    converter_http: "la conversión falló por un error durante el procesamiento. La administración puede reintentarla",
     converter_network: "el conversor no respondió. La administración puede reintentar la conversión",
     converter_fail_retryable: "el conversor no pudo procesar el archivo. Puedes seleccionar «Procesar ahora»",
     converter_cancelled: "el conversor detuvo el procesamiento. Puedes seleccionar «Procesar ahora»",
@@ -449,7 +449,7 @@ export const OPEN_CHECK_FIELD_TITLES: Messages<typeof en.OPEN_CHECK_FIELD_TITLES
 
 export const OPEN_CHECK_UNCHECKED_TITLES: Messages<typeof en.OPEN_CHECK_UNCHECKED_TITLES> = {
     timeout: "se agotó el tiempo de espera", conversion_pending: "conversión en curso", conversion_failed: "error de conversión", empty_text: "sin texto",
-    partial_text: "algunas páginas son escaneos",
+    partial_text: "no comprobado por completo",
     original_unavailable: "no se leyó el original", original_too_large: "el original es demasiado grande", check_failed: "error en la comprobación",
     busy: "el servidor de comprobación está ocupado",
     tree_too_large: "el historial de cambios es demasiado largo",

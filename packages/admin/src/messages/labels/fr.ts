@@ -173,14 +173,14 @@ export const LABELS_TEXT: Messages<typeof en.LABELS_TEXT> = {
     clientKindHint: "Un agent cloud (Claude Code, Codex, Cursor et autres) écrit des notes et des documents dans votre espace personnel sous forme de fiches ouvertes tant que les fiches des agents dans l’espace personnel sont ouvertes (voir « Fiches des agents dans votre espace personnel » sur cette page). Vos agents peuvent les trouver ; les collègues ne les voient pas. Une fiche avec des détections du contrôle avant ouverture (numéros de téléphone, mots de passe, NDA…) est enregistrée comme fermée ; les réunions y sont toujours fermées. Un script ou un programme local importe sans le modèle : tout ce qu’il écrit dans l’espace personnel est fermé, et ce paramètre n’a pas d’effet sur lui. Vous pouvez montrer une fiche aux agents ici, dans le portail.",
     searchSliceOther: "autres",
     unknown: "inconnu",
-    conversionTextPartial: "certaines pages sont des scans : leur texte a été lu automatiquement sans vérification, ou n’a pas été lu. Vérifiez l’original",
-    conversionOpenPartial: "certaines pages sont des scans et n’ont pas pu être vérifiées : ce fichier ne peut pas être accepté dans un espace partagé. Importez-le dans un espace d’équipe fermé",
-    conversionOpenPartialKept: "certaines pages sont des scans et ne peuvent pas être vérifiées, le fichier lui-même n’est donc pas disponible ; le texte reconnu se trouve sur cette page",
-    conversionTextNotFound: "aucun texte trouvé dans le fichier : la fiche ne peut pas être retrouvée par les mots du document. Il semble contenir des scans ou des photos de pages : importez un PDF dont vous pouvez sélectionner et copier le texte",
+    conversionTextPartial: "le texte extrait peut être incomplet ou non vérifié. Vérifiez l’original",
+    conversionOpenPartial: "le document n’a pas pu être vérifié en entier : ce fichier ne peut pas être accepté dans un espace partagé. Importez-le dans un espace d’équipe fermé",
+    conversionOpenPartialKept: "le document n’a pas pu être vérifié en entier, le fichier lui-même n’est donc pas disponible ; le texte extrait se trouve sur cette page",
+    conversionTextNotFound: "aucun texte lisible n’a été obtenu à partir du fichier : la fiche ne peut pas être retrouvée par les mots du document. Importez un PDF dont vous pouvez sélectionner et copier le texte. Si les pages du fichier sont des images, sa lecture nécessite un convertisseur de documents capable de reconnaître le texte",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head} : ${why}` : head,
-    originalPartial: "Le fichier lui-même n’est pas disponible : certaines pages sont des scans et ne peuvent pas être vérifiées. Le texte reconnu se trouve sur cette page.",
-    originalUnavailable: "Le fichier lui-même n’est pas disponible : son texte n’a pas été reconnu, et les pages scannées ne peuvent pas être vérifiées.",
+    originalPartial: "Le fichier lui-même n’est pas disponible : le document n’a pas pu être vérifié en entier. Le texte extrait se trouve sur cette page.",
+    originalUnavailable: "Le fichier lui-même n’est pas disponible : aucun texte lisible n’a été obtenu, et le document n’a pas pu être vérifié en entier.",
     agentFileLine: (reasons: readonly string[]): string => `Le texte est accessible aux agents. Le fichier lui-même est réservé aux personnes : ${reasons.length ? reasons.join(" ; ") : "il contient des éléments absents du texte qui n’ont pas été vérifiés"}.`,
     queueLine: (lane: string | null | undefined, hint: string, minutes: number | null): string => `${lane ? `File : ${lane}` : "File de traitement"}. ${lane ? hint : "Les étapes s’actualisent automatiquement."}${minutes !== null ? ` Attente estimée : ${formatCount(minutes)} ${pluralOf("fr", minutes, { one: "minute", other: "minutes" })}.` : ""}`.trim(),
     graceTitle: (minutes: number): string => {
@@ -305,14 +305,14 @@ export const SEARCH_MODE_HINTS: Messages<typeof en.SEARCH_MODE_HINTS> = { hybrid
 export const CONVERSION_STATUS_TITLES: Messages<typeof en.CONVERSION_STATUS_TITLES> = { pending: "conversion en cours", done: "conversion terminée", failed: "conversion en échec" };
 
 export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES> = {
-    converter_too_large: "le fichier dépasse la taille maximale du convertisseur de documents",
+    converter_too_large: "le document n’a pas pu être traité avec les ressources disponibles",
     converter_unsupported: "le convertisseur ne prend pas en charge ce format",
     converter_auth: "le convertisseur a refusé les identifiants : contactez l’équipe d’administration",
     converter_timeout: "le convertisseur n’a pas répondu à temps",
     converter_rejected: "le convertisseur a refusé de traiter le fichier",
-    converter_no_text: "aucun texte trouvé dans le fichier : il semble contenir des scans ou des photos de pages. Importez un PDF dont vous pouvez sélectionner et copier le texte",
+    converter_no_text: "aucun texte trouvé dans le fichier : il semble contenir des scans ou des photos de pages. Importez un PDF dont vous pouvez sélectionner et copier le texte. Si les pages du fichier sont des images, sa lecture nécessite un convertisseur de documents capable de reconnaître le texte",
     converter_run_gone: "l’exécution de la conversion a été perdue : importez de nouveau le fichier",
-    converter_http: "échec de la conversion : le convertisseur a renvoyé une erreur. L’équipe d’administration peut relancer",
+    converter_http: "échec de la conversion : une erreur s’est produite pendant le traitement. L’équipe d’administration peut relancer",
     converter_network: "le convertisseur n’a pas répondu. L’équipe d’administration peut relancer",
     converter_fail_retryable: "le convertisseur n’a pas pu traiter le fichier : vous pouvez cliquer sur « Traiter maintenant »",
     converter_cancelled: "le traitement a été arrêté par le convertisseur : vous pouvez cliquer sur « Traiter maintenant »",
@@ -450,7 +450,7 @@ export const OPEN_CHECK_FIELD_TITLES: Messages<typeof en.OPEN_CHECK_FIELD_TITLES
 
 export const OPEN_CHECK_UNCHECKED_TITLES: Messages<typeof en.OPEN_CHECK_UNCHECKED_TITLES> = {
     timeout: "délai dépassé", conversion_pending: "conversion en cours", conversion_failed: "conversion en échec", empty_text: "aucun texte",
-    partial_text: "certaines pages sont des scans",
+    partial_text: "non vérifié en entier",
     original_unavailable: "original non lu", original_too_large: "original trop volumineux", check_failed: "échec de la vérification",
     busy: "serveur de contrôle occupé",
     tree_too_large: "historique des modifications trop long",

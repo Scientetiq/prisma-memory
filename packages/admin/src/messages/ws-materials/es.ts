@@ -74,7 +74,7 @@ export const uploadZone: Messages<typeof en.uploadZone> = {
   sending2: "Enviando…",
   exactListShownWhenUploading: " · la lista exacta se muestra al subir archivos",
   open: "Abrir",
-  pdfIsAvailableAfterTheAdministratorConnects: " Se podrán subir PDF cuando la administración conecte un conversor de documentos.",
+  pdfIsAvailableAfterTheAdministratorConnects: " Se podrán admitir archivos de ofimática cuando la administración conecte un conversor de documentos y los habilite.",
   iUnderstandTheConsequences2: " Entiendo las consecuencias",
   delete2: "Eliminar",
   dropFilesHereChooseAFileLine: "<tag1>Suelta archivos aquí</tag1><tag2>Elegir un archivo</tag2>",

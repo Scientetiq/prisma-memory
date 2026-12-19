@@ -22,17 +22,19 @@ export function OwnerGroup({ title, className, id, children }: { title: string; 
   );
 }
 
-function DespiteLink({ id, reopen }: { id: string; reopen: boolean }) {
+// `noFinding`: the mark or the earlier consent has no findings. No text here names a finding or what the panel will offer:
+// the panel checks the record again with the current settings
+function DespiteLink({ id, reopen, noFinding }: { id: string; reopen: boolean; noFinding?: boolean }) {
   return (
     <>
-      <p className="hint">{reopen ? CLOSED_CLASS_COPY.openAcceptedReopen : CLOSED_CLASS_COPY.openCheckOpenRefuses}</p>
+      <p className="hint">{noFinding ? CLOSED_CLASS_COPY.openDespiteNoFinding : reopen ? CLOSED_CLASS_COPY.openAcceptedReopen : CLOSED_CLASS_COPY.openCheckOpenRefuses}</p>
       <Link href={showAnywayHref(id)} prefetch={false} className="btn primary"><Icon name="unlock" />{CLOSED_CLASS_COPY.openDespiteButton}</Link>
     </>
   );
 }
 
 export function AccessBlock({ id, cls, parentId, canHide, canShow, despite, despiteOff, panel, notAuthor, openCheckClosed, archived, retelling }: {
-  id: string; cls: "open" | "closed"; parentId: string | null; canHide: boolean; canShow: boolean; despite?: { reopen: boolean } | null; despiteOff?: boolean; panel?: ReactNode;
+  id: string; cls: "open" | "closed"; parentId: string | null; canHide: boolean; canShow: boolean; despite?: { reopen: boolean; noFinding?: boolean } | null; despiteOff?: boolean; panel?: ReactNode;
   notAuthor?: boolean; openCheckClosed: boolean; archived: boolean; retelling: boolean;
 }) {
   const derivedHint = (hidden: boolean) => rich(M.derivedHint(hidden), { link: children => <Link href={`/records/${parentId}`} prefetch={false}>{children}</Link> });
@@ -50,7 +52,7 @@ export function AccessBlock({ id, cls, parentId, canHide, canShow, despite, desp
   } else if (panel && canShow) {
     body = parentId ? <p className="hint">{derivedHint(false)}</p> : panel;
   } else if (despite && canShow && !parentId) {
-    body = <DespiteLink id={id} reopen={despite.reopen} />;
+    body = <DespiteLink id={id} reopen={despite.reopen} noFinding={despite.noFinding} />;
   } else if (canShow) {
     body = parentId ? <p className="hint">{derivedHint(false)}</p> : (
       <>

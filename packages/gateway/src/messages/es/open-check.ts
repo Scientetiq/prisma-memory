@@ -17,6 +17,7 @@ export default overlay<typeof OPEN_CHECK_REFUSAL>()({
   refusal: "{lead}: {why}",
   neverWhy: "regla «nunca abierto»: {reasons}",
   appearsToContain: "parece contener {reasons}",
+  partialTextWhy: "no se pudo comprobar el documento por completo",
   hiddenFindings:
     "el registro contiene información que los agentes no pueden ver. Quien lo creó puede ver los detalles",
   hiddenFindingsHint:
@@ -34,11 +35,11 @@ export default overlay<typeof OPEN_CHECK_REFUSAL>()({
   personalFailed:
     "La comprobación falló. Inténtalo de nuevo más tarde con el mismo texto: {nothingSaved}",
   humanOpenHint:
-    "El registro sigue cerrado: los agentes no pueden verlo, pero las personas del portal sí. Si los agentes lo necesitan, selecciona «Hacer accesible a los agentes» en la página del registro. La memoria mostrará lo que encontró y te pedirá confirmación",
+    "El registro sigue cerrado: los agentes no pueden verlo, pero las personas del portal sí. La página del registro muestra lo que se puede hacer",
   humanOpenUncheckedHint:
     "El registro sigue cerrado: los agentes no pueden verlo, pero las personas del portal sí. Pon lo que los agentes necesitan en una nota de texto nueva",
   humanOpenScansHint:
-    "El registro sigue cerrado: los agentes no pueden verlo, pero las personas del portal sí. Si los agentes lo necesitan, selecciona «Hacer accesible a los agentes» en la página del registro. Los agentes solo recibirán el texto extraído que la memoria comprobó. El archivo y las páginas escaneadas solo las verán las personas",
+    "El registro sigue cerrado: los agentes no pueden verlo, pero las personas del portal sí. La página del registro muestra lo que se puede hacer",
   humanOpenOffHint:
     "El registro sigue cerrado: los agentes no pueden verlo, pero las personas del portal sí. Pon lo que los agentes necesitan en una nota nueva sin esta información",
   humanUploadClosed: "allí solo lo pueden ver las personas",
@@ -92,5 +93,5 @@ export default overlay<typeof OPEN_CHECK_REFUSAL>()({
     "Quita esto y vuelve a guardar el registro. Los agentes no pueden dejar accesibles los secretos, los clientes de la lista de NDA estricto ni la información prohibida por las reglas personalizadas de la administración",
   wordMore: "Esta confirmación no puede pasar el registro a la clase abierta. La nueva comprobación encontró más: {why}",
   wordMoreHint:
-    "La persona no aprobó este hallazgo. Puede mostrar el registro a los agentes seleccionando «Hacer accesible a los agentes» en el portal: {where}. No abras el enlace ni selecciones el botón en su nombre",
+    "La persona no aprobó este hallazgo. Lo que se puede hacer con el registro lo ve en el portal: {where}. No abras el enlace ni actúes allí en su nombre",
 });

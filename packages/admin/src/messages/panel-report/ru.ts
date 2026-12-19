@@ -165,7 +165,7 @@ export const reportText: Messages<typeof en.reportText> = {
   rules: "Правила",
   space2: "Пространство",
   who2: "Кто",
-  refusedWithoutFindingsNothingToCheckOr: "Отказ без находок: проверить было нечего или проверка не уложилась",
+  checkNotCompleted: "Проверку не удалось завершить",
   openCheckUnavailableToAuditors: "«Проверка открытого» (в режиме аудитора она закрыта)",
   openCheck2: "Проверка открытого",
   rulesCustomersWithStrictNDAsAndThe: "Правила, список заказчиков со строгим NDA и проверка текста — на странице {value1}.",

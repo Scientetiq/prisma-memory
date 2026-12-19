@@ -263,7 +263,7 @@ on why it matters and one button that opens the page where it is done.
 | Group | Steps |
 | --- | --- |
 | Required | create the administrator (done by the first sign-in); connect the models; set up employee sign-in (the company directory, single sign-on or accounts made by hand); add people and link your own account to your person |
-| Recommended on the first day | set the address of memory (`access.workplace_url`); turn on mail; add a second step to the panel sign-in; connect a document converter (optional; none is publicly available in this release, see [Document formats](./configuration.md#document-formats)) |
+| Recommended on the first day | set the address of memory (`access.workplace_url`); turn on mail; add a second step to the panel sign-in; connect a document converter (optional: without one the memory reads the text layer of PDF files itself, and recognising scans and reading office files need a converter; none is publicly available in this release, see [Document formats](./configuration.md#document-formats)) |
 | When everything is ready | look at the workplace as an employee; **Finish setup** |
 
 Work from top to bottom: the green button marks the first required step that is not done. A done step keeps its row,

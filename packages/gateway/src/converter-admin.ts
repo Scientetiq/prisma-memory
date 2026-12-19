@@ -3,7 +3,7 @@ import type pg from "pg";
 import { capsChanged, capsChangedEvent, classifyConverterError, ConverterClient, converterConfig, converterContract, converterHealth, converterHolds, converterMissing, converterPrincipal,
          converterSettingsFingerprint, converterWaitKind, converterWindowOf, CONVERTER_PRINCIPAL_CHANGED, CONVERTER_RESUME_STALLED_IGNORE_MS, CONVERTER_WAIT_FAIL_HOURS,
          CONVERTER_WAIT_KINDS, CONVERTER_WAIT_WARN_HOURS, effectiveWindow, fallbackTz, instanceTz, GATE_ALERT_AFTER_HOURS, gateAfterProbe, gateAfterResume, gateWithCaps, invalid, log, principalAcked, principalHold,
-         readConverterGate, SettingsTypeError, stalledPreconditions, STALLED_AFTER_MS, updateConverterGate, type ConverterGateState, type ConverterHolds,
+         normalizeConverterGate, notReaderRecordSql, readConverterGate, SettingsTypeError, stalledPreconditions, STALLED_AFTER_MS, updateConverterGate, type ConverterGateState, type ConverterHolds,
          type ConverterWaitKind, type InFlightRun, type WindowBlock, logText } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
 import { audit } from "./audit.ts";
@@ -21,12 +21,29 @@ const SYS = { classes: ["open", "closed"] as const, tier: "system" as const };
 const hhmm = (at: string | Date, tz: string): string => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
 const ms = (s: string | null | undefined): number => (s ? Date.parse(s) : NaN);
 
-/** The title of a kind of waiting at the converter, in the reader's language. */
-export const converterWaitKindTitle = (kind: ConverterWaitKind): string => tr(CONV[`waitKind_${kind}`]);
+/**
+ * The title of a kind of waiting at the converter, in the reader's language. `configured` is "a converter is
+ * configured": without one the kind `config` is titled "no document converter is connected" (its usual title speaks of
+ * a refused account). The waiting group, `queue.by_kind` of the view and the recent rows of the panel pass it.
+ */
+export const converterWaitKindTitle = (kind: ConverterWaitKind, configured = true): string =>
+  kind === "config" && !configured ? tr(CONV.waitKind_config_none) : tr(CONV[`waitKind_${kind}`]);
+
+/**
+ * The breaker as it is seen without a configured converter: the value of an absent row. A row left by an earlier
+ * configuration (an open gate, an old account hold, an old mismatch) then adds no warning, failure or control of its
+ * own; the stored row is not changed.
+ */
+const seenGate = (configured: boolean, gate: ConverterGateState): ConverterGateState => (configured ? gate : normalizeConverterGate(undefined));
+
+/** The pause in the block's text: both values also hold the built-in reading of PDF files; without a converter `new` has a sentence of its own. */
+const holdsText = (holds: ConverterHolds, configured = true): string =>
+  holds === "all" ? tr(CONV.anAdministratorPausedAllConversionSelect) : tr(configured ? CONV.anAdministratorPausedNewDocumentsDocuments : CONV.anAdministratorPausedNewDocumentsNoConverter);
 
 export function converterGateText(o: { configured: boolean; gate: ConverterGateState; holds: ConverterHolds; block: WindowBlock | null }, tz: string = fallbackTz()): string {
   const g = o.gate;
-  if (!o.configured) return tr(CONV.theConverterIsNotConfiguredIn);
+  // without a converter the pause is still named: it holds the built-in reading of PDF files, and "Resume" removes it
+  if (!o.configured) return o.holds ? `${tr(CONV.theConverterIsNotConfiguredIn)} ${holdsText(o.holds, false)}` : tr(CONV.theConverterIsNotConfiguredIn);
   if (g.state !== "closed" && g.reason === "config") {
     if (g.why === CONVERTER_PRINCIPAL_CHANGED)
       return tr(CONV.theConverterAccountChangedTheNew);
@@ -38,8 +55,7 @@ export function converterGateText(o: { configured: boolean; gate: ConverterGateS
   if (g.state === "half_open") return tr(CONV.theConverterWasNotRespondingWe);
   if (g.state === "open")
     return tr(CONV.theConverterHasNotRespondedDocuments, { value: g.opened_at ? tr(CONV.sinceTime, { hhmm: hhmm(g.opened_at, tz) }) : "", value2: g.open_until ? tr(CONV.nextCheckAt, { hhmm: hhmm(g.open_until, tz) }) : "" });
-  if (o.holds === "all") return tr(CONV.anAdministratorPausedAllConversionSelect);
-  if (o.holds === "new") return tr(CONV.anAdministratorPausedNewDocumentsDocuments);
+  if (o.holds) return holdsText(o.holds);
   if (o.block === "mismatch")
     return tr(CONV.newDocumentsArePausedBecauseThe);
   if (o.block === "stalled")
@@ -56,10 +72,13 @@ export interface ConverterCheckInput {
 
 export function converterCheck(v: ConverterCheckInput, now: Date, tz: string = fallbackTz()): { ok: boolean; level: ConverterLevel; detail: string } {
   const out = (level: ConverterLevel, detail: string) => ({ ok: level !== "fail", level, detail });
-  const g = v.gate, t = now.getTime();
+  // without a converter the breaker row counts as absent (seenGate); `waiting` is external demand only (reader records are not counted)
+  const g = seenGate(v.configured, v.gate), t = now.getTime();
   const ageH = v.oldest_since ? Math.max(0, t - ms(v.oldest_since)) / 3600_000 : 0;
   const waitTail = v.waiting ? tr(CONV.waitingSuffix, { waiting: String(v.waiting) }) : "";
-  if (!v.configured && !v.waiting) return out("ok", tr(CONV.theDocumentConverterIsNotConfigured));
+  const holdsTail = v.holds ? `; ${v.holds === "all" ? tr(CONV.anAdministratorPausedConversion) : tr(CONV.anAdministratorPausedNewDocuments)}` : "";
+  // the built-in reader's work alone never warns; the pause is named, as it holds reader passes too
+  if (!v.configured && !v.waiting) return out("ok", `${tr(CONV.theDocumentConverterIsNotConfigured)}${holdsTail}`);
   if (g.state !== "closed" && g.reason === "config")
     return out("fail", g.why === CONVERTER_PRINCIPAL_CHANGED ? tr(CONV.theConverterAccountChangedAndNeeds, { waitTail: waitTail })
                                                              : tr(CONV.theConverterDeniedAccessToThe2, { waitTail: waitTail }));
@@ -68,8 +87,8 @@ export function converterCheck(v: ConverterCheckInput, now: Date, tz: string = f
   const unavailable = g.state !== "closed" && g.reason === "unavailable";
   const downH = unavailable && g.opened_at ? Math.max(0, t - ms(g.opened_at)) / 3600_000 : 0;
   if (unavailable && downH >= GATE_ALERT_AFTER_HOURS) return out("fail", tr(CONV.theConverterHasBeenUnresponsiveFor, { GATE_ALERT_AFTER_HOURS: GATE_ALERT_AFTER_HOURS, hhmm: hhmm(g.opened_at!, tz), waitTail: waitTail }));
-  if (ageH >= CONVERTER_WAIT_FAIL_HOURS) return out("fail", tr(CONV.aDocumentHasBeenWaitingFor, { waitTail: waitTail }));
-  if (!v.configured) return out("warn", tr(CONV.theDocumentConverterIsNotConfigured2, { waitTail: waitTail }));
+  if (ageH >= CONVERTER_WAIT_FAIL_HOURS) return out("fail", `${tr(CONV.aDocumentHasBeenWaitingFor, { waitTail: waitTail })}${v.configured ? "" : holdsTail}`);
+  if (!v.configured) return out("warn", `${tr(CONV.theDocumentConverterIsNotConfigured2, { waitTail: waitTail })}${holdsTail}`);
   if (unavailable) return out("warn", tr(CONV.theConverterHasBeenUnresponsiveDocuments, { value: g.opened_at ? tr(CONV.sinceTime, { hhmm: hhmm(g.opened_at, tz) }) : "", waitTail: waitTail }));
   if (ageH >= CONVERTER_WAIT_WARN_HOURS) return out("warn", tr(CONV.aDocumentHasBeenWaitingFor2, { CONVERTER_WAIT_WARN_HOURS: CONVERTER_WAIT_WARN_HOURS, waitTail: waitTail }));
   if (v.stalled) return out("warn", tr(CONV.theConverterHasReturnedNoResults, { value: STALLED_AFTER_MS / 3600_000, waitTail: waitTail }));
@@ -84,6 +103,12 @@ const SINCE = `CASE WHEN jsonb_typeof(r.attrs->'conversion') = 'object' AND COAL
 const waitWhy = (a: string): string => `CASE WHEN COALESCE(${a}.last_error, '') LIKE 'converter_wait:%' THEN btrim(split_part(substr(${a}.last_error, 16), ':', 1)) ELSE '' END`;
 const WAIT_WHY = waitWhy("s");
 const IN_WINDOW = "(r.attrs->'conversion' ? 'phase' AND r.attrs->'conversion'->>'phase' IN ('uploading','submitted'))";
+/**
+ * Not a record of the built-in reader: the external queue, its figures, its recent list, its waiting group and the
+ * wakes of "Check now" and of `include_waiting` count and wake external demand only (the stored route decides). The
+ * wake of "Resume" (wakeByReason) is not narrowed: removing a pause wakes held reader records too.
+ */
+const NOT_READER = notReaderRecordSql("r");
 
 export interface ConverterQueueStats {
   waiting: number; in_flight: number; suspect: number; oldest_since: string | null;
@@ -100,7 +125,7 @@ export async function converterQueueStats(app: Pick<App, "db">): Promise<Convert
     for (const x of (await db.query(
       `SELECT s.status::text AS status, ${WAIT_WHY} AS why, count(*)::int AS n, min(${SINCE}) AS oldest
          FROM records_live r JOIN record_stages s ON s.record_id = r.id AND s.stage = 'converted'
-        WHERE s.status IN ('pending','running') GROUP BY 1, 2`)).rows) {
+        WHERE s.status IN ('pending','running') AND ${NOT_READER} GROUP BY 1, 2`)).rows) {
       const kind: ConverterWaitKind = x.status === "running" ? "at_converter" : x.why ? converterWaitKind(`converter_wait:${x.why}`) ?? "other" : "queue";
       kinds.set(kind, (kinds.get(kind) ?? 0) + x.n);
       st.waiting += x.n;
@@ -142,6 +167,7 @@ export async function converterRecent(app: Pick<App, "db">, limit = 20): Promise
               CASE WHEN jsonb_typeof(c->'prior_runs') = 'array' THEN jsonb_array_length(c->'prior_runs') ELSE 0 END AS new_runs
          FROM records_live r JOIN record_stages s ON s.record_id = r.id AND s.stage = 'converted'
         CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(r.attrs->'conversion') = 'object' THEN r.attrs->'conversion' ELSE '{}'::jsonb END AS c) cv
+        WHERE ${NOT_READER}
         ORDER BY s.updated_at DESC, r.id LIMIT $1`, [limit]);
     for (const x of rows) all.push({
       id: x.id, class: cls, type: x.type, stage_status: x.stage_status, terminal: x.terminal === true, code: x.code ?? null,
@@ -233,9 +259,11 @@ export interface ConverterView {
 }
 
 async function converterBasics(app: Pick<App, "db" | "instanceId" | "settings">) {
-  const [{ gate, dbNow }, q] = await Promise.all([readConverterGate(app.db.control, app.instanceId), converterQueueStats(app)]);
+  const [read, q] = await Promise.all([readConverterGate(app.db.control, app.instanceId), converterQueueStats(app)]);
   const holds = converterHolds(app.settings.get<unknown>("processing.converter_holds", null));
   const cfg = converterConfig(app.settings);
+  // without a converter everything derived from the breaker row takes the value of an absent row (the row is not changed)
+  const gate = seenGate(cfg !== null, read.gate), dbNow = read.dbNow;
   const pre = stalledPreconditions(q.stale_runs, gate, dbNow);
   return { gate, dbNow, q, holds, cfg, pre };
 }
@@ -258,7 +286,7 @@ export async function converterView(app: App, o: { live?: boolean } = {}): Promi
     },
     holds, caps: gate.caps,
     window: { k, k_eff: w.k, block: w.block, in_flight: q.in_flight, suspect: q.suspect, stalled },
-    queue: { waiting: q.waiting, oldest_since: q.oldest_since, by_kind: q.by_kind.map((x) => ({ ...x, title: converterWaitKindTitle(x.kind) })) },
+    queue: { waiting: q.waiting, oldest_since: q.oldest_since, by_kind: q.by_kind.map((x) => ({ ...x, title: converterWaitKindTitle(x.kind, cfg !== null) })) },
     recent, ...journal,
     health: converterCheck({ configured: cfg !== null, gate, holds, stalled: pre, suspect: q.suspect, waiting: q.waiting, oldest_since: q.oldest_since }, dbNow, instanceTz(app.settings)),
     ...(o.live ? { dc: live ? { health: { ok: live[0].ok, status: live[0].status },
@@ -273,7 +301,8 @@ export async function converterHealthCheck(app: Pick<App, "db" | "instanceId" | 
 
 export interface WaitingConverterGroup { total: number; oldest_since: string | null; kinds: Array<{ kind: ConverterWaitKind; title: string; count: number; codes: string[] }> }
 
-export async function waitingConverterGroup(app: Pick<App, "db">, cls: Cls | null = null): Promise<WaitingConverterGroup> {
+/** The waiting group of the unprocessed list: external demand only; `configured` titles the kind `config` (converterWaitKindTitle). */
+export async function waitingConverterGroup(app: Pick<App, "db">, cls: Cls | null = null, configured = true): Promise<WaitingConverterGroup> {
   const kinds = new Map<ConverterWaitKind, { count: number; codes: Set<string> }>();
   let total = 0, oldest = Infinity;
   for (const k of CLASSES) {
@@ -281,7 +310,7 @@ export async function waitingConverterGroup(app: Pick<App, "db">, cls: Cls | nul
     for (const x of (await app.db.records(k, SYS).query(
       `SELECT ${WAIT_WHY} AS why, count(*)::int AS n, min(${SINCE}) AS oldest
          FROM records_live r JOIN record_stages s ON s.record_id = r.id AND s.stage = 'converted'
-        WHERE s.status = 'pending' AND COALESCE(s.last_error, '') LIKE 'converter_wait:%' GROUP BY 1`)).rows) {
+        WHERE s.status = 'pending' AND COALESCE(s.last_error, '') LIKE 'converter_wait:%' AND ${NOT_READER} GROUP BY 1`)).rows) {
       const kind = converterWaitKind(`converter_wait:${x.why}`) ?? "other";
       const slot = kinds.get(kind) ?? { count: 0, codes: new Set<string>() };
       slot.count += x.n; if (x.why) slot.codes.add(x.why);
@@ -291,7 +320,7 @@ export async function waitingConverterGroup(app: Pick<App, "db">, cls: Cls | nul
     }
   }
   return { total, oldest_since: Number.isFinite(oldest) ? new Date(oldest).toISOString() : null,
-           kinds: CONVERTER_WAIT_KINDS.filter((k) => kinds.has(k)).map((kind) => ({ kind, title: converterWaitKindTitle(kind), count: kinds.get(kind)!.count, codes: [...kinds.get(kind)!.codes].sort() })) };
+           kinds: CONVERTER_WAIT_KINDS.filter((k) => kinds.has(k)).map((kind) => ({ kind, title: converterWaitKindTitle(kind, configured), count: kinds.get(kind)!.count, codes: [...kinds.get(kind)!.codes].sort() })) };
 }
 
 export async function wakeConverterWaiting(db: Pick<pg.Pool, "query">, filter: { sql: string; args: unknown[] }, o: { running?: boolean; limit?: number; waitingOnly?: boolean } = {}): Promise<{ pending: string[]; running: string[] }> {
@@ -346,9 +375,11 @@ export async function checkConverterNow(app: App, o: { recordId?: string | null;
   let woken = 0, kicked = 0;
   for (const cls of CLASSES) {
     const db = app.db.records(cls, SYS);
+    // external demand only (NOT_READER): inside the selection before its LIMIT, the running rows it wakes and the
+    // write of `wake_requested_at` all take the condition through the filter; a reader record is never woken here
     const r = o.recordId
-      ? await wakeConverterWaiting(db, { sql: "s.record_id = $1::uuid", args: [o.recordId] }, { running: true })
-      : await wakeConverterWaiting(db, { sql: "TRUE", args: [] }, { limit: limit - woken, waitingOnly: true });
+      ? await wakeConverterWaiting(db, { sql: `s.record_id = $1::uuid AND ${NOT_READER}`, args: [o.recordId] }, { running: true })
+      : await wakeConverterWaiting(db, { sql: NOT_READER, args: [] }, { limit: limit - woken, waitingOnly: true });
     woken += r.pending.length + r.running.length;
     kicked += await kickWoken(app, cls, r.pending);
   }
@@ -357,7 +388,7 @@ export async function checkConverterNow(app: App, o: { recordId?: string | null;
     for (const cls of CLASSES)
       left += Number((await app.db.records(cls, SYS).query(
         `SELECT count(*)::int AS n FROM record_stages s JOIN records_live r ON r.id = s.record_id
-          WHERE s.stage = 'converted' AND s.status = 'pending' AND COALESCE(s.last_error, '') LIKE 'converter_wait:%' AND s.retry_at IS NOT NULL`)).rows[0]?.n ?? 0);
+          WHERE s.stage = 'converted' AND s.status = 'pending' AND COALESCE(s.last_error, '') LIKE 'converter_wait:%' AND s.retry_at IS NOT NULL AND ${NOT_READER}`)).rows[0]?.n ?? 0);
   return { woken, kicked, left };
 }
 

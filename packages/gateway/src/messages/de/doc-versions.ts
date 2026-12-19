@@ -34,20 +34,20 @@ export default overlay<typeof DOC_VERSION>()({
   accepted:
     "Neue Version {v} des Dokuments angenommen: {path} · Klasse {cls} · Indexierung gestartet; die vorherige Version bleibt über ihre Kennung lesbar",
   accepted_pending:
-    "Neue Version {v} des Dokuments angenommen: {path} · Klasse {cls} · sie ersetzt die aktuelle Version, sobald sie umgewandelt und geprüft ist; bis dahin findet die Suche die aktuelle Version",
-  pending_same_bytes: "Diese Datei wird bereits als neue Version {v} des Dokuments verarbeitet",
+    "Neue Version {v} des Dokuments angenommen: {path} · Klasse {cls} · sie ist noch nicht umgewandelt und geprüft; sie ist nicht die aktuelle Version",
+  pending_same_bytes: "Diese Datei ist bereits als neue Version {v} des Dokuments hochgeladen",
   placements_dropped_pending:
     "Nach der Verarbeitung wird die neue Version in {count} anderen Bereich(en) nicht angezeigt, in denen die vorherige Version abgelegt ist: Sie können dort nicht mehr schreiben",
   pending_conversion_failed:
-    "Die neue Version konnte nicht umgewandelt werden, deshalb bleibt die vorherige Version die aktuelle",
+    "Die neue Version konnte nicht umgewandelt werden",
   pending_open_check:
-    "Die neue Version hat die Prüfung auf Geheimnisse nicht bestanden, deshalb bleibt die vorherige Version die aktuelle",
+    "Die neue Version hat die Prüfung auf Geheimnisse nicht bestanden",
   pending_head_gone:
-    "Das Dokument wurde gelöscht, während diese Datei als seine neue Version verarbeitet wurde: Die Datei wurde nicht hinzugefügt, und nur Sie sehen sie. Löschen Sie sie oder laden Sie sie als eigenes Dokument hoch",
+    "Das Dokument wurde gelöscht, während diese Datei als seine neue Version verarbeitet wurde: Die Datei wurde nicht hinzugefügt. Löschen Sie sie oder laden Sie sie als eigenes Dokument hoch",
   pending_head_moved:
-    "Das Dokument wurde in einen anderen Bereich verschoben oder vor Agenten verborgen bzw. Agenten gezeigt, während diese Datei als seine neue Version verarbeitet wurde: Die Datei wurde nicht hinzugefügt, und nur Sie sehen sie. Laden Sie sie erneut als neue Version des Dokuments hoch, dort, wo es jetzt liegt, oder löschen Sie sie",
+    "Das Dokument wurde in einen anderen Bereich verschoben oder vor Agenten verborgen bzw. Agenten gezeigt, während diese Datei als seine neue Version verarbeitet wurde: Die Datei wurde nicht hinzugefügt. Laden Sie sie erneut als neue Version des Dokuments hoch, dort, wo es jetzt liegt, oder löschen Sie sie",
   pending_head_changed:
-    "Die verantwortliche Person oder der Kreis der Lesenden des Dokuments hat sich geändert, während diese Datei als seine neue Version verarbeitet wurde: Die Datei wurde nicht hinzugefügt, und nur Sie sehen sie. Laden Sie sie erneut als neue Version hoch oder löschen Sie sie",
+    "Die verantwortliche Person oder der Kreis der Lesenden des Dokuments hat sich geändert, während diese Datei als seine neue Version verarbeitet wurde: Die Datei wurde nicht hinzugefügt. Laden Sie sie erneut als neue Version hoch oder löschen Sie sie",
   pending_head_newer:
-    "Nachdem die Verarbeitung dieser Datei fehlgeschlagen war, wurde eine neuere Version des Dokuments hinzugefügt; deshalb wurde die Datei nicht hinzugefügt, und nur Sie sehen sie. Laden Sie sie erneut als neue Version hoch, falls sie noch gebraucht wird, oder löschen Sie sie",
+    "Eine neuere Version des Dokuments wurde hinzugefügt; deshalb wurde die Datei nicht hinzugefügt. Laden Sie sie erneut als neue Version hoch, falls sie noch gebraucht wird, oder löschen Sie sie",
 });

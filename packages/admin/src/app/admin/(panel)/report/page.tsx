@@ -444,7 +444,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
                               <td>
                                 <Chips items={it.rules} />
                                 {it.kinds?.length ? <div className="cell-sub">{it.kinds.map((k) => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ")}</div> : null}
-                                {it.unchecked ? <Badge tone="warn" title={reportText.refusedWithoutFindingsNothingToCheckOr}>{OPEN_CHECK_UNCHECKED_TITLES[it.unchecked] ?? it.unchecked}</Badge> : null}
+                                {it.unchecked ? <Badge tone="warn" title={reportText.checkNotCompleted}>{OPEN_CHECK_UNCHECKED_TITLES[it.unchecked] ?? it.unchecked}</Badge> : null}
                               </td>
                               <td>{it.space ? <Code>{it.space}</Code> : <span className="muted">—</span>}</td>
                               <td>{it.by ? <Code>{it.by}</Code> : <span className="muted">—</span>}</td>

@@ -5,8 +5,8 @@ import { defineMessages } from "./define.ts";
 
 export const M = defineMessages("shared.settings-integrations", {
   converter_url: {
-    en: "Document converter (base URL without /api/v1, for example http://converter.example.com); empty — only Markdown and plain text are accepted. PDF and office files need a converter service of the kind this release supports, which is not publicly available in this release",
-    ru: "Конвертер документов (базовый URL без /api/v1, например http://converter.example.com); пусто — принимаются только markdown и текст. Для PDF и офисных файлов нужен сервис-конвертер того вида, который поддерживает этот выпуск; в открытом доступе такого сервиса в этом выпуске нет",
+    en: "Document converter (base URL without /api/v1, for example http://converter.example.com); empty — Markdown, plain text and PDF are accepted, and the memory reads the text layer of a PDF itself. Recognising scans and reading office files need a converter service of the kind this release supports, which is not publicly available in this release",
+    ru: "Конвертер документов (базовый URL без /api/v1, например http://converter.example.com); пусто — принимаются markdown, текст и PDF, а текстовый слой PDF память читает сама. Для распознавания сканов и чтения офисных файлов нужен сервис-конвертер того вида, который поддерживает этот выпуск; в открытом доступе такого сервиса в этом выпуске нет",
   },
   converter_login: {
     en: "Login of the converter's service account; it needs the roles admin_upload and export_manager (check with the “Check connection” button in the panel)",
@@ -81,8 +81,8 @@ export const M = defineMessages("shared.settings-integrations", {
     ru: "Перед отправкой документа в конвертер искать, не отправлен ли уже файл с тем же содержимым: \"document\" — найденный документ своего класса обрабатывается заново у конвертера без второй копии (у каждой записи — своя обработка, чужие результаты не берутся); \"off\" — каждый файл отправляется заново",
   },
   converter_formats: {
-    en: "Which documents are accepted for conversion to text: a list of pdf, docx, doc, odt, rtf, pptx, ppt, odp, xlsx, ods, csv. PDF is always accepted. Word, PowerPoint and Excel files are accepted only when the converter supports fast conversion of office files; until then the memory does not take them. Files with macros, password-protected files and legacy .xls spreadsheets are never accepted",
-    ru: "Какие документы принимать на перевод в текст: список из pdf, docx, doc, odt, rtf, pptx, ppt, odp, xlsx, ods, csv. PDF принимается всегда. Word, PowerPoint и Excel начинают приниматься, только когда конвертер умеет быстрый перевод офисных файлов (его новая версия), — до этого память сама их не берёт. Файлы с макросами, под паролем и старые таблицы .xls не принимаются никогда",
+    en: "Which documents are accepted for conversion to text: a list of pdf, docx, doc, odt, rtf, pptx, ppt, odp, xlsx, ods, csv. The list matters for office files: PDF is always accepted, and without a converter the memory reads the text layer of a PDF itself. Word, PowerPoint and Excel files are accepted only when a connected converter supports fast conversion of office files; until then the memory does not take them. Office files with macros or a password and legacy .xls spreadsheets are never accepted",
+    ru: "Какие документы принимать на перевод в текст: список из pdf, docx, doc, odt, rtf, pptx, ppt, odp, xlsx, ods, csv. Список важен для офисных файлов: PDF принимается всегда, а без конвертера текстовый слой PDF память читает сама. Word, PowerPoint и Excel начинают приниматься, только когда подключённый конвертер умеет быстрый перевод офисных файлов (его новая версия), — до этого память сама их не берёт. Офисные файлы с макросами или под паролем и старые таблицы .xls не принимаются никогда",
   },
   converter_office_test_hook: {
     en: "For testing only: Word, PowerPoint and Excel files are accepted from test people (attrs.test, a test domain, not a demo persona, no directory link) before they are enabled for everyone — for a live check of the converter. Works only when the converter supports fast conversion of office files; everyone else follows the format list. While on, health is degraded",

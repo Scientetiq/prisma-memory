@@ -7,6 +7,52 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.55.0
+
+PDF without a document converter. One optional answer field, two new required REST fields and new descriptions; no
+tool or argument changes.
+Tool outputs are strict, so restart agent sessions after the upgrade: a session that holds the older tool listing
+rejects an answer that carries the new field. Both servers report the version 0.55.0 in `serverInfo.version` of
+`initialize`.
+
+- `memory_read` answers `route` in `metadata.conversion` for a document whose text is read by the memory's built-in
+  PDF reader: the value `pdf_text`. The route is fixed when the document is uploaded: a PDF uploaded while no document
+  converter is connected keeps the built-in reader after a converter is connected. A document read by the converter
+  has no `route`. The REST record status (`conversion.route` of `RecordStatus`) carries the same field. The server on
+  the external host gives no `conversion`, as before.
+- `CustodyRecord.route` and `CustodyRecordText.route` are new required fields of the custodian's two record answers
+  with text: the route by which the document's text is obtained, chosen when the document is accepted. `pdf_text` is
+  the built-in PDF reader (the text layer of the PDF; what it gives is plain page text); `null` is any other record,
+  and a closed record before confirmation. The value does not say whether any text has been obtained: a document that
+  is waiting or failed carries `pdf_text` too.
+- The descriptions of `memory_upload` (and its help), of `upload.accepted_mime` and `upload.accepted_formats` of
+  `memory_me`, and the REST section on accepted types say that PDF is always accepted: through the document converter
+  when one is configured, otherwise through the built-in reader, which reads the text layer of a PDF and does not
+  recognise pages that are pictures. Word, PowerPoint and Excel are accepted only with a configured converter and an
+  administrator's choice. Processing is asynchronous and the text may be unavailable; while processing is pending the
+  upload is not to be repeated, and a different file name can create another record. The external server's
+  description of `memory_upload` carries the statements about the built-in reader, asynchronous processing, text that
+  may be unavailable and the repeated upload; it does not list the accepted formats, as before. The meaning of its
+  `document` action names PDF.
+- The descriptions of `conversion` (`extraction_state`, `phase`, `position`, `profile`, `export_profile`) name the
+  built-in reader beside the converter: a document of the built-in reader waits only as `queued`, its `position` is
+  `null`, and its `export_profile` is always `DRAFT_UNCERTIFIED`. The Russian
+  description of `memory_read` says more briefly that a pending document has no text yet.
+- In the descriptions of `open_check`, `empty_text` is a document from which the memory obtained no readable text, and
+  `partial_text` a document that could not be checked in full: whether agents can be shown only its extracted and
+  checked text, the author sees in the workplace.
+- `open_check.via: convert` names the stage: after the document's conversion. The full record of `memory_read` gives
+  the whole `open_check` mark in any space. The help of `memory_open` sends the agent to the refusal's `hint`; where
+  the author decides, the descriptions say the author sees in the workplace what can be done.
+- The skill section of the server instructions names the usage skill 2.3.2.
+- REST: the examples of a refused upload give the messages the gateway answers now ("This file type is not accepted.
+  Accepted formats: PDF, text and markdown." and the advice for an older Excel spreadsheet), and the accepted types of
+  a server without a converter include `application/pdf`. `upload.accepted_mime` and `upload.accepted_formats` of
+  `GET /api/v1/me`, the file field of a document upload and the stage `converted` name PDF. "Check now" of the
+  conversion queue, its count of waiting documents (`include_waiting`) and the converter's waiting group concern
+  documents of external conversion only: a document of the built-in reader does not wait for the converter. Routes,
+  arguments and codes are unchanged.
+
 ## 0.54.0
 
 Quotation marks, descriptions and examples. No tool, argument or answer field changes: agent sessions need no

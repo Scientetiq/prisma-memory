@@ -6,7 +6,7 @@ import { LoadError, Notice, PageHead } from "@/components/ui";
 import { TranscriptJump } from "../../../records/[id]/transcript-jump";
 import { custodyHref, custodyKind, custodyName, custodyRefusal, custodyRenderOptions, isCustodySlug } from "@/lib/custody-read";
 import { isId } from "@/lib/form";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderLiteralPages, renderMarkdown } from "@/lib/markdown";
 import { publicOrigin, requireWorkspace } from "@/lib/me";
 import { meGw } from "@/lib/me-api";
 import { CUSTODY_PLAIN, formatDay, SECTION_TITLES } from "@/lib/plain";
@@ -48,7 +48,8 @@ export default async function CustodyRecordPage({ params }: { params: Promise<{ 
     <>
       <PageHead title={d.title?.trim() || CUSTODY_PLAIN.untitled} lead={meta} actions={back} />
       <article className="custody-read">
-        <div className="prose" dangerouslySetInnerHTML={{ __html: renderMarkdown(d.text ?? "", d.type, custodyRenderOptions(slug, d.type, d.transcript_id)) }} />
+        <div className="prose" dangerouslySetInnerHTML={{ __html: d.route === "pdf_text" ? renderLiteralPages(d.text ?? "")
+          : renderMarkdown(d.text ?? "", d.type, custodyRenderOptions(slug, d.type, d.transcript_id)) }} />
         {d.truncated ? <Notice tone="info">{CUSTODY_PLAIN.truncated(Boolean(d.original_url))}</Notice> : null}
         {d.type === "transcript" ? <TranscriptJump truncated={d.truncated === true} /> : null}
         {d.original_url ? <p className="dl-line"><a className="btn sm" href={publicGatewayUrl(origin, d.original_url)} target="_blank" rel="noopener noreferrer"><Icon name="download" />{CUSTODY_PLAIN.download}</a></p> : null}

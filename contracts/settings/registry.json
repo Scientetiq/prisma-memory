@@ -92,7 +92,7 @@
       "policy": {"class":"policy","weaken":"enum_order:[allow,workplace]","audit":"value","x-stage":"4"},
       "edge_range": {"type":"enum","values":["workplace","allow"]},
       "reads": [
-        {"at":"packages/gateway/src/owner.ts:182","reader":"Settings.get","fallback":"workplace","fallback_from":"literal"}
+        {"at":"packages/gateway/src/owner.ts:183","reader":"Settings.get","fallback":"workplace","fallback_from":"literal"}
       ]
     },
     "access.author_rule": {
@@ -351,7 +351,7 @@
       "required": true,
       "policy": {"class":"immutable","weaken":null,"audit":"fingerprint"},
       "reads": [
-        {"at":"packages/gateway/src/admin.ts:3095","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/admin.ts:3097","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/originals.ts:100","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/originals.ts:196","reader":"Settings.str","fallback":null,"fallback_from":"str()"}
       ]
@@ -394,7 +394,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/mcp.ts:95","reader":"Settings.get","fallback":"open","fallback_from":"literal","key_from":"MCP_OUTPUT_SCHEMAS_SETTING (packages/shared/src/mcp-served.ts:18)"}
+        {"at":"packages/gateway/src/mcp.ts:81","reader":"Settings.get","fallback":"open","fallback_from":"literal","key_from":"MCP_OUTPUT_SCHEMAS_SETTING (packages/shared/src/mcp-served.ts:18)"}
       ]
     },
     "access.mcp_response_detail": {
@@ -407,7 +407,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/mcp.ts:99","reader":"Settings.get","fallback":"lean","fallback_from":"literal","key_from":"MCP_RESPONSE_DETAIL_SETTING (packages/shared/src/mcp-detail.ts:21)"}
+        {"at":"packages/gateway/src/mcp.ts:85","reader":"Settings.get","fallback":"lean","fallback_from":"literal","key_from":"MCP_RESPONSE_DETAIL_SETTING (packages/shared/src/mcp-detail.ts:21)"}
       ]
     },
     "access.mcp_tools_profile": {
@@ -1012,7 +1012,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/corrections.ts:711","reader":"Settings.get","fallback":30,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/owner.ts:1153","reader":"Settings.get","fallback":30,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/owner.ts:1155","reader":"Settings.get","fallback":30,"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/custody.ts:134","reader":"Settings.get","fallback":30,"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/maintenance.ts:1196","reader":"Settings.get","fallback":30,"fallback_from":"literal"}
       ]
@@ -1144,7 +1144,7 @@
         {"at":"packages/gateway/src/admin-plane/recovery.ts:45","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:270","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/gateway/src/admin-plane/settings-guard.ts:488","reader":"Settings.effective","note":"current = (p) => s.effective(p)"},
-        {"at":"packages/gateway/src/admin.ts:3469","reader":"sql:coalesce","relation":"settings"},
+        {"at":"packages/gateway/src/admin.ts:3471","reader":"sql:coalesce","relation":"settings"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
         {"at":"packages/gateway/src/mail-admin.ts:26","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/shared/src/alerts.ts:96","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
@@ -1259,7 +1259,7 @@
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394","reader":"Settings.rawValue","via":"flagValues(): values before the return to basic (audit)","note":"the value as stored, without the advanced-mode layer; NULL → the seed default"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394#2","reader":"Settings.meta.defaultValue","via":"flagValues(): the seed default when the stored value is NULL"},
         {"at":"packages/gateway/src/admin-plane/sso.ts:218","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:3105","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:3107","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
         {"at":"packages/gateway/src/auth.ts:175","reader":"Settings.get","fallback":"open","fallback_from":"literal"},
         {"at":"packages/gateway/src/health.ts:386","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"adminStrictMode(get)","note":"fallback undefined; strict(value) of ADMIN_STRICT_FLAGS"}
       ]
@@ -1506,8 +1506,8 @@
         {"at":"packages/gateway/src/admin-plane/sso-login-watch.ts:41","reader":"Settings.meta.defaultValue","fallback_from":"seed"},
         {"at":"packages/gateway/src/admin-plane/sso-login-watch.ts:54","reader":"sql:value","relation":"settings"},
         {"at":"packages/gateway/src/admin-plane/sso.ts:40#2","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/admin.ts:2750","reader":"Settings.meta.defaultValue","fallback_from":"seed"},
-        {"at":"packages/gateway/src/admin.ts:2866","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:2752","reader":"Settings.meta.defaultValue","fallback_from":"seed"},
+        {"at":"packages/gateway/src/admin.ts:2868","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/shared/src/security-mode.ts:265","reader":"getter","note":"gate conditions (externalGate): Settings.effective by default (external-gate.ts), the future values of a batch in the settings guard (NULL → seed)"},
         {"at":"packages/workers/src/jobs/admin-plane-gc.ts:68","reader":"sql:value","relation":"settings"}
       ]
@@ -1547,7 +1547,7 @@
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:172","reader":"Settings.effective","fallback_from":"seed","via":"advancedTargets(get)"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394","reader":"Settings.rawValue","via":"flagValues(): values before the return to basic (audit)","note":"the value as stored, without the advanced-mode layer; NULL → the seed default"},
         {"at":"packages/gateway/src/admin-plane/security-mode.ts:394#2","reader":"Settings.meta.defaultValue","via":"flagValues(): the seed default when the stored value is NULL"},
-        {"at":"packages/gateway/src/admin.ts:3076","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/admin.ts:3078","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
         {"at":"packages/gateway/src/auth.ts:28","reader":"Settings.get","fallback":true,"fallback_from":"literal"},
         {"at":"packages/gateway/src/health.ts:386","reader":"Settings.get","fallback":null,"fallback_from":"literal","via":"adminStrictMode(get)","note":"fallback undefined; strict(value) of ADMIN_STRICT_FLAGS"}
       ]
@@ -2925,7 +2925,7 @@
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:79","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:111","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/admin-plane/writing-default.ts:138","reader":"sql:coalesce","relation":"settings"},
-        {"at":"packages/gateway/src/admin.ts:2762","reader":"Settings.effective","fallback_from":"seed"},
+        {"at":"packages/gateway/src/admin.ts:2764","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/agent-password.ts:140","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
         {"at":"packages/gateway/src/default-links.ts:131","reader":"Settings.effective","fallback_from":"seed"},
         {"at":"packages/gateway/src/default-links.ts:247","reader":"Settings.effective","fallback_from":"seed"},
@@ -4337,7 +4337,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/shared/src/settings.ts:765","reader":"Settings.get","fallback":90,"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert.ts:634","reader":"Settings.get","fallback":90,"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/convert.ts:1008","reader":"Settings.get","fallback":90,"fallback_from":"literal"}
       ]
     },
     "integrations.converter_accepted_suspect_min": {
@@ -4351,7 +4351,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/shared/src/settings.ts:764","reader":"Settings.get","fallback":30,"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert.ts:633","reader":"Settings.get","fallback":30,"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/convert.ts:1007","reader":"Settings.get","fallback":30,"fallback_from":"literal"}
       ]
     },
     "integrations.converter_classification": {
@@ -4390,7 +4390,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/workers/src/jobs/convert-pass.ts:253","reader":"Settings.get","fallback":8,"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/convert-pass.ts:246","reader":"Settings.get","fallback":8,"fallback_from":"literal"}
       ]
     },
     "integrations.converter_formats": {
@@ -4403,8 +4403,8 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/shared/src/document-formats.ts:48","reader":"Settings.get","fallback":["pdf"],"fallback_from":"DEFAULT_CONVERTER_FORMATS (packages/shared/src/document-formats.ts:9)","key_from":"CONVERTER_FORMATS_SETTING (packages/shared/src/document-formats.ts:10)"},
-        {"at":"packages/shared/src/document-formats.ts:55","reader":"Settings.get","fallback":["pdf"],"fallback_from":"DEFAULT_CONVERTER_FORMATS (packages/shared/src/document-formats.ts:9)","key_from":"CONVERTER_FORMATS_SETTING (packages/shared/src/document-formats.ts:10)"}
+        {"at":"packages/shared/src/document-formats.ts:51","reader":"Settings.get","fallback":["pdf"],"fallback_from":"DEFAULT_CONVERTER_FORMATS (packages/shared/src/document-formats.ts:9)","key_from":"CONVERTER_FORMATS_SETTING (packages/shared/src/document-formats.ts:10)"},
+        {"at":"packages/shared/src/document-formats.ts:58","reader":"Settings.get","fallback":["pdf"],"fallback_from":"DEFAULT_CONVERTER_FORMATS (packages/shared/src/document-formats.ts:9)","key_from":"CONVERTER_FORMATS_SETTING (packages/shared/src/document-formats.ts:10)"}
       ]
     },
     "integrations.converter_login": {
@@ -4424,7 +4424,7 @@
         {"at":"packages/shared/src/converter.ts:153","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/converter.ts:175#2","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/converter.ts:181","reader":"Settings.str","fallback":null,"fallback_from":"str()","via":"computed key","note":"presence only (converterMissing)"},
-        {"at":"packages/workers/src/jobs/convert-pass.ts:41#2","reader":"Settings.str","fallback":null,"fallback_from":"str()"}
+        {"at":"packages/workers/src/jobs/convert-pass.ts:40#2","reader":"Settings.str","fallback":null,"fallback_from":"str()"}
       ]
     },
     "integrations.converter_max_reruns": {
@@ -4450,7 +4450,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/workers/src/jobs/convert.ts:1200","reader":"Settings.get","fallback":60,"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/convert.ts:1559","reader":"Settings.get","fallback":60,"fallback_from":"literal"}
       ]
     },
     "integrations.converter_office_test_hook": {
@@ -4464,7 +4464,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/health.ts:239","reader":"Settings.get","fallback":false,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/write.ts:520","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"CONVERTER_OFFICE_TEST_HOOK (packages/shared/src/document-formats.ts:52)"}
+        {"at":"packages/gateway/src/write.ts:529","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"CONVERTER_OFFICE_TEST_HOOK (packages/shared/src/document-formats.ts:55)"}
       ]
     },
     "integrations.converter_password": {
@@ -4484,7 +4484,7 @@
         {"at":"packages/shared/src/converter.ts:154","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/converter.ts:175#3","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/converter.ts:181","reader":"Settings.str","fallback":null,"fallback_from":"str()","via":"computed key","note":"presence only (converterMissing)"},
-        {"at":"packages/workers/src/jobs/convert-pass.ts:42","reader":"Settings.str","fallback":null,"fallback_from":"str()"}
+        {"at":"packages/workers/src/jobs/convert-pass.ts:41","reader":"Settings.str","fallback":null,"fallback_from":"str()"}
       ]
     },
     "integrations.converter_patience_hours": {
@@ -4497,7 +4497,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/workers/src/jobs/convert-pass.ts:131","reader":"Settings.get","fallback":0,"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/convert-pass.ts:124","reader":"Settings.get","fallback":0,"fallback_from":"literal"}
       ]
     },
     "integrations.converter_poll_sec": {
@@ -4562,7 +4562,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/workers/src/jobs/convert.ts:635","reader":"Settings.get","fallback":10,"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/convert.ts:1009","reader":"Settings.get","fallback":10,"fallback_from":"literal"}
       ]
     },
     "integrations.converter_text_max_bytes": {
@@ -4589,7 +4589,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/shared/src/converter.ts:164","reader":"Settings.get","fallback":900,"fallback_from":"literal"},
-        {"at":"packages/workers/src/scheduler.ts:159","reader":"Settings.get","fallback":900,"fallback_from":"literal"}
+        {"at":"packages/workers/src/scheduler.ts:164","reader":"Settings.get","fallback":900,"fallback_from":"literal"}
       ]
     },
     "integrations.converter_url": {
@@ -4605,14 +4605,14 @@
       "reads": [
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:101","reader":"Settings.rawValue","via":"anchors draft: the stored value of every anchored key is pinned (no anchors in force yet)","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
         {"at":"packages/gateway/src/admin-plane/anchors-routes.ts:106","reader":"Settings.rawValue","via":"anchors draft: an anchored key whose stored value differs from its pin and is accepted","note":"the value as stored (secret decrypted) → pin: the value itself, or its HMAC for secrets and keys with audit fingerprint"},
-        {"at":"packages/gateway/src/admin.ts:2714","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
-        {"at":"packages/gateway/src/converter-admin.ts:432","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/admin.ts:2716","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/converter-admin.ts:463","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/health-models.ts:119","reader":"Settings.rawValue","via":"unpinnedKeys(): the address, key and pair-list keys of a model role (all anchored) while anchors are in force","note":"the value as stored: a key with a value in the database but no pin reads as unset — the role is unpinned in the models health check"},
         {"at":"packages/gateway/src/health-tls.ts:60","reader":"Settings.get","fallback":null,"fallback_from":"literal","note":"tlsLinks(get): health passes (p) => settings.get(p, null)"},
         {"at":"packages/shared/src/converter.ts:152","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/converter.ts:175","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/converter.ts:181","reader":"Settings.str","fallback":null,"fallback_from":"str()","via":"computed key","note":"presence only (converterMissing)"},
-        {"at":"packages/workers/src/jobs/convert-pass.ts:41","reader":"Settings.str","fallback":null,"fallback_from":"str()"}
+        {"at":"packages/workers/src/jobs/convert-pass.ts:40","reader":"Settings.str","fallback":null,"fallback_from":"str()"}
       ]
     },
     "integrations.converter_window": {
@@ -5363,7 +5363,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/read.ts:148","reader":"Settings.get","fallback":8000,"fallback_from":"READ_DEFAULT_TOKENS_FALLBACK (packages/gateway/src/read.ts:139)","not_modelled":"the caller's max_tokens replaces it; otherwise at least 1000; then at least 1 and at most limits.read_max_tokens (read on the next line)"}
+        {"at":"packages/gateway/src/read.ts:161","reader":"Settings.get","fallback":8000,"fallback_from":"READ_DEFAULT_TOKENS_FALLBACK (packages/gateway/src/read.ts:152)","not_modelled":"the caller's max_tokens replaces it; otherwise at least 1000; then at least 1 and at most limits.read_max_tokens (read on the next line)"}
       ]
     },
     "limits.read_max_tokens": {
@@ -5376,8 +5376,8 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/custody.ts:412","reader":"Settings.get","fallback":64000,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/read.ts:149","reader":"Settings.get","fallback":64000,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/custody.ts:422","reader":"Settings.get","fallback":64000,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/read.ts:162","reader":"Settings.get","fallback":64000,"fallback_from":"literal"}
       ]
     },
     "limits.remember_max_tokens": {
@@ -5391,8 +5391,8 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/custody.ts:269","reader":"Settings.get","fallback":8000,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/custody.ts:493","reader":"Settings.get","fallback":8000,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/records.ts:786","reader":"Settings.get","fallback":8000,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/custody.ts:503","reader":"Settings.get","fallback":8000,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/records.ts:785","reader":"Settings.get","fallback":8000,"fallback_from":"literal"}
       ]
     },
     "limits.service_key_multiplier": {
@@ -5435,8 +5435,8 @@
         {"at":"packages/gateway/src/export/space-export.ts:263","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
         {"at":"packages/gateway/src/rest.ts:90","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
         {"at":"packages/gateway/src/rest.ts:1102","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/write.ts:554","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/write.ts:697","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/write.ts:563","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/write.ts:706","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"},
         {"at":"packages/shared/src/converter.ts:156","reader":"Settings.get","fallback":20971520,"fallback_from":"literal"}
       ]
     },
@@ -6886,7 +6886,7 @@
       "reads": [
         {"at":"packages/gateway/src/intake-lane.ts:33","reader":"Settings.get","fallback":{"describe_head_tokens":8000},"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/llm.ts:86","reader":"Settings.get","fallback":{"single_call_tokens":20000,"part_tokens":12000,"part_overlap_tokens":1000,"describe_head_tokens":8000},"fallback_from":"literal"},
-        {"at":"packages/workers/src/scheduler.ts:158","reader":"Settings.get","fallback":{"single_call_tokens":20000,"part_tokens":12000,"part_overlap_tokens":1000},"fallback_from":"literal"}
+        {"at":"packages/workers/src/scheduler.ts:163","reader":"Settings.get","fallback":{"single_call_tokens":20000,"part_tokens":12000,"part_overlap_tokens":1000},"fallback_from":"literal"}
       ]
     },
     "processing.chunk": {
@@ -6900,9 +6900,9 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/corrections.ts:590","reader":"Settings.get","fallback":{"maximum":480},"fallback_from":"literal"},
-        {"at":"packages/gateway/src/records.ts:726","reader":"Settings.get","fallback":{"maximum":480},"fallback_from":"literal"},
+        {"at":"packages/gateway/src/records.ts:725","reader":"Settings.get","fallback":{"maximum":480},"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/common.ts:214","reader":"Settings.get","fallback":{"maximum":480},"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/indexing.ts:88","reader":"Settings.get","fallback":{"target":380,"maximum":480,"minimum":60,"overlap_max":120},"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/indexing.ts:99","reader":"Settings.get","fallback":{"target":380,"maximum":480,"minimum":60,"overlap_max":120},"fallback_from":"literal"}
       ]
     },
     "processing.class_move_fault": {
@@ -6954,11 +6954,12 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/converter-admin.ts:237","reader":"Settings.get","fallback":null,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/converter-admin.ts:382","reader":"Settings.get","fallback":null,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/converter-admin.ts:263","reader":"Settings.get","fallback":null,"fallback_from":"literal"},
+        {"at":"packages/gateway/src/converter-admin.ts:413","reader":"Settings.get","fallback":null,"fallback_from":"literal"},
         {"at":"packages/shared/src/converter-gate.ts:166","reader":"sql:value","fallback_from":"caller","rule":[{"absent":"$fallback"}],"note":"readConverterHolds(): no row or a failed read → the caller's fallback (conversion-queue.ts passes Settings.get(\"processing.converter_holds\", null)); the value as stored, NULL included, goes to converterHolds()"},
         {"at":"packages/workers/src/conversion-queue.ts:124","reader":"Settings.get","fallback":null,"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert-pass.ts:174","reader":"Settings.get","fallback":null,"fallback_from":"literal"}
+        {"at":"packages/workers/src/jobs/convert-pass.ts:167","reader":"Settings.get","fallback":null,"fallback_from":"literal"},
+        {"at":"packages/workers/src/jobs/convert-pass.ts:349","reader":"Settings.get","fallback":null,"fallback_from":"literal"}
       ]
     },
     "processing.daytime_token_cap": {
@@ -7078,10 +7079,10 @@
         {"at":"packages/gateway/src/llm-gate-admin.ts:201","reader":"readProcessingSetting","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
         {"at":"packages/shared/src/llm-gate.ts:74","reader":"Settings.get","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
         {"at":"packages/shared/src/llm-gate.ts:195","reader":"readProcessingSetting","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
-        {"at":"packages/workers/src/index.ts:357","reader":"Settings.get","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
+        {"at":"packages/workers/src/index.ts:358","reader":"Settings.get","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
         {"at":"packages/workers/src/jobs/indexing.ts:49","reader":"Settings.get","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
-        {"at":"packages/workers/src/stages.ts:181","reader":"Settings.get","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
-        {"at":"packages/workers/src/stages.ts:592","reader":"readProcessingSetting","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"}
+        {"at":"packages/workers/src/stages.ts:188","reader":"Settings.get","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"},
+        {"at":"packages/workers/src/stages.ts:599","reader":"readProcessingSetting","fallback":{"busy_backoff_sec":60,"busy_backoff_cap_sec":1800,"slow_streak_open":3,"after_abort_hold_sec":120,"shutdown_grace_sec":20,"waiting_alert_hours":24},"fallback_from":"LLM_GATE_DEFAULTS (packages/shared/src/llm-state.ts:38)"}
       ]
     },
     "processing.llm_retry": {
@@ -7095,9 +7096,9 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/llm-gate-admin.ts:202","reader":"readProcessingSetting","fallback":{"base_sec":60,"cap_sec":1800,"now_patience_min":120,"poison_after":3},"fallback_from":"LLM_RETRY_DEFAULTS (packages/shared/src/llm-state.ts:40)"},
-        {"at":"packages/workers/src/scheduler.ts:123","reader":"Settings.get","fallback":{"base_sec":60,"cap_sec":1800,"now_patience_min":120,"poison_after":3},"fallback_from":"LLM_RETRY_DEFAULTS (packages/shared/src/llm-state.ts:40)"},
-        {"at":"packages/workers/src/scheduler.ts:265","reader":"Settings.get","fallback":{"now_patience_min":120},"fallback_from":"literal"},
-        {"at":"packages/workers/src/stages.ts:585","reader":"readProcessingSetting","fallback":{"base_sec":60,"cap_sec":1800,"now_patience_min":120,"poison_after":3},"fallback_from":"LLM_RETRY_DEFAULTS (packages/shared/src/llm-state.ts:40)"}
+        {"at":"packages/workers/src/scheduler.ts:128","reader":"Settings.get","fallback":{"base_sec":60,"cap_sec":1800,"now_patience_min":120,"poison_after":3},"fallback_from":"LLM_RETRY_DEFAULTS (packages/shared/src/llm-state.ts:40)"},
+        {"at":"packages/workers/src/scheduler.ts:272","reader":"Settings.get","fallback":{"now_patience_min":120},"fallback_from":"literal"},
+        {"at":"packages/workers/src/stages.ts:592","reader":"readProcessingSetting","fallback":{"base_sec":60,"cap_sec":1800,"now_patience_min":120,"poison_after":3},"fallback_from":"LLM_RETRY_DEFAULTS (packages/shared/src/llm-state.ts:40)"}
       ]
     },
     "processing.night_window": {
@@ -7140,7 +7141,7 @@
       "reads": [
         {"at":"packages/gateway/src/health.ts:231","reader":"Settings.get","fallback":{},"fallback_from":"literal"},
         {"at":"packages/gateway/src/open-check.ts:163","reader":"Settings.get","fallback":{},"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert.ts:160","reader":"sql:value","relation":"settings"}
+        {"at":"packages/workers/src/jobs/convert.ts:166","reader":"sql:value","relation":"settings"}
       ]
     },
     "processing.profiles_sync_at": {
@@ -7190,7 +7191,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/workers/src/scheduler.ts:85","reader":"Settings.get","fallback":true,"fallback_from":"literal"}
+        {"at":"packages/workers/src/scheduler.ts:90","reader":"Settings.get","fallback":true,"fallback_from":"literal"}
       ]
     },
     "processing.report_at": {
@@ -7216,11 +7217,11 @@
       "reads": [
         {"at":"packages/gateway/src/my-meetings.ts:203","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
         {"at":"packages/shared/src/morning-note.ts:194","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert.ts:220","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert.ts:590","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert.ts:1261","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/convert.ts:1290","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/jobs/indexing.ts:342","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/jobs/convert.ts:227","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/jobs/convert.ts:646","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/jobs/convert.ts:765","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/jobs/convert.ts:794","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/jobs/indexing.ts:355","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/leftovers-purge.ts:265","reader":"Settings.get","wrapper":"settingsGet (packages/workers/src/jobs/leftovers-purge.ts:1006)","fallback":{"stuck_running_hours":2},"fallback_from":"literal","note":"an exception → the fallback"},
         {"at":"packages/workers/src/jobs/maintenance.ts:90","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/maintenance.ts:241","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
@@ -7229,14 +7230,14 @@
         {"at":"packages/workers/src/jobs/maintenance.ts:1137","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/maintenance.ts:1706","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/repair.ts:42","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/scheduler.ts:54","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/scheduler.ts:86","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/scheduler.ts:118","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/scheduler.ts:153","reader":"Settings.get","fallback":{"limit":3,"delay_sec":300,"backoff":true,"expire_now_sec":900,"expire_night_sec":3600,"per_call_sec":300},"fallback_from":"literal"},
-        {"at":"packages/workers/src/scheduler.ts:307","reader":"Settings.get","fallback":{"limit":3,"stuck_running_hours":2},"fallback_from":"literal"},
+        {"at":"packages/workers/src/scheduler.ts:59","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/scheduler.ts:91","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/scheduler.ts:123","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
+        {"at":"packages/workers/src/scheduler.ts:158","reader":"Settings.get","fallback":{"limit":3,"delay_sec":300,"backoff":true,"expire_now_sec":900,"expire_night_sec":3600,"per_call_sec":300},"fallback_from":"literal"},
+        {"at":"packages/workers/src/scheduler.ts:314","reader":"Settings.get","fallback":{"limit":3,"stuck_running_hours":2},"fallback_from":"literal"},
         {"at":"packages/workers/src/stages.ts:43","reader":"Settings.get","fallback":{"limit":3},"fallback_from":"literal"},
-        {"at":"packages/workers/src/stages.ts:326","reader":"Settings.get","fallback":{"limit":3,"delay_sec":300,"expire_now_sec":900,"expire_night_sec":3600},"fallback_from":"literal"},
-        {"at":"packages/workers/src/stages.ts:598","reader":"Settings.get","fallback":{"limit":3,"delay_sec":300,"backoff":true},"fallback_from":"literal"}
+        {"at":"packages/workers/src/stages.ts:333","reader":"Settings.get","fallback":{"limit":3,"delay_sec":300,"expire_now_sec":900,"expire_night_sec":3600},"fallback_from":"literal"},
+        {"at":"packages/workers/src/stages.ts:605","reader":"Settings.get","fallback":{"limit":3,"delay_sec":300,"backoff":true},"fallback_from":"literal"}
       ]
     },
     "processing.scheduler_interval_sec": {
@@ -7249,7 +7250,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/workers/src/index.ts:182","reader":"Settings.get","fallback":300,"fallback_from":"literal"}
+        {"at":"packages/workers/src/index.ts:183","reader":"Settings.get","fallback":300,"fallback_from":"literal"}
       ]
     },
     "retrieval.batch": {
@@ -7277,7 +7278,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/admin-plane/provision.ts:203","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
-        {"at":"packages/gateway/src/admin.ts:2819","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
+        {"at":"packages/gateway/src/admin.ts:2821","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/health-models.ts:85#2","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/gateway/src/health.ts:318","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
         {"at":"packages/shared/src/models/connection.ts:216#3","reader":"Settings.str","fallback":null,"fallback_from":"str()"},
@@ -7306,7 +7307,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:439","reader":"Settings.get","fallback":{"size":2000,"ttl_sec":600},"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:438","reader":"Settings.get","fallback":{"size":2000,"ttl_sec":600},"fallback_from":"literal"}
       ]
     },
     "retrieval.reembed": {
@@ -7349,7 +7350,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:734","reader":"Settings.get","fallback":16,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:733","reader":"Settings.get","fallback":16,"fallback_from":"literal"}
       ]
     },
     "retrieval.retry_429_sec": {
@@ -7376,7 +7377,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:334","reader":"Settings.get","fallback":{"candidates":150,"title_candidates":50,"rrf_k":60,"w_keyword":1,"w_vector":1,"w_title":1,"ef_search":100,"ef_search_no_iterative":400,"max_scan_tuples":20000,"vector_timeout_ms":3000},"fallback_from":"RETRIEVAL_TUNING_DEFAULT (packages/shared/src/retrieval-tuning.ts:35)"}
+        {"at":"packages/gateway/src/search.ts:333","reader":"Settings.get","fallback":{"candidates":150,"title_candidates":50,"rrf_k":60,"w_keyword":1,"w_vector":1,"w_title":1,"ef_search":100,"ef_search_no_iterative":400,"max_scan_tuples":20000,"vector_timeout_ms":3000},"fallback_from":"RETRIEVAL_TUNING_DEFAULT (packages/shared/src/retrieval-tuning.ts:35)"}
       ]
     },
     "search.boosts": {
@@ -7389,7 +7390,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:727","reader":"Settings.get","fallback":{"confirmed":1.1,"own_space":1.05,"title_match":1.15,"recency_weight":0.1,"recency_half_life_days":180},"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:726","reader":"Settings.get","fallback":{"confirmed":1.1,"own_space":1.05,"title_match":1.15,"recency_weight":0.1,"recency_half_life_days":180},"fallback_from":"literal"}
       ]
     },
     "search.current_space_boost": {
@@ -7402,7 +7403,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:362","reader":"Settings.get","fallback":1.2,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:361","reader":"Settings.get","fallback":1.2,"fallback_from":"literal"}
       ]
     },
     "search.derivation_factor": {
@@ -7415,7 +7416,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:720","reader":"Settings.get","fallback":0.5,"fallback_from":"DERIVATION_FACTOR_DEFAULT (packages/shared/src/derivation.ts:46)","key_from":"DERIVATION_FACTOR_SETTING (packages/shared/src/derivation.ts:45)"}
+        {"at":"packages/gateway/src/search.ts:719","reader":"Settings.get","fallback":0.5,"fallback_from":"DERIVATION_FACTOR_DEFAULT (packages/shared/src/derivation.ts:46)","key_from":"DERIVATION_FACTOR_SETTING (packages/shared/src/derivation.ts:45)"}
       ]
     },
     "search.derivation_order_enabled": {
@@ -7428,7 +7429,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:715","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"DERIVATION_ORDER_SETTING (packages/shared/src/derivation.ts:44)"}
+        {"at":"packages/gateway/src/search.ts:714","reader":"Settings.get","fallback":false,"fallback_from":"literal","key_from":"DERIVATION_ORDER_SETTING (packages/shared/src/derivation.ts:44)"}
       ]
     },
     "search.domains": {
@@ -7441,7 +7442,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/records.ts:804","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
+        {"at":"packages/gateway/src/records.ts:803","reader":"Settings.get","fallback":[],"fallback_from":"literal"},
         {"at":"packages/workers/src/jobs/llm.ts:190","reader":"Settings.get","fallback":[],"fallback_from":"literal"}
       ]
     },
@@ -7468,7 +7469,7 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:735","reader":"Settings.get","fallback":3,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:734","reader":"Settings.get","fallback":3,"fallback_from":"literal"}
       ]
     },
     "search.org_unreviewed_factor": {
@@ -7482,7 +7483,7 @@
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
         {"at":"packages/gateway/src/org-review.ts:416","reader":"Settings.get","fallback":0.8,"fallback_from":"literal"},
-        {"at":"packages/gateway/src/search.ts:497","reader":"Settings.get","fallback":0.8,"fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:496","reader":"Settings.get","fallback":0.8,"fallback_from":"literal"}
       ]
     },
     "search.snippet_window": {
@@ -7495,8 +7496,8 @@
       "required": false,
       "policy": {"class":"operational","weaken":null,"audit":"value"},
       "reads": [
-        {"at":"packages/gateway/src/search.ts:535","reader":"Settings.get","fallback":"density","fallback_from":"literal"},
-        {"at":"packages/gateway/src/search.ts:779","reader":"Settings.get","fallback":"density","fallback_from":"literal"}
+        {"at":"packages/gateway/src/search.ts:534","reader":"Settings.get","fallback":"density","fallback_from":"literal"},
+        {"at":"packages/gateway/src/search.ts:778","reader":"Settings.get","fallback":"density","fallback_from":"literal"}
       ]
     },
     "security.downgrade_delay_hours": {
@@ -7993,7 +7994,7 @@
     {"at":"packages/gateway/src/admin-plane/settings-guard.ts:374","reader":"Settings.effective","via":"settings guard current() for the gate, the core and the profile checks of a batch","fallback_from":"seed"},
     {"at":"packages/gateway/src/admin-plane/settings-guard.ts:406","reader":"Settings.effective","via":"settings guard current() for the gate, the core and the profile checks of a batch","fallback_from":"seed"},
     {"at":"packages/gateway/src/admin-plane/settings-guard.ts:521","reader":"Settings.effective","via":"settings guard current() for the gate, the core and the profile checks of a batch","fallback_from":"seed"},
-    {"at":"packages/gateway/src/admin.ts:2852","reader":"Settings.get","via":"keys of PUT /settings (audit before-values)","fallback":null,"fallback_from":"literal"},
+    {"at":"packages/gateway/src/admin.ts:2854","reader":"Settings.get","via":"keys of PUT /settings (audit before-values)","fallback":null,"fallback_from":"literal"},
     {"at":"packages/shared/src/settings.ts:480","reader":"Settings.validateBatch","via":"cross checks of a batch (current)","fallback_from":"seed"},
     {"at":"packages/shared/src/settings.ts:491","reader":"Settings.validateBatch","via":"cross checks of PUT /settings (future)","fallback_from":"seed"}
   ],

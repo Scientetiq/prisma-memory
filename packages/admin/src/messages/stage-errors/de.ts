@@ -7,13 +7,13 @@ const RETRY = "Klicken Sie beim Eintrag auf „Erneut versuchen“ oder wiederho
 const DEV = "Hilft eine Wiederholung nicht, geben Sie den Code an die Entwicklung weiter.";
 export const STAGE_ERROR_INFO: Messages<typeof en.STAGE_ERROR_INFO> = {
     converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Eine Wiederholung schlägt erneut fehl. Bitten Sie die verfassende Person, die Datei in einem anderen Format zu speichern und erneut hochzuladen." },
-    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Eine Wiederholung schlägt erneut fehl. Teilen Sie die Datei oder erhöhen Sie das Größenlimit in den Einstellungen des Konverters." },
+    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Mögliche Ursachen: die Größe der Datei, die Anzahl ihrer Seiten, die Menge ihres Textes, die Datenmenge nach dem Entpacken, die Größe des Ergebnisses oder zu wenig Arbeitsspeicher. Ein Aufteilen der Datei kann helfen. Wenn dieses Dokument an einen externen Konverter ging, kann dessen Administration das Größenlimit prüfen." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Eine Wiederholung schlägt erneut fehl. Bitten Sie die verfassende Person, die Datei als PDF oder DOCX zu speichern." },
     converter_no_text: { title: "In der Datei wurde kein Text gefunden – es scheint ein Scan zu sein", advice: "Eine Wiederholung schlägt erneut fehl. Laden Sie eine Fassung des Scans mit erkanntem Text hoch." },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Prüfen Sie den Schlüssel des Konverters unter „Einstellungen“ und wiederholen Sie dann." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `Der Konverter war ausgelastet oder die Datei ist groß. ${RETRY}` },
     converter_network: { title: "Der Konverter ist über das Netzwerk nicht erreichbar", advice: `Prüfen Sie, ob der Konverter läuft, und wiederholen Sie dann. ${RETRY}` },
-    converter_http: { title: "Der Konverter hat einen Fehler gemeldet", advice: `${RETRY} ${DEV}` },
+    converter_http: { title: "Die Umwandlung endete mit einem Fehler", advice: `${RETRY} ${DEV}` },
     converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Bitten Sie die verfassende Person, die Datei erneut hochzuladen." },
     converter_assurance_conflict: { title: "Der Konverter hat für diesen Lauf keinen Export geliefert", advice: `${RETRY} Bleibt der Fehler bestehen, geben Sie den Code an die Entwicklung weiter: Auch der schnelle Weg hat keinen Text geliefert.` },
     converter_wait: { title: "Warten auf den Dokumentkonverter", advice: "Es ist nichts zu tun: Versuche werden nicht verbraucht, und die Verarbeitung wird automatisch fortgesetzt, sobald der Konverter das Dokument annimmt." },

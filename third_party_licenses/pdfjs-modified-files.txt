@@ -1,0 +1,242 @@
+pdf.js: the two modified files in packages/converter/vendor/pdfjs/
+
+In the two modified pdf.js files (`pdf.mjs` and `pdf.worker.mjs`), third-party material is everything outside the marked regions, together with the names and signatures of that material repeated inside them: it comes from the pdf.js project and stays under the terms its parts carry, which `THIRD-PARTY-NOTICES.md` lists with their scopes; it is not part of the Software, and the Prisma Memory License restricts no right those terms give in it. The Licensor's original contributions inside the marked regions — the regions between the comment lines `PRISMA-MEMORY-CHANGE-BEGIN` and `PRISMA-MEMORY-CHANGE-END`, the change notice at the head of each file included — are part of the Software under the Prisma Memory License 1.0.
+
+
+1. Origin
+---------
+
+Package: pdfjs-dist 6.5.438 (pdfjsBuild 0a4153349), published by the pdf.js project (Mozilla Foundation)
+on the npm registry: https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.5.438.tgz
+(9 144 013 bytes, SHA-256 7461aefcd27c4ef0dd76f9ca5760f09466eb6b3f934432670c12132e7b3d6faa).
+Source repository: https://github.com/mozilla/pdf.js, release tag of version 6.5.438.
+
+  pdf.worker.mjs  derived from build/pdf.worker.mjs (2 248 830 bytes,
+                  SHA-256 43710009ea26bfbcb615524946e46e3aaf8ad927514f5e465e8ff6d18044ffe9);
+                  shipped: 2 072 610 bytes, SHA-256 cc573a4875a9f0e2a9639e1a24d46555b829017b186af3ae41ed1626b1710c0e
+                  SPDX-License-Identifier: Apache-2.0 AND MIT AND BSD-3-Clause AND APAFML AND LicenseRef-Prisma-Memory
+  pdf.mjs         derived from build/pdf.mjs (891 540 bytes,
+                  SHA-256 cbabeebf4df66f3fe736f2fa2792d332e019a878b0aa88d5e2be17d439079de4);
+                  shipped: 886 279 bytes, SHA-256 bb43e7170615af0eb01eddcd2dfb06cb006b935236838dfbfeab7ae499e16ce7
+                  SPDX-License-Identifier: Apache-2.0 AND LicenseRef-Prisma-Memory
+
+How the files were produced and how to check them:
+  CUT-SPEC.json    161 712 bytes, SHA-256 be34e8b6afbfa9108c5e85874fc6dfc4db20eecad01a058374f4d0892f912f16
+  PROVENANCE.json  24 290 bytes, SHA-256 f147ae319f254c7e47f478386783d11dce811836ba498a561766a0123dbad980
+
+Flate streams are inflated by `fflate`; see 'fflate and sax' in THIRD-PARTY-NOTICES.md.
+
+
+2. Scopes inside the retained material
+--------------------------------------
+
+Line numbers are those of the published files ("W" the worker, "M" the main file).
+
+2.1 The publisher's own code: everything not named below.
+    Apache-2.0. The copyright and licence notice that both files carry in their own bytes (lines 1-20, unchanged):
+
+      Copyright 2024 Mozilla Foundation
+
+      Licensed under the Apache License, Version 2.0 (the "License");
+      you may not use this file except in compliance with the License.
+      You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+      Unless required by applicable law or agreed to in writing, software
+      distributed under the License is distributed on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+      See the License for the specific language governing permissions and
+      limitations under the License.
+
+    Publisher: the pdf.js project (Mozilla Foundation); origin as in section 1.
+    Licence text: pdfjs-Apache-2.0.txt (also vendor/pdfjs/LICENSE).
+
+2.2 Brotli decoder, W:6472-8401.
+    MIT. "Copyright 2017 Google Inc. All Rights Reserved." with "Distributed under MIT license."
+    Licence text (LICENSE_BROTLI): "Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors."
+    Byte-identical to Brotli js/decode.js at 3499acbb7ac7818c1b929a8c9c5c5f8a634751da
+    (https://github.com/google/brotli).
+    Licence text: pdfjs-brotli-MIT.txt (also vendor/pdfjs/LICENSE_BROTLI).
+
+2.3 MurmurHash3 port, both files.
+    Apache-2.0. "Copyright 2014 Opera Software ASA"; based on a public-domain reference.
+    Revision: as it stands in pdfjs-dist 6.5.438 (no upstream commit is established).
+    Licence text: pdfjs-Apache-2.0.txt.
+
+2.4 bezierBoundingBox, W:700 and M:709.
+    Snap.svg src/path.js at b365287722a72526000ac4bfcf0ce4cac2faa015 (https://github.com/adobe-webplatform/Snap.svg).
+    Apache-2.0. "Copyright (c) 2013 Adobe Systems Incorporated. All rights reserved."
+    Line 1 of Snap.svg's NOTICE:
+      Snap.svg is licensed under the Apache license version 2.0, January 2004  (see LICENSE file).
+    The credit comment above curveDim in src/path.js, verbatim:
+      // Returns bounding box of cubic bezier curve.
+      // Source: http://blog.hackers-cafe.net/2009/06/how-to-calculate-bezier-curves-bounding.html
+      // Original version: NISHIO Hirokazu
+      // Modifications: https://github.com/timo22345
+    Licence text: pdfjs-Apache-2.0.txt.
+
+2.5 XMLParserBase, from W:39035.
+    shumway src/avm2/natives/xml.ts at 16451d8836fa85f4b16eeda8b4bda2fa9e2b22b0 (https://github.com/mozilla/shumway).
+    Apache-2.0. "Copyright 2014 Mozilla Foundation"; shumway has no NOTICE file.
+    Licence text: pdfjs-Apache-2.0.txt.
+
+2.6 JpegError (five lines), W:4208-4212.
+    The publisher's Apache-2.0 material; the JPEG decoder it served is removed whole. The MIT texts of the 2011 JPEG
+    decoder (jpgjs) are shipped as a precaution, with its credit lines and the dates and revisions of the two texts:
+    pdfjs-jpgjs-MIT-2011.txt.
+
+2.7 Metrics of the fourteen standard fonts, W:20929-23952.
+    The notice of Adobe's Core 14 AFM files (APAFML). MustRead.html verbatim: pdfjs-adobe-core14-MustRead.html.
+    Its paragraph, the fourteen files' copyright and Notice lines and the modification note:
+    pdfjs-adobe-core14-afm.txt. The AFM files themselves are not distributed.
+    Origin: Core14_AFMs.zip, https://download.macromedia.com/pub/developer/opentype/tech-notes/Core14_AFMs.zip
+    (127 150 bytes, SHA-256 8c892c3c49553cfd2d2a27c4495b4bb12e2875115be7fd127ed3876df19d8654; no revision).
+    The copyright and Notice lines of the fourteen AFM files, by file:
+
+    Courier.afm
+    Comment Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+    Courier-Bold.afm
+    Comment Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+    Courier-BoldOblique.afm
+    Comment Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1989, 1990, 1991, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+    Courier-Oblique.afm
+    Comment Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1989, 1990, 1991, 1992, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+
+    Helvetica.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    Helvetica-Bold.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    Helvetica-BoldOblique.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    Helvetica-Oblique.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated.  All Rights Reserved.Helvetica is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    Symbol.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated. All rights reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1997 Adobe Systems Incorporated. All rights reserved.
+
+    Times-Bold.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    Times-BoldItalic.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    Times-Italic.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    Times-Roman.afm
+    Comment Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1989, 1990, 1993, 1997 Adobe Systems Incorporated.  All Rights Reserved.Times is a trademark of Linotype-Hell AG and/or its subsidiaries.
+
+    ZapfDingbats.afm
+    Comment Copyright (c) 1985, 1987, 1988, 1989, 1997 Adobe Systems Incorporated. All Rights Reserved.
+    Notice Copyright (c) 1985, 1987, 1988, 1989, 1997 Adobe Systems Incorporated. All Rights Reserved.ITC Zapf Dingbats is a registered trademark of International Typeface Corporation.
+
+2.8 Glyph list and dingbat list, from W:11489 and W:15819.
+    BSD-3-Clause. "Copyright 2002-2019 Adobe (http://www.adobe.com/)."
+    Adobe Glyph List, table version 2.0 (glyphlist.txt), and ITC Zapf Dingbats Glyph List, table version 2.0
+    (zapfdingbats.txt), of https://github.com/adobe-type-tools/agl-aglfn at
+    4036a9ca80a62f64f9de4f7321a9a045ad0ecfd6 (2019-10-31).
+    Licence text (the 34 lines that head both lists): pdfjs-adobe-glyph-list-BSD-3-Clause.txt.
+
+2.9 Encodings, CFF strings and charsets, Macintosh order: W:11459 and around; W:16381-16383; W:16151.
+    The publisher's Apache-2.0 material. Equal to the published specifications (ISO 32000-1 Annex D, Technical
+    Note 5176, Apple's post format 1), with named additions at empty codes: WinAnsi's eight (Annex D footnotes),
+    MacRoman's sixteen.
+    Licence text: pdfjs-Apache-2.0.txt.
+
+2.10 Ten Chinese font-family names, W:36786-36790.
+    The publisher's Apache-2.0 material.
+    Licence text: pdfjs-Apache-2.0.txt.
+
+2.11 ZapfDingbats encoding additions, W:11465 region, codes 128-141.
+    The publisher's Apache-2.0 material; equal to the vendor's AFM encoding of ZapfDingbats.
+    Licence text: pdfjs-Apache-2.0.txt.
+
+Not applicable to this build: the font-style keyword set (published line W:32930), replaced by an empty set (section 3).
+
+
+3. Changes
+----------
+
+pdf.worker.mjs (from its change notice):
+  lines 1801-1995    out 195 lines, 6080 bytes     in 5    colour-management binding: replaced by stubs
+  lines 2788-2806    out 19 lines, 553 bytes       in 3    IccColorSpace.isUsable getter: replaced by a stub
+  lines 4213-5299    out 1087 lines, 34253 bytes   in 0    JPEG decoder, except the class JpegError: removed
+  lines 5355-5370    out 16 lines, 465 bytes       in 3    body of JpegStream.decodeImage: replaced by a stub
+  lines 5376-5420    out 45 lines, 1486 bytes      in 3    body of JpegStream.getTransferableImage: replaced by
+                                                           a stub
+  lines 8446-8719    out 274 lines, 8086 bytes     in 3    generated JBIG2 loader: replaced by a stub
+  lines 8922-9211    out 290 lines, 14193 bytes    in 3    Flate decoder: replaced by one binding line that passes
+                                                           three names of this file (DecodeStream, FormatError,
+                                                           warn) to a factory of Prisma Memory, which the import
+                                                           line below this notice brings in from a separate file
+  lines 9267-9544    out 278 lines, 8707 bytes     in 3    generated OpenJPEG loader: replaced by a stub
+  lines 16210-16244  out 35 lines, 794 bytes       in 3    table of vertical presentation forms: replaced by an
+                                                           empty table of the same name
+  lines 28790-28885  out 96 lines, 108910 bytes    in 42   forty font tables for form rendering - glyph widths,
+                                                           glyph mappings, scale factors and line metrics:
+                                                           replaced by empty declarations of the same names
+  lines 32442-32443  out 2 lines, 3037 bytes       in 3    bidirectional character-type tables: replaced by a
+                                                           comment; the import line below this notice binds the
+                                                           same two names to tables generated by Prisma Memory
+                                                           from the Unicode Character Database 15.1.0, in a
+                                                           separate file under the Unicode License V3
+  line 32930         out 1 line, 425 bytes         in 3    font-style keyword set: replaced by an empty set
+  line 65454         out 1 line, 39 bytes          in 0    source-map directive: removed
+  after line 25      out nothing                   in 66   this notice
+  after line 25      out nothing                   in 3    one import line, directly below this notice: it takes
+                                                           the names the lines above say come from Prisma
+                                                           Memory, all from one module of Prisma Memory
+
+pdf.mjs (from its change notice):
+  lines 12906-12992  out 87 lines, 4747 bytes      in 3    body of FontLoader.#testFontLoaded: replaced by a stub
+  lines 13223-13347  out 125 lines, 3836 bytes     in 3    content-disposition header parser: replaced by a stub
+  lines 16114-16116  out 3 lines, 131 bytes        in 3    body of the text layer's font-size quantisation method:
+                                                           replaced by a stub that returns its argument
+  line 29224         out 1 line, 32 bytes          in 0    source-map directive: removed
+  after line 25      out nothing                   in 34   this notice
+
+
+4. Public origins of the notice sources
+---------------------------------------
+
+  pdf.js files and character maps      https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.5.438.tgz
+  fflate 0.8.3 (installed by the       https://registry.npmjs.org/fflate/-/fflate-0.8.3.tgz
+  build from the lock file)
+  LICENSE_BROTLI                       not a file of the registry archive: taken from the pdf.js source repository,
+                                       external/brotli/LICENSE_BROTLI, at the release tag of version 6.5.438
+  Brotli decoder                       Brotli js/decode.js at 3499acbb7ac7818c1b929a8c9c5c5f8a634751da
+  XMLParserBase                        shumway src/avm2/natives/xml.ts at 16451d8836fa85f4b16eeda8b4bda2fa9e2b22b0
+  bezierBoundingBox, Snap.svg NOTICE   Snap.svg src/path.js and NOTICE at b365287722a72526000ac4bfcf0ce4cac2faa015
+  MustRead.html, the fourteen AFM      Core14_AFMs.zip,
+  files                                https://download.macromedia.com/pub/developer/opentype/tech-notes/Core14_AFMs.zip
+                                       (no revision; 127 150 bytes, SHA-256
+                                       8c892c3c49553cfd2d2a27c4495b4bb12e2875115be7fd127ed3876df19d8654)
+  glyphlist.txt, zapfdingbats.txt      https://github.com/adobe-type-tools/agl-aglfn at
+                                       4036a9ca80a62f64f9de4f7321a9a045ad0ecfd6 (2019-10-31)
+  jpgjs credit lines (LICENSE 2-5)     https://github.com/notmasteryet/jpgjs, LICENSE at
+                                       f1d30922fda93417669246f5a25cf2393dd9c108
+  jpgjs MIT text, first                the same repository, LICENSE at 497faf70c07a93a0d73e8c84957396e7d88e0919 (2011-08-09)
+  jpgjs MIT text, second               the same repository, LICENSE at 71fa3d6caa00e569e0096da9f22113adc810c8c2 (2011-11-22)
+  Unicode Character Database 15.1.0    https://www.unicode.org/Public/15.1.0/ucd/UnicodeData.txt
+                                       (SHA-256 2fc713e6a31a87c4850a37fe2caffa4218180fadb5de86b43a143ddb4581fb86),
+                                       licence Unicode-3.0.txt

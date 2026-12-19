@@ -10,8 +10,8 @@ import { RetryLater } from "@/components/retry-later";
 import { Badge, Code, Empty, Notice, PageHead, Section } from "@/components/ui";
 import { VisibilityBadge } from "@/components/visibility-badge";
 import { ENTITY_ROLE_TITLES, EVENT_KIND_TITLES, SOURCE_KIND_TITLES, SPACE_ROLE_YOU, agentFileLine, conversionFailedWhy, conversionLine, originalWithheld } from "@/lib/labels";
-import { CLOSED_CLASS_TEXT, despiteOffered, keptNotice, openCheckAdviceText, openCheckLead, openCheckReason, readsClosed, CLOSED_CLASS_COPY } from "@/lib/closed-class";
-import { fmtTime, isPlainTextMime, renderMarkdown } from "@/lib/markdown";
+import { CLOSED_CLASS_TEXT, despiteOffered, keptNotice, noReadableTextOnly, openCheckAdviceText, openCheckLead, openCheckReason, readsClosed, CLOSED_CLASS_COPY } from "@/lib/closed-class";
+import { fmtTime, isPlainTextMime, renderLiteralPages, renderMarkdown } from "@/lib/markdown";
 import { callTool, toolErrorMessage, type McpResult } from "@/lib/mcp";
 import { meGw } from "@/lib/me-api";
 import { meetingParticipants, meetingState, personName, type MeetingParticipants, type MeetingReason } from "@/lib/meetings";
@@ -79,8 +79,10 @@ import { DocumentAsMeeting, MeetingFromDocument } from "./as-meeting-block";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const READ_MAX_TOKENS = 64_000;
 
+// every read of the record, the first part and each continuation, asks for the details: the lean answer of an installation
+// would otherwise leave out the stages always and `conversion` once the mark is done, and the page chooses its view by both
 const readRecord = cache(async (key: string, id: string, range: string, sid: string) =>
-  callTool<ReadResult>(key, "memory_read", { id, max_tokens: READ_MAX_TOKENS, ...(range ? { range: JSON.parse(range) } : {}), ...(sid ? { search_id: sid } : {}) }));
+  callTool<ReadResult>(key, "memory_read", { id, max_tokens: READ_MAX_TOKENS, include: ["details"], ...(range ? { range: JSON.parse(range) } : {}), ...(sid ? { search_id: sid } : {}) }));
 
 function readArgs(sp: SearchParams): { range: string; sid: string } {
   const r = parseRecordRange(sp), sid = param(sp, "sid");
@@ -119,16 +121,20 @@ function ArchivedNotice() {
   return <Notice tone="warn"><strong>{rich(M.thisRecordSSpaceIsArchived, null)}</strong> {ARCHIVE_TEXT.archivedReadonly}</Notice>;
 }
 
-function OpenCheckNotice({ mark, source, origin, where, offered }: { mark: OpenCheckMark; source?: string | null; origin?: string | null;
-                           where: { personal?: boolean; space?: string | null; kind?: string | null }; offered?: boolean }) {
+// `panel`: the "Make available to agents" panel is shown in place of its link (AccessBlock), so the notice does not say to select it
+function OpenCheckNotice({ mark, source, origin, where, offered, panel }: { mark: OpenCheckMark; source?: string | null; origin?: string | null;
+                           where: { personal?: boolean; space?: string | null; kind?: string | null }; offered?: boolean; panel?: boolean }) {
   const kept = keptNotice(mark, source, where);
-  if (kept) return (
-    <Notice tone="warn">
-      <strong>{M.keptHeader}</strong> {kept.why} {openCheckAdviceText(mark, { offered })}
-    </Notice>
-  );
+  if (kept) {
+    const advice = openCheckAdviceText(mark, { offered, panel });
+    return (
+      <Notice tone="warn">
+        <strong>{M.keptHeader}</strong> {kept.why}{advice ? <> {advice}</> : null}
+      </Notice>
+    );
+  }
   return (
-    <Notice tone="warn">{rich(M.checkHeader(Boolean(mark.at)), { tag0: (children) => <strong>{children}</strong> }, { at: mark.at ? <LocalTime iso={mark.at} /> : null })} {M.checkBody(mark, source ?? null, origin ?? null, where.personal !== false, where.space ?? null, offered !== false, despiteOffered(mark))}</Notice>
+    <Notice tone="warn">{rich(M.checkHeader(Boolean(mark.at)), { tag0: (children) => <strong>{children}</strong> }, { at: mark.at ? <LocalTime iso={mark.at} /> : null })} {M.checkBody(mark, source ?? null, origin ?? null, where.personal !== false, where.space ?? null, offered !== false, despiteOffered(mark), noReadableTextOnly(mark), panel)}</Notice>
   );
 }
 
@@ -146,10 +152,10 @@ function ProcessingState({ stages, advice }: { stages: Parameters<typeof recordS
 
 const finalRefusal = (s: ReturnType<typeof summarizeStages>): boolean => s.state === "failed" && s.terminal && !s.tooSlow;
 
-function despiteOf(m: RecordCore): { reopen: boolean } | null {
+function despiteOf(m: RecordCore): { reopen: boolean; noFinding: boolean } | null {
   if (m.class !== "closed") return null;
-  if (m.open_check?.result === "closed") return despiteOffered(m.open_check) ? { reopen: false } : null;
-  if (m.open_check_accepted) return { reopen: true };
+  if (m.open_check?.result === "closed") return despiteOffered(m.open_check) ? { reopen: false, noFinding: !(m.open_check.findings ?? []).length } : null;
+  if (m.open_check_accepted) return { reopen: true, noFinding: !(m.open_check_accepted.rules ?? []).length };
   return null;
 }
 
@@ -316,6 +322,8 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const spaceTitle = spaces.find((s) => s.slug === m.space)?.name ?? null;
   const panel = panelWanted ? <ShowAnywayPanel id={m.id} preview={previewRes?.ok ? previewRes.data : null} stale={staleParam(param(sp0, "stale"))}
     edit={editOf(m)} spaceName={spaceTitle} /> : undefined;
+  // the owner actions show the panel in place of the "Make available to agents" link (AccessBlock: panel, owner, no parent)
+  const panelShown = Boolean(panel) && canAct;
   const notAuthor = showAnyway && !isOwner && m.class === "closed";
   const markWhere = { personal: spaceKind === undefined ? undefined : spaceKind === "personal", space: spaceTitle, kind: spaceKind ?? null };
 
@@ -330,7 +338,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
           </div>} />
         <WhoSeesBlock cls="closed" readers={null} me={me.person.login} />
         {archived ? <ArchivedNotice /> : null}
-        {m.open_check?.result === "closed" ? <OpenCheckNotice mark={m.open_check} source={m.source_kind} origin={m.origin} where={markWhere} offered={despiteOn} /> : null}
+        {m.open_check?.result === "closed" ? <OpenCheckNotice mark={m.open_check} source={m.source_kind} origin={m.origin} where={markWhere} offered={despiteOn} panel={panelShown} /> : null}
         <Notice tone="info"><strong>{rich(M.theContentsOfThisRecordAre, null)}</strong> {CLOSED_CLASS_TEXT.closedHiddenHint}</Notice>
         <div className="record-cols">
           <article>
@@ -447,7 +455,8 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const firstMark = marks.length ? Math.min(...marks) : null, lastMark = marks.length ? Math.max(...marks) : null;
   const shown = isMeeting ? { marks: new Set(marks), first: firstMark, last: lastMark === null ? null : truncated ? lastMark : Number.POSITIVE_INFINITY } : null;
   const toMeeting = meetingParent && !untimed ? (sec: number) => meetingTimeHref(meetingParent.id, sec) : null;
-  const html = renderMarkdown(m.type === "profile" ? profileShown(content) : content, m.type, {
+  // a document read by the built-in PDF reader is plain page text: shown literally, never read as Markdown
+  const html = m.conversion?.route === "pdf_text" ? renderLiteralPages(content) : renderMarkdown(m.type === "profile" ? profileShown(content) : content, m.type, {
     frontmatter: false, dropTitle: m.title, occurredAt: m.occurred_at, shift: 2, plain: isPlainTextMime(m.original?.mime),
     ...(m.type === "summary" || m.type === "event" ? { timeLink: toMeeting, untimed } : {}),
   });
@@ -510,7 +519,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
           {m.class === "closed" ? (
             <Notice tone="info">{rich(M.closedNotice(isOwner, isParticipant), { tag0: (children) => <strong>{children}</strong>, tag1: (children) => <Link href="/activity" prefetch={false}>{children}</Link> })}</Notice>
           ) : null}
-          {m.class === "closed" && m.open_check?.result === "closed" ? <OpenCheckNotice mark={m.open_check} source={m.source_kind} origin={m.origin} where={markWhere} offered={despiteOn} /> : null}
+          {m.class === "closed" && m.open_check?.result === "closed" ? <OpenCheckNotice mark={m.open_check} source={m.source_kind} origin={m.origin} where={markWhere} offered={despiteOn} panel={panelShown} /> : null}
           {isOwner && profileEnabled && isWorkProfileRecord(m) ? (
             <Notice tone="info">{profileCopy ? PROFILE_PLAIN.copyRecord : PROFILE_PLAIN.ownRecord} <Link href={MY_PROFILE_HREF} prefetch={false}>{PROFILE_PLAIN.toProfile}</Link></Notice>
           ) : !isOwner && profileCopy ? <Notice tone="info">{PROFILE_PLAIN.copyOther}</Notice> : null}

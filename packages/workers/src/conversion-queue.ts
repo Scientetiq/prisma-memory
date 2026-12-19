@@ -1,4 +1,4 @@
-import { converterConfig, converterHealth, converterWindowOf, gateNoteMismatch, log, readConverterGate, readConverterHolds, updateConverterGate, watchLock, type ConverterGateState, type DataClass, logText } from "@memory/shared";
+import { converterConfig, converterHealth, converterWindowOf, gateNoteMismatch, log, notReaderRecordSql, readConverterGate, readConverterHolds, updateConverterGate, watchLock, type ConverterGateState, type DataClass, logText } from "@memory/shared";
 import { auditWorker, recordsDb, type DbCtx } from "./ctx.ts";
 import { effectiveWindow, stalledPreconditions, STALLED_AFTER_MS, type InFlightRun, type WindowBlock } from "./conversion-rules.ts";
 import { QUEUE_OF, versionFor, type StageJob } from "./stages.ts";
@@ -84,7 +84,7 @@ export async function conversionCandidates(ctx: DbCtx, limit = CONVERSION_CANDID
          SELECT r.id, s.status::text AS status, r.owner_id, r.ingested_at,
                 CASE WHEN (r.attrs ? 'process_now_at' AND r.attrs->>'process_now_by' IS DISTINCT FROM 'intake') OR ${PHASE} = 'rerun_wait' THEN 0 ELSE 1 END AS priority
            FROM records_live r JOIN record_stages s ON s.record_id = r.id AND s.stage = 'converted'
-          WHERE s.status IN ('pending','running') AND (${PHASE} = '' OR ${RERUN_DUE}))
+          WHERE s.status IN ('pending','running') AND (${PHASE} = '' OR ${RERUN_DUE}) AND ${notReaderRecordSql("r")})
        SELECT id, status, owner_id, ingested_at, priority, row_number() OVER (PARTITION BY owner_id ORDER BY ingested_at, id) AS rn
          FROM c ORDER BY priority, rn, ingested_at, id LIMIT $1`, [limit]);
     for (const r of rows) all.push({ cls, record_id: r.id, status: r.status === "running" ? "running" : "pending", owner_id: String(r.owner_id), ingested_at: new Date(r.ingested_at), priority: Number(r.priority) });

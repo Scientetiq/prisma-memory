@@ -2,7 +2,7 @@
 // The LLM classifies — the code decides: the class, space, owner, area and time are set by the gateway.
 import { createHash } from "node:crypto";
 import { carryOrgReview, despiteSettings, nightWindowOf, ensureProjectEntity, entityNameNeedsOpenCheck, exemptKindOf, inWindow, log, projectEntityReadable, undoCarryOrgReview, type NightWindow,
-         type OrgReviewState, type DerivedKind, type ConverterFormat, CHAIN_TREE, safeFileName, SUPERSEDED_STAGE_NOTE, supersedeInTx, WALL_TIME, zonedWallToInstant } from "@memory/shared";
+         type OrgReviewState, type DerivedKind, type ConverterFormat, CHAIN_TREE, CONVERSION_ROUTE_READER, safeFileName, SUPERSEDED_STAGE_NOTE, supersedeInTx, WALL_TIME, zonedWallToInstant } from "@memory/shared";
 import type pg from "pg";
 import { acceptedReasons, archivedDenied, classDenied, entityId, estimateTokens, invalid, MemoryError, neverOpenFindings, newId, openableByWord, openCheckFallback, openCheckView, openCheckViewOf, parseEntityKey,
          parseOpenCheckAccepted, parseOpenCheckFallback, recordPath, tooLarge, tx, type ByWordConfirmation, type DataClass, type EntityKey, type OpenCheckFallback, type OpenCheckText,
@@ -216,11 +216,10 @@ export interface OpenAcceptedView { at: string; confirmation: ByWordConfirmation
 
 /**
  * The record was already opened by the person's word or shown by the button (the move worker writes `attrs.open_check_accepted`)
- * and closed: it has no check mark any more, an agent will not open it by word again
- * (one-time), and the plain "Show to agents" will refuse on the same finding. The author can show it again — "Make
- * available to agents" with a new consent in any area: so the trace is given without the "only one's own
- * personal" condition. Only to the author, only for a closed record with no mark. `attrs` — from the row the caller already read
- * (the full view — only to keys with the closed class).
+ * and closed: it has no check mark any more, so an agent will not open it by word again. The author sees in the workplace
+ * what can be done, in any area: so the trace is given without the "only one's own personal" condition. Four fields only
+ * (`at`, `confirmation`, `rules`, `reasons`). Only to the author, only for a closed record with no mark. `attrs` — from the
+ * row the caller already read (the full view — only to keys with the closed class).
  */
 export async function ownOpenAccepted(_app: App, caller: Caller, rec: { id: string; class: DataClass; owner_id: string; space_id: string; attrs?: Record<string, any> | null },
                                       openCheck: OpenCheckView | null): Promise<OpenAcceptedView | null> {
@@ -606,7 +605,7 @@ export async function admitRecord(app: App, caller: Caller, n: NewRecord): Promi
   }
   const { findings, strict } = await guardOpenSoft(app, caller, { via: soft, spaceId: n.space.id, texts });
   if (findings.length) {
-    // PDF: closed by the name or file name before conversion — its text was not checked
+    // a document before extraction: closed by the name or file name — its text was not checked
     const fallback = openCheckFallback(soft, findings, { strict, textChecked: n.needsConversion !== true });
     return { cls: "closed", openCheck: openCheckView(fallback), fallback, extended: null, derived };
   }
@@ -896,6 +895,8 @@ export function conversionView(attrs: Record<string, any> | null | undefined, st
   for (const k of ["error_kind", "profile", "export_profile", "verdict", "extraction_state", "run_id", "document_id", "export_id", "converted_at"] as const)
     if (typeof c[k] === "string") out[k] = c[k];
   if (typeof c.certified === "boolean") out.certified = c.certified;
+  // the stored route chosen when the document was accepted (`pdf_text` — the built-in PDF reader), pending and failed too: it does not say whether text was obtained
+  if (c.route === CONVERSION_ROUTE_READER) out.route = CONVERSION_ROUTE_READER;
   if (status === "pending") {
     const phase: ConversionPhaseView = PHASE_VIEW[typeof c.phase === "string" ? c.phase : ""] ?? "queued";
     out.phase = phase;

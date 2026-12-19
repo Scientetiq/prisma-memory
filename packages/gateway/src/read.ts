@@ -1,7 +1,7 @@
 // memory_read: the whole record up to the token limit, then the table of contents and ranges (pages, time, section, anchor).
-import { openByWordCaller } from "./owner.ts";
-import { estimateTokens, foreignHiddenText, invalid, MemoryError, notFound, openCheckAdvice, openCheckWhy, parseOpenCheckFallback, parsePath, recordPath, showAnywayPath } from "@memory/shared";
-import { buildToc, originOf, readPart, readText, type McpTexts, type Range, type ReadPart, type ReadView } from "@memory/mcp-core";
+import { keyCanSave, keyHasTool } from "./key-tools.ts";
+import { CONVERSION_ROUTE_READER, estimateTokens, foreignHiddenText, invalid, markOfView, MemoryError, notFound, openCheckAdvice, openCheckWhy, parsePath, recordPath, showAnywayPath } from "@memory/shared";
+import { buildToc, originOf, PAGE, readPart, readText, type McpTexts, type Range, type ReadPart, type ReadView } from "@memory/mcp-core";
 import { textsOf } from "./mcp-texts.ts";
 import type { App, Caller } from "./context.ts";
 import { loadReadable, resolveSpace, spaceArchived, type RecordRow, type SpaceAccess } from "./access.ts";
@@ -49,7 +49,7 @@ export async function resolveRecordId(app: App, caller: Caller, a: { id?: string
  */
 const CONVERSION_FAILED_WHY: Record<string, [why: string, advice: string]> = {
   converter_no_text: ["no text was found in the file. It appears to be a scan or photos of pages", "upload a PDF with text you can select and copy"],
-  converter_too_large: ["the file exceeds the document converter’s size limit", "split the file into parts and upload them"],
+  converter_too_large: ["it did not fit within the available resources", "split the file into parts and upload them"],
   converter_rejected: ["the converter refused to process the file", "upload it in another format, such as PDF"],
   converter_run_gone: ["the conversion job was lost", "upload the file again"],
   open_check_fallback_failed: ["move to closed access after the check failed", "the memory administrator can retry the move"],
@@ -71,7 +71,7 @@ const CONVERSION_RETRY_WHY: Record<string, string> = {
   converter_stuck: "the converter did not start processing the document", converter_deadline: "the converter missed the deadline",
   converter_doc_error: "the converter is not returning results for this document", converter_result_missing: "the converter did not return the completed result",
   converter_copies_limit: "the converter repeatedly lost the upload", converter_unexpected: "the converter returned an unexpected response",
-  converter_http: "the converter returned an error", converter_network: "the converter did not respond", converter_patience: "the converter took too long to respond",
+  converter_http: "the conversion ended with an error", converter_network: "the converter did not respond", converter_patience: "the converter took too long to respond",
 };
 /**
  * A no-findings refusal of the "can it open to agents" check — by why the text was not checked (attrs.conversion.unchecked,
@@ -79,11 +79,13 @@ const CONVERSION_RETRY_WHY: Record<string, string> = {
  * busy — later; did not run — later too. Otherwise — the common advice.
  */
 const OPEN_CHECK_UNCHECKED_WHY: Record<string, [why: string, advice: string]> = {
-  empty_text: ["no text was found in the file. It appears to be a scan or photos of pages and cannot be checked", "upload a PDF with text you can select and copy, or upload the file to a closed team space"],
+  empty_text: ["no readable text was obtained from the file, so it cannot be checked", "upload a PDF with text you can select and copy, or upload the file to a closed team space"],
   timeout: ["the open check timed out", "upload the file again later or upload it to a closed team space"],
   busy: ["the open check timed out", "upload the file again later or upload it to a closed team space"],
   check_failed: ["the open check failed", "upload the file again later or upload it to a closed team space"],
   original_too_large: ["the file is too large to check in full", "upload it to a closed team space"],
+  // not checked in full, for whatever reason; the same for a converter's result and the built-in PDF reader's
+  partial_text: ["the document could not be checked in full", "upload it to a closed team space"],
 };
 /** "1 document", "3 documents", "5 documents". */
 const documentsWord = (n: number): string => (n === 1 ? "document" : "documents");
@@ -93,6 +95,17 @@ const textAdvice = (mime: string | null | undefined, advice: string): string =>
   officeOriginal(mime) ? advice.replace(/\b([Uu])pload a PDF with text you can select and copy/u, "$1pload a file that contains text, not only images") : advice;
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Whether the stored text counts as text for the conversion line. A document read by the built-in PDF reader that gave no
+ * readable text (route `pdf_text`, `extraction_state: "unavailable"`) stores its page anchors only: those lines (`PAGE` of
+ * the read ranges) are left out before the test. Every other record is tested on its whole text, as before.
+ */
+export function conversionHasText(attrs: Record<string, any> | null | undefined, text: string): boolean {
+  const c = attrs?.conversion;
+  const anchorsOnly = c && typeof c === "object" && c.route === CONVERSION_ROUTE_READER && c.extraction_state === "unavailable";
+  return (anchorsOnly ? text.split("\n").filter((l) => !PAGE.test(l)).join("\n") : text).trim().length > 0;
+}
 
 /**
  * `o.stages` — the record's stages (queue position); `o.mime` — the original's type (an office document gets advice without
@@ -116,9 +129,9 @@ export function conversionNote(attrs: Record<string, any> | null | undefined, ha
   }
   if (c.status === "done") {
     if (attrs?.conversion?.extraction_state === "unavailable" && !hasText)
-      return `No text was found in the document. It appears to be a scan or photos of pages, so searching for words in the document won’t find it. ${officeOriginal(o.mime) ? "Upload a file that contains text as well as any images." : "Upload a PDF with text you can select and copy."}`;
+      return `No readable text was obtained from the document, so searching for words in the document won’t find it. ${officeOriginal(o.mime) ? "Upload a file that contains text as well as any images." : "Upload a PDF with text you can select and copy."}`;
     // the text is accepted, but the file itself is not given to agents: images, comments and PDF attachments, an office file
-    return c.agent_file === false && o.fileHidden && hasText ? "The document text passed the check and is available to agents. The file itself is available only to people in the workspace." : "";
+    return c.agent_file === false && o.fileHidden && hasText ? "The document text is available to agents. The file itself is available only to people in the workspace." : "";
   }
   const kind = String(c.error_kind ?? "");
   if (CONVERSION_RETRY_WHY[kind])
@@ -128,7 +141,7 @@ export function conversionNote(attrs: Record<string, any> | null | undefined, ha
     ? unchecked
       ? OPEN_CHECK_UNCHECKED_WHY[String(unchecked)] ?? ["the open check did not complete", "upload the file again later or upload it to a closed team space"]
       : ["the text contains content that cannot be shown to agents", "upload the document to a closed team space"]
-    : CONVERSION_FAILED_WHY[kind] ?? (kind.startsWith("converter_") ? ["the document converter did not respond or is unavailable", "upload the file again later"] : ["", "upload the file again"]);
+    : CONVERSION_FAILED_WHY[kind] ?? (kind.startsWith("converter_") ? ["the conversion did not complete", "upload the file again later"] : ["", "upload the file again"]);
   return `The document could not be processed${why ? ` (${why})` : ""}, so no text will be available. ${capitalize(textAdvice(o.mime, advice))}.`;
 }
 
@@ -170,19 +183,22 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
     // a secret, NDA, own rule — "remove and write again". No "open in the workplace" link: its button would refuse on that finding
     // outside own personal (`foreign` view): no reasons or positions — only that it is hidden and only the author can show it
     // in the workplace, with a link to the "Make available to agents" panel
+    // the advice names a tool only if this key may call it (keyHasTool, key-tools.ts): memory_open, memory_delete
+    const del = keyHasTool(caller, "memory_delete");
     if (hidden.open_check && !hidden.open_check.kinds) {
       const url = workplaceUrl(app, showAnywayPath(hidden.id));
-      return { result: { ...hidden, ...(url ? { workplace_url: url } : {}) }, text: foreignHiddenText(hidden.path, hidden.open_check.at, { id: hidden.id, url }) };
+      return { result: { ...hidden, ...(url ? { workplace_url: url } : {}) }, text: foreignHiddenText(hidden.path, hidden.open_check.at, { id: hidden.id, url }, { delete: del }) };
     }
-    if (hidden.open_check) {
-      const mark = parseOpenCheckFallback(hidden.open_check)!;
+    // the personal view leaves the recheck's private `via` out: the mark is taken from the view (markOfView), not parsed as stored
+    const mark = hidden.open_check ? markOfView(hidden.open_check) : null;
+    if (hidden.open_check && mark) {
       return { result: hidden,
-               text: `${hidden.path} · closed by the open check ${hidden.open_check.at?.slice(0, 10) ?? ""}: ${openCheckWhy(mark)}. The title and the text are not given to this key, and agents do not see it. ${openCheckAdvice(mark, { tool: openByWordCaller(caller), byWord: hidden.open_check.by_word })}. To delete it: memory_delete.` };
+               text: `${hidden.path} · closed by the open check ${hidden.open_check.at?.slice(0, 10) ?? ""}: ${openCheckWhy(mark)}. The title and the text are not given to this key, and agents do not see it. ${openCheckAdvice(mark, { tool: keyHasTool(caller, "memory_open"), byWord: hidden.open_check.by_word, write: keyCanSave(caller) })}.${del ? " To delete it: memory_delete." : ""}` };
     }
     // only a person in the workplace can show it to agents ("Show to agents"): the agent gets a link for the person
     const url = workplaceUrl(app, `/records/${hidden.id}`);
     return { result: { ...hidden, ...(url ? { workplace_url: url } : {}) },
-             text: `${hidden.path} · people only: the title and the text are not given to this key. Only a person in the workspace can show the record to agents: ${url ?? "the “My records” section"}. To delete it: memory_delete.` };
+             text: `${hidden.path} · people only: the title and the text are not given to this key. Only a person in the workspace can show the record to agents: ${url ?? "the “My records” section"}.${del ? " To delete it: memory_delete." : ""}` };
   }
   // the search link: after the hidden-record check (a locator has none) and alongside the record load; it does not throw
   // and waits for the log no longer than its own timeout — the answer does not depend on it
@@ -291,7 +307,7 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
     ...(basis ? { derivation: derivationOut(basis.mark) } : {}),
   };
   // document conversion not finished or failed — as a line, not only in metadata.conversion
-  const conv = conversionNote(rec.attrs, full.trim().length > 0, { stages, mime: content?.original_mime ?? null, cls: rec.class,
+  const conv = conversionNote(rec.attrs, conversionHasText(rec.attrs, full), { stages, mime: content?.original_mime ?? null, cls: rec.class,
                                                                   fileHidden: Boolean(metadata.original) && !metadata.original?.url });
   // the work profile: a stale "Now in progress" — a line, as in memory_me; the date — the server's words, no section text
   const profileNote = profileReadNote(app, rec);

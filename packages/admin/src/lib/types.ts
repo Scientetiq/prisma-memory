@@ -621,7 +621,9 @@ export interface WriteResult { id: string; path: string; type: string; space: st
 export interface Conversion { status: "done" | "pending" | "failed"; error_kind?: string; profile?: string; export_profile?: string; verdict?: string;
   extraction_state?: "ready" | "partial" | "unavailable"; run_id?: string; document_id?: string; export_id?: string; converted_at?: string; certified?: boolean;
   agent_file?: boolean | null; agent_file_why?: string[];
-  phase?: "queued" | "uploading" | "at_converter" | "retry_later" | null; since?: string | null; position?: number | null }
+  phase?: "queued" | "uploading" | "at_converter" | "retry_later" | null; since?: string | null; position?: number | null;
+  /** The stored route chosen when the document was accepted: `pdf_text` — the built-in PDF reader (the text is shown literally); a pending or failed document has it too. It does not say whether text was obtained. */
+  route?: "pdf_text" }
 export interface StatusResult { id: string; path: string; type: string; class: string; stages: Stage[]; queue: Queue; derived: Array<{ id: string; type: string; event_kind?: string | null; title: string }>;
   conversion?: Conversion | null;
   access?: { restricted_by_source?: boolean };
@@ -829,10 +831,15 @@ export interface CustodyRecordView {
   truncated?: boolean;
   person: { login: string; display_name: string | null };
   transcript_id?: string | null;
+  /** The stored route chosen when the document was accepted: `pdf_text` — the built-in PDF reader (the text is shown literally);
+   *  `null` — any other record, and a closed record until its text is confirmed. It does not say whether text was obtained. */
+  route: "pdf_text" | null;
 }
 export interface CustodyReadResult {
   id: string; title: string | null; text: string; original_url: string | null; derived: CustodyDerived[]; transcript_id?: string | null;
   truncated?: boolean;
+  /** The stored route, as in CustodyRecordView. */
+  route: "pdf_text" | null;
 }
 /** POST …/copy. */
 export interface CustodyCopyResult { id: string; path: string; title: string | null; already_known: boolean }

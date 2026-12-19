@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: LicenseRef-Prisma-Memory
+// Part of Prisma Memory (tree tool). Generates src/pdf/bidi-types.mjs: the bidirectional character types (field 4, Bidi_Class, of
+// UnicodeData.txt of the Unicode Character Database 15.1.0) of U+0000-00FF and U+0600-06FF as two frozen 256-entry arrays, with the
+// Unicode licence notice in the file's header. Dependency-free and offline: Node.js built-ins only.
+//
+// Usage:
+//   node gen-bidi-types.mjs --input <UnicodeData.txt> --license <licence text> --out <bidi-types.mjs> [--record <gen-check.json>]
+//   node gen-bidi-types.mjs --check <bidi-types.mjs> --input <UnicodeData.txt> --license <licence text>
+// The inputs are pinned by SHA-256; any other input is refused. --check regenerates the file and compares it byte for byte.
+
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const PINS = {
+  input: { name: "UnicodeData.txt", version: "15.1.0", sha256: "2fc713e6a31a87c4850a37fe2caffa4218180fadb5de86b43a143ddb4581fb86" },
+  license: { name: "Unicode License V3", size: 1995, sha256: "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96" },
+};
+const RANGES = [["baseTypes", 0x0000], ["arabicTypes", 0x0600]];
+const CLASSES = new Set(["L", "R", "AL", "EN", "ES", "ET", "AN", "CS", "NSM", "BN", "B", "S", "WS", "ON", "LRE", "LRO", "RLE", "RLO",
+  "PDF", "LRI", "RLI", "FSI", "PDI"]);
+
+const sha256 = b => createHash("sha256").update(b).digest("hex");
+
+class GenRefusal extends Error {}
+const refuse = msg => { throw new GenRefusal(msg); };
+
+/** Returns the generated module's bytes from the two pinned inputs. */
+export function generate(inputBytes, licenseBytes) {
+  if (sha256(inputBytes) !== PINS.input.sha256) refuse("input: SHA-256 differs from the pinned UnicodeData.txt 15.1.0");
+  if (licenseBytes.length !== PINS.license.size || sha256(licenseBytes) !== PINS.license.sha256) refuse("licence: differs from the pinned text");
+  const bidi = new Map();
+  for (const line of inputBytes.toString("utf8").split("\n")) {
+    if (!line) continue;
+    const f = line.split(";");
+    if (f.length !== 15) refuse("input: a line does not have 15 fields");
+    const cp = parseInt(f[0], 16);
+    if (!(cp >= 0x0000 && cp <= 0x06ff)) continue;
+    if (f[1].endsWith(", First>") || f[1].endsWith(", Last>")) refuse("input: a range entry inside the generated ranges");
+    if (!CLASSES.has(f[4])) refuse("input: an unknown bidirectional class");
+    if (bidi.has(cp)) refuse("input: a code point listed twice");
+    bidi.set(cp, f[4]);
+  }
+  const license = licenseBytes.toString("utf8");
+  if (license.includes("*/") || license.includes("\r")) refuse("licence: cannot be placed in a block comment");
+  const out = [];
+  out.push("// SPDX-License-Identifier: Unicode-3.0");
+  out.push("/*");
+  out.push(" * Generated file: do not edit. Bidirectional character types (field 4, Bidi_Class, of UnicodeData.txt of the Unicode");
+  out.push(` * Character Database ${PINS.input.version}, SHA-256 ${PINS.input.sha256})`);
+  out.push(" * of U+0000-00FF and U+0600-06FF, as two frozen arrays of 256 entries indexed by the code point minus the range's start.");
+  out.push(" * Generator: tools/licenses/gen-bidi-types.mjs of Prisma Memory. The data is Unicode data under the licence below.");
+  out.push(" *");
+  for (const l of license.replace(/\n$/, "").split("\n")) out.push(l ? ` * ${l}` : " *");
+  out.push(" */");
+  for (const [name, base] of RANGES) {
+    out.push(`export const ${name} = Object.freeze([`);
+    for (let row = 0; row < 256; row += 16) {
+      const cells = [];
+      for (let k = 0; k < 16; k++) {
+        const cp = base + row + k;
+        if (!bidi.has(cp)) refuse("input: a code point of the generated ranges is not listed");
+        cells.push(JSON.stringify(bidi.get(cp)));
+      }
+      const label = (base + row).toString(16).toUpperCase().padStart(4, "0");
+      out.push(`  ${cells.join(", ")}, // U+${label}`);
+    }
+    out.push("]);");
+  }
+  return Buffer.from(out.join("\n") + "\n", "utf8");
+}
+
+function parseArgs(argv) {
+  const o = {};
+  for (let k = 0; k < argv.length; k += 2) o[argv[k].replace(/^--/, "")] = argv[k + 1];
+  return o;
+}
+
+/** CLI entry, also used by `pdfjs-cut.mjs gen-bidi-types --check`. Returns an exit code; prints sizes, hashes and verdicts only. */
+export function main(argv) {
+  const o = parseArgs(argv);
+  try {
+    if (!o.input || !o.license) refuse("usage: --input and --license are required");
+    const bytes = generate(readFileSync(o.input), readFileSync(o.license));
+    if (o.check) {
+      const have = readFileSync(o.check);
+      const same = Buffer.compare(have, bytes) === 0;
+      console.log(`gen-bidi-types --check: regenerated ${bytes.length} bytes ${sha256(bytes)}; file ${have.length} bytes ${sha256(have)}`);
+      console.log(same ? "PASS" : "FAIL: the file differs from the regenerated bytes");
+      return same ? 0 : 1;
+    }
+    if (!o.out) refuse("usage: --out or --check is required");
+    if (existsSync(o.out)) refuse("output exists");
+    writeFileSync(o.out, bytes);
+    console.log(`gen-bidi-types: wrote ${bytes.length} bytes ${sha256(bytes)}`);
+    if (o.record) {
+      if (existsSync(o.record)) refuse("record exists");
+      const self = readFileSync(fileURLToPath(import.meta.url));
+      const record = {
+        format: "prisma-memory/gen-check",
+        format_version: 1,
+        license: "LicenseRef-Prisma-Memory",
+        generator: { path: "tools/licenses/gen-bidi-types.mjs", size: self.length, sha256: sha256(self) },
+        input: { name: PINS.input.name, version: PINS.input.version, size: readFileSync(o.input).length, sha256: PINS.input.sha256 },
+        license_text: { name: PINS.license.name, size: PINS.license.size, sha256: PINS.license.sha256 },
+        output: { path: "src/pdf/bidi-types.mjs", size: bytes.length, sha256: sha256(bytes) },
+        runtime: { node: process.version, platform: process.platform, arch: process.arch,
+          node_binary_sha256: sha256(readFileSync(process.execPath)) },
+      };
+      const keys = v => (v && typeof v === "object" && !Array.isArray(v))
+        ? Object.fromEntries(Object.keys(v).sort().map(k => [k, keys(v[k])])) : v;
+      writeFileSync(o.record, JSON.stringify(keys(record)) + "\n");
+      console.log(`gen-bidi-types: wrote the record ${path.basename(o.record)}`);
+    }
+    console.log("PASS");
+    return 0;
+  } catch (e) {
+    if (e instanceof GenRefusal) { console.log(`REFUSED ${e.message}`); return 2; }
+    console.log(`ERROR ${e && e.message}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}

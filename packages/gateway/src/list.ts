@@ -117,15 +117,19 @@ async function hiddenClosedCount(app: App, caller: Caller, spaceIds: string[], t
   return rows[0]?.n ?? 0;
 }
 
-/** Types of the space's own hidden records with counts: without them the type folder would not show at all. */
-async function ownHiddenByType(app: App, caller: Caller, spaceId: string, owner: boolean): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  if (caller.scope.classes.includes("closed") || !caller.person || isExternal(caller)) return out;
+/**
+ * Types of the space's own hidden records with counts: without them the type folder would not show at all. `mine` — how
+ * many of them the caller wrote (the space owner's count also holds others' records).
+ */
+async function ownHiddenByType(app: App, caller: Caller, spaceId: string, owner: boolean): Promise<{ byType: Map<string, number>; mine: number }> {
+  const byType = new Map<string, number>();
+  let mine = 0;
+  if (caller.scope.classes.includes("closed") || !caller.person || isExternal(caller)) return { byType, mine };
   const { rows } = await app.db.control.query(
-    `SELECT l.type, count(*)::int AS n FROM record_locations l
+    `SELECT l.type, count(*)::int AS n, (count(*) FILTER (WHERE l.owner_id = $2))::int AS mine FROM record_locations l
      WHERE l.space_id = $1 AND ($3::boolean OR l.owner_id = $2) AND l.class = 'closed' AND NOT l.deleted GROUP BY l.type`, [spaceId, caller.person.id, owner]);
-  for (const r of rows) out.set(r.type, r.n);
-  return out;
+  for (const r of rows) { byType.set(r.type, r.n); mine += r.mine; }
+  return { byType, mine };
 }
 
 /**
@@ -334,7 +338,7 @@ export async function list(app: App, caller: Caller, a: { path?: string; limit?:
       // one's own closed-class records the key does not see are counted in the same type folders: otherwise they
       // could not be reached (the type folder would not show), and actions by id (delete, open in the workplace) would be out of reach
       const ownHidden = await ownHiddenByType(app, caller, s.id, s.role === "owner");
-      for (const [t, n] of ownHidden) counts.set(t, (counts.get(t) ?? 0) + n);
+      for (const [t, n] of ownHidden.byType) counts.set(t, (counts.get(t) ?? 0) + n);
       entries = RECORD_TYPES.filter((t) => counts.has(t)).map((t) => ({ path: `/spaces/${s.slug}/${t}`, kind: "folder", type: t, title: t, count: counts.get(t)! }));
       // the space readme is written by the head; the gateway adds the counts when answering. With description templates
       // on — "What to write here" and "More about the space" both; off — `readme ?? description ?? name`
@@ -342,7 +346,7 @@ export async function list(app: App, caller: Caller, a: { path?: string; limit?:
       // In an archived space the first is the archive line (the agent repeats it to people), the map second
       readme = [s.archived_at ? archivedReadme(s) : "", await guideListLine(app, caller, s) ?? "", spaceAbout(s, readmeEnabled(app.settings)), spaceStatsLine(s.default_class, counts, texts),
                 monthsLine(months, texts),
-                hiddenClosed ? `Hidden by the closed class: ${hiddenClosed}${ownHidden.size ? " (your records are listed without titles; delete them with memory_delete by id; only a person in the workspace can show them to agents)" : ""}.` : ""].filter(Boolean).join("\n");
+                hiddenClosed ? `Hidden by the closed class: ${hiddenClosed}${ownHidden.mine ? " (your own are listed in their type folders without titles)" : ""}.` : ""].filter(Boolean).join("\n");
     } else {
       const extra = async (bind: Bind, cls: DataClass): Promise<string> => `${inSpaceSql(bind, s.id, await placedIds(app.db.records(cls, caller.scope), s.id))} AND r.type = ${bind(p.type)}::record_type`
         + (p.year ? ` AND extract(year from r.occurred_at AT TIME ZONE 'UTC') = ${bind(p.year)}` : "")
@@ -426,7 +430,7 @@ export async function list(app: App, caller: Caller, a: { path?: string; limit?:
 export function listTextArgs(path: string, readme: string | null, entries: readonly Entry[], next: string | null, hiddenClosed: number | null): [ListView, string[]] {
   // outside one's own personal space (kind `foreign`) — without reasons: only the author can show it in the workplace
   const hiddenLine = (o: OpenCheckView): string => !o.kinds ? "hidden from agents: title and text are withheld; only the author can show it to agents in the workspace"
-    : `closed by the open check (${openCheckShort({ findings: o.findings ?? [], unchecked: o.unchecked })}): title and text are withheld`;
+    : `closed by the open check (${openCheckShort({ findings: o.findings ?? [], unchecked: o.unchecked, kinds: o.kinds })}): title and text are withheld`;
   const view = (e: Entry): ListEntryView => ({
     path: e.path, kind: e.kind, title: e.hidden ? (e.open_check ? hiddenLine(e.open_check) : "closed class: title and text are withheld") : e.title,
     count: e.count ?? null, summary_line: e.summary_line ?? null, ...(e.home_space ? { home_space: e.home_space } : {}),

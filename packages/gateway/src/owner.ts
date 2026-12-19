@@ -6,6 +6,7 @@ import { currentLocale, tr } from "@memory/i18n/context";
 import type pg from "pg";
 import { acceptedKinds, acceptedReasons, archivedDenied, BY_WORD_SCOPE, despiteSettings, gateAllows, inProgress, invalid, log, MemoryError, neverOpen, newId, notFound, openableByWord, openCheckReasonsIn,
          openCheckSettings, openCheckWhy, parseOpenCheckMarkStrict, recordPath, ruleOpenableByWord, SCANS_SHOWABLE_ADVICE, scansShowableByAuthor, showAnywayPath, showAnywayWhere,
+         NO_TEXT_ADVICE, noReadableTextOnly,
          syncDeletionMarks, tx, WORKPROFILE_PREFIX, WORKPROFILE_PUBLIC_PREFIX, type ByWordConfirmation,
          type DataClass, type OpenCheckFinding, logText } from "@memory/shared";
 import { underOwnerLocks, underRecordLock } from "./owner-lock.ts";
@@ -906,7 +907,7 @@ export async function open(app: App, caller: Caller, req: { id: string; despite_
                              details: { op: "open", via: "workplace", move_id: moveId, confirmation: "human_workplace", ...(view ? { accepted_rules: view.rules, kinds: view.kinds } : {}),
                                         ...(d ? { despite: true, scope: d.scope, space_kind: d.spaceKind, audience_total: d.audienceTotal, text_only: d.textOnly } : {}),
                                         ...(derived ? { derived: true } : {}) } });
-  const scans = d?.textOnly ? ". Agents get only the extracted text, without the file or scanned pages" : "";
+  const scans = d?.textOnly ? ". Agents get only the extracted text, without the file" : "";
   return { result: { id: req.id, class: "open" as const, status: "in_progress" as const, move_id: moveId,
                      ...(view ? { accepted: view, confirmation: "human_workplace" as const, text_only: d!.textOnly } : {}) },
            text: view ? `${view.rules.length ? `Showing to agents is in progress despite a finding. Accepted: ${view.reasons.join(", ")} (${BY_WORD_SCOPE})` : "Showing to agents is in progress"}${scans}. The record is moving to the open database`
@@ -958,18 +959,19 @@ export async function openByWord(app: App, caller: Caller, req: { id: string }) 
   if (!openableByWord(mark)) {
     const never = mark.findings.filter((f) => !ruleOpenableByWord(f.rule));
     const findings = (never.length ? never : mark.findings) as OpenCheckFinding[];
-    // a PDF without text (`unchecked: empty_text`) or with scans of some pages (`partial_text`) — the mark may come
-    // without findings: the reason in words, not an empty "looks like". Findings that open by word next to scans —
-    // are not the refusal reason: then the whole reason, with "scans"
+    // a document without readable text (`unchecked: empty_text`) or not checked in full (`partial_text`) — the mark may come
+    // without findings: the reason in words, not an empty "looks like". Findings that open by word next to an incomplete
+    // check are not the refusal reason: then the whole reason, with the incomplete check
     const why = never.length || (findings.length && !mark.unchecked) ? tr(OWNER_TEXT.appears_to_contain, { reasons: openCheckReasonsIn(currentLocale(), findings) }) : openCheckWhy(mark);
     const unchecked = mark.unchecked ? { unchecked: mark.unchecked } : {};
     await audit(app, caller, { event_type: "write", class: "closed", record_ids: [a.id], space_id: loc.space_id,
                                details: { op: "open_check_refused", via: "open_word", kinds: mark.kinds, rules: mark.rules, never_by_word: true, ...unchecked } });
-    // scans of some pages without anything unopenable: the agent does not open by word, but the author can show the recognized
-    // text with a button in the workplace — not "remove it and write it again" (a repeat would return the same document)
+    // not checked in full, without anything unopenable: the agent does not open by word, and the author sees in the workplace
+    // what can be done — not "remove it and write it again" (a repeat would return the same document);
+    // no readable text without anything unopenable: nothing to remove
     const hint = scansShowableByAuthor(mark)
       ? `${SCANS_SHOWABLE_ADVICE}: ${showAnywayWhere(a.id, workplaceUrl(app, showAnywayPath(a.id)))}`
-      : tr(OWNER_TEXT.never_by_word_hint);
+      : noReadableTextOnly(mark) ? NO_TEXT_ADVICE : tr(OWNER_TEXT.never_by_word_hint);
     throw new MemoryError("open_check", tr(OWNER_TEXT.never_by_word, { why }),
       { hint, details: { open_check: { via: "open_word", findings, never_by_word: true, ...unchecked } } });
   }

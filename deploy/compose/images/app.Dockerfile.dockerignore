@@ -8,6 +8,10 @@
 !packages/connectors/package.json
 !packages/connectors/tsconfig.json
 !packages/connectors/src/
+!packages/converter/package.json
+!packages/converter/tsconfig.json
+!packages/converter/src/
+!packages/converter/vendor/
 !packages/gateway/package.json
 !packages/gateway/tsconfig.json
 !packages/gateway/src/

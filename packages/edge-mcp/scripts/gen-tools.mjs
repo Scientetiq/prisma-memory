@@ -55,8 +55,10 @@ export const CODES_4 = ["c2_off", "action_off", "consent_required", "connection_
 /**
  * The edge sentences of a C2 description (contracts/edge/calls.md 9.2, 15): written here once, in English, after the inner
  * description. own — the tool acts only on the caller's own records; proposal — another's record is a proposal; open — no
- * closed target and the saved_closed answer; later — the copy sees the change a few seconds later; formats — no formats or
- * size limit in advance (memory_me has no upload outside) and no progress in a read; body — the upload link
+ * closed target and the saved_closed answer of a note; open_document — the same for a document, whose text is checked
+ * after extraction when the check is enabled, with an outcome that depends on the space and the installation's settings;
+ * later — the copy sees the change a few seconds later; formats — no formats or size limit in advance (memory_me has no
+ * upload outside), asynchronous processing that may leave no text, and no progress in a read; body — the upload link
  * without the body argument ({argument}); links — how many upload links wait at a time, one upload after another (the caps of
  * calls.md 9.5, CALLS_MAX_PENDING_LINKS_PER_CONNECTION and _PER_PERSON of the wire, the published limit constants); bulk — the two plan operations; slug — a project's slug from outside always takes a
  * random suffix (spaces.ts projectSlugCandidates); accepted — what accepted means (every C2 tool).
@@ -66,8 +68,11 @@ export const EDGE_SENTENCES = {
   proposal: "From outside, a record of another person is always a proposal (`status: proposed`), whatever the person's role in the space; a record of the person is corrected at once.",
   open: "From outside, a space that keeps closed records is refused; a record that fails the open-data check is saved closed in the person's personal space and the answer has `saved_closed`: tell the person in plain words that colleagues and agents do not see it, and give them its link.",
   later: "A search here may see the change a few seconds later.",
+  open_document: "From outside, a space that keeps closed records is refused. When the open check is enabled, it runs after extraction. "
+    + "What happens if the document cannot be checked or a finding is reported depends on the space and the installation's settings; "
+    + "an answer with `saved_closed` means that the document was saved closed in the person's personal space: tell the person in plain words that colleagues and agents do not see it, and give them its link if the answer has one.",
   formats: "From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). "
-    + "The text appears within minutes and a read from outside shows no progress; do not upload the file again, a repeat only returns `already_known`.",
+    + "Processing is asynchronous, the text may be unavailable, and a read from outside shows no progress.",
   meeting: "From outside the answer has the meeting's `id` and `path` and no link: a link is `record_links.base` of memory_me followed by the path. "
     + "Participants keep a `status` only where this memory allows it, up to 300 a person a day; `check_only` is refused where it does not.",
   bulk: "From outside only the operations `delete` and `close`, with `ids` or `criteria`.",
@@ -90,7 +95,7 @@ export const C1_SENTENCES = {
 /** Which edge sentences each C2 tool gets, in this order (accepted is added to every one). */
 export const C2_SENTENCES = {
   memory_remember: ["open", "later"],
-  memory_upload: ["formats", "open", "body", "links", "later"],
+  memory_upload: ["formats", "open_document", "body", "links", "later"],
   memory_meeting_upload: ["body", "meeting"],
   memory_close: ["own", "later"],
   memory_delete: ["own", "later"],

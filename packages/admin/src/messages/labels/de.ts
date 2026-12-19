@@ -171,14 +171,14 @@ export const LABELS_TEXT: Messages<typeof en.LABELS_TEXT> = {
     clientKindHint: "Ein Cloud-Agent (Claude Code, Codex, Cursor und andere) schreibt Notizen und Dokumente als offene Einträge in Ihren persönlichen Bereich, solange Agenteneinträge im persönlichen Bereich offen sind (siehe „Agenteneinträge im persönlichen Bereich“ auf dieser Seite). Ihre Agenten können sie finden; Kolleginnen und Kollegen können sie nicht sehen. Ein Eintrag mit Funden der Freigabeprüfung (Telefonnummern, Passwörter, NDA …) wird als geschlossen gespeichert; Besprechungen dort sind immer geschlossen. Ein Skript oder lokales Programm lädt ohne das Modell hoch: Alles, was es in den persönlichen Bereich schreibt, ist geschlossen, und dieser Schalter wirkt sich darauf nicht aus. Einen Eintrag können Sie hier am Arbeitsplatz Agenten zeigen.",
     searchSliceOther: "andere",
     unknown: "unbekannt",
-    conversionTextPartial: "einige Seiten sind Scans: Ihr Text wurde automatisch ohne Prüfung gelesen oder nicht gelesen – prüfen Sie das Original",
-    conversionOpenPartial: "einige Seiten sind Scans und konnten nicht geprüft werden: Diese Datei kann nicht in einen gemeinsamen Bereich aufgenommen werden – laden Sie sie in einen geschlossenen Teambereich hoch",
-    conversionOpenPartialKept: "einige Seiten sind Scans und können nicht geprüft werden, daher ist die Datei selbst nicht verfügbar; erkannter Text steht auf dieser Seite",
-    conversionTextNotFound: "in der Datei wurde kein Text gefunden – der Eintrag kann nicht über Wörter im Dokument gefunden werden; sie enthält offenbar Scans oder Fotos von Seiten: Laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können",
+    conversionTextPartial: "der extrahierte Text kann unvollständig oder ungeprüft sein – prüfen Sie das Original",
+    conversionOpenPartial: "das Dokument konnte nicht vollständig geprüft werden: Diese Datei kann nicht in einen gemeinsamen Bereich aufgenommen werden – laden Sie sie in einen geschlossenen Teambereich hoch",
+    conversionOpenPartialKept: "das Dokument konnte nicht vollständig geprüft werden, daher ist die Datei selbst nicht verfügbar; der extrahierte Text steht auf dieser Seite",
+    conversionTextNotFound: "aus der Datei wurde kein lesbarer Text gewonnen – der Eintrag kann nicht über Wörter im Dokument gefunden werden: Laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können. Wenn die Seiten der Datei Bilder sind, ist zum Lesen ein Dokumentkonverter nötig, der Text erkennen kann",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head}: ${why}` : head,
-    originalPartial: "Die Datei selbst ist nicht verfügbar: Einige Seiten sind Scans und können nicht geprüft werden. Erkannter Text steht auf dieser Seite.",
-    originalUnavailable: "Die Datei selbst ist nicht verfügbar: Ihr Text wurde nicht erkannt, und gescannte Seiten können nicht geprüft werden.",
+    originalPartial: "Die Datei selbst ist nicht verfügbar: Das Dokument konnte nicht vollständig geprüft werden. Der extrahierte Text steht auf dieser Seite.",
+    originalUnavailable: "Die Datei selbst ist nicht verfügbar: Es wurde kein lesbarer Text gewonnen, und das Dokument konnte nicht vollständig geprüft werden.",
     agentFileLine: (reasons: readonly string[]): string => `Der Text steht Agenten zur Verfügung. Die Datei selbst ist nur für Menschen bestimmt: ${reasons.length ? reasons.join("; ") : "sie enthält Material, das im Text fehlt und nicht geprüft wurde"}.`,
     queueLine: (lane: string | null | undefined, hint: string, minutes: number | null): string => `${lane ? `Warteschlange: ${lane}` : "Verarbeitungswarteschlange"}. ${lane ? hint : "Schritte werden automatisch aktualisiert."}${minutes !== null ? ` Geschätzte Wartezeit: ${pluralOf("de", minutes, { one: `${formatCount(minutes)} Minute`, other: `${formatCount(minutes)} Minuten` })}.` : ""}`.trim(),
     graceTitle: (minutes: number): string => {
@@ -303,14 +303,14 @@ export const SEARCH_MODE_HINTS: Messages<typeof en.SEARCH_MODE_HINTS> = { hybrid
 export const CONVERSION_STATUS_TITLES: Messages<typeof en.CONVERSION_STATUS_TITLES> = { pending: "Umwandlung läuft", done: "Umwandlung abgeschlossen", failed: "Umwandlung fehlgeschlagen" };
 
 export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES> = {
-    converter_too_large: "die Datei überschreitet die Größenbegrenzung des Dokumentkonverters",
+    converter_too_large: "das Dokument konnte nicht im Rahmen der verfügbaren Ressourcen verarbeitet werden",
     converter_unsupported: "der Konverter unterstützt dieses Format nicht",
     converter_auth: "der Konverter hat die Zugangsdaten abgelehnt – wenden Sie sich an die Administration",
     converter_timeout: "der Konverter hat nicht rechtzeitig geantwortet",
     converter_rejected: "der Konverter hat die Verarbeitung der Datei verweigert",
-    converter_no_text: "in der Datei wurde kein Text gefunden – sie enthält offenbar Scans oder Fotos von Seiten; laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können",
+    converter_no_text: "in der Datei wurde kein Text gefunden – sie enthält offenbar Scans oder Fotos von Seiten; laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können. Wenn die Seiten der Datei Bilder sind, ist zum Lesen ein Dokumentkonverter nötig, der Text erkennen kann",
     converter_run_gone: "der Umwandlungslauf ging verloren – laden Sie die Datei erneut hoch",
-    converter_http: "Umwandlung fehlgeschlagen: Der Konverter hat einen Fehler zurückgegeben – die Administration kann es erneut versuchen",
+    converter_http: "Umwandlung fehlgeschlagen: Bei der Verarbeitung ist ein Fehler aufgetreten – die Administration kann es erneut versuchen",
     converter_network: "der Konverter hat nicht geantwortet – die Administration kann es erneut versuchen",
     converter_fail_retryable: "der Konverter konnte die Datei nicht verarbeiten – Sie können auf „Jetzt verarbeiten“ klicken",
     converter_cancelled: "die Verarbeitung wurde vom Konverter abgebrochen – Sie können auf „Jetzt verarbeiten“ klicken",
@@ -448,7 +448,7 @@ export const OPEN_CHECK_FIELD_TITLES: Messages<typeof en.OPEN_CHECK_FIELD_TITLES
 
 export const OPEN_CHECK_UNCHECKED_TITLES: Messages<typeof en.OPEN_CHECK_UNCHECKED_TITLES> = {
     timeout: "Zeitüberschreitung", conversion_pending: "wird noch umgewandelt", conversion_failed: "Umwandlung fehlgeschlagen", empty_text: "kein Text",
-    partial_text: "einige Seiten sind Scans",
+    partial_text: "nicht vollständig geprüft",
     original_unavailable: "Original nicht gelesen", original_too_large: "Original zu groß", check_failed: "Prüfung fehlgeschlagen",
     busy: "Prüfserver ausgelastet",
     tree_too_large: "Bearbeitungsverlauf zu lang",

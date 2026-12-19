@@ -19,10 +19,9 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
 
   /** The page of a converted new version that the worker has not finished yet. */
   pendingLead: "Versión nueva en procesamiento.",
-  pendingText: "Sustituirá a la versión actual cuando el archivo se convierta y se compruebe. Hasta entonces, la búsqueda y los agentes usan la versión actual.",
   /** A converted new version that did not replace the current one. */
   refusedLead: "Esta versión nueva no se ha aceptado.",
-  refusedFallback: "La versión anterior sigue siendo la actual.",
+  refusedFallback: "La versión nueva no se ha añadido.",
   forDocument: "Abrir el documento",
 
   upload: {
@@ -33,9 +32,9 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
     busy: "Subiendo…",
     noFile: "Elige primero un archivo",
     accepted: (n: number): string => `La versión ${n} se ha subido y ya es la versión actual.`,
-    acceptedPending: (n: number): string => `La versión ${n} se ha subido. Será la versión actual cuando se procese el archivo; hasta entonces se sigue usando la versión actual.`,
+    acceptedPending: (n: number): string => `La versión ${n} se ha subido.`,
     same: "Este archivo ya es la versión actual del documento.",
-    samePending: (n: number): string => `Este archivo ya se está procesando como versión ${n}. Será la versión actual cuando termine el procesamiento; hasta entonces se sigue usando la versión anterior.`,
+    samePending: (n: number): string => `Este archivo ya se ha subido como versión ${n}.`,
     failed: "No se ha subido la versión nueva.",
     notCurrent: "Existe una versión más reciente de este documento. Abre la versión actual y sube allí el archivo.",
     network: "La subida no ha llegado a la memoria. Comprueba la conexión e inténtalo de nuevo.",
@@ -49,10 +48,10 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
 
   /** Delete of a document with earlier versions: the whole chain goes to the trash and comes back together. */
   deleteConfirm: (n: number): string =>
-    `¿Eliminar este documento con ${n === 1 ? "su versión anterior" : `sus ${n} versiones anteriores`}? Dejan de aparecer en la búsqueda y de poder leerse de inmediato, y pasan juntas a la papelera; puedes restaurarlas juntas hasta que termine el plazo de conservación de la papelera (30 días).`,
+    `¿Eliminar este documento con ${n === 1 ? "su versión anterior" : `sus ${n} versiones anteriores`}? Dejan de aparecer en la búsqueda y de poder leerse de inmediato, y pasan juntas a la papelera; puedes restaurarlas juntas hasta que termine el plazo de conservación de la papelera.`,
 
-  /** Delete on the page of a new version still being processed or not accepted: only this upload goes, not the document. */
-  deletePendingConfirm: "¿Eliminar esta versión nueva subida? Solo esta subida pasa a la papelera; el documento y sus versiones se quedan como están. Puedes restaurarla hasta que termine el plazo de conservación de la papelera (30 días).",
+  /** Delete on the page of a new version still being processed or not accepted. */
+  deletePendingConfirm: "¿Eliminar esta versión nueva subida? Puedes restaurarla hasta que termine el plazo de conservación de la papelera.",
 
   /** Stage hints of the worker's finisher (codes `version_wait:*` and `version_refused`). */
   stageWait: { title: "espera a la versión actual del documento", advice: "No hay que hacer nada: los intentos no se agotan; la versión nueva se termina en cuanto el documento queda libre." },

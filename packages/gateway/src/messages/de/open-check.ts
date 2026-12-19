@@ -19,6 +19,7 @@ export default overlay<typeof OPEN_CHECK_REFUSAL>()({
   refusal: "{lead}: {why}",
   neverWhy: "Regel „nie offen“: {reasons}",
   appearsToContain: "scheint {reasons} zu enthalten",
+  partialTextWhy: "das Dokument konnte nicht vollständig geprüft werden",
   hiddenFindings:
     "Der Eintrag enthält Informationen, die Agenten nicht sehen können. Die Person, die ihn verfasst hat, sieht die Einzelheiten",
   hiddenFindingsHint:
@@ -35,11 +36,11 @@ export default overlay<typeof OPEN_CHECK_REFUSAL>()({
     "Der Prüfserver war ausgelastet oder hat das Zeitlimit überschritten. Versuchen Sie es in einer Minute mit demselben Text erneut: {nothingSaved}",
   personalFailed: "Die Prüfung ist fehlgeschlagen. Versuchen Sie es später mit demselben Text erneut: {nothingSaved}",
   humanOpenHint:
-    "Der Eintrag bleibt geschlossen: Agenten sehen ihn nicht, Personen am Arbeitsplatz schon. Wenn Agenten ihn brauchen, wählen Sie auf der Seite des Eintrags „Für Agenten freigeben“. Das Gedächtnis zeigt, was es gefunden hat, und bittet um Ihre Bestätigung",
+    "Der Eintrag bleibt geschlossen: Agenten sehen ihn nicht, Personen am Arbeitsplatz schon. Was möglich ist, zeigt die Seite des Eintrags",
   humanOpenUncheckedHint:
     "Der Eintrag bleibt geschlossen: Agenten sehen ihn nicht, Personen am Arbeitsplatz schon. Legen Sie, was Agenten brauchen, in einer neuen Textnotiz ab",
   humanOpenScansHint:
-    "Der Eintrag bleibt geschlossen: Agenten sehen ihn nicht, Personen am Arbeitsplatz schon. Wenn Agenten ihn brauchen, wählen Sie auf der Seite des Eintrags „Für Agenten freigeben“. Agenten erhalten dann nur den extrahierten Text, den das Gedächtnis geprüft hat. Die Datei und die gescannten Seiten bleiben nur für Menschen sichtbar",
+    "Der Eintrag bleibt geschlossen: Agenten sehen ihn nicht, Personen am Arbeitsplatz schon. Was möglich ist, zeigt die Seite des Eintrags",
   humanOpenOffHint:
     "Der Eintrag bleibt geschlossen: Agenten sehen ihn nicht, Personen am Arbeitsplatz schon. Legen Sie, was Agenten brauchen, in einer neuen Notiz ohne diese Informationen ab",
   humanUploadClosed: "dort ist der Inhalt nur für Menschen sichtbar",
@@ -93,5 +94,5 @@ export default overlay<typeof OPEN_CHECK_REFUSAL>()({
     "Entfernen Sie das und speichern Sie den Eintrag erneut. Agenten können Geheimnisse, Kunden von der strengen NDA-Liste oder Informationen, die die eigenen Regeln der Administration ausschließen, nicht freigeben",
   wordMore: "Diese Bestätigung kann den Eintrag nicht offen machen. Die neue Prüfung hat mehr gefunden: {why}",
   wordMoreHint:
-    "Die Person hat diesen Fund nicht gebilligt. Sie kann den Eintrag Agenten zeigen, indem sie am Arbeitsplatz „Für Agenten freigeben“ wählt: {where}. Öffnen Sie den Link nicht und wählen Sie die Schaltfläche nicht in ihrem Namen",
+    "Die Person hat diesen Fund nicht gebilligt. Was mit dem Eintrag möglich ist, sieht sie am Arbeitsplatz: {where}. Öffnen Sie den Link nicht und handeln Sie dort nicht in ihrem Namen",
 });

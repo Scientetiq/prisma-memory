@@ -4,7 +4,7 @@ import { failState, okState, type ActionState } from "@/lib/action-state";
 import { endedState } from "@/lib/action-ended";
 import { custodyRefusal, custodyRenderOptions, isCustodySlug } from "@/lib/custody-read";
 import { isId, text } from "@/lib/form";
-import { renderMarkdown } from "@/lib/markdown";
+import { renderLiteralPages, renderMarkdown } from "@/lib/markdown";
 import { meGw } from "@/lib/me-api";
 import { CUSTODY_PLAIN } from "@/lib/plain";
 import { PREVIEW_TEXT } from "@/lib/preview";
@@ -31,7 +31,9 @@ export async function readCustodyAction(slug: string, id: string, type: string):
     return { ok: false, message: custodyRefusal(res).text };
   }
   const t = String(type || "note");
-  return { ok: true, title: res.data.title?.trim() || CUSTODY_PLAIN.untitled, html: renderMarkdown(res.data.text, t, custodyRenderOptions(slug, t, res.data.transcript_id)),
+  // a document read by the built-in PDF reader: its page text literally, never read as Markdown
+  const html = res.data.route === "pdf_text" ? renderLiteralPages(res.data.text) : renderMarkdown(res.data.text, t, custodyRenderOptions(slug, t, res.data.transcript_id));
+  return { ok: true, title: res.data.title?.trim() || CUSTODY_PLAIN.untitled, html,
            truncated: res.data.truncated === true, originalUrl: res.data.original_url, derived: res.data.derived };
 }
 

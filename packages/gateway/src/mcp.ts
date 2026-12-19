@@ -8,7 +8,7 @@ import { correctTool } from "./corrections.ts";
 // SDK handler in legacy: 'stateless' mode. The key and Origin are checked BEFORE JSON-RPC: a wrong key is HTTP 401.
 // The tool set is fixed by the key kind and built from contracts/mcp-tools.json, not by hand.
 import { createMcpHandler, ProtocolError, Server } from "@modelcontextprotocol/server";
-import { clientFromInfo, dispatcherActionsFor, dispatcherAvailable, leanCall, leanEntries, log, MANAGE_DISPATCHER, MANAGE_HELP_ACTION, MCP_OUTPUT_SCHEMAS_SETTING, MCP_RESPONSE_DETAIL_SETTING, mcpContract, mcpOutputSchemaMode, mcpResponseDetail, MemoryError, notFound, opOfTool, servedOutputSchema, SKILL_URI_PREFIX, skillFileByUri, validateToolInput, type ClaimedClient, type LeanEntry, type McpContract, type McpLanguage, type McpOutputSchemaMode, type McpResponseDetail, type McpToolsProfile, type ToolContract } from "@memory/shared";
+import { clientFromInfo, dispatcherActionsFor, dispatcherAvailable, leanCall, leanEntries, log, MANAGE_DISPATCHER, MANAGE_HELP_ACTION, MCP_OUTPUT_SCHEMAS_SETTING, MCP_RESPONSE_DETAIL_SETTING, mcpContract, mcpOutputSchemaMode, mcpResponseDetail, MemoryError, notFound, servedOutputSchema, SKILL_URI_PREFIX, skillFileByUri, validateToolInput, type ClaimedClient, type LeanEntry, type McpContract, type McpOutputSchemaMode, type McpResponseDetail, type McpToolsProfile, type ToolContract } from "@memory/shared";
 import { mcpTexts, searchText as coreSearchText, toolErrorText as coreToolErrorText, type McpTexts } from "@memory/mcp-core";
 import type { App, Caller } from "./context.ts";
 import { authenticate, HttpReject, originAllowed } from "./auth.ts";
@@ -19,7 +19,7 @@ import { search } from "./search.ts";
 import { readRecord } from "./read.ts";
 import { list } from "./list.ts";
 import { agentBaseUrl, me, processNow, rememberTool, upload } from "./write.ts";
-import { byWordForbidden, close, deleteRecord, openByWord, openByWordCaller, projectCreate, promote, spaceAddMember, spaceCreate, spaceRemoveMember } from "./owner.ts";
+import { byWordForbidden, close, deleteRecord, openByWord, projectCreate, promote, spaceAddMember, spaceCreate, spaceRemoveMember } from "./owner.ts";
 import { meetingUploadTool } from "./uploads.ts";
 import { healthState } from "./health.ts";
 import { claimEligible, InitSeen, initializeReadable, pickClient, requestClaim } from "./claimed-client.ts";
@@ -33,6 +33,7 @@ import { shapeResult } from "./mcp-shape.ts";
 import { manageCall } from "./mcp-manage.ts";
 import { withToolHint } from "./mcp-hints.ts";
 import { withoutWorkplaceAddresses } from "./workplace.ts";
+import { BY_WORD_TOOL, toolsFor } from "./key-tools.ts";
 
 // RATE_LIMITED is a code of the JSON-RPC server range, "retry after retry_after": resources and the handshake have no result with
 // isError, as tools do. data.code is rate_limited (the bucket limit) or in_progress (memory overloaded)
@@ -54,15 +55,6 @@ function busyRpc(e: unknown): never {
  * argument check and passed to the handler separately (immediately — "delete for good", only for a person in the workplace).
  */
 const ALIASES: Record<string, { tool: string; legacy: string[] }> = { memory_forget: { tool: "memory_delete", legacy: ["immediately"] } };
-/** Person-only tools: a service does not see them even with the operation in its allow-list (agent meetings ride a person key). */
-const PERSON_ONLY = new Set(["memory_meeting_upload"]);
-/**
- * Open on a person's word: only a cloud agent with a personal key (openByWordCaller). Workplace
- * sessions, the extended key, the script key and services are not shown the tool; a call is forbidden with a link, not
- * "unknown tool": so the agent learns that the person opens it. To the external agent address it is not
- * shown either, and a call is not_found without a link: there nothing is said about closed records.
- */
-const BY_WORD_TOOL = "memory_open";
 
 /**
  * The tool error text (contracts/mcp-tools.json, errors.format) — @memory/mcp-core toolErrorText over the error body
@@ -82,13 +74,7 @@ export const toolErrorResult = (err: MemoryError, texts: McpTexts, tool?: string
   return { isError: true, content: [{ type: "text", text: coreToolErrorText(body, texts) }], structuredContent: body };
 };
 
-/** Tools of the key; `language` picks only the texts (titles, descriptions): names, schemas and groups are the same in every language. */
-export function toolsFor(caller: Caller, language: McpLanguage = "en"): ToolContract[] {
-  if (caller.principalType === "system") return [];            // the system key is admin API only: it has no MCP tools
-  const all = mcpContract(language).tools.filter((t) => t.name !== BY_WORD_TOOL || openByWordCaller(caller));
-  if (caller.principalType === "service") return all.filter((t) => t.group !== "owner" && !PERSON_ONLY.has(t.name) && caller.allowedOps!.has(opOfTool(t.name)));   // no owner tools for services
-  return caller.allowedOps ? all.filter((t) => caller.allowedOps!.has(opOfTool(t.name)) || caller.allowedOps!.has(t.group)) : all;
-}
+export { toolsFor };
 
 /** access.mcp_output_schemas: open without a row or with an unknown value — the value of a new installation. */
 export const outputSchemasOf = (app: Pick<App, "settings">): McpOutputSchemaMode =>
@@ -168,7 +154,7 @@ async function dispatch(app: App, caller: Caller, name: string, a: any, toolName
     case "memory_apply": return applyTool(app, caller, a);
     case "memory_search": {
       let space: string | null = null;
-      const result = await search(app, caller, a, { scope: (slug) => { space = slug; } });
+      const result = await search(app, caller, a, { scope: (slug) => { space = slug; }, tools: toolNames });
       // the line on how to read a hit only for a key that has memory_read
       return { result, text: searchText(result, texts, toolNames.includes("memory_read")), space };
     }

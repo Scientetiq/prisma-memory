@@ -97,10 +97,11 @@ the call and is still working on it. Nothing is confirmed yet.
   run in their own terminal and say the link works once and until `expires_at`. Never put the link in a record or a
   file. Then `memory_status` with that call's `id`.
 - From outside there is no `open_check` in the answer, no `conversion` in a read and no `memory_process_now`: say
-  the text appears within minutes and the person sees the document in the workspace.
+  that processing is asynchronous, that the text may be unavailable and that the person sees the document in the
+  workspace.
 - Key decisions of an uploaded report (`documents.md`) with `derived_from` only once you have the document's id: after
-  `state: accepted`, from `memory_status`. A PDF or office file: wait until its conversion is done (a file that fails
-  the open-data check moves to the personal space as closed, and an open note derived from it is refused).
+  `state: accepted`, from `memory_status`. A PDF or office file: wait until its conversion is done; an open note derived
+  from a document that became closed is refused.
 - `memory_meeting_upload` only when it is in your list: the consent and the steps of `meetings.md` stand; use the
   command of the answer as above. The answer has the meeting's `id` and `path` (link: `record_links.base` + `path`)
   and no `workplace_url`. Participants carry `status` only where the administrator turned participant statuses on, up

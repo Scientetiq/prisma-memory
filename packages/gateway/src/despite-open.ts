@@ -65,17 +65,19 @@ export const despiteAnew = (): string => tr(DESPITE_OPEN.anew);
 export const meetingNotAllowed = (): string => tr(DESPITE_OPEN.meeting);
 /** The texts verbatim, with a full stop: the workplace shows the 403 message as is. */
 const NOT_ALLOWED_TEXT: Record<NotAllowedReason, (space: string | null) => string> = {
-  org_space: () => tr(DESPITE_OPEN.org_space, { anew: despiteAnew() }),
+  // the place alone, like the switches below: no findings and no corrected file are assumed
+  org_space: () => tr(DESPITE_OPEN.org_space),
   org_placement: () => tr(DESPITE_OPEN.org_placement),
   other_spaces: () => tr(DESPITE_OPEN.other_spaces),
   // and a record whose origin can no longer be checked (the source purged, the link written incompletely)
   meeting: () => meetingNotAllowed(),
   archived: noWriteText,
   no_write: noWriteText,
-  disabled: () => tr(DESPITE_OPEN.disabled, { anew: despiteAnew() }),
-  projects_disabled: () => tr(DESPITE_OPEN.projects_disabled, { anew: despiteAnew() }),
-  // only for "Show": showing scans as text was turned off between the preview and the click; the preview answers
-  // never/scans_disabled with the same text
+  // the switches alone say nothing about the record's content: no findings and no corrected file are assumed
+  disabled: () => tr(DESPITE_OPEN.disabled),
+  projects_disabled: () => tr(DESPITE_OPEN.projects_disabled),
+  // only for "Show": showing scans as text was turned off between the preview and the click. The preview's
+  // never/scans_disabled also covers an older version that could not be checked in full; the panel's text names both
   scans_disabled: () => tr(DESPITE_OPEN.scans_disabled),
 };
 export const notAllowed = (reason: NotAllowedReason, spaceName: string | null): MemoryError =>

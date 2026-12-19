@@ -168,7 +168,14 @@ export type RunStageStatus = "done" | "skipped" | "handoff" | "failed" | "retry"
  * already waited for the same reason (its stored last_error is the same code): afterStage writes no new event
  * (as `repeat` of runLlmStage).
  */
-export interface RunStageInfo { wait?: { code: string; retryAt: Date | null; repeat?: boolean } }
+export interface RunStageInfo {
+  wait?: { code: string; retryAt: Date | null; repeat?: boolean };
+  /**
+   * The conversion route of the record, set by the `converted` handler as soon as it has read the stored route (the
+   * built-in PDF reader or the external converter); unset when the record's row is gone or the route was not read.
+   */
+  route?: "reader" | "external";
+}
 
 /** Prefix of the money-budget wait: `model_budget:`. */
 const MODEL_BUDGET_PREFIX = MODEL_BUDGET_TEXT.slice(0, MODEL_BUDGET_TEXT.indexOf(":") + 1);

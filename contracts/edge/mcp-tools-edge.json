@@ -641,7 +641,7 @@
                   "null"
                 ],
                 "format": "uri",
-                "description": "Documents only: a signed link to the original, 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or was not recognized on all pages (some pages are scans, they cannot be checked). This is not a link failure — read the recognized text with memory_read (content)"
+                "description": "Documents only: a signed link to the original, 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — read the extracted text with memory_read (content)"
               },
               "space_archived": {
                 "type": "boolean",
@@ -1283,7 +1283,7 @@
                       "null"
                     ],
                     "format": "uri",
-                    "description": "Signed link to the original through the gateway, valid for 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or was not recognized on all pages (some pages are scans, they cannot be checked). This is not a link failure — the recognized text is in content"
+                    "description": "Signed link to the original through the gateway, valid for 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — the extracted text is in content"
                   }
                 },
                 "additionalProperties": false
@@ -2126,7 +2126,7 @@
     "meaning": {
       "note": "memory_remember: a note or an event into a space of the open class",
       "text_file": "memory_upload of text/markdown and text/plain",
-      "document": "memory_upload of the formats the document converter accepts",
+      "document": "memory_upload of PDF and of the formats the document converter accepts when one is connected",
       "correct_own": "memory_correct of a record whose author is the caller: applied at once",
       "suggest_correction": "memory_correct of another person's record: always a proposal the author or the space owner decides in the workplace",
       "delete_own": "memory_delete of a record whose author is the caller (to the trash)",

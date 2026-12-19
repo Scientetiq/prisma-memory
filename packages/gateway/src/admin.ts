@@ -1,7 +1,7 @@
 import { summaryEn } from "./admin-plane/approval-summary.ts";
 import { rememberSsoLoginState, ssoLoginDefault, type SsoChange } from "./admin-plane/sso-login-watch.ts";
 import { registerModelsAdmin } from "./models-admin.ts";
-import { orgTableSource, logText, passwordFormOpen, retiredRefusals } from "@memory/shared";
+import { converterConfigured, orgTableSource, logText, notReaderRecordSql, passwordFormOpen, retiredRefusals } from "@memory/shared";
 import { describedSettings } from "./setting-rows.ts";
 import { fmtDateTime, t } from "@memory/i18n";
 import { currentLocale, instanceLocale, trInstance } from "@memory/i18n/context";
@@ -2080,7 +2080,7 @@ export function adminRoutes(app: App): Hono<Env> {
                    ingested_at: new Date(x.ingested_at).toISOString(), stages: await stagesOf(app.db.records(k, sys), x.id, { extended: true }) });
     }
     const last = pageRows[pageRows.length - 1];
-    const waitingConverter = await waitingConverterGroup(app, (cls as "open" | "closed" | undefined) ?? null);
+    const waitingConverter = await waitingConverterGroup(app, (cls as "open" | "closed" | undefined) ?? null, converterConfigured(app.settings));
     return c.json({ counts, items, next_cursor: found.length > limit && last ? encodeKeyset(last.row.at_key, last.row.id) : null,
                     reasons: [...reasons.values()].sort((a, b) => b.count - a.count || a.stage.localeCompare(b.stage) || a.code.localeCompare(b.code)), failed_terminal: failedTerminal,
                     waiting_converter: waitingConverter });
@@ -2186,8 +2186,10 @@ export function adminRoutes(app: App): Hono<Env> {
                 OR (s.status = 'failed' AND COALESCE(s.last_error, '') LIKE 'llm_too_slow:%'))
            AND ${filter}
          RETURNING s.record_id`, [...args, [...LLM_STAGES]])).rows : [];
+      // the converter waits woken here are external demand only: a record of the built-in reader is not woken (its pause
+      // and storage waits end by their own terms, and "Resume" wakes a held one)
       const convWoken = convWaiting
-        ? await wakeConverterWaiting(db, { sql: filter, args }, { running: true, ...(Array.isArray(b.record_ids) ? {} : { limit: WAKE_AFTER_ACTION_MAX - convPending }) })
+        ? await wakeConverterWaiting(db, { sql: `${filter} AND ${notReaderRecordSql("r")}`, args }, { running: true, ...(Array.isArray(b.record_ids) ? {} : { limit: WAKE_AFTER_ACTION_MAX - convPending }) })
         : { pending: [], running: [] };
       convPending += convWoken.pending.length;
       reset += failed.length; waiting += waited.length; waitingConverter += convWoken.pending.length + convWoken.running.length;

@@ -4,7 +4,7 @@ import type { CONV } from "../converter-admin.ts";
 
 export default overlay<typeof CONV>()({
   theConverterIsNotConfiguredIn:
-    "Der Konverter ist nicht eingerichtet: Das Gedächtnis nimmt Text und Markdown an. PDF- und Office-Dateien brauchen einen Dokumentkonverter der Art, die diese Version unterstützt; ein solcher Dienst ist in dieser Version nicht öffentlich verfügbar. Wenn Sie einen haben, tragen Sie unter „Einstellungen“ im Abschnitt „Integrationen“ seine Adresse, das Konto und das Passwort ein.",
+    "Es ist kein Konverter verbunden: Den Text von PDF-Dateien liest das Gedächtnis selbst. Für die Erkennung von Scans und das Lesen von Office-Dateien braucht es einen Dokumentkonverter der Art, die diese Version unterstützt; ein solcher Dienst ist in dieser Version nicht öffentlich verfügbar. Wenn Sie einen haben, tragen Sie unter „Einstellungen“ im Abschnitt „Integrationen“ seine Adresse, das Konto und das Passwort ein.",
   theConverterAccountChangedTheNew:
     "Das Konto beim Konverter hat sich geändert. Das neue Konto sieht die Dokumente nicht, die das alte gesendet hat, deshalb werden keine neuen Kopien angelegt. Wurde die Änderung absichtlich vorgenommen, wählen Sie „Konto absichtlich geändert“ und dann „Verbindung prüfen“, um die Dokumente erneut zu senden.",
   theConverterIsNotConfiguredEnter:
@@ -20,16 +20,18 @@ export default overlay<typeof CONV>()({
   theConverterHasNotRespondedDocuments:
     "Der Konverter hat nicht geantwortet{value}. Die Dokumente warten und werden automatisch fortgesetzt{value2}.",
   anAdministratorPausedAllConversionSelect:
-    "Die Administration hat die gesamte Konvertierung angehalten. Wählen Sie „Fortsetzen“, um weiterzumachen.",
+    "Die Administration hat die gesamte Konvertierung angehalten, auch das eingebaute Lesen von PDF-Dateien. Wählen Sie „Fortsetzen“, um weiterzumachen.",
   anAdministratorPausedNewDocumentsDocuments:
-    "Die Administration hat neue Dokumente angehalten. Dokumente, die bereits an den Konverter gesendet wurden, werden abgeschlossen. Wählen Sie „Fortsetzen“, um die Pause aufzuheben.",
+    "Die Administration hat neue Dokumente angehalten. Dokumente, die bereits an den Konverter gesendet wurden, werden abgeschlossen; das eingebaute Lesen von PDF-Dateien ist ebenfalls angehalten. Wählen Sie „Fortsetzen“, um die Pause aufzuheben.",
+  anAdministratorPausedNewDocumentsNoConverter:
+    "Die Administration hat neue Dokumente angehalten; das eingebaute Lesen von PDF-Dateien ist ebenfalls angehalten. Wählen Sie „Fortsetzen“, um die Pause aufzuheben.",
   newDocumentsArePausedBecauseThe:
     "Neue Dokumente sind angehalten, weil der Konverter mehrmals hintereinander unerwartete Antworten geliefert hat. Möglicherweise wurde er aktualisiert. Dokumente, die bereits gesendet wurden, werden abgeschlossen. Prüfen Sie den Konverter und wählen Sie „Fortsetzen“.",
   newDocumentsArePausedBecauseThe2:
     "Neue Dokumente sind angehalten, weil der Konverter seit mehr als 3 Stunden kein Ergebnis geliefert hat. Wählen Sie „Fortsetzen“, um die Pause für 3 Stunden aufzuheben.",
   runningAgainTheConverterIsResponding:
     "Läuft wieder. Der Konverter antwortet und erhält die Dokumente nacheinander, bis das erste fertig ist.",
-  theDocumentConverterIsNotConfigured: "der Dokumentkonverter ist nicht eingerichtet",
+  theDocumentConverterIsNotConfigured: "kein Konverter verbunden; den Text von PDF-Dateien liest das Gedächtnis selbst; für die Erkennung von Scans und das Lesen von Office-Dateien ist ein Konverter nötig",
   theConverterAccountChangedAndNeeds:
     "das Konto beim Konverter hat sich geändert und muss von der Administration bestätigt werden („Verarbeitung“, „Verbindung prüfen“){waitTail}",
   theConverterDeniedAccessToThe2:
@@ -40,15 +42,15 @@ export default overlay<typeof CONV>()({
   theConverterHasBeenUnresponsiveFor:
     "der Konverter antwortet seit mehr als {GATE_ALERT_AFTER_HOURS} Stunden nicht (seit {hhmm}){waitTail}",
   aDocumentHasBeenWaitingFor: "ein Dokument wartet seit mehr als einem Tag auf den Konverter{waitTail}",
-  theDocumentConverterIsNotConfigured2: "der Dokumentkonverter ist nicht eingerichtet{waitTail}",
+  theDocumentConverterIsNotConfigured2: "kein Konverter verbunden; Dokumente, die den externen Konverter brauchen, können nicht verarbeitet werden{waitTail}",
   theConverterHasBeenUnresponsiveDocuments: "der Konverter antwortet nicht{value}. Die Dokumente warten{waitTail}",
   aDocumentHasBeenWaitingFor2:
     "ein Dokument wartet seit mehr als {CONVERTER_WAIT_WARN_HOURS} Stunden auf den Konverter{waitTail}",
   theConverterHasReturnedNoResults: "der Konverter hat seit mehr als {value} Stunden kein Ergebnis geliefert{waitTail}",
   documentsAcceptedByTheConverterBut:
     "Dokumente, die der Konverter angenommen hat, aber zu lange nicht startet: {suspect}{waitTail}",
-  anAdministratorPausedConversion: "die Administration hat die Konvertierung angehalten",
-  anAdministratorPausedNewDocuments: "die Administration hat neue Dokumente angehalten",
+  anAdministratorPausedConversion: "die Administration hat die Konvertierung angehalten, auch das eingebaute Lesen von PDF-Dateien",
+  anAdministratorPausedNewDocuments: "die Administration hat neue Dokumente und das eingebaute Lesen von PDF-Dateien angehalten",
   runningWaiting: "läuft; wartend: {waiting}",
   theRequestBodyIsNotJson: "Der Anfragetext ist kein JSON",
   theRequestBodyMustBeA: "Der Anfragetext muss ein JSON-Objekt sein",
@@ -69,6 +71,7 @@ export default overlay<typeof CONV>()({
   waitKind_doc_error: "Der Konverter hat das Ergebnis für dieses Dokument noch nicht zurückgegeben",
   waitKind_unavailable: "Konverter nicht erreichbar",
   waitKind_config: "Der Konverter hat dem Konto des Gedächtnisses den Zugriff verweigert",
+  waitKind_config_none: "kein Dokumentkonverter verbunden",
   waitKind_hold: "von der Administration angehalten",
   waitKind_ocr_rerun: "Texterkennung wird wiederholt",
   waitKind_shaky: "Der Konverter arbeitet unzuverlässig",

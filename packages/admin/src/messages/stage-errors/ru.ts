@@ -6,13 +6,13 @@ const RETRY = "Нажмите «Повторить» у записи или по
 const DEV = "Если повтор не помогает — передайте код разработчикам.";
 export const STAGE_ERROR_INFO: Messages<typeof en.STAGE_ERROR_INFO> = {
     converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Повтор даст тот же отказ. Попросите автора пересохранить файл в другом формате и загрузить заново." },
-    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Повтор даст тот же отказ. Файл нужно разделить на части или поднять предел в настройках конвертера." },
+    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Возможные причины: размер файла, число страниц, объём текста, объём данных после распаковки, размер результата или нехватка памяти. Может помочь разделение файла. Если этот документ обрабатывал внешний конвертер, его администратор может проверить предел размера." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Повтор даст тот же отказ. Попросите автора сохранить файл в PDF или DOCX." },
     converter_no_text: { title: "в файле не нашлось текста — похоже на скан", advice: "Повтор даст тот же отказ. Скан с распознаванием текста нужно загрузить заново." },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Проверьте ключ конвертера в «Настройках», затем повторите." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `Конвертер был занят или файл большой. ${RETRY}` },
     converter_network: { title: "конвертер недоступен по сети", advice: `Проверьте, что конвертер работает, затем повторите. ${RETRY}` },
-    converter_http: { title: "конвертер ответил ошибкой", advice: `${RETRY} ${DEV}` },
+    converter_http: { title: "преобразование завершилось ошибкой", advice: `${RETRY} ${DEV}` },
     converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Попросите автора загрузить файл заново." },
     converter_assurance_conflict: { title: "конвертер не выдал выгрузку этого прогона", advice: `${RETRY} Если ошибка повторяется — передайте код разработчикам: путь быстрого режима тоже не дал текста.` },
     converter_wait: { title: "ждёт конвертер документов", advice: "Ничего делать не нужно: попытки не тратятся, обработка продолжится сама, когда конвертер снова примет документ." },

@@ -117,7 +117,7 @@ async function uploadVersion(key: string, file: File, replaces: FormDataEntryVal
   const d = res.data;
   return NextResponse.json({ ok: true, id: d.id, path: d.path, type: d.type, space: d.space, class: d.class, stages: d.stages ?? [], already_known: d.already_known === true, queue: d.queue ?? null,
                              open_check: d.open_check ?? null, version: typeof d.version === "number" ? d.version : 1, version_pending: d.version_pending === true,
-                             // the gateway's word on the same file sent again ("already being processed as new version 3")
+                             // the gateway's word on the same file sent again ("already uploaded as new version 3")
                              note: typeof d.note === "string" ? d.note : null });
 }
 

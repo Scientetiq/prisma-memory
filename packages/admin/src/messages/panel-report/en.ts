@@ -164,7 +164,7 @@ export const reportText = {
   rules: "Rules",
   space2: "Space",
   who2: "Who",
-  refusedWithoutFindingsNothingToCheckOr: "Refused without findings: nothing to check or the check timed out",
+  checkNotCompleted: "The check could not be completed",
   openCheckUnavailableToAuditors: "“Open check” (unavailable to auditors)",
   openCheck2: "Open check",
   rulesCustomersWithStrictNDAsAndThe: "Rules, customers with strict NDAs and the text checker are on {value1}.",

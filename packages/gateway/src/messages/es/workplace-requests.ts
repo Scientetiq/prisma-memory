@@ -320,8 +320,6 @@ export default overlay<typeof WORKPLACE_REQUEST>()({
     "initiator no coincide con la persona titular de la clave",
   the_transcript_is_not_sent:
     "La transcripción no se envía al emitir un enlace: solo la descripción de la reunión; el archivo en sí se envía con PUT al enlace (curl -T)",
-  the_document_converter_is_not:
-    "El conversor de documentos no está configurado ({value}). Los formatos admitidos son markdown y texto ({value2})",
   derived_from_a_record_is:
     "derived_from: un registro no es una reformulación de sí mismo. Quita su ID de derived_from",
   section_and_mode_are_for:

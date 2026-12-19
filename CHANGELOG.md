@@ -4,6 +4,43 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.4 — 19 December 2026
+
+PDF files with a text layer work without a document converter: the memory reads the text layer with its built-in PDF
+reader. The built-in reader does not recognise pages that are pictures, so such a document can end without text.
+Recognising text in pictures requires a suitably configured external converter. To have a PDF processed again after
+connecting one, upload a separate copy. Choose a new file name for this copy. If the upload finds an existing record,
+that record keeps its previous processing route. Whether text is then recognised depends on the external converter's
+capabilities and configuration. No database table changes and no new settings. The upgrade updates three setting
+descriptions (`integrations.converter_url`, `integrations.converter_formats` and `open_check.despite_scans_text`)
+and changes no setting value. The MCP and REST contract moves to 0.55.0
+([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)): descriptions, one optional answer field of `memory_read`
+and two new required fields in the custodian's REST answers. Restart agent sessions after the upgrade: a session
+that holds the older tool listing can reject an answer that carries the new field.
+
+To move an installation of 0.4.3 to this release, check out the tag `v0.4.4` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps of 0.3.1
+below with the tag `v0.4.4` in place of `v0.3.1`: the upgrade goes straight to this release. An installation that
+upgrades from 0.4.0 or earlier crosses the contract change of 0.4.1 and restarts agent sessions as that section says.
+
+### Changed
+
+- **PDF without a converter.** A PDF uploaded while no document converter is configured is read by the built-in
+  reader. A document keeps the route it had when it was uploaded: connecting or disconnecting a converter later
+  changes the route of no existing document, and documents that were waiting for the converter when it was
+  disconnected wait until a converter is connected again. Word, PowerPoint and Excel files still need a converter.
+- **Limits of the built-in reader.** The reader refuses documents that exceed its page, result, decompression or
+  stored-text limits. A timeout or detected heap exhaustion can lead to another attempt while attempts remain. Each
+  worker process runs one extraction at a time. The values are in
+  [Document formats](docs/configuration.md#document-formats).
+- **What the reader's process is restricted to.** Each PDF is read in its own short-lived process, started with an
+  empty environment under the Node.js permission model, which lets it read files in three directories only and start
+  no other process, and with a deadline, a heap limit, a result limit and decompression ceilings. This is not a
+  boundary against code that takes control of that process: it shares the container, its memory limit, its network
+  and the kernel with the workers service. [Document formats](docs/configuration.md#document-formats) has the detail.
+
 ## 0.4.3 — 17 December 2026
 
 Texts of the product say what an installation made from this repository does, and quotation marks and the number

@@ -57,7 +57,7 @@ export const CONVERTER_BLOCK_TEXT: Messages<typeof en.CONVERTER_BLOCK_TEXT> = {
   probing: "Vérification…",
   accountChangedHint: "Cochez cette case uniquement si le compte de la mémoire sur le convertisseur a été changé volontairement. Les documents envoyés par l’ancien compte seront envoyés de nouveau.",
   accountChanged: " compte changé volontairement",
-  lead: "Le convertisseur transforme les documents PDF en texte. Il est partagé par tout le monde et traite les documents dans l’ordre. Lorsqu’il est occupé ou indisponible, les documents attendent et reprennent automatiquement, sans consommer de tentatives.",
+  lead: "Un convertisseur configuré de manière adaptée peut traiter les fichiers qu’il prend en charge, dont les scans et les fichiers bureautiques, ainsi que les fichiers PDF importés pendant qu’il est connecté ; sans lui, la mémoire lit elle-même la couche texte des fichiers PDF. Le convertisseur est partagé par tout le monde et traite les documents dans l’ordre. Lorsqu’il est occupé ou indisponible, les documents attendent et reprennent automatiquement, sans consommer de tentatives. Une suspension met aussi en attente la lecture intégrée des fichiers PDF.",
   confirmNewAccount: "Pour renvoyer les documents avec le nouveau compte, sélectionnez « compte changé volontairement » puis « Vérifier la connexion ».",
   recent: "Conversions récentes ({value1})",
   record: "Fiche",
@@ -226,7 +226,7 @@ export const REPORT_DESPITE_TEXT: Messages<typeof en.REPORT_DESPITE_TEXT> = {
   accepted: "Détections acceptées",
   authorOnly: "visible uniquement par la personne qui l’a créée",
   shared: "visible par les autres",
-  textOnly: "texte seul (scan)",
+  textOnly: "texte seul (non vérifié en entier)",
 };
 
 export const REPORT_QUALITY_TEXT: Messages<typeof en.REPORT_QUALITY_TEXT> = {

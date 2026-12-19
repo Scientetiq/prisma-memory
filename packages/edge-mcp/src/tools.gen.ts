@@ -13,7 +13,7 @@ export interface EdgeToolSpec {
  * locale.mcp_language says: the edge does not receive that setting, and changing it affects the gateway only, so on an
  * installation with `locale.mcp_language = ru` the edge's tool titles and descriptions are English while the gateway's are Russian.
  */
-export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.54.0"} as const;
+export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.55.0"} as const;
 
 /**
  * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and
@@ -346,7 +346,7 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
                 "null"
               ],
               "format": "uri",
-              "description": "Documents only: a signed link to the original, 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or was not recognized on all pages (some pages are scans, they cannot be checked). This is not a link failure — read the recognized text with memory_read (content)"
+              "description": "Documents only: a signed link to the original, 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — read the extracted text with memory_read (content)"
             },
             "space_archived": {
               "type": "boolean",
@@ -1043,7 +1043,7 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
                     "null"
                   ],
                   "format": "uri",
-                  "description": "Signed link to the original through the gateway, valid for 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or was not recognized on all pages (some pages are scans, they cannot be checked). This is not a link failure — the recognized text is in content"
+                  "description": "Signed link to the original through the gateway, valid for 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — the extracted text is in content"
                 }
               },
               "additionalProperties": false
@@ -2094,7 +2094,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
   {
     "name": "memory_upload",
     "title": "Upload a document",
-    "description": "Uploads a file as a document. Default — the personal space. A document headed for an open space is checked like a note: a finding saves it closed in personal, also when it was meant for a shared open space. A file with macros or a password is refused with a text for the person: do not retry it under another name or type. From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). The text appears within minutes and a read from outside shows no progress; do not upload the file again, a repeat only returns `already_known`. From outside, a space that keeps closed records is refused; a record that fails the open-data check is saved closed in the person's personal space and the answer has `saved_closed`: tell the person in plain words that colleagues and agents do not see it, and give them its link. Without `content_base64` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. Up to 16 upload links of a connection (32 of a person) wait for their files at a time, and the files are uploaded one after another; at the cap the answer is `upload_links_limit` with the seconds to wait. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
+    "description": "Uploads a file as a document. Without a converter the built-in PDF reader reads the text layer and does not recognise pages that are pictures. Default — the personal space. While processing is pending, do not repeat the upload. A different file name can create another record. An open document is checked like a note. An office file with macros or a password is refused with a text for the person: do not retry it under another name or type. From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). Processing is asynchronous, the text may be unavailable, and a read from outside shows no progress. From outside, a space that keeps closed records is refused. When the open check is enabled, it runs after extraction. What happens if the document cannot be checked or a finding is reported depends on the space and the installation's settings; an answer with `saved_closed` means that the document was saved closed in the person's personal space: tell the person in plain words that colleagues and agents do not see it, and give them its link if the answer has one. Without `content_base64` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. Up to 16 upload links of a connection (32 of a person) wait for their files at a time, and the files are uploaded one after another; at the cap the answer is `upload_links_limit` with the seconds to wait. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

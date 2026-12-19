@@ -73,7 +73,7 @@ export const uploadZone: Messages<typeof en.uploadZone> = {
   sending2: "Wird gesendet …",
   exactListShownWhenUploading: " · genaue Liste beim Hochladen",
   open: "Öffnen",
-  pdfIsAvailableAfterTheAdministratorConnects: " PDF ist verfügbar, sobald die Administration einen Dokumentkonverter verbindet.",
+  pdfIsAvailableAfterTheAdministratorConnects: " Office-Dateien können angenommen werden, sobald die Administration einen Dokumentkonverter verbindet und sie aktiviert.",
   iUnderstandTheConsequences2: " Ich verstehe die Folgen",
   delete2: "Löschen",
   dropFilesHereChooseAFileLine: "<tag1>Dateien hierher ziehen</tag1><tag2>Datei auswählen</tag2>",

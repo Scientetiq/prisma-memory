@@ -32,7 +32,7 @@ from data the panel already reads; nothing is stored for the list itself:
 | Set the address of memory | `access.workplace_url` is set |
 | Turn on mail | `smtp.enabled` is on and the health check `smtp` passes |
 | Add a second step to the panel sign-in | never ticked. While the health answer has a `local_admin_factor` entry (an enabled local administrator has no second factor), the step says so; otherwise it is a plain link to the page that lists the factors. A missing entry is no positive fact: it also means that local sign-in is off, that no factor can be set up, or that the coverage could not be read |
-| Connect a document converter (optional) | `integrations.converter_url`, `converter_login` and `converter_password` are set and the health check `converter` passes. Without a converter the memory accepts Markdown and plain text only; a converter for PDF and office files is not publicly available in this release (see [Document formats](#document-formats)) |
+| Connect a document converter (optional) | `integrations.converter_url`, `converter_login` and `converter_password` are set and the health check `converter` passes. Without a converter the memory accepts Markdown, plain text and PDF and reads the text layer of a PDF itself; recognising scans and reading office files need a converter, and no such service is publicly available in this release (see [Document formats](#document-formats)) |
 | Finish setup | setup mode is closed |
 
 A step is ticked only on a positive fact. When the data it needs did not load (the models answer, the settings, the
@@ -403,19 +403,106 @@ not. Documents processed by an earlier version get the mark once, in the backgro
 
 ## Document formats
 
-Out of the box the memory accepts Markdown (`.md`, `.markdown`) and plain text (`.txt`) documents; text that is not
-UTF-8 is read in the code page of `locale.legacy_charset`.
+Out of the box the memory accepts Markdown (`.md`, `.markdown`), plain text (`.txt`) and PDF documents; text that
+is not UTF-8 is read in the code page of `locale.legacy_charset`.
 
-PDF and office files (`docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`, `odp`, `xlsx`, `ods`, `csv`) need a document
-converter service, addressed by the settings `integrations.converter_url`, `integrations.converter_login` and
-`integrations.converter_password`. No such converter is publicly available in this release, so an installation
-without one takes Markdown and plain text only and refuses other files. The converter is optional: setup and the
-launch list complete without one. The open document engine contract in
-`contracts/document-engine/` describes an interface for a converter; no code speaks it yet.
+**Without a converter.** The memory reads the text layer of a PDF itself, with its built-in PDF reader. The reader
+does not recognise pages that are pictures; a scan that already carries a text layer can give text. Office files
+(`docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`, `odp`, `xlsx`, `ods`, `csv`) are refused. A converter counts as
+connected only when all three settings `integrations.converter_url`, `integrations.converter_login` and
+`integrations.converter_password` are set; a partly filled configuration counts as none. The converter is optional:
+setup and the launch list complete without one.
 
-With a converter connected, PDF is always accepted, and the office formats listed in `integrations.converter_formats`
-(default `["pdf"]`) are accepted only when the converter reports that it can convert them. Files with macros,
-password-protected files and legacy `.xls` spreadsheets are never accepted.
+**With a converter.** Recognising scans and reading office files need a document converter service, addressed by
+those three settings. No such converter is publicly available in this release. The open document engine contract in
+`contracts/document-engine/` describes an interface for a converter; no code speaks it yet. With a converter
+connected, PDF is still accepted, and the office formats listed in `integrations.converter_formats` (default
+`["pdf"]`) are accepted only when the converter reports that it can convert them; this list of enabled formats
+concerns office files only. Office files with macros or a password and legacy `.xls` spreadsheets are never accepted.
+Intake does not check whether a PDF needs a password; the built-in reader reports password protection, with its own
+reason, when it detects it.
+
+### The route of a document
+
+The route of a document is fixed when it is uploaded. A PDF uploaded while no converter is connected is read by the
+memory itself, also after a converter is connected. A new PDF or accepted office-file version uploaded while a
+converter is connected takes the external conversion route. Markdown and plain text are read directly.
+
+- Documents that were waiting for the converter when it was disconnected are not read by the built-in reader. They
+  wait until a converter is connected again, and a new version is not accepted while the current one is waiting.
+- A PDF from which no readable text was obtained is not processed again by itself when a converter is connected
+  later. To have such a file processed anew, upload a separate copy and choose a new file name for it. An upload
+  that finds an existing record keeps that record's route; in a shared space the record found can be another
+  person's document with the same bytes and name. A new record takes the route of the configuration at that moment.
+  So does a new version, when the current version is a finished one that accepts a version and the person may
+  upload one; an upload with the same bytes and file name can return the current version or a matching version
+  already being processed. Whether text is then recognised in the file depends on the external converter's
+  capabilities and configuration.
+
+### The built-in PDF reader
+
+The reader takes the text of each page from the PDF's text layer. Some lines of a PDF's text are stored with an
+added backslash so that they are not taken for page marks, headings, code blocks, picture links or tables.
+
+A page without text is judged by a heuristic over the whole document. When the document holds pictures, such a page
+counts as one that may need recognition: when other pages give text the extraction result is `partial`, and when no
+page gives text it is `unavailable`; otherwise the page counts as empty. The heuristic ignores a picture narrower or
+lower than 32 pixels and a picture used as a mask (`/Mask`, `/SMask`), and it does not count a picture that repeats
+on at least three pages and on at least 30 % of the pages, when the use of the picture can be established. A page
+that the PDF library could not read always counts as one that may need recognition. When no page gives text, no
+readable text was obtained from the document.
+
+| Limit | Value |
+| --- | --- |
+| Time | 120 seconds for the extraction of one document, kept by the worker process, which ends the reader's process then; the process aims to stop itself at 119 seconds (a timer and elapsed-time checks, which long synchronous work can delay); the read of the original, the wait for a free slot and the steps after extraction are outside it |
+| Original | 32 MiB read from storage; a larger original is refused, and no extraction starts |
+| Pages | 10 000 |
+| Result | 16 MiB for the result the reader's process returns, measured as canonical JSON of the pages' text (structure and escaped characters included); the channel allows 48 bytes more for the frame |
+| Stored text | 1 MiB, measured on the stored form as JSON |
+| Decompression | 64 MiB for a stream; 512 MiB produced and 1 GiB allocated for a document |
+| Heap of the reader's process | 384 MiB of old space and 16 MiB of semi-space (V8) |
+| At once | one extraction, with the handling of its result, in each worker process |
+
+The reader refuses documents that exceed its page, result, decompression or stored-text limits. A timeout or detected
+heap exhaustion can lead to another attempt while attempts remain. The text limit is measured on the stored form of
+the text (with its page marks and added backslashes, as JSON), not on visible characters: a longer text is refused,
+and the file must be split to be read. Each worker process runs one extraction at a time.
+
+**What limits one document.** The reader runs each PDF in its own short-lived process, started with an empty
+environment and under the Node.js permission model: through Node.js it may read files in three directories only
+(the directory of the package `packages/converter`, the directory of the installed `fflate` and the folder of that one
+job), and it cannot start child processes, worker threads or native add-ons; it writes only to the result file that
+was opened for it and to its own output streams. A deadline, a heap limit, a result limit and decompression ceilings
+are set for every document. They are not a promise that each document that runs long or grows large ends by one of
+them: the deadlines are timer targets, and the container's memory is shared. Each worker process runs one extraction,
+with the handling of its result, at a time; the steps that follow extraction can read the original once more outside
+that bound. The reader extracts text on the spot and contacts nothing itself.
+
+**What this is not.** The permission model is not a boundary against code that takes control of that process: a flaw
+in the JavaScript engine or in the PDF library could let a hostile document act as the service's user, with the
+service's network and its mounted files. The process shares the container, its memory limit, its network and the
+kernel with the workers service; it has no processor limit and no memory limit of its own beyond its JavaScript heap.
+The inspection of a PDF for pictures and hidden parts runs in the workers service itself, without an independent
+overall time or memory limit, exactly as it does for a file sent to an external converter; so does the handling of
+the extracted text.
+
+**The job folder.** When a launch creates a job folder (`pm-pdf-*` in the temporary folder of the workers service),
+the reader attempts to remove that same folder when the launch ends, whatever the outcome. In the public install that
+temporary folder is the container's own `tmpfs`, which is empty at every start of the container. A removal that fails
+is passed over, and a service that is ended during a launch does not reach it, so a folder can be left behind.
+
+**Memory.** On the smallest memory profile of `deploy/compose/setup` the workers container has 512 MiB and the
+service's heap 320 MiB; the reader's process at its heap limit, the document copy and the channel file in the
+temporary folder all count against the same 512 MiB. What the product gives there is recovery, not survival: if the
+container is ended under memory pressure, Compose restarts the service, the queue is in the database and whole, and
+the stage of each document is given back by the general mechanism of stages: as pending while attempts are left, so
+that a further pass follows, or as failed with the attempts used up. A failed stage gets no new pass while it stays
+failed at the unchanged retry limit: the document waits until **Process now** is used on it, in the workplace or
+through `memory_process_now`, or an administrator uses **Retry** (a job already queued can still take the stage and
+then follows the ordinary rules). Installations that read large PDFs can raise `MEMORY_MEM_WORKERS` (the memory limit
+of the workers container) and `MEMORY_HEAP_WORKERS` (the heap of the workers service, in MiB) in
+`deploy/compose/.env` and run `setup` again: `setup` and `setup upgrade` add a key to `.env` only when it is missing,
+so a value written there stays.
 
 ## Agent tools
 

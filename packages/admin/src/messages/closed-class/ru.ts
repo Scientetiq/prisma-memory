@@ -12,7 +12,7 @@ export const text: Messages<typeof en.text> = {
     if (more > 0) parts[parts.length - 1] += text.andMore(more);
     if (mark.unchecked === "empty_text") parts.push(text.noTextCouldBeExtractedFrom);
     else if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
-    if (!parts.length) parts.push((mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
+    if (!parts.length) parts.push(!mark.unchecked && (mark.kinds ?? []).includes("unchecked") ? text.theCheckCouldNotBeCompleted : (mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
     return parts.join("; ");
   },
   checkLead: (source: string | null, origin: string | null, personal: boolean, space: string | null): string => {
@@ -30,14 +30,16 @@ export const text: Messages<typeof en.text> = {
   neverAdvice: (reasons: string): string => text.thisRecordCannotBeShownTo(reasons, text.asANewNoteOrUpload),
   sensitiveAdvice: (): string => text.passportDetailsSnilsAndBankCard(text.asANewNoteOrUpload),
   noWriteAdvice: (space: string | null): string => text.youCanNoLongerChangeRecords(space ? text.inTheSpace(space) : text.inThisSpace),
-  orgAdvice: (): string => text.recordsWithThisFindingCannotBe(text.asANewNoteOrUpload),
-  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3(text.asANewNoteOrUpload) : text.theAdministratorHasDisabledMakeAvailable2(text.asANewNoteOrUpload),
+  orgAdvice: (): string => text.recordsWithThisFindingCannotBe,
+  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3 : text.theAdministratorHasDisabledMakeAvailable2,
   ownerChange: (previous: string | null, department: boolean): string => [text.theNewOwnerManagesMembershipAnd, previous ? text.thePreviousOwnerWillRemainA(previous) : "", department ? text.theOrgTableAlsoSetsThe : ""].filter(Boolean).join(" "),
   keptReasons: (reasons: readonly string[]): string => !reasons.length ? text.informationThatIsUsuallyHiddenFrom : reasons.length === 1 ? reasons[0]! : text.and(reasons.slice(0, -1).join(", "), reasons[reasons.length - 1]),
   keptWhy: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">): string => {
-    const reasons = [...new Set((mark.findings ?? []).filter(f => f.kind !== "never_open").map(f => f.reason))];
-    const parts = reasons.length || mark.unchecked !== "partial_text" ? [`проверка нашла${mark.via === "convert" && reasons.length ? " в тексте" : ""} ${text.keptReasons(reasons)}`] : [];
-    if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
+    const found = (mark.findings ?? []).filter(f => f.kind !== "never_open"), reasons = [...new Set(found.map(f => f.reason))];
+    const inText = mark.via === "convert" && mark.unchecked !== "empty_text" && found.length > 0 && found.every(f => f.field === "text");
+    const unread = mark.unchecked === "empty_text" ? text.noTextCouldBeExtractedFrom : mark.unchecked || mark.kinds?.includes("unchecked") ? text.somePagesAreScansAndCould : null;
+    const parts = reasons.length || !unread ? [`проверка нашла${inText ? " в тексте" : ""} ${text.keptReasons(reasons)}`] : [];
+    if (unread) parts.push(unread);
     return parts.join("; ");
   },
   keptUpload: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">, kind: string | null, name: string | null): string => text.fileSavedButAgentsCannotSee(text.keptWhy(mark), text.peopleIn(kind, name)),
@@ -64,19 +66,26 @@ export const text: Messages<typeof en.text> = {
   thisRecordWasSavedButThe: (value0: string | number | null | undefined): string => `Эта запись сохранена ${value0}, но проверка нашла`,
   andMore: (value0: string | number | null | undefined): string => ` и ещё ${value0}`,
   noTextCouldBeExtractedFrom: "текст из файла не извлёкся, проверять нечего",
-  somePagesAreScansAndCould: "часть страниц — сканы, их не удалось проверить",
+  somePagesAreScansAndCould: "документ не удалось проверить целиком",
   aCheckFinding: "находка проверки",
+  theCheckCouldNotBeCompleted: "проверку не удалось завершить",
+  disabledNoFindingsAdvice: "Администратор выключил «Сделать доступным агентам». Если это нужно агентам, запишите нужное новой заметкой.",
+  noFindingConsentAdvice: "Если это нужно агентам, нажмите «Сделать доступным агентам».",
+  noFindingOpenAdvice: "Нажмите «Сделать доступным агентам», чтобы увидеть, что можно сделать.",
+  noFindingScope: "Только на эту запись в нынешнем виде: на извлечённый текст, который проверила память. Если запись или извлечённые из неё записи изменятся, коллега добавит пометку, запись перенесут, разместят в другом пространстве или дадут к ней отдельный доступ, — память спросит вас снова. То, что проверка найдёт позже, агентам не покажется.",
+  noFindingAck: "Я автор записи и понимаю: агентам станет виден извлечённый текст, который проверила память",
   ifAgentsNeedThisTellYour: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `Если это нужно агентам, скажите агенту «покажи» или нажмите здесь «${value0}». Ваше согласие распространится на ${value1}.`,
   ifAgentsNeedThisTellYour2: (value0: string | number | null | undefined): string => `Если это нужно агентам, скажите агенту «покажи». Ваше согласие распространится на ${value0}.`,
-  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `Если это нужно агентам, нажмите «${value0}»: память покажет, что нашла и кто увидит запись, и спросит вас.`,
+  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `Если это нужно агентам, нажмите «${value0}».`,
   thisCannotBeShownEvenWith: "Нельзя даже с вашего согласия: уберите это и запишите заново.",
+  noReadableTextAdvice: "Вместо него можно загрузить PDF, текст которого выделяется и копируется; если страницы — картинки, для их чтения нужен конвертер документов, распознающий текст.",
   asANewNoteOrUpload: "новой заметкой или загрузите исправленный файл заново (правка этой записи не поможет: память проверяет и её прежние версии)",
   theAdministratorHasDisabledMakeAvailable: (value0: string | number | null | undefined): string => `Администратор выключил «Сделать доступным агентам». Если это нужно агентам, запишите нужное без найденного ${value0}.`,
   allFindingsOfTheseKindsIn: "все такие находки в самой записи и в извлечённых из неё записях — какие они сейчас",
-  theUsualShowToAgentsAction: "Обычная «Показать агентам» откажет из-за этой находки. Нажмите «Сделать доступным агентам» — память покажет, что нашла, и спросит вас.",
-  showToAgentsWillCheckThe: "Кнопка «Показать агентам» снова проверит запись и откажет, если находка осталась.",
+  theUsualShowToAgentsAction: "Нажмите «Сделать доступным агентам».",
+  showToAgentsWillCheckThe: "Кнопка «Показать агентам» снова проверит запись и откажет, если проверка снова что-то найдёт или не сможет проверить её целиком.",
   makeAvailableToAgents: "Сделать доступным агентам",
-  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `Эту запись уже показывали агентам, потом скрыли. Чтобы показать снова, нажмите «${value0}»: память ещё раз покажет, что нашла проверка, и спросит вас.`,
+  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `Эту запись уже показывали агентам, потом скрыли. Чтобы показать снова, нажмите «${value0}».`,
   showTheRecordToAgents2: "Показать запись агентам?",
   aiAgentsOfEveryoneWhoCan2: "Запись смогут читать ИИ-агенты всех, кто её видит, например Claude Code или Codex. Эти агенты работают на внешних облачных моделях, поэтому текст записи уйдёт за пределы компании.",
   youCanHideTheRecordFrom: "Запись можно снова скрыть от агентов, но то, что они успели прочитать, останется у них.",
@@ -105,29 +114,29 @@ export const text: Messages<typeof en.text> = {
   agentsUseExternalCloudModelsSo: "Агенты работают на внешних облачных моделях, поэтому текст записи уйдёт за пределы компании.",
   onlyThisRecordAsItIs: "Только на эту запись в нынешнем виде и только на сведения тех видов, что перечислены выше, — на все такие сведения в записи, сколько бы их ни было. Если запись или извлечённые из неё записи изменятся, коллега добавит пометку, запись перенесут, разместят в другом пространстве или дадут к ней отдельный доступ, — память спросит вас снова. То, что проверка найдёт позже, агентам не покажется.",
   theCountShowsHowManyPlaces: "Число — в скольких местах записи (название, краткое содержание, текст, файл, извлечённые записи) проверка это нашла. Краткое содержание — отдельное место, даже если повторяет начало текста: агенты видят его в результатах поиска. В одном месте таких сведений может быть несколько — агенты увидят все.",
-  theFileContainsScannedPagesAgents: "В файле есть страницы-сканы. Агенты получат только распознанный текст, который проверила память. Сам файл и страницы-сканы останутся видны только людям.",
+  theFileContainsScannedPagesAgents: "Документ не удалось проверить целиком. Агенты получат только извлечённый текст, который проверила память. Сам файл останется виден только людям.",
   iAmTheRecordAuthorAnd: "Я автор записи и понимаю: то, что нашла проверка, станет видно агентам",
   keepHidden: "Не показывать",
   ifThisPageHasBeenOpen: "Если страница открыта дольше 15 минут, обновите её — память проверит запись заново.",
   thisRecordCannotBeShownTo: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `Эту запись нельзя показать агентам даже с вашего согласия: в ней есть ${value0}. Если это нужно агентам, запишите нужное без этого ${value1}.`,
   passportDetailsSnilsAndBankCard: (value0: string | number | null | undefined): string => `Паспортные данные, СНИЛС и номер банковской карты можно показать агентам только в вашем личном пространстве, которое видите вы один. Остальное можно показать: запишите его без этих данных ${value0}.`,
-  noTextWasFoundInThe: "В файле не нашлось текста — похоже, это скан или фото страниц. Агентам показывать нечего: файл видят только люди.",
+  noTextWasFoundInThe: "Этот документ нельзя показать агентам: из него или из его прежней версии не удалось получить читаемый текст.",
   theRecordAndItsEditHistory: "Запись вместе с историей правок слишком большая, чтобы проверить её целиком. Нужное агентам запишите новой заметкой.",
-  theAdministratorHasDisabledShowingScans: "Администратор выключил показ сканов текстом. Файл видят только люди.",
+  theAdministratorHasDisabledShowingScans: "Этот документ нельзя показать агентам: его прежнюю версию не удалось проверить целиком или администратор выключил показ текстом документов, которые не удалось проверить целиком.",
   inTheSpace: (value0: string | number | null | undefined): string => `в пространстве «${value0}»`,
   inThisSpace: "в этом пространстве",
   youCanNoLongerChangeRecords: (value0: string | number | null | undefined): string => `Вы больше не можете менять записи ${value0}, поэтому показать запись агентам нельзя.`,
-  recordsWithThisFindingCannotBe: (value0: string | number | null | undefined): string => `В «Общих знаниях компании» запись с такой находкой показать агентам нельзя. Запишите нужное без найденного ${value0}.`,
-  thisRecordIsPlacedInCompany: "Запись размещена в «Общих знаниях компании», поэтому с такой находкой её показать агентам нельзя.",
+  recordsWithThisFindingCannotBe: "Запись в «Общих знаниях компании» так показать агентам нельзя. Запишите нужное агентам новой заметкой.",
+  thisRecordIsPlacedInCompany: "Запись размещена в «Общих знаниях компании», поэтому так её показать агентам нельзя.",
   someRecordsExtractedFromThisRecord: "Часть извлечённых из записи записей лежит в другом пространстве, поэтому показать их вместе нельзя.",
   meetingsAndRecordsDerivedFromThem: "Встречу и то, что из неё получено, так показать нельзя. Так же нельзя показать запись, чей источник удалён или связь с ним записана не до конца: память не может проверить, не из встречи ли она.",
-  theAdministratorHasDisabledMakeAvailable2: (value0: string | number | null | undefined): string => `Администратор выключил «Сделать доступным агентам». Запишите нужное без найденного ${value0} — или спросите администратора.`,
-  theAdministratorHasDisabledMakeAvailable3: (value0: string | number | null | undefined): string => `Администратор выключил «Сделать доступным агентам» в командах и проектах. Запишите нужное без найденного ${value0} — или спросите администратора.`,
+  theAdministratorHasDisabledMakeAvailable2: "Администратор выключил «Сделать доступным агентам». Запишите нужное агентам новой заметкой — или спросите администратора.",
+  theAdministratorHasDisabledMakeAvailable3: "Администратор выключил «Сделать доступным агентам» в командах и проектах. Запишите нужное агентам новой заметкой — или спросите администратора.",
   theRecordCouldNotBeChecked: "Сейчас не получилось проверить запись. Повторите через минуту.",
   theFileIsStillBeingProcessed: "Файл ещё обрабатывается. Откройте эту страницу снова, когда обработка закончится.",
   theRecordCouldNotBeChecked2: "Не получилось проверить запись. Обновите страницу через минуту.",
   onlyTheRecordAuthorCanMake: "Сделать доступным агентам может только автор записи.",
-  agentsSeeOnlyRecognisedTextThey: "Агентам показан только распознанный текст: сам файл и страницы-сканы они не получают.",
+  agentsSeeOnlyRecognisedTextThey: "Агентам показан только извлечённый текст: сам файл они не получают.",
   saveAsANewNote: "Записать новой заметкой",
   uploadAgain: "Загрузить заново",
   informationThatIsUsuallyHiddenFrom: "то, что обычно не показывают ИИ-агентам",

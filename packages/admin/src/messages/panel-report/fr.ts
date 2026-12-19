@@ -167,7 +167,7 @@ export const reportText: Messages<typeof en.reportText> = {
   rules: "Règles",
   space2: "Espace",
   who2: "Qui",
-  refusedWithoutFindingsNothingToCheckOr: "Refusées sans détection : rien à contrôler, ou délai du contrôle dépassé",
+  checkNotCompleted: "Le contrôle n’a pas pu être mené à terme",
   openCheckUnavailableToAuditors: "« Contrôle avant ouverture » (indisponible pour l’audit)",
   openCheck2: "Contrôle avant ouverture",
   rulesCustomersWithStrictNDAsAndThe: "Les règles, les clients sous accord de confidentialité strict et le vérificateur de texte se trouvent dans {value1}.",

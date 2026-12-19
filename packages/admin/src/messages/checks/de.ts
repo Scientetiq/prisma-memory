@@ -9,7 +9,7 @@ export const CHECK_EFFECTS: Messages<typeof en.CHECK_EFFECTS> = {
     embedder: "neue Einträge werden nicht für die semantische Suche vorbereitet",
     storage: "Originaldateien werden nicht gespeichert und nicht ausgeliefert",
     llm: "Modellanfragen sind angehalten oder warten in der Warteschlange",
-    converter: "PDF-Dokumente warten auf die Umwandlung in Text",
+    converter: "Dokumente, die den externen Konverter brauchen, können sich verzögern",
     edge_export: "der Edge-Export hat sich automatisch gestoppt: Der Edge-Server erhält keine Einträge",
     ldap: "die Anmeldung mit dem Unternehmenskonto ist nicht verfügbar",
     oidc: "die Anmeldung über den Identitätsanbieter ist nicht verfügbar",

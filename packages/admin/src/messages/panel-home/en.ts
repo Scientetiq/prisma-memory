@@ -153,8 +153,8 @@ export const LAUNCH = {
     },
     converter: {
       title: "Connect a document converter", action: "Connect",
-      todo: "PDF and office files need a document converter service of the kind this release supports; such a service is not publicly available in this release. Text and Markdown work without it.",
-      done: "PDF and office files are converted.",
+      todo: "Without a converter, the memory reads the text layer of PDF files itself and does not recognise pages that are pictures. Recognising scans and reading office files need a document converter service of the kind this release supports; such a service is not publicly available in this release.",
+      done: "A document converter is connected: it processes the PDF files uploaded while it is connected and the office files an administrator enabled.",
     },
     preview: {
       title: "Look with an employee’s eyes", action: "View as an employee",

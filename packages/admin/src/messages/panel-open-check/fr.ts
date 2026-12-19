@@ -14,13 +14,13 @@ export const TOGGLES: Messages<typeof en.TOGGLES> = [
   { id: "projects", title: "Dans les équipes et les projets", key: "open_check.despite_projects",
     hint: "Même principe dans les espaces d’équipe et de projet, et pour les fiches personnelles visibles aussi par d’autres : tous les membres et leurs agents IA les verront. Les passeports, les numéros d’identité nationale et les numéros de carte ne peuvent pas être montrés de cette façon. Un fichier importé dans le portail vers une équipe ou un projet ouverts avec une telle détection est enregistré masqué aux agents (les personnes peuvent le voir), au lieu d’être refusé. Désactivé, seules les fiches personnelles visibles par leur seule personne créatrice sont concernées ; ces fichiers sont de nouveau refusés." },
   { id: "scansText", title: "Scans en texte uniquement", key: "open_check.despite_scans_text",
-    hint: "PDF contenant des pages numérisées : les agents ne reçoivent que le texte reconnu et contrôlé. Ils ne reçoivent jamais le fichier ni les pages numérisées elles-mêmes ; les personnes peuvent les voir. Un tel PDF importé dans une équipe ou un projet ouverts est enregistré masqué aux agents. Désactivé, les nouveaux fichiers de ce type ne peuvent être ni montrés aux agents ni importés dans une équipe ou un projet ouverts. Les agents voient toujours le texte déjà montré (dans les équipes et les projets, « Masquer aux agents » ci-dessous le masque une fois que le fait de montrer y est désactivé)." },
+    hint: "PDF qui n’ont pas pu être contrôlés en entier (certaines pages n’ont donné aucun texte, ou leur texte n’a pas été vérifié) : les agents ne reçoivent que le texte extrait et contrôlé. Ils ne reçoivent jamais le fichier lui-même ; les personnes peuvent le voir. Un tel PDF importé dans une équipe ou un projet ouverts est enregistré masqué aux agents. Désactivé, les nouveaux fichiers de ce type ne peuvent être ni montrés aux agents ni importés dans une équipe ou un projet ouverts. Les agents voient toujours le texte déjà montré (dans les équipes et les projets, « Masquer aux agents » ci-dessous le masque une fois que le fait de montrer y est désactivé)." },
 ];
 
 export const DESPITE_ON_CONFIRM: Messages<typeof en.DESPITE_ON_CONFIRM> = {
   enabled: "Activer « Rendre accessible aux agents » ? Les personnes à l’origine des fiches pourront montrer aux agents les fiches que le contrôle a gardées fermées.",
   projects: "Activer le fait de montrer dans les équipes et les projets ? Tous les membres de l’espace et leurs agents IA verront ces fiches.",
-  scansText: "Montrer les scans en texte ? Les agents recevront le texte reconnu et contrôlé de ces fichiers.",
+  scansText: "Montrer de tels PDF en texte ? Les agents recevront le texte extrait et contrôlé de ces fichiers.",
 };
 
 export const ALL_CONFIRM: Messages<typeof en.ALL_CONFIRM> = {
@@ -206,7 +206,7 @@ export const TEXT: Messages<typeof en.TEXT> = {
   author: "Créée par",
   whenShown: "Montrée le",
   whatWasAccepted: "Ce qui a été accepté",
-  textOnlyScan: "texte uniquement (scan)",
+  textOnlyScan: "texte uniquement (non vérifié en entier)",
   records: "fiches",
   hiding: "Masquage…",
   iUnderstandAIAgentsWillNoLongerSee2: "<v0></v0> Je comprends : les agents IA ne verront plus ces fiches ; ce qu’ils ont déjà lu leur reste acquis",

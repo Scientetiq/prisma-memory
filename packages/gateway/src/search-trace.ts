@@ -59,9 +59,10 @@ export interface SearchTrace {
 
 /**
  * Internal options of search(): `trace` receives the trace of the call (in the process only); `scope` — when
- * the call names `filters.space`, the slug of that space (`me` and `org` resolved; null — not a space the caller reads).
+ * the call names `filters.space`, the slug of that space (`me` and `org` resolved; null — not a space the caller reads);
+ * `tools` — the tools the key may call (toolsFor): a note names only these; absent — it names none.
  */
-export interface SearchOptions { trace?: (trace: SearchTrace) => void; scope?: (slug: string | null) => void }
+export interface SearchOptions { trace?: (trace: SearchTrace) => void; scope?: (slug: string | null) => void; tools?: readonly string[] }
 
 /** Milliseconds since `t0` (performance.now()), to 0.1 ms. */
 export function since(t0: number): number {

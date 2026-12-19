@@ -156,8 +156,8 @@ export const LAUNCH: Messages<typeof en.LAUNCH> = {
     },
     converter: {
       title: "Connecter un convertisseur de documents", action: "Connecter",
-      todo: "Les fichiers PDF et bureautiques nécessitent un service de conversion de documents du type que prend en charge cette version, et un tel service n’est pas disponible publiquement dans cette version. Le texte et le Markdown fonctionnent sans lui.",
-      done: "Les fichiers PDF et bureautiques sont convertis.",
+      todo: "Sans convertisseur, la mémoire lit elle-même la couche texte des fichiers PDF et ne reconnaît pas les pages qui sont des images. La reconnaissance des scans et la lecture des fichiers bureautiques nécessitent un service de conversion de documents du type que prend en charge cette version, et un tel service n’est pas disponible publiquement dans cette version.",
+      done: "Un convertisseur de documents est connecté : il traite les fichiers PDF importés pendant qu’il est connecté et les fichiers bureautiques activés par l’équipe d’administration.",
     },
     preview: {
       title: "Voir comme le personnel", action: "Voir comme le personnel",

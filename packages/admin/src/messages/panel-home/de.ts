@@ -156,8 +156,8 @@ export const LAUNCH: Messages<typeof en.LAUNCH> = {
     },
     converter: {
       title: "Dokumentkonverter verbinden", action: "Verbinden",
-      todo: "PDF- und Office-Dateien brauchen einen Dokumentkonverter der Art, die diese Version unterstützt; ein solcher Dienst ist in dieser Version nicht öffentlich verfügbar. Text und Markdown funktionieren ohne ihn.",
-      done: "PDF- und Office-Dateien werden umgewandelt.",
+      todo: "Ohne Konverter liest das Gedächtnis die Textebene von PDF-Dateien selbst und erkennt keine Seiten, die Bilder sind. Für das Erkennen von Scans und das Lesen von Office-Dateien ist ein Dokumentkonverter der Art nötig, die diese Version unterstützt; ein solcher Dienst ist in dieser Version nicht öffentlich verfügbar.",
+      done: "Ein Dokumentkonverter ist verbunden: Er verarbeitet die PDF-Dateien, die hochgeladen werden, während er verbunden ist, und die Office-Dateien, die von der Administration aktiviert wurden.",
     },
     preview: {
       title: "Mit den Augen der Mitarbeitenden sehen", action: "Als Mitarbeitende ansehen",

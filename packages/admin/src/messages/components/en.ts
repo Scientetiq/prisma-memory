@@ -55,7 +55,7 @@ export const CONVERTER_BLOCK_TEXT = {
   probing: "Checking…",
   accountChangedHint: "Select this only if the memory account at the converter was changed intentionally. Documents sent by the previous account will be sent again.",
   accountChanged: " account changed intentionally",
-  lead: "The converter turns PDF documents into text. It is shared by everyone and processes documents in order. When it is busy or unavailable, documents wait and resume automatically without using up attempts.",
+  lead: "A suitably configured converter can process the files it supports, scans and office files among them, and the PDF files uploaded while it is connected; without it, the memory reads the text layer of PDF files itself. The converter is shared by everyone and processes documents in order. When it is busy or unavailable, documents wait and resume automatically without using up attempts. A pause also holds the built-in reading of PDF files.",
   confirmNewAccount: "To resend documents with the new account, select “account changed intentionally” and “Check connection”.",
   recent: "Recent conversions ({value1})",
   record: "Record",
@@ -232,7 +232,7 @@ export const REPORT_DESPITE_TEXT = {
   accepted: "Accepted findings",
   authorOnly: "visible only to the author",
   shared: "visible to others",
-  textOnly: "text only (scan)",
+  textOnly: "text only (not checked in full)",
 };
 
 export const REPORT_QUALITY_TEXT = {

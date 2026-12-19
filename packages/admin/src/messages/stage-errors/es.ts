@@ -8,13 +8,13 @@ const RETRY = "Selecciona «Reintentar» en el registro o vuelve a intentar toda
 const DEV = "Si el error persiste, facilita el código al equipo de desarrollo.";
 export const STAGE_ERROR_INFO: Messages<typeof en.STAGE_ERROR_INFO> = {
     converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Un nuevo intento dará el mismo error. Pide a quien creó el registro que guarde el archivo en otro formato y lo vuelva a subir." },
-    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Un nuevo intento dará el mismo error. Divide el archivo o aumenta el límite de tamaño en la configuración del conversor." },
+    converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Posibles causas: el tamaño del archivo, el número de sus páginas, la cantidad de su texto, el volumen de datos tras la descompresión, el tamaño del resultado o la falta de memoria. Dividir el archivo puede ayudar. Si este documento se envió a un conversor externo, su administración puede revisar el límite de tamaño." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Un nuevo intento dará el mismo error. Pide a quien creó el registro que guarde el archivo en PDF o DOCX." },
     converter_no_text: { title: "no se encontró texto en el archivo, que parece escaneado", advice: "Un nuevo intento dará el mismo error. Sube una versión del archivo escaneado con el texto reconocido." },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Comprueba la clave del conversor en «Configuración» y vuelve a intentarlo." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `El conversor estaba ocupado o el archivo es grande. ${RETRY}` },
     converter_network: { title: "no se pudo acceder al conversor por la red", advice: `Comprueba que el conversor esté en funcionamiento y vuelve a intentarlo. ${RETRY}` },
-    converter_http: { title: "el conversor ha devuelto un error", advice: `${RETRY} ${DEV}` },
+    converter_http: { title: "la conversión ha terminado con un error", advice: `${RETRY} ${DEV}` },
     converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Pide a quien creó el registro que vuelva a subir el archivo." },
     converter_assurance_conflict: { title: "el conversor no devolvió una exportación para esta ejecución", advice: `${RETRY} Si el error persiste, facilita el código al equipo de desarrollo. La vía rápida tampoco devolvió texto.` },
     converter_wait: { title: "en espera del conversor de documentos", advice: "No hace falta intervenir. La espera no cuenta como intento y el procesamiento se reanudará automáticamente cuando el conversor acepte el documento." },

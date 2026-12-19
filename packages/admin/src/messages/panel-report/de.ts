@@ -167,7 +167,7 @@ export const reportText: Messages<typeof en.reportText> = {
   rules: "Regeln",
   space2: "Bereich",
   who2: "Wer",
-  refusedWithoutFindingsNothingToCheckOr: "Ohne Funde abgelehnt: nichts zu prüfen oder Zeitüberschreitung bei der Prüfung",
+  checkNotCompleted: "Die Prüfung konnte nicht abgeschlossen werden",
   openCheckUnavailableToAuditors: "„Freigabeprüfung“ (für das Sicherheitsaudit nicht verfügbar)",
   openCheck2: "Freigabeprüfung",
   rulesCustomersWithStrictNDAsAndThe: "Regeln, Kunden mit strengen NDAs und die Textprüfung sind eingestellt unter {value1}.",

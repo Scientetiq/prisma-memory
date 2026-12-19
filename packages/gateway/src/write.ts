@@ -1,9 +1,9 @@
 import { connectionExpiryWarning } from "./oauth.ts";
 // Writing: memory_remember, memory_upload, memory_process_now and memory_me.
 // A write without a space goes into the personal one, never into a shared one.
-import { acceptedFormatsList, archivedDenied, binder, classDenied, CLOUD_AGENT_BASE_SETTING, CONVERTER_FAST_PROFILE, CONVERTER_OFFICE_TEST_HOOK, converterConfigured as converterConfiguredBySettings, converterFormatsNeedCaps, converterMissing, convertibleFormats, convertibleMime, decodeVariants, legacyScanCharsetsOf, legacyCharsetOf,
+import { acceptedFormatsList, archivedDenied, binder, classDenied, CLOUD_AGENT_BASE_SETTING, CONVERTER_FAST_PROFILE, CONVERTER_OFFICE_TEST_HOOK, converterConfigured as converterConfiguredBySettings, converterFormatsNeedCaps, convertibleFormats, convertibleMime, decodeVariants, legacyScanCharsetsOf, legacyCharsetOf,
          declaredTextLooksLikeDocument, CHAIN_HEAD, isShowcaseLogin, isTestDomainLogin, readConverterGate, recordText, sniffDocument, sniffRefusalText, textCharset, type ConverterCaps, type ConverterFormat, type UploadFormat, inProgress, invalid, jsonTextVariants, log, MemoryError, notFound, openCheckAdvice, openCheckSentence, openCheckWhy, visibleSql,
-         newId, parseOpenCheckFallback, publicBaseUrl, tooLarge, recordPath, checkDerivation, instanceTz, showAnywayPath, showAnywayWhere, type DataClass, type Derivation, type DerivedKind, type OpenCheckFallback,
+         newId, parseOpenCheckFallback, pendingConversionMark, publicBaseUrl, tooLarge, recordPath, checkDerivation, instanceTz, showAnywayPath, showAnywayWhere, type DataClass, type Derivation, type DerivedKind, type OpenCheckFallback,
          type OpenCheckView, logText, uploadAction, documentDayInstant, dayNotAfter, frontMatterDay, type DateSource } from "@memory/shared";
 import type { App, Caller, PersonRow } from "./context.ts";
 import { archivedWithRecords, canWrite, locate, readableSpaces, resolveSpace, serviceWriteSpace, spaceArchived, type SpaceAccess, type SpaceKind } from "./access.ts";
@@ -15,7 +15,7 @@ import { audit, recentActions } from "./audit.ts";
 import { recordPageLink, workplaceUrl, workplaceWhere } from "./workplace.ts";
 import { personKeyWarning } from "./key-expiry.ts";
 import { guardOpen, moveUnchecked, openCheckOutcome, refuseOpen, treeTexts } from "./open-check.ts";
-import { openByWordCaller } from "./owner.ts";
+import { keyCanSave, keyHasTool } from "./key-tools.ts";
 import { shortDescription } from "./spaces.ts";
 import { extendedOpenGate, JOURNAL_TAIL, MARKED_TAIL, markEvent, openWriteLine, openWriteMode, type ExtendedMark, type OpenWriteMode } from "./extended-open.ts";
 import { chainEnds, derivationGate, linkActorOf, linkDerived, LINKS_PARTIAL_NOTE, loadSources } from "./derivation.ts";
@@ -440,14 +440,18 @@ export const OFF_HINT = "the person has turned off agent writes to the personal 
 
 /**
  * The personal open answer: passed — "Saved to open" and who sees it; a finding — "Saved closed",
- * the reason (kind, field, position — without the match), what to do. A PDF before conversion — "accepted to open", text later.
+ * the reason (kind, field, position — without the match), what to do. A document before conversion — "accepted to open",
+ * text later: `pdf` for the external converter, `reader` for a PDF that the built-in reader takes (the open check of its
+ * text can be switched off, so it is named conditionally).
  */
-function personalOpenText(path: string, fallback: OpenCheckFallback | null, what: "note" | "document" | "pdf", profile?: string, advice: { tool?: boolean } = {},
+function personalOpenText(path: string, fallback: OpenCheckFallback | null, what: "note" | "document" | "pdf" | "reader", profile?: string, advice: { tool?: boolean } = {},
                           describe: string = DESCRIBE_AT_NIGHT): string {
-  if (fallback) return `Saved as closed: ${path} · ${openCheckSentence(fallback, advice)}${what === "pdf" ? ` · the document will be converted in the closed class (profile ${profile})` : ""}`;
+  if (fallback) return `Saved as closed: ${path} · ${openCheckSentence(fallback, advice)}${what === "pdf" ? ` · the document will be converted in the closed class (profile ${profile})`
+                                                                                         : what === "reader" ? " · the built-in PDF reader will read its text in the closed class" : ""}`;
   // an open record: the person decides whether to keep it open — an offer to close it in every answer ("If it should be
   // closed — say so"); the agent closes it on their word (memory_close, rule 7 of SKILL.md)
   if (what === "pdf") return `Document accepted as open: ${path} · it will be converted to markdown (profile ${profile}); its text is checked after that: if anything resembling personal data or a secret turns up, the document becomes closed (memory_read shows the reason). Until the check there is no link to the original. ${CLOSE_OFFER}`;
+  if (what === "reader") return `Document accepted as open: ${path} · its text will be read by the built-in PDF reader; if the open check is enabled, it runs after extraction: if anything resembling personal data or a secret turns up, the document becomes closed (memory_read shows the reason). A link to the original of an open document can be provided only after conversion finishes. ${CLOSE_OFFER}`;
   // after the person leaves, the custodian reads the personal space — the manager, in the workplace, without agents
   const who = "visible to you and your agents (including agents of other programs); not to colleagues; if you leave the company, to your manager, in person and without agents";
   return what === "document"
@@ -455,8 +459,11 @@ function personalOpenText(path: string, fallback: OpenCheckFallback | null, what
     : `Saved as open: ${path} · ${who}. ${CLOSE_OFFER}`;
 }
 
-/** Advice for a record closed by the check: no memory_open outside — the "show to agents?" question is not offered. */
-const adviceFor = (caller: Pick<Caller, "channel">): { tool?: boolean } => (isExternal(caller) ? { tool: false } : {});
+/**
+ * Advice for a record closed by the check: the "show to agents?" question names memory_open, so it is offered only to a key
+ * that may call it (keyHasTool, key-tools.ts) — not outside, not to a script key, not to a key whose operations leave it out.
+ */
+const adviceFor = (caller: Caller): { tool?: boolean } => ({ tool: keyHasTool(caller, "memory_open") });
 
 /**
  * When the description of a new document comes: in the day lane — soon, without a hint to
@@ -498,22 +505,24 @@ async function converterCaps(app: App): Promise<ConverterCaps | null> {
 }
 
 /**
- * Which converter formats are accepted now: PDF — with a configured converter; the others from
- * `integrations.converter_formats` — only with the converter fast lane. The switch row is read only if the
- * setting holds something besides PDF.
+ * The one decision about document formats for a request: which converter formats are accepted now, which of them only
+ * by the test hook (`viaTestHook` — into the upload log, no file name), and the reading of "a converter is configured"
+ * (address, login and password filled) that made them. The three converter settings are read once, at the start, and
+ * the captured value is handed to every format calculation. Without a converter PDF is accepted (the built-in reader
+ * takes it) and the office test hook is not asked; with one, PDF always and the others from `integrations.converter_formats`
+ * only with the converter fast lane (the switch row is read only if the setting holds something besides PDF). The
+ * acceptance, the refusal, the capability list and the pending mark of the request all use this one value.
  */
-async function acceptedConverterFormats(app: App, caller?: Caller): Promise<ConverterFormat[]> {
-  return (await converterFormatsFor(app, caller)).formats;
-}
+export interface FormatDecision { formats: ConverterFormat[]; viaTestHook: ConverterFormat[]; converterConfigured: boolean }
 
-/** The same, and which formats are accepted only by the test hook (`viaTestHook` — into the upload log, no file name). */
-async function converterFormatsFor(app: App, caller?: Caller): Promise<{ formats: ConverterFormat[]; viaTestHook: ConverterFormat[] }> {
-  if (!converterConfiguredBySettings(app.settings)) return { formats: [], viaTestHook: [] };
+async function converterFormatsFor(app: App, caller?: Caller): Promise<FormatDecision> {
+  const converterConfigured = converterConfiguredBySettings(app.settings);
+  if (!converterConfigured) return { formats: convertibleFormats(app.settings, null, { converterConfigured: false }), viaTestHook: [], converterConfigured };
   const testOffice = await officeTestCaller(app, caller);
   const caps = testOffice || converterFormatsNeedCaps(app.settings) ? await converterCaps(app) : null;
-  const formats = convertibleFormats(app.settings, caps, { allOffice: testOffice });
-  const usual = testOffice ? convertibleFormats(app.settings, caps) : formats;
-  return { formats, viaTestHook: formats.filter((f) => !usual.includes(f)) };
+  const formats = convertibleFormats(app.settings, caps, { allOffice: testOffice, converterConfigured: true });
+  const usual = testOffice ? convertibleFormats(app.settings, caps, { converterConfigured: true }) : formats;
+  return { formats, viaTestHook: formats.filter((f) => !usual.includes(f)), converterConfigured };
 }
 
 /** The live office check test hook is on — off by default; when on — health degraded. */
@@ -537,22 +546,22 @@ async function officeTestCaller(app: App, caller: Caller | undefined): Promise<b
 
 /**
  * What exactly a document upload accepts — one source of truth for the check in upload(), the refusal text and the
- * `upload` field in memory_me: the panel promised DOCX/XLSX/images, while markdown, text and (with a converter) PDF were taken.
- * `converter_configured` — the same sign by which upload decides whether to take a converter format:
- * address, login and password are filled (converterConfigured). There is no sign-in to the converter here and must not be:
- * a sign-in on every memory_me with a wrong password would lock the account. An open converter breaker does not close
- * intake — the document is accepted and waits. Office formats — by the setting and the fast-lane sign (acceptedConverterFormats).
+ * `upload` field in memory_me: markdown, text and PDF always (without a converter the built-in reader takes PDF), office
+ * formats by the setting and the fast-lane sign. `converter_configured` — the captured sign of the same decision
+ * (converterFormatsFor): address, login and password are filled. The function reads no converter setting itself: upload()
+ * hands it the decision it already has, and a caller without one makes one call of converterFormatsFor. There is no
+ * sign-in to the converter here and must not be: a sign-in on every memory_me with a wrong password would lock the
+ * account. An open converter breaker does not close intake — the document is accepted and waits.
  */
-export async function uploadCapabilities(app: App, formats?: readonly ConverterFormat[], caller?: Caller):
+export async function uploadCapabilities(app: App, decision?: Pick<FormatDecision, "formats" | "converterConfigured">, caller?: Caller):
   Promise<{ accepted_mime: string[]; accepted_formats: UploadFormat[]; max_bytes: number; converter_configured: boolean }> {
-  const converterConfigured = converterConfiguredBySettings(app.settings);
-  const now = formats ?? await acceptedConverterFormats(app, caller);
+  const d = decision ?? await converterFormatsFor(app, caller);
   return {
-    accepted_mime: [...TEXT_MIME, ...convertibleMime(now)],
+    accepted_mime: [...TEXT_MIME, ...convertibleMime(d.formats)],
     // the exact list for the agent and the workplace: extension and kind — from the same decision as intake
-    accepted_formats: acceptedFormatsList(now),
+    accepted_formats: acceptedFormatsList(d.formats),
     max_bytes: app.settings.get("limits.upload_max_bytes", 20_971_520),
-    converter_configured: converterConfigured,
+    converter_configured: d.converterConfigured,
   };
 }
 
@@ -707,26 +716,27 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   await checkDiskForUpload(app);
   const entityKeys = checkEntityList(a.entities);
   let mime = a.mime.split(";")[0]!.trim().toLowerCase();
-  // Text goes into the record as is; a converter format is accepted only when the converter is configured — then the record
-  // gets the `converted` stage, and has no text before it. Without a configured converter a binary file is not accepted at all
-  // (a PDF is never indexed as "text").
+  // Text goes into the record as is; any other file takes the format path. A document format gets the `converted` stage
+  // and has no text before it: a PDF uploaded while no converter is configured is read by the built-in reader, every other
+  // accepted document by the external converter (the route is stored in the pending mark, once, from the same decision
+  // that accepted the format). A PDF is never indexed as "text".
   // The format is decided by the name and bytes (sniffDocument), the type is only a hint; intake — by
   // the list accepted now (the setting and the converter fast lane), a refusal — in plain words listing what is allowed.
   // `original_mime` holds the normalized type of the recognized format, not the one the browser sent.
-  const converterReady = converterConfiguredBySettings(app.settings);
   let converting = false, format: ConverterFormat | undefined;
+  // "a converter is configured" as the format decision of this request read it (false for a text file, which takes no route)
+  let converterConfigured = false;
   // A declared text is only a hint too: bytes with a document signature (PDF, ZIP, OLE, RTF) or binary ones
   // take the document path — otherwise `contract.rtf` typed text/plain would land as raw markup past the refusals (macros,
   // `.xls`, a format not enabled) and the converter-text open check, and the original without `attrs.conversion` went to agents
   if (!TEXT_MIME.has(mime) || declaredTextLooksLikeDocument(a.bytes)) {
     const sniff = sniffDocument(a.bytes, a.filename, mime);
     if (sniff.ok && sniff.kind === "text") mime = sniff.mime;          // text without a type (`octet-stream` named .txt or .md)
-    else if (!converterReady)
-      throw invalid(tr(WORKPLACE_REQUEST.the_document_converter_is_not, { value: converterMissing(app.settings).join(", ") || "integrations.converter_url", value2: [...TEXT_MIME].join(", ") }),
-                    { accepted: [...TEXT_MIME] });
     else {
-      const { formats, viaTestHook } = await converterFormatsFor(app, caller);
-      const { accepted_mime: accepted } = await uploadCapabilities(app, formats);
+      const decision = await converterFormatsFor(app, caller);
+      const { formats, viaTestHook } = decision;
+      converterConfigured = decision.converterConfigured;
+      const { accepted_mime: accepted } = await uploadCapabilities(app, decision);
       if (!sniff.ok) {
         // only codes and the extension the uploader named: neither the file name nor the content
         log.info("upload_format_refused", { refusal: sniff.refusal, ext: sniff.ext, declared: mime.slice(0, 100) });
@@ -747,7 +757,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   if (caller.edgeCall) edgeUploadKind(caller, a.mime, converting);
   // a new version of an existing document — its own path (doc-versions.ts); without `replaces` nothing below changes
   if (a.replaces !== undefined && a.replaces !== "")
-    return uploadVersion(app, caller, a, { mime, converting, ...(format ? { format } : {}), hashes: uploadHashes(a.bytes, sentName), entityKeys }, headCaller);
+    return uploadVersion(app, caller, a, { mime, converting, ...(format ? { format } : {}), converterConfigured, hashes: uploadHashes(a.bytes, sentName), entityKeys }, headCaller);
   const space = await spaceForWrite(app, caller, a.space);
   const cls: DataClass = space.default_class;
   // the first — by the NFC name (the new record writes it), the others — by the name as sent and in NFD: a record whose
@@ -907,6 +917,10 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   // A file for conversion has no text yet: the `converted` stage brings the markdown and fills record_content.text.
   // A text file in UTF-16 or in the configured legacy code page (locale.legacy_charset) is read as such, not as "\uFFFD"
   const profile = CONVERTER_FAST_PROFILE;   // memory works with the converter in fast mode only
+  // the pending mark with the route of this record, chosen from the captured decision; a reader record is a PDF that the
+  // built-in reader takes (no converter was configured when its format was accepted)
+  const pending = converting ? pendingConversionMark({ profile, format, converterConfigured }) : null;
+  const reader = pending?.route !== undefined;
   // a UTF-8 file with broken bytes is checked in both readings: the first is stored. JSON text with non-Latin
   // letters as "\uXXXX" codes — decoded as well: the agent reads the codes, the rules would not
   // the record text — in NFC with LF: a Mac file in NFD, with CRLF or only CR is found by a "résumé" search, and the outline and
@@ -929,7 +943,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
     // closed in the same space, not as a final refusal (convert.ts)
     // the text original's encoding — for charset on output (originals.ts): the parameter is not written into original_mime —
     // the type goes to the edge too, where the bridge accepts only "type/subtype" (x-mime in bridge-api.yaml)
-    attrs: { filename: a.filename, ...(converting ? { conversion: { status: "pending", profile } } : { original_charset: textCharset(a.bytes, legacy) }),
+    attrs: { filename: a.filename, ...(pending ? { conversion: pending } : { original_charset: textCharset(a.bytes, legacy) }),
              ...(keep && converting ? { keep_closed_on_findings: true } : {}), ...lane, ...(dateSource ? { date_source: dateSource } : {}) },
     openCheckExtra: [...otherReadings, ...jsonReadings].map((value) => ({ field: "text", value })),
     // personal open: a document into one's own personal space — open after the check, a finding — closed with a mark
@@ -967,7 +981,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   // a call from outside whose file a finding saved closed in its own personal space: the answer of calls.md 11
   if (mode === "open" && caller.edgeCall && created.fallback) { const r = redirectedAnswer(app, caller, created, result); return { result: r.result as typeof result, text: r.text }; }
   // personal open: open, a PDF before the text check, or closed with the reason. The REST answer (IngestResult) carries no text
-  if (mode === "open") return { result, text: `${personalOpenText(created.path, created.fallback, converting ? "pdf" : "document", profile, adviceFor(caller), describeWhen(lane))}${unresolved}` };
+  if (mode === "open") return { result, text: `${personalOpenText(created.path, created.fallback, reader ? "reader" : converting ? "pdf" : "document", profile, adviceFor(caller), describeWhen(lane))}${unresolved}` };
   if (humanOpen)
     return { result, text: `${uploadDefaultText(created.fallback ? "saved_hidden_by_check" : converting && created.class === "open" ? "saved_open_pending_conversion" : "saved_open", created.path)}${unresolved}` };
   // saved closed in a team or project — the reason (this is the author and their own file) and where to show it to agents
@@ -977,7 +991,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   // to a script key and with agents' writes off, the MCP answer says why the document in the personal space is closed
   const hint = `${mode === "script" && created.class === "closed" ? ` · ${SCRIPT_HINT}` : ""}${closedHint(app, caller, created.class, created.id)}${mode === "off" ? ` · ${OFF_HINT}: ${workplaceWhere(app, "/keys", "Keys and agents")}` : ""}`;
   return { result, text: converting
-    ? `Document accepted: ${created.path} · class ${created.class} · it will be converted to markdown (profile ${profile}), then indexed and described — follow the stage converted${hint}${unresolved}${marked}`
+    ? `Document accepted: ${created.path} · class ${created.class} · ${reader ? "its text will be read by the built-in PDF reader" : `it will be converted to markdown (profile ${profile})`}, then indexed and described — follow the stage converted${hint}${unresolved}${marked}`
     : `Document accepted: ${created.path} · class ${created.class} · indexing has started, ${describeWhen(lane)}${hint}${unresolved}${marked}` };
   });
 }
@@ -1012,14 +1026,14 @@ export async function processNow(app: App, caller: Caller, id: string) {
   // own closed record with a T2 key: ownership comes from the locator, no closed database needed — an honest class_denied, not "no record"
   if (!caller.scope.classes.includes(loc.class)) {
     // one's own record closed by the open check: the reason from the locator — to the author only; the person cannot open it
-    // (the same finding), so the advice is "remove it and write it again", not "open it"
+    // (the same mark), so the advice is the one of the mark (openCheckAdvice), not "open it"
     const mark = loc.owner_id === caller.person?.id ? parseOpenCheckFallback(loc.open_check) : null;
     const view = mark ? await markViewFor(app, caller, { id, spaceId: loc.space_id, ownerId: loc.owner_id, raw: loc.open_check }) : null;
     // outside own personal space (view `foreign`): no reasons — else "process now" would probe a closed record's findings
     if (mark && view && !view.kinds)
       throw new MemoryError("class_denied", `The record is hidden from agents. It is processed automatically, and this key cannot process it. Only the author can show it to agents in the workspace: ${showAnywayWhere(id, workplaceUrl(app, showAnywayPath(id)))}`,
                             { details: { open_check: view } });
-    if (mark && view) throw new MemoryError("class_denied", `The open check closed the record: ${openCheckWhy(mark)}. It is processed automatically, and this key cannot process it. ${openCheckAdvice(mark, { tool: openByWordCaller(caller), byWord: view.by_word })}`,
+    if (mark && view) throw new MemoryError("class_denied", `The open check closed the record: ${openCheckWhy(mark)}. It is processed automatically, and this key cannot process it. ${openCheckAdvice(mark, { tool: keyHasTool(caller, "memory_open"), byWord: view.by_word, write: keyCanSave(caller) })}`,
                                     { details: { open_check: view } });
     throw classDenied("A T2 key cannot process closed records. Use a T0 service or ask the person to show the record to agents in the workspace");
   }

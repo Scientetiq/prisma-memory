@@ -72,7 +72,7 @@ export const uploadZone: Messages<typeof en.uploadZone> = {
   sending2: "Отправка…",
   exactListShownWhenUploading: " · точный список — при загрузке",
   open: "Открыть",
-  pdfIsAvailableAfterTheAdministratorConnects: " PDF — после подключения конвертера документов администратором.",
+  pdfIsAvailableAfterTheAdministratorConnects: " Офисные файлы будут приниматься после того, как администратор подключит конвертер документов и включит их.",
   iUnderstandTheConsequences2: " Понимаю последствия",
   delete2: "Удалить",
   dropFilesHereChooseAFileLine: "<tag1>Перетащите файлы сюда</tag1><tag2>Выберите файл</tag2>",

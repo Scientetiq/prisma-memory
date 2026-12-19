@@ -167,7 +167,7 @@ export const reportText: Messages<typeof en.reportText> = {
   rules: "Reglas",
   space2: "Espacio",
   who2: "Quién",
-  refusedWithoutFindingsNothingToCheckOr: "Rechazo sin detecciones: no había nada que comprobar o se agotó el tiempo de espera",
+  checkNotCompleted: "No se pudo completar la comprobación",
   openCheckUnavailableToAuditors: "«Comprobación previa a la apertura» (sin acceso para auditoría de seguridad)",
   openCheck2: "Comprobación previa a la apertura",
   rulesCustomersWithStrictNDAsAndThe: "En {value1} se encuentran las reglas, los clientes con NDA estrictos y la herramienta de comprobación de texto.",

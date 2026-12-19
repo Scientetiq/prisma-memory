@@ -18,10 +18,9 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
 
   /** The page of a converted new version that the worker has not finished yet. */
   pendingLead: "Nouvelle version en cours de traitement.",
-  pendingText: "Elle remplacera la version actuelle une fois le fichier converti et vérifié. D’ici là, la recherche et les agents utilisent la version actuelle.",
   /** A converted new version that did not replace the current one. */
   refusedLead: "Cette nouvelle version a été refusée.",
-  refusedFallback: "La version précédente reste la version actuelle.",
+  refusedFallback: "La nouvelle version n’a pas été ajoutée.",
   forDocument: "Ouvrir le document",
 
   upload: {
@@ -32,9 +31,9 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
     busy: "Importation…",
     noFile: "Choisissez d’abord un fichier",
     accepted: (n: number): string => `La version ${n} est importée : c’est maintenant la version actuelle.`,
-    acceptedPending: (n: number): string => `La version ${n} est importée. Elle deviendra la version actuelle une fois le fichier traité ; d’ici là, la version actuelle reste utilisée.`,
+    acceptedPending: (n: number): string => `La version ${n} est importée.`,
     same: "Ce fichier est déjà la version actuelle du document.",
-    samePending: (n: number): string => `Ce fichier est déjà en cours de traitement comme version ${n}. Elle deviendra la version actuelle à la fin du traitement ; d’ici là, la version précédente reste utilisée.`,
+    samePending: (n: number): string => `Ce fichier est déjà importé comme version ${n}.`,
     failed: "La nouvelle version n’a pas été importée.",
     notCurrent: "Une version plus récente de ce document existe. Ouvrez la version actuelle et importez le fichier à cet endroit.",
     network: "L’importation n’est pas parvenue à la mémoire. Vérifiez la connexion et réessayez.",
@@ -48,10 +47,10 @@ export const VERSIONS_TEXT: Messages<typeof en.VERSIONS_TEXT> = {
 
   /** Delete of a document with earlier versions: the whole chain goes to the trash and comes back together. */
   deleteConfirm: (n: number): string =>
-    `Supprimer ce document avec ${n === 1 ? "sa version antérieure" : `ses ${n} versions antérieures`} ? Ils disparaîtront aussitôt de la recherche et de la lecture et iront ensemble dans la corbeille ; vous pourrez les restaurer ensemble jusqu’à la fin du délai de conservation de la corbeille (30 jours).`,
+    `Supprimer ce document avec ${n === 1 ? "sa version antérieure" : `ses ${n} versions antérieures`} ? Ils disparaîtront aussitôt de la recherche et de la lecture et iront ensemble dans la corbeille ; vous pourrez les restaurer ensemble jusqu’à la fin du délai de conservation de la corbeille.`,
 
-  /** Delete on the page of a new version still being processed or not accepted: only this upload goes, not the document. */
-  deletePendingConfirm: "Supprimer cette nouvelle version importée ? Seul cet import ira dans la corbeille ; le document et ses versions restent tels quels. Vous pourrez le restaurer jusqu’à la fin du délai de conservation de la corbeille (30 jours).",
+  /** Delete on the page of a new version still being processed or not accepted. */
+  deletePendingConfirm: "Supprimer cette nouvelle version importée ? Vous pourrez la restaurer jusqu’à la fin du délai de conservation de la corbeille.",
 
   /** Stage hints of the worker's finisher (codes `version_wait:*` and `version_refused`). */
   stageWait: { title: "attend la version actuelle du document", advice: "Rien à faire : les tentatives ne sont pas comptées ; la nouvelle version est terminée dès que le document est libre." },

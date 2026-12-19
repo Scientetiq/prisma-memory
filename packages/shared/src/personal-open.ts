@@ -8,9 +8,9 @@ export type FallbackUnchecked = "empty_text" | "partial_text";
 const FALLBACK_UNCHECKED: ReadonlySet<string> = new Set<FallbackUnchecked>(["empty_text", "partial_text"]);
 const UNCHECKED_WHY: Record<FallbackUnchecked, string> = {
   empty_text: "no text was extracted, so there is nothing to check",
-  partial_text: "some pages are scans and could not be checked",
+  partial_text: "the document could not be checked in full",
 };
-const UNCHECKED_SHORT: Record<FallbackUnchecked, string> = { empty_text: "no text extracted", partial_text: "some pages are scans" };
+const UNCHECKED_SHORT: Record<FallbackUnchecked, string> = { empty_text: "no text extracted", partial_text: "not checked in full" };
 export type FallbackVia = "remember" | "upload" | "convert" | "nda_recheck";
 export type PublicFallbackVia = Exclude<FallbackVia, "nda_recheck">;
 export const publicVia = (via: FallbackVia): PublicFallbackVia | undefined => (via === "nda_recheck" ? undefined : via);
@@ -148,9 +148,24 @@ export function openCheckView(mark: OpenCheckFallback, o: { reachable?: boolean;
 
 export const openCheckViewOf = (raw: unknown, o: { reachable?: boolean; foreign?: boolean } = {}): OpenCheckView | null => { const m = parseOpenCheckFallback(raw); return m ? openCheckView(m, o) : null; };
 
+/**
+ * The mark behind a personal view (openCheckView, with `kinds`): the view leaves out only the private `via` of the periodic
+ * recheck, so a view without `via` is one of the recheck's; `rules` come from the findings. A foreign view (no `kinds`) — null.
+ */
+export const markOfView = (view: OpenCheckView): OpenCheckFallback | null =>
+  view.kinds ? parseOpenCheckFallback({ via: "nda_recheck", ...view }) : null;
+
+/**
+ * The periodic recheck could not complete the check (open-recheck.ts recheckMark): the kind `unchecked` with no findings, no
+ * rules and no `unchecked` reason. The mark establishes only that; nothing was found.
+ */
+export const checkNotCompleted = (mark: { kinds?: readonly string[]; unchecked?: string | null; findings?: readonly unknown[]; rules?: readonly string[] }): boolean =>
+  !mark.unchecked && (mark.kinds ?? []).includes("unchecked") && !mark.findings?.length && !mark.rules?.length;
+const NOT_COMPLETED_WHY = "the check could not be completed";
+
 const where = (f: FallbackFinding): string => `field ${f.field}${typeof f.at === "number" ? `, position ${f.at}` : ""}`;
 
-export function openCheckWhy(mark: Pick<OpenCheckFallback, "findings" | "unchecked">, max = 3): string {
+export function openCheckWhy(mark: Pick<OpenCheckFallback, "findings" | "unchecked"> & Partial<Pick<OpenCheckFallback, "kinds">>, max = 3): string {
   const parts: string[] = [];
   const content = mark.findings.filter((f) => f.kind !== "never_open"), never = mark.findings.filter((f) => f.kind === "never_open");
   if (content.length) {
@@ -165,38 +180,57 @@ export function openCheckWhy(mark: Pick<OpenCheckFallback, "findings" | "uncheck
   }
   if (never.length) parts.push(`“Never open” rule: ${[...new Set(never.map((f) => f.reason))].slice(0, max).join(", ")} (${where(never[0]!)})`);
   if (mark.unchecked) parts.push(UNCHECKED_WHY[mark.unchecked] ?? UNCHECKED_WHY.empty_text);
-  return parts.join("; ") || "open check finding";
+  return parts.join("; ") || (checkNotCompleted(mark) ? NOT_COMPLETED_WHY : "open check finding");
 }
 
-export const openCheckShort = (mark: Pick<OpenCheckFallback, "findings" | "unchecked">): string =>
-  mark.findings.length ? openCheckReasons(mark.findings as OpenCheckFinding[]) : mark.unchecked ? UNCHECKED_SHORT[mark.unchecked] ?? UNCHECKED_SHORT.empty_text : "a check finding";
+export const openCheckShort = (mark: Pick<OpenCheckFallback, "findings" | "unchecked"> & Partial<Pick<OpenCheckFallback, "kinds">>): string =>
+  mark.findings.length ? openCheckReasons(mark.findings as OpenCheckFinding[]) : mark.unchecked ? UNCHECKED_SHORT[mark.unchecked] ?? UNCHECKED_SHORT.empty_text
+  : checkNotCompleted(mark) ? "check not completed" : "a check finding";
 
 export const BY_WORD_SCOPE = "all such findings in the record and records derived from it as they stand now. Agents will not see anything the check finds later";
 
 export function scansShowableByAuthor(mark: Pick<OpenCheckFallback, "kinds" | "rules" | "unchecked">): boolean {
   return mark.unchecked === "partial_text" && mark.kinds.every((k) => k === "unchecked" || OPENABLE_BY_WORD_KINDS.has(k)) && mark.rules.every(ruleOpenableByWord);
 }
-export const SCANS_SHOWABLE_ADVICE = "An agent cannot make this document open on request because some pages are scans. Only the recognized and checked text "
-  + "can be shown to agents by the author in the workspace. The author can select “Make available to agents” on the record page if the administrator allows scans to be shown as text; "
-  + "agents will not receive the file or the scanned pages. Do not press the button for the person";
+/** Where the author decides, without predicting what the workspace will offer (switches, findings, the record's place). */
+export const AUTHOR_SEES = "The author sees on the record's page in the workspace what can be done";
+export const SCANS_SHOWABLE_ADVICE = `An agent cannot make this document open on request because it could not be checked in full. ${AUTHOR_SEES}`;
 
-export const openCheckAdvice = (mark: Pick<OpenCheckFallback, "openable" | "kinds" | "rules"> & Partial<Pick<OpenCheckFallback, "unchecked">>, o: { tool?: boolean; byWord?: boolean } = {}): string =>
+/** No readable text was obtained and nothing else in the mark is closed for good. */
+export function noReadableTextOnly(mark: Pick<OpenCheckFallback, "kinds" | "rules" | "unchecked">): boolean {
+  return mark.unchecked === "empty_text" && mark.kinds.every((k) => k === "unchecked" || OPENABLE_BY_WORD_KINDS.has(k)) && mark.rules.every(ruleOpenableByWord);
+}
+export const NO_TEXT_ADVICE = "No readable text was obtained from this document, so it cannot be made open even on request. "
+  + "A PDF with text that can be selected and copied can be saved instead; if the pages are pictures, reading them needs a document "
+  + "converter that can recognise text";
+
+/** memory_open refuses such a mark (no mark it can lift); the author's own actions in the workspace remain. Nothing was found, so nothing to remove. */
+export const NOT_COMPLETED_ADVICE = `An agent cannot make this record open on request. ${AUTHOR_SEES}`;
+
+/**
+ * `tool` — the key has memory_open; `write` — the key has a tool that saves a record (memory_remember or memory_upload).
+ * The advice names an action only where the key has the tool for it; otherwise the place where the author sees what can be done.
+ */
+export const openCheckAdvice = (mark: Pick<OpenCheckFallback, "openable" | "kinds" | "rules"> & Partial<Pick<OpenCheckFallback, "unchecked">>, o: { tool?: boolean; byWord?: boolean; write?: boolean } = {}): string =>
   !openableByWord(mark) && scansShowableByAuthor({ kinds: mark.kinds, rules: mark.rules, unchecked: mark.unchecked }) ? SCANS_SHOWABLE_ADVICE
-  : !openableByWord(mark) ? "This cannot be made open even on request. Remove the flagged content and save the record again"
-    : o.byWord === false ? "This cannot be made open on request because other people can see the record. Only the author can show it to agents in the workspace"
-    : o.tool === false ? "If agents need this record, remove the flagged content and save it again"
-    : `Ask the person whether to show the record to agents (${BY_WORD_SCOPE}). Use memory_open if they explicitly confirm. Or remove the flagged content and save the record again`;
+  : !openableByWord(mark) && noReadableTextOnly({ kinds: mark.kinds, rules: mark.rules, unchecked: mark.unchecked }) ? NO_TEXT_ADVICE
+  : checkNotCompleted({ kinds: mark.kinds, rules: mark.rules, unchecked: mark.unchecked }) ? NOT_COMPLETED_ADVICE
+  : !openableByWord(mark) ? `This cannot be made open even on request. ${o.write === false ? AUTHOR_SEES : "Remove the flagged content and save the record again"}`
+    : o.byWord === false ? `This cannot be made open on request. ${AUTHOR_SEES}`
+    : o.tool === false ? AUTHOR_SEES
+    : `Ask the person whether to show the record to agents (${BY_WORD_SCOPE}). Use memory_open if they explicitly confirm`;
 
 export const showAnywayPath = (id: string): string => `/records/${id}?show=anyway`;
 
 export const showAnywayWhere = (id: string, url: string | null | undefined): string =>
   url ? url : `${showAnywayPath(id)} (the administrator knows the workspace address)`;
 
-export const foreignHiddenText = (path: string, at: string | null | undefined, where: { id: string; url: string | null | undefined }): string =>
+/** `delete: false` — the key may not call memory_delete, so the text does not name it. */
+export const foreignHiddenText = (path: string, at: string | null | undefined, where: { id: string; url: string | null | undefined }, o: { delete?: boolean } = {}): string =>
   `${path} · hidden from agents${at ? ` ${at.slice(0, 10)}` : ""}. This key cannot retrieve the title or text. Agents cannot see them. `
-  + `Only the author can show it to agents in the workspace: ${showAnywayWhere(where.id, where.url)}. To delete it, use memory_delete.`;
+  + `Only the author can show it to agents in the workspace: ${showAnywayWhere(where.id, where.url)}.${o.delete === false ? "" : " To delete it, use memory_delete."}`;
 
-export const openCheckSentence = (mark: OpenCheckFallback, advice: { tool?: boolean; byWord?: boolean } = {}): string =>
+export const openCheckSentence = (mark: OpenCheckFallback, advice: { tool?: boolean; byWord?: boolean; write?: boolean } = {}): string =>
   `${openCheckWhy(mark)}. Agents cannot see this. This key cannot read the record. ${openCheckAdvice(mark, advice)}`;
 
 export interface NeverOpenRule { id?: string; kind: string; pattern: string; reason: string }

@@ -26,7 +26,6 @@ const NIL = "00000000-0000-0000-0000-000000000000";
 import { auditRead, auditShownClosed } from "./audit.ts";
 import { signedOriginalUrl } from "./originals.ts";
 import { workplaceWhere } from "./workplace.ts";
-import { openByWordCaller } from "./owner.ts";
 import { isExternal } from "./channel.ts";
 import { applyDerivationOrder, clampBoost, finalScores, fuseCandidates, rerankPool, rrfTieStep, type RankingOptions } from "./ranking.ts";
 import { emptyTrace, since, traceList, type ClassTrace, type SearchOptions, type TraceHnsw } from "./search-trace.ts";
@@ -810,8 +809,9 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   // can open them for agents — a person in the workplace. Counted by locators, the closed database is not read.
   // To the external agents' address — not a line: closed is not spoken of there
   if (caller.person && !caller.scope.classes.includes("closed") && !isExternal(caller)) {
-    // closed by the open check (personal open) — a line apart: they have their own advice — the reason in memory_read,
-    // open on the person's explicit answer (memory_open) or remove what was found; the other line — about the other closed ones
+    // closed by the open check (personal open) — a line apart; the other line — about the other closed ones. The count
+    // cannot say why each record is closed (a finding, no readable text, a document not checked in full): the line names
+    // no cause and gives no advice to remove or write again — it points to each record's own explanation
     const rows = (await app.db.control.query(
       "SELECT space_id, count(*) FILTER (WHERE open_check IS NULL)::int AS n, count(*) FILTER (WHERE open_check IS NOT NULL)::int AS m FROM record_locations WHERE owner_id = $1 AND class = 'closed' AND NOT deleted GROUP BY space_id",
       [caller.person.id])).rows as Array<{ space_id: string; n: number; m: number }>;
@@ -825,12 +825,16 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
     const elsewhere = bySpace.filter((r) => !r.slug).reduce((t, r) => t + r.n, 0);
     if (elsewhere) named.push(`spaces you do not read — ${elsewhere}`);
     if (own) notes.push(`Your closed-class records (${own}) are not searched with this key; where they are (space slug — count): ${named.join(", ")}; only a person in the workplace can show a record to agents: ${workplaceWhere(app, "/materials", "My records")}`);
-    // the reason for one's own record — only in one's own personal; a team or project record can be shown to agents
-    // only by the author in the workplace
-    if (marked) notes.push(`Your records closed by the open-record check (${marked}) are not searched with this key: agents do not see them. The reason for your own record in the personal space — memory_read by id; `
-      + "only the author, in the workplace, can show a team or project record to agents; "
-      + (openByWordCaller(caller) ? "in the personal space, if agents need it and open_check.by_word is on, ask the person whether to show the record to agents and call memory_open only on their explicit answer; otherwise remove what was found and write it again"
-                                  : "if agents need it, remove what was found and write it again"));
+    // the route to each record's own explanation names only the tools the key may call (opts.tools, from toolsFor): a type
+    // folder lists one's own hidden records by id (list.ts, ownHiddenRows), and memory_read by id answers for one's own
+    // closed record in any space (records.ts, ownHiddenRecord). Without both tools — the workplace, where the person sees why
+    const has = (tool: string): boolean => opts.tools?.includes(tool) ?? false;
+    if (marked) notes.push(`Your records closed by the open-record check (${marked}) are not searched with this key: agents do not see them. `
+      + (has("memory_list") && has("memory_read")
+        ? "memory_list of a type folder in a space you read (for example /me/document) lists your records there with their id and without a title; "
+          + "memory_read by that id says what can be done with the record"
+          + (has("memory_open") ? "; if its open_check.by_word is on, ask the person whether to show it to agents and call memory_open only on their explicit answer" : "")
+        : `The person sees why each is closed in the workplace: ${workplaceWhere(app, "/materials", "My records")}`));
   }
   // names of closed retelling sources — a showing of closed: an event before the answer; log refused — no answer
   await auditShownClosed(app, caller, page.flatMap((s) => marks.get(s.rec.id)?.closed ?? []), DERIVATION_SOURCES_OP);

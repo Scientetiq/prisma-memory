@@ -79,12 +79,12 @@ export const DOC_VERSION = defineMessages("gateway.doc-versions", {
   },
   /** A PDF or office file as a new version: it replaces the current version only after conversion and the checks. */
   accepted_pending: {
-    en: "New version {v} of the document accepted: {path} · class {cls} · it replaces the current version once it is converted and checked; until then search finds the current version",
-    ru: "Новая версия {v} документа принята: {path} · класс {cls} · она заменит текущую версию, когда будет преобразована и проверена; до этого поиск находит текущую версию",
+    en: "New version {v} of the document accepted: {path} · class {cls} · it has not been converted and checked yet; it is not the current version",
+    ru: "Новая версия {v} документа принята: {path} · класс {cls} · она ещё не преобразована и не проверена; это не текущая версия",
   },
   pending_same_bytes: {
-    en: "This file is already being processed as new version {v} of the document",
-    ru: "Этот файл уже обрабатывается как новая версия {v} документа",
+    en: "This file is already uploaded as new version {v} of the document",
+    ru: "Этот файл уже загружен как новая версия {v} документа",
   },
   placements_dropped_pending: {
     en: "Once processed, the new version will not be shown in {count} other space(s) where the previous version is placed: you cannot write there any more",
@@ -92,27 +92,27 @@ export const DOC_VERSION = defineMessages("gateway.doc-versions", {
   },
   /** Why a pending version did not replace the current one (history, the record page). */
   pending_conversion_failed: {
-    en: "The new version could not be converted, so the previous version is still the current one",
-    ru: "Новую версию не удалось преобразовать, поэтому текущей остаётся прежняя версия",
+    en: "The new version could not be converted",
+    ru: "Новую версию не удалось преобразовать",
   },
   pending_open_check: {
-    en: "The new version did not pass the secrets check, so the previous version is still the current one",
-    ru: "Новая версия не прошла проверку на секреты, поэтому текущей остаётся прежняя версия",
+    en: "The new version did not pass the secrets check",
+    ru: "Новая версия не прошла проверку на секреты",
   },
   pending_head_gone: {
-    en: "The document was deleted while this file was being processed as its new version: the file was not added and only you can see it. Delete it, or upload it as a separate document",
-    ru: "Документ удалили, пока этот файл обрабатывался как его новая версия: файл не добавлен, и его видите только вы. Удалите его или загрузите отдельным документом",
+    en: "The document was deleted while this file was being processed as its new version: the file was not added. Delete it, or upload it as a separate document",
+    ru: "Документ удалили, пока этот файл обрабатывался как его новая версия: файл не добавлен. Удалите его или загрузите отдельным документом",
   },
   pending_head_moved: {
-    en: "The document was moved to another space, or hidden from or shown to agents, while this file was being processed as its new version: the file was not added and only you can see it. Upload it again as a new version of the document where it is now, or delete it",
-    ru: "Документ перенесли в другое пространство, скрыли от агентов или показали им, пока этот файл обрабатывался как его новая версия: файл не добавлен, и его видите только вы. Загрузите его заново как новую версию документа там, где он теперь, или удалите",
+    en: "The document was moved to another space, or hidden from or shown to agents, while this file was being processed as its new version: the file was not added. Upload it again as a new version of the document where it is now, or delete it",
+    ru: "Документ перенесли в другое пространство, скрыли от агентов или показали им, пока этот файл обрабатывался как его новая версия: файл не добавлен. Загрузите его заново как новую версию документа там, где он теперь, или удалите",
   },
   pending_head_changed: {
-    en: "The document's owner or audience changed while this file was being processed as its new version: the file was not added and only you can see it. Upload it again as a new version, or delete it",
-    ru: "У документа сменился владелец или аудитория, пока этот файл обрабатывался как его новая версия: файл не добавлен, и его видите только вы. Загрузите его заново как новую версию или удалите",
+    en: "The document's owner or audience changed while this file was being processed as its new version: the file was not added. Upload it again as a new version, or delete it",
+    ru: "У документа сменился владелец или аудитория, пока этот файл обрабатывался как его новая версия: файл не добавлен. Загрузите его заново как новую версию или удалите",
   },
   pending_head_newer: {
-    en: "A newer version of the document was added after this file failed to process, so the file was not added and only you can see it. Upload it again as a new version if it is still needed, or delete it",
-    ru: "Пока этот файл не удавалось обработать, была добавлена более новая версия документа, поэтому файл не добавлен, и его видите только вы. Если он ещё нужен, загрузите его заново как новую версию или удалите",
+    en: "A newer version of the document was added, so the file was not added. Upload it again as a new version if it is still needed, or delete it",
+    ru: "Была добавлена более новая версия документа, поэтому файл не добавлен. Если он ещё нужен, загрузите его заново как новую версию или удалите",
   },
 });

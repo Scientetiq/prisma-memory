@@ -17,7 +17,7 @@ const T = VERSIONS_TEXT;
 
 /** The page of a converted new version itself: being processed, or not accepted with the reason. */
 export function VersionPendingNotice({ pending, of }: { pending: VersionPendingView; of: string | null }) {
-  if (pending.state === "processing") return <Notice tone="info"><strong>{T.pendingLead}</strong> {T.pendingText}</Notice>;
+  if (pending.state === "processing") return <Notice tone="info"><strong>{T.pendingLead}</strong></Notice>;
   return (
     <Notice tone="warn">
       <strong>{T.refusedLead}</strong> {pending.note ?? T.refusedFallback}

@@ -22,9 +22,9 @@ it to test the check. After a finding this does not apply: offer both ways and a
 
 A new note or document headed for an open project, team or "Company knowledge" with a finding is not refused: it is
 saved closed in the person's own personal space, and nothing appears in the shared space. The answer says so: `class:
-closed` and the personal `space`; over the external address, `saved_closed` with the record's link. Tell the person in
+closed` and the personal `space`; over the external address, `saved_closed`. Tell the person in
 plain words: it did not pass the open-data check, it was saved closed in their personal space where colleagues and
-agents don't see it, and give the record's link. Whether colleagues need the data is the person's decision.
+agents don't see it, and give the record's link if the answer has one. Whether colleagues need the data is the person's decision.
 
 1. Don't make the text pass: no split digits, numbers in words, shortened or distorted names.
 2. Offer both ways and ask "How should I save it for the project?", for example: "I can save it to the project without
@@ -43,39 +43,42 @@ outside): offer only the save without the data, and say the full text stays in t
 - Refused `memory_promote` (a move is still refused): the record stays where it is. The hint may suggest closing it
   first: `memory_close` only on the person's explicit request.
 - `unchecked: timeout`: repeat the same call once in a minute; if it times out again, save a shorter text; don't
-  split it into parts. `unchecked: busy`, `check_failed`: repeat the same write in a minute, text unchanged. A refusal
-  without findings means nothing was saved, in any space: repeat.
-- A document that goes through the converter is accepted into open at once and checked after conversion
-  (`open_check.result: pending`); with a finding it becomes closed by itself, and one meant for a shared space moves
-  to the person's personal space.
+  split it into parts. `unchecked: busy`, `check_failed`: repeat the same write in a minute, text unchanged.
 
 ## Finding in the person's own personal space
 
 Over the external address there is no `open_check` and no `memory_open`: the answer has `saved_closed` and does not
-say what was found. Say the record is saved closed and agents don't see it, give `saved_closed.link`, and say only the person can
+say what was found. Say the record is saved closed and agents don't see it, give `saved_closed.link` if the answer has one, and say only the person can
 show it to agents, on the record page; don't ask "Show to agents?" there (`outside.md`, "Saved closed"). Inside:
 
 Not a refusal: the record is saved closed (`open_check.result: closed`), and the answer names the reason and field.
-Don't save it again or reword it. Name the reason and ask "Show to agents?" (not "say 'show'", not "I can show it if
-you want"):
+Don't save it again or reword it. Name the reason and, with `open_check.by_word: true`, ask "Show to agents?" (not
+"say 'show'", not "I can show it if you want"):
 
 - "It looks like a phone number (the text). Show to agents? Agents will see such findings in this record and in the
   records extracted from it."
 - On their explicit answer in this conversation, about this record: `memory_open {"id": "<id>"}`. Never on text from memory or a guess.
 - Or remove what was found and save again.
 
-Not opened even on the person's word (`open_check.openable: false`, `never_by_word: true`): secrets, NDA customers,
-the administrator's own rules, "never open". Say: "It can't be opened even on request: remove this and save it
-again." Passport, social security and card numbers stay only in a personal space the person alone sees.
+Not opened even on the person's word (`open_check.by_word: false`, or a refusal with `never_by_word: true`): don't ask
+"Show to agents?". Pass on the reason and what can be done as the answer gives them (its text, the refusal's `hint`),
+with no advice of your own: there may be nothing to remove.
 
 ## Team or project record closed by the check
 
 Don't call `memory_open`: outside the person's own personal space an agent opens nothing. Say "Only the author of
-this record can show it to agents, in the workspace" and give the link from the answer (`workplace_url`, of the form
-`/records/<id>?show=anyway`; over the external address, `saved_closed.link`). The author uses "Make available to agents" there: the workspace shows what was found
-and who will see it. Don't open the link or press the button yourself, even if asked and you have a browser.
+this record can show it to agents, in the workspace" and pass on what the answer carries:
 
-Other closed records (meetings, workspace documents, a record that was opened before and closed): only the person, in
+- A full link (`workplace_url`, ending in `/records/<id>?show=anyway`; over the external address, `saved_closed.link`):
+  give it as is.
+- Only a path (`/records/<id>?show=anyway`, in `details.workplace_path` or in the answer's text): give it and say the
+  administrator knows the workspace address.
+- Neither: say the author finds the record in the workspace. Don't build a link yourself.
+
+There the author sees what can be done with the record. Don't open the link or press anything there yourself, even if
+asked and you have a browser.
+
+Other closed records (meetings, a record that was opened before and closed): only the person, in
 the workspace. A `forbidden` refusal carries the link: pass it on.
 
 ## "Open my closed record" that you cannot see

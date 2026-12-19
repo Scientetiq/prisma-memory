@@ -14,13 +14,13 @@ export const TOGGLES: Messages<typeof en.TOGGLES> = [
   { id: "projects", title: "En equipos y proyectos", key: "open_check.despite_projects",
     hint: "Lo mismo se aplica a los espacios de equipo y de proyecto y a los registros personales visibles también para otras personas. Todas las personas integrantes del espacio y sus agentes de IA podrán verlos. Los pasaportes, los números de identificación nacional y los números de tarjeta no se pueden mostrar de esta forma. Si se sube desde el portal un archivo con alguna de estas detecciones a un equipo o proyecto abierto, el archivo se guarda oculto para los agentes. Las personas pueden verlo. Si se desactiva esta opción, solo se pueden mostrar los registros personales que ve exclusivamente quien los creó. Los archivos con estas detecciones se vuelven a rechazar." },
   { id: "scansText", title: "Solo texto de escaneos", key: "open_check.despite_scans_text",
-    hint: "En los PDF con páginas escaneadas, los agentes reciben solo el texto reconocido y comprobado. Nunca reciben el archivo ni las páginas escaneadas. Las personas sí pueden verlos. Si se sube un PDF de este tipo a un equipo o proyecto abierto, se guarda oculto para los agentes. Si se desactiva esta opción, los nuevos archivos de este tipo no se pueden mostrar a los agentes ni subir a equipos o proyectos abiertos. Los agentes siguen viendo el texto que ya se les haya mostrado. Para ocultarlo en equipos y proyectos, desactiva primero la opción correspondiente y selecciona «Ocultar a los agentes» más abajo." },
+    hint: "En los PDF que no se pudieron comprobar por completo (de algunas páginas no se obtuvo texto, o su texto no se verificó), los agentes reciben solo el texto extraído y comprobado. Nunca reciben el archivo en sí. Las personas sí pueden verlo. Si se sube un PDF de este tipo a un equipo o proyecto abierto, se guarda oculto para los agentes. Si se desactiva esta opción, los nuevos archivos de este tipo no se pueden mostrar a los agentes ni subir a equipos o proyectos abiertos. Los agentes siguen viendo el texto que ya se les haya mostrado. Para ocultarlo en equipos y proyectos, desactiva primero la opción correspondiente y selecciona «Ocultar a los agentes» más abajo." },
 ];
 
 export const DESPITE_ON_CONFIRM: Messages<typeof en.DESPITE_ON_CONFIRM> = {
   enabled: "¿Activar «Hacer accesible a los agentes»? Quien haya creado un registro que la comprobación mantuvo cerrado podrá mostrarlo a los agentes.",
   projects: "¿Permitir mostrar registros en equipos y proyectos? Todas las personas integrantes del espacio y sus agentes de IA podrán ver estos registros.",
-  scansText: "¿Mostrar el texto de los escaneos? Los agentes recibirán el texto reconocido y comprobado de estos archivos.",
+  scansText: "¿Mostrar como texto los PDF de este tipo? Los agentes recibirán el texto extraído y comprobado de estos archivos.",
 };
 
 export const ALL_CONFIRM: Messages<typeof en.ALL_CONFIRM> = {
@@ -206,7 +206,7 @@ export const TEXT: Messages<typeof en.TEXT> = {
   author: "Autoría",
   whenShown: "Cuándo se mostró",
   whatWasAccepted: "Contenido aceptado",
-  textOnlyScan: "solo texto (escaneo)",
+  textOnlyScan: "solo texto (no comprobado por completo)",
   records: "registros",
   hiding: "Ocultando…",
   iUnderstandAIAgentsWillNoLongerSee2: "<v0></v0> Entiendo que los agentes de IA ya no verán estos registros, pero conservarán todo lo que ya hayan leído",

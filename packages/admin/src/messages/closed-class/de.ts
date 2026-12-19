@@ -13,7 +13,7 @@ export const text: Messages<typeof en.text> = {
     if (more > 0) parts[parts.length - 1] += text.andMore(more);
     if (mark.unchecked === "empty_text") parts.push(text.noTextCouldBeExtractedFrom);
     else if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
-    if (!parts.length) parts.push((mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
+    if (!parts.length) parts.push(!mark.unchecked && (mark.kinds ?? []).includes("unchecked") ? text.theCheckCouldNotBeCompleted : (mark.kinds ?? []).map(k => OPEN_CHECK_KIND_TITLES[k] ?? k).join(", ") || text.aCheckFinding);
     return parts.join("; ");
   },
   checkLead: (source: string | null, origin: string | null, personal: boolean, space: string | null): string => {
@@ -31,14 +31,16 @@ export const text: Messages<typeof en.text> = {
   neverAdvice: (reasons: string): string => text.thisRecordCannotBeShownTo(reasons, text.asANewNoteOrUpload),
   sensitiveAdvice: (): string => text.passportDetailsSnilsAndBankCard(text.asANewNoteOrUpload),
   noWriteAdvice: (space: string | null): string => text.youCanNoLongerChangeRecords(space ? text.inTheSpace(space) : text.inThisSpace),
-  orgAdvice: (): string => text.recordsWithThisFindingCannotBe(text.asANewNoteOrUpload),
-  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3(text.asANewNoteOrUpload) : text.theAdministratorHasDisabledMakeAvailable2(text.asANewNoteOrUpload),
+  orgAdvice: (): string => text.recordsWithThisFindingCannotBe,
+  disabledGateAdvice: (projects: boolean): string => projects ? text.theAdministratorHasDisabledMakeAvailable3 : text.theAdministratorHasDisabledMakeAvailable2,
   ownerChange: (previous: string | null, department: boolean): string => [text.theNewOwnerManagesMembershipAnd, previous ? text.thePreviousOwnerWillRemainA(previous) : "", department ? text.theOrgTableAlsoSetsThe : ""].filter(Boolean).join(" "),
   keptReasons: (reasons: readonly string[]): string => !reasons.length ? text.informationThatIsUsuallyHiddenFrom : reasons.length === 1 ? reasons[0]! : text.and(reasons.slice(0, -1).join(", "), reasons[reasons.length - 1]),
   keptWhy: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">): string => {
-    const reasons = [...new Set((mark.findings ?? []).filter(f => f.kind !== "never_open").map(f => f.reason))];
-    const parts = reasons.length || mark.unchecked !== "partial_text" ? [`die Prüfung hat ${text.keptReasons(reasons)}${mark.via === "convert" && reasons.length ? " im Text" : ""} gefunden`] : [];
-    if (mark.unchecked === "partial_text") parts.push(text.somePagesAreScansAndCould);
+    const found = (mark.findings ?? []).filter(f => f.kind !== "never_open"), reasons = [...new Set(found.map(f => f.reason))];
+    const inText = mark.via === "convert" && mark.unchecked !== "empty_text" && found.length > 0 && found.every(f => f.field === "text");
+    const unread = mark.unchecked === "empty_text" ? text.noTextCouldBeExtractedFrom : mark.unchecked || mark.kinds?.includes("unchecked") ? text.somePagesAreScansAndCould : null;
+    const parts = reasons.length || !unread ? [`die Prüfung hat ${text.keptReasons(reasons)}${inText ? " im Text" : ""} gefunden`] : [];
+    if (unread) parts.push(unread);
     return parts.join("; ");
   },
   keptUpload: (mark: Pick<OpenCheckMark, "findings" | "kinds" | "via" | "unchecked">, kind: string | null, name: string | null): string => text.fileSavedButAgentsCannotSee(text.keptWhy(mark), text.peopleIn(kind, name)),
@@ -65,19 +67,26 @@ export const text: Messages<typeof en.text> = {
   thisRecordWasSavedButThe: (value0: string | number | null | undefined): string => `Dieser Eintrag wurde ${value0} gespeichert, aber bei der Prüfung ist Folgendes aufgefallen`,
   andMore: (value0: string | number | null | undefined): string => ` und ${value0} weitere`,
   noTextCouldBeExtractedFrom: "aus der Datei ließ sich kein Text auslesen, daher gibt es nichts zu prüfen",
-  somePagesAreScansAndCould: "einige Seiten sind Scans und konnten nicht geprüft werden",
+  somePagesAreScansAndCould: "das Dokument konnte nicht vollständig geprüft werden",
   aCheckFinding: "ein Fund der Prüfung",
+  theCheckCouldNotBeCompleted: "die Prüfung konnte nicht abgeschlossen werden",
+  disabledNoFindingsAdvice: "Die Administration hat „Für Agenten freigeben“ ausgeschaltet. Wenn Agenten das benötigen, speichern Sie, was sie brauchen, als neue Notiz.",
+  noFindingConsentAdvice: "Wenn Agenten das benötigen, wählen Sie „Für Agenten freigeben“.",
+  noFindingOpenAdvice: "Wählen Sie „Für Agenten freigeben“, um zu sehen, was möglich ist.",
+  noFindingScope: "Nur dieser Eintrag in seinem heutigen Stand: der extrahierte Text, den das Gedächtnis geprüft hat. Das Gedächtnis fragt erneut, wenn sich dieser Eintrag oder daraus abgeleitete Einträge ändern, wenn eine Kollegin oder ein Kollege eine Anmerkung hinzufügt, wenn der Eintrag verschoben oder in einen anderen Bereich gelegt wird oder wenn jemand gesonderten Zugriff erhält. Später entdeckte Funde werden Agenten nicht gezeigt.",
+  noFindingAck: "Ich habe diesen Eintrag verfasst und verstehe, dass Agenten den extrahierten Text sehen, den das Gedächtnis geprüft hat",
   ifAgentsNeedThisTellYour: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `Wenn Agenten das benötigen, sagen Sie Ihrem Agenten „zeige ihn“ oder wählen Sie hier „${value0}“. Ihre Einwilligung gilt für ${value1}.`,
   ifAgentsNeedThisTellYour2: (value0: string | number | null | undefined): string => `Wenn Agenten das benötigen, sagen Sie Ihrem Agenten „zeige ihn“. Ihre Einwilligung gilt für ${value0}.`,
-  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `Wenn Agenten das benötigen, wählen Sie „${value0}“: Das Gedächtnis zeigt, was es gefunden hat und wer den Eintrag sehen wird, und bittet um Ihre Einwilligung.`,
+  ifAgentsNeedThisSelectMemory: (value0: string | number | null | undefined): string => `Wenn Agenten das benötigen, wählen Sie „${value0}“.`,
   thisCannotBeShownEvenWith: "Das kann auch mit Ihrer Einwilligung nicht gezeigt werden. Entfernen Sie es und speichern Sie einen neuen Eintrag.",
+  noReadableTextAdvice: "Sie können stattdessen ein PDF hochladen, dessen Text sich markieren und kopieren lässt; sind die Seiten Bilder, braucht es zum Lesen einen Dokumentkonverter mit Texterkennung.",
   asANewNoteOrUpload: "als neue Notiz oder durch erneutes Hochladen einer korrigierten Datei (Bearbeiten dieses Eintrags hilft nicht: Das Gedächtnis prüft auch frühere Fassungen)",
   theAdministratorHasDisabledMakeAvailable: (value0: string | number | null | undefined): string => `Die Administration hat „Für Agenten freigeben“ ausgeschaltet. Wenn Agenten das benötigen, speichern Sie, was sie brauchen, ohne die Funde – ${value0}.`,
   allFindingsOfTheseKindsIn: "alle Funde dieser Art im Eintrag und in den daraus abgeleiteten Einträgen in ihrem heutigen Stand",
-  theUsualShowToAgentsAction: "Die übliche Aktion „Agenten zeigen“ lehnt wegen dieses Funds ab. Wählen Sie „Für Agenten freigeben“, um die Funde zu prüfen und einzuwilligen.",
-  showToAgentsWillCheckThe: "„Agenten zeigen“ prüft den Eintrag erneut und lehnt ab, wenn der Fund weiterhin vorhanden ist.",
+  theUsualShowToAgentsAction: "Wählen Sie „Für Agenten freigeben“.",
+  showToAgentsWillCheckThe: "„Agenten zeigen“ prüft den Eintrag erneut und lehnt ab, wenn die Prüfung weiterhin etwas findet oder ihn nicht vollständig prüfen kann.",
   makeAvailableToAgents: "Für Agenten freigeben",
-  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `Dieser Eintrag wurde Agenten schon einmal gezeigt und dann verborgen. Um ihn erneut zu zeigen, wählen Sie „${value0}“: Das Gedächtnis zeigt die Funde erneut und bittet um Ihre Einwilligung.`,
+  thisRecordWasPreviouslyShownTo: (value0: string | number | null | undefined): string => `Dieser Eintrag wurde Agenten schon einmal gezeigt und dann verborgen. Um ihn erneut zu zeigen, wählen Sie „${value0}“.`,
   showTheRecordToAgents2: "Eintrag Agenten zeigen?",
   aiAgentsOfEveryoneWhoCan2: "KI-Agenten aller, die diesen Eintrag sehen können, etwa Claude Code oder Codex, können ihn lesen. Diese Agenten nutzen externe Cloud-Modelle, daher wird der Text des Eintrags aus Ihrem Unternehmen hinaus gesendet.",
   youCanHideTheRecordFrom: "Sie können den Eintrag wieder vor Agenten verbergen, aber was sie bereits gelesen haben, behalten sie.",
@@ -106,29 +115,29 @@ export const text: Messages<typeof en.text> = {
   agentsUseExternalCloudModelsSo: "Agenten nutzen externe Cloud-Modelle, daher wird der Text des Eintrags aus Ihrem Unternehmen hinaus gesendet.",
   onlyThisRecordAsItIs: "Nur dieser Eintrag in seinem heutigen Stand und nur die oben genannten Arten von Angaben, wo immer sie im Eintrag vorkommen. Das Gedächtnis fragt erneut, wenn sich dieser Eintrag oder daraus abgeleitete Einträge ändern, wenn eine Kollegin oder ein Kollege eine Anmerkung hinzufügt, wenn der Eintrag verschoben oder in einen anderen Bereich gelegt wird oder wenn jemand gesonderten Zugriff erhält. Später entdeckte Funde werden Agenten nicht gezeigt.",
   theCountShowsHowManyPlaces: "Die Zahl zeigt, an wie vielen Stellen im Eintrag (Titel, Zusammenfassung, Text, Datei und abgeleitete Einträge) der Fund vorkommt. Die Zusammenfassung ist eine eigene Stelle, auch wenn sie den Textanfang wiederholt: Agenten sehen sie in den Suchergebnissen. An einer Stelle können mehrere Vorkommen dieser Angabe stehen, und Agenten sehen alle.",
-  theFileContainsScannedPagesAgents: "Die Datei enthält gescannte Seiten. Agenten erhalten nur erkannten Text, den das Gedächtnis geprüft hat. Die Datei selbst und gescannte Seiten bleiben nur für Menschen sichtbar.",
+  theFileContainsScannedPagesAgents: "Das Dokument konnte nicht vollständig geprüft werden. Agenten erhalten nur den extrahierten Text, den das Gedächtnis geprüft hat. Die Datei selbst bleibt nur für Menschen sichtbar.",
   iAmTheRecordAuthorAnd: "Ich habe diesen Eintrag verfasst und verstehe, dass Agenten die Angaben sehen, die die Prüfung gefunden hat",
   keepHidden: "Verborgen lassen",
   ifThisPageHasBeenOpen: "Ist diese Seite länger als 15 Minuten geöffnet, aktualisieren Sie sie, damit das Gedächtnis den Eintrag erneut prüfen kann.",
   thisRecordCannotBeShownTo: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `Dieser Eintrag kann Agenten auch mit Ihrer Einwilligung nicht gezeigt werden, weil er ${value0} enthält. Wenn Agenten das benötigen, speichern Sie, was sie brauchen, ohne diese Angaben – ${value1}.`,
   passportDetailsSnilsAndBankCard: (value0: string | number | null | undefined): string => `Passdaten, nationale Ausweisnummern und Bankkartennummern können Agenten nur in Ihrem persönlichen Bereich gezeigt werden, wenn nur Sie ihn sehen. Andere Angaben können gezeigt werden: Speichern Sie sie ohne diese Daten – ${value0}.`,
-  noTextWasFoundInThe: "In der Datei wurde kein Text gefunden. Es scheint ein Scan oder ein Foto von Seiten zu sein. Es gibt nichts, was Agenten gezeigt werden könnte; nur Menschen sehen die Datei.",
+  noTextWasFoundInThe: "Dieses Dokument kann Agenten nicht gezeigt werden: Aus ihm oder einer früheren Fassung davon wurde kein lesbarer Text gewonnen.",
   theRecordAndItsEditHistory: "Der Eintrag und sein Änderungsverlauf sind zu groß, um sie vollständig zu prüfen. Speichern Sie, was Agenten benötigen, als neue Notiz.",
-  theAdministratorHasDisabledShowingScans: "Die Administration hat das Anzeigen von Scans als Text ausgeschaltet. Nur Menschen sehen die Datei.",
+  theAdministratorHasDisabledShowingScans: "Dieses Dokument kann Agenten nicht gezeigt werden: Eine frühere Fassung davon konnte nicht vollständig geprüft werden, oder die Administration hat das Anzeigen von Dokumenten, die nicht vollständig geprüft werden konnten, als Text ausgeschaltet.",
   inTheSpace: (value0: string | number | null | undefined): string => `im Bereich „${value0}“`,
   inThisSpace: "in diesem Bereich",
   youCanNoLongerChangeRecords: (value0: string | number | null | undefined): string => `Sie können Einträge ${value0} nicht mehr ändern, daher kann dieser Eintrag Agenten nicht gezeigt werden.`,
-  recordsWithThisFindingCannotBe: (value0: string | number | null | undefined): string => `Einträge mit diesem Fund können Agenten in „Unternehmenswissen“ nicht gezeigt werden. Speichern Sie, was Agenten benötigen, ohne die Funde – ${value0}.`,
-  thisRecordIsPlacedInCompany: "Dieser Eintrag liegt in „Unternehmenswissen“, daher kann er mit diesem Fund Agenten nicht gezeigt werden.",
+  recordsWithThisFindingCannotBe: "Einen Eintrag in „Unternehmenswissen“ können Sie Agenten auf diese Weise nicht zeigen. Speichern Sie, was Agenten benötigen, als neue Notiz.",
+  thisRecordIsPlacedInCompany: "Dieser Eintrag liegt in „Unternehmenswissen“, daher kann er Agenten auf diese Weise nicht gezeigt werden.",
   someRecordsExtractedFromThisRecord: "Einige aus diesem Eintrag abgeleitete Einträge liegen in einem anderen Bereich, daher können nicht alle gemeinsam gezeigt werden.",
   meetingsAndRecordsDerivedFromThem: "Besprechungen und daraus abgeleitete Einträge können so nicht gezeigt werden. Das gilt auch für Einträge, deren Quelle gelöscht wurde oder deren Quellverweis unvollständig ist: Das Gedächtnis kann nicht prüfen, ob sie aus einer Besprechung stammen.",
-  theAdministratorHasDisabledMakeAvailable2: (value0: string | number | null | undefined): string => `Die Administration hat „Für Agenten freigeben“ ausgeschaltet. Speichern Sie, was Agenten benötigen, ohne die Funde – ${value0} – oder wenden Sie sich an die Administration.`,
-  theAdministratorHasDisabledMakeAvailable3: (value0: string | number | null | undefined): string => `Die Administration hat „Für Agenten freigeben“ in Teams und Projekten ausgeschaltet. Speichern Sie, was Agenten benötigen, ohne die Funde – ${value0} – oder wenden Sie sich an die Administration.`,
+  theAdministratorHasDisabledMakeAvailable2: "Die Administration hat „Für Agenten freigeben“ ausgeschaltet. Speichern Sie, was Agenten benötigen, als neue Notiz, oder wenden Sie sich an die Administration.",
+  theAdministratorHasDisabledMakeAvailable3: "Die Administration hat „Für Agenten freigeben“ in Teams und Projekten ausgeschaltet. Speichern Sie, was Agenten benötigen, als neue Notiz, oder wenden Sie sich an die Administration.",
   theRecordCouldNotBeChecked: "Der Eintrag konnte gerade nicht geprüft werden. Versuchen Sie es in einer Minute erneut.",
   theFileIsStillBeingProcessed: "Die Datei wird noch verarbeitet. Öffnen Sie diese Seite erneut, wenn die Verarbeitung abgeschlossen ist.",
   theRecordCouldNotBeChecked2: "Der Eintrag konnte nicht geprüft werden. Aktualisieren Sie die Seite in einer Minute.",
   onlyTheRecordAuthorCanMake: "Nur wer den Eintrag verfasst hat, kann ihn für Agenten freigeben.",
-  agentsSeeOnlyRecognisedTextThey: "Agenten sehen nur erkannten Text; die Datei selbst und ihre gescannten Seiten erhalten sie nicht.",
+  agentsSeeOnlyRecognisedTextThey: "Agenten sehen nur den extrahierten Text; die Datei selbst erhalten sie nicht.",
   saveAsANewNote: "Als neue Notiz speichern",
   uploadAgain: "Erneut hochladen",
   informationThatIsUsuallyHiddenFrom: "Angaben, die KI-Agenten normalerweise nicht sehen",

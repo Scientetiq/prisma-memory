@@ -31,7 +31,7 @@ export const CHECK_EFFECTS: Messages<typeof en.CHECK_EFFECTS> = {
     embedder: "los registros nuevos no se preparan para la búsqueda semántica",
     storage: "los archivos originales no se guardan ni están disponibles para su descarga",
     llm: "las peticiones a los modelos están en pausa o en cola",
-    converter: "los documentos PDF están pendientes de conversión a texto",
+    converter: "los documentos que necesitan el conversor externo pueden retrasarse",
     edge_export: "la exportación al perímetro externo se detuvo automáticamente: el perímetro externo no recibe registros",
     ldap: "el inicio de sesión con la cuenta de la empresa no está disponible",
     oidc: "el inicio de sesión mediante el proveedor de identidad no está disponible",

@@ -5,7 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { Notice } from "@/components/ui";
 import { ACCESS_ACTION, OPEN_CLASS_SPEC, CLOSED_CLASS_TEXT, SHOW_ANYWAY_LINES, SHOW_ANYWAY_NEVER, SHOW_ANYWAY_NOT_ALLOWED, SHOW_ANYWAY_STALE, showAnywayMarks, CLOSED_CLASS_COPY } from "@/lib/closed-class";
 import { OPEN_CHECK_MEDIA_NOTE } from "@/lib/open-check-form";
-import { audienceWho, EDIT_HELPS, foundLine, foundWhere, neverReasons } from "@/lib/show-anyway";
+import { audienceWho, EDIT_HELPS, foundLine, foundWhere, GATE_ONLY, neverReasons, newNoteEdit } from "@/lib/show-anyway";
 import type { OpenPreview } from "@/lib/types";
 import { openAction, openDespiteAction } from "../../actions";
 
@@ -23,7 +23,9 @@ function neverText(p: OpenPreview): string {
 
 function EditAction({ reason, edit }: { reason?: string; edit: ShowAnywayEdit | null }) {
   if (!edit || !reason || !EDIT_HELPS.has(reason)) return null;
-  return <Link href={edit.href} prefetch={false} className="btn">{edit.kind === "note" ? CLOSED_CLASS_COPY.showAnywayNewNote : CLOSED_CLASS_COPY.showAnywayReupload}</Link>;
+  // the place or a switch refuses: nothing in the file needs correcting, so the way out is a new note, not uploading the file again
+  const e = GATE_ONLY.has(reason) ? newNoteEdit(edit) : edit;
+  return <Link href={e.href} prefetch={false} className="btn">{e.kind === "note" ? CLOSED_CLASS_COPY.showAnywayNewNote : CLOSED_CLASS_COPY.showAnywayReupload}</Link>;
 }
 
 function CleanForm({ id }: { id: string }) {
@@ -73,7 +75,8 @@ function ShowAnywayForm({ id, p }: { id: string; p: OpenPreview }) {
           </dd>
         </div>
         <div><dt>{SHOW_ANYWAY_LINES.undo}</dt><dd>{CLOSED_CLASS_COPY.showAnywayUndo}</dd></div>
-        <div><dt>{SHOW_ANYWAY_LINES.scope}</dt><dd>{CLOSED_CLASS_COPY.showAnywayScope}</dd></div>
+        {/* no findings (a document checked only as its extracted text): the consent covers that text, not "the kinds listed above" */}
+        <div><dt>{SHOW_ANYWAY_LINES.scope}</dt><dd>{findings.length ? CLOSED_CLASS_COPY.showAnywayScope : CLOSED_CLASS_COPY.showAnywayScopeText}</dd></div>
       </dl>
       {findings.length ? scans : null}
       {/* the open check reads text only */}
@@ -81,7 +84,7 @@ function ShowAnywayForm({ id, p }: { id: string; p: OpenPreview }) {
       <ActionForm action={openDespiteAction} submitLabel={CLOSED_CLASS_COPY.openDespiteButton} pendingLabel="…" danger icon="unlock" notify>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="consent" value={p.consent ?? ""} />
-        <label className="check"><input key={p.consent ?? ""} type="checkbox" name="confirm" /> {CLOSED_CLASS_COPY.showAnywayAck}</label>
+        <label className="check"><input key={p.consent ?? ""} type="checkbox" name="confirm" /> {findings.length ? CLOSED_CLASS_COPY.showAnywayAck : CLOSED_CLASS_COPY.showAnywayAckText}</label>
       </ActionForm>
       <p className="sa-after">
         <Link href={`/records/${id}`} prefetch={false}>{CLOSED_CLASS_COPY.showAnywayCancel}</Link>

@@ -533,13 +533,13 @@ export async function recentActions(app: App, personId: string, o: { noRecordIds
 /** Built-in check rule titles in words (their `reason`) — for the reasons in "My actions"; one's own rules do not get here. */
 const RULE_REASONS: ReadonlyMap<string, string> = new Map(BUILTIN_OPEN_CHECK_RULES.map((r) => [r.name, r.reason]));
 
-/** The reason "some pages are scans" in `reasons` — in the same form as the rule titles ("the check found page scans"). */
-export const SCANS_REASON = "page scans";
+/** The reason "the document could not be checked in full" in `reasons` — in the same form as the rule titles ("the check found pages that could not be checked"). */
+export const SCANS_REASON = "pages that could not be checked";
 
 /**
  * What the text check of a PDF saved closed in a team or project found ("The file
  * is saved. Agents do not see it yet: …"): built-in rule titles in words — the same as after "looks like", also read
- * after "the check found" ("a phone number", "a price or sum"), — and last "page scans" (SCANS_REASON). Without
+ * after "the check found" ("a phone number", "a price or sum"), — and last "pages that could not be checked" (SCANS_REASON). Without
  * content, positions and the administrator's own rules. Only the worker event `open_check_fallback` with `check_via: convert` and
  * `shared` (a team or project); otherwise — null, the row caption stays. Given only to a person in the workplace
  * (reasonsFor): to an agent the author's findings of a record outside the personal space are not named.

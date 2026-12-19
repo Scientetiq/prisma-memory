@@ -18,7 +18,7 @@
 // chunks only (the backfill sweep adds the vectors later). The candidate is embedded after the active row; any stop or
 // failure of it is one log line `index_candidate_left` and never changes the stage — the sweep fills it. The vectors of
 // both go into the one vectors transaction.
-import { LLM_GATE_DEFAULTS, logText } from "@memory/shared";
+import { CONVERSION_ROUTE_READER, LLM_GATE_DEFAULTS, logText } from "@memory/shared";
 import { createHash } from "node:crypto";
 import { StageFault, StageWait, STORE_LOCKED_KIND } from "../stages.ts";
 import { MODEL_BUDGET_TEXT } from "../retry-policy.ts";
@@ -62,6 +62,17 @@ export const SUPERSEDED_CHUNKS_SQL = `WITH RECURSIVE d AS (SELECT id, is_current
   versions AS (SELECT id, supersedes_id, is_current FROM records WHERE id = $1
     UNION SELECT r.id, r.supersedes_id, r.is_current FROM records r JOIN versions v ON r.id = v.supersedes_id)
   DELETE FROM chunks WHERE record_id = $1 OR record_id IN (SELECT id FROM d WHERE NOT is_current)`;
+
+/**
+ * A record of the built-in PDF reader (`conversion.route: "pdf_text"`) whose extraction state is `unavailable`: its
+ * stored text is the page anchors alone. Every other record is indexed as always.
+ */
+function anchorsOnly(attrs: unknown): boolean {
+  const conv = (attrs as { conversion?: unknown } | null | undefined)?.conversion;
+  if (!conv || typeof conv !== "object" || Array.isArray(conv)) return false;
+  const c = conv as Record<string, unknown>;
+  return c.route === CONVERSION_ROUTE_READER && c.extraction_state === "unavailable";
+}
 
 type InputRecord = Pick<Rec, "title" | "type" | "occurred_at">;
 type InputChunk = Pick<Chunk, "text" | "timeFromSec" | "sectionPath" | "pageFrom">;
@@ -142,7 +153,9 @@ export async function indexRecord(ctx: Ctx, job: StageJob, claim?: StageClaim): 
   // a record that may not go to a model now waits BEFORE it is chunked and its chunks are rewritten — a wait
   // repeated for the whole move would otherwise redo all of that each time (only when some target could be sent to)
   if (targets.some(allowed)) await fence.beforeRequest().catch(onHold);
-  const { chunks: final, inputs } = planIndex(ctx.settings, rec, text);
+  // a document of the built-in PDF reader from which no readable text was obtained holds page anchors only: no body
+  // chunk (an empty plan, not an early return — the rest of the job replaces the record's chunks as for any record)
+  const { chunks: final, inputs } = planIndex(ctx.settings, rec, anchorsOnly(rec.attrs) ? [] : text);
   let reuse: Reuse = new Map();
   const embedder = targets.find((r) => r.active) ?? null, candidate = targets.find((r) => r.candidate && !r.active) ?? null;
   const persisted = new Map<string, Set<number>>();
