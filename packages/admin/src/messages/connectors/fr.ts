@@ -147,9 +147,44 @@ export const connectors: Messages<typeof en.connectors> = {
   "jsonHint": "Saisissez du JSON pour les valeurs structurées. La configuration ne contient aucun secret."
 };
 
+export const connectorSkipReasons: Messages<typeof en.connectorSkipReasons> = {
+  "no_transcript": {
+    "text": "La réunion n’avait pas de transcription terminée lorsque le connecteur a clos sa journée.",
+    "action": "Activez les transcriptions chez le fournisseur."
+  },
+  "transcript_unreadable": {
+    "text": "La transcription de la réunion n’a pas pu être utilisée\u202f: elle n’avait pas de texte utilisable, ou la réponse du fournisseur à son sujet n’avait pas la forme attendue.",
+    "action": "Rien à faire. Signalez-le si cela arrive souvent."
+  },
+  "transcript_too_large": {
+    "text": "La réunion dépasse une limite d’une réunion, par la taille de sa transcription, le nombre de ses transcriptions ou segments, ou les requêtes nécessaires pour la lire.",
+    "action": "Rien à faire."
+  },
+  "download_host_unlisted": {
+    "text": "Une adresse de téléchargement de la réunion, ou une redirection depuis celle-ci, ne faisait pas partie de celles que le connecteur peut suivre.",
+    "action": "Signalez-le à l’auteur du connecteur."
+  },
+  "download_refused": {
+    "text": "Le fournisseur a refusé la requête portant sur les données de cette réunion.",
+    "action": "Vérifiez chez le fournisseur qui peut télécharger les données de cette réunion."
+  },
+  "provider_gone": {
+    "text": "Le fournisseur a répondu que les données de cette réunion ne sont pas disponibles.",
+    "action": "Rien à faire."
+  },
+  "provider_unavailable": {
+    "text": "Cette réunion n’a pas pu être lue avant que le connecteur ait clos sa journée\u202f: une requête la concernant a échoué, ou sa lecture a pris plus que le temps accordé à une réunion.",
+    "action": "Reconnectez le compte dans Mes sources pour la relire, si la réunion se trouve encore dans les jours que couvre une première lecture. Si la réunion est ignorée de la même façon après une reconnexion, sa lecture prend peut-être plus que le temps accordé à une réunion, ou une requête la concernant a peut-être de nouveau échoué."
+  },
+  "field_invalid": {
+    "text": "L’identifiant, le début ou l’élément de la réunion n’a pas pu être utilisé.",
+    "action": "Signalez-le à l’auteur du connecteur."
+  }
+};
+
 export const connectorErrors: Messages<typeof en.connectorErrors> = {
   "egress_request_invalid": {
-    "text": "Le connecteur a construit une requête que la politique de sortie réseau refuse (méthode, en-têtes ou taille).",
+    "text": "Le connecteur a construit une requête que la politique de sortie réseau refuse (méthode, en-têtes, taille ou adresse qui contient le jeton d’accès de l’exécution).",
     "action": "Signalez-le à l’auteur du connecteur ; l’exécution se relance d’elle-même."
   },
   "egress_dns": {
@@ -256,6 +291,30 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
     "text": "Le stockage d’objets est indisponible.",
     "action": "Vérifiez le stockage d’objets ; le traitement se relance automatiquement."
   },
+  "oauth_refused": {
+    "text": "L’autorisation de ce connecteur chez le fournisseur ne peut plus être utilisée.",
+    "action": "Ouvrez Mes sources et reconnectez le compte, ou mettez le connecteur en pause puis reprenez-le. Si le problème revient, un administrateur vérifie l’application chez le fournisseur\u202f: l’API est activée et l’autorisation est permise."
+  },
+  "oauth_app_missing": {
+    "text": "La connexion à ce fournisseur n’est pas configurée ici, ou le fournisseur refuse l’application.",
+    "action": "Un administrateur vérifie que les connecteurs sont activés, que l’adresse du portail est définie et que l’identifiant client et le secret de l’application figurent dans les paramètres."
+  },
+  "oauth_scope_missing": {
+    "text": "Le fournisseur n’a pas accordé une autorisation dont ce connecteur a besoin.",
+    "action": "Reconnectez le compte et accordez-la."
+  },
+  "listing_too_large": {
+    "text": "La liste des réunions d’une journée chez le fournisseur est plus longue qu’un connecteur ne peut suivre.",
+    "action": "Mettez le connecteur en pause puis reprenez-le pour réessayer cette journée. Une reconnexion lance une nouvelle lecture, qui ne commence après cette journée que lorsqu’elle date de plus de 30 jours."
+  },
+  "oauth_attempt_pending": {
+    "text": "Le compte était en cours de connexion, cette exécution n’a donc pas commencé la collecte.",
+    "action": "Rien à faire\u202f: la collecte a été volontairement omise."
+  },
+  "oauth_owner_inactive": {
+    "text": "La personne au nom de laquelle le connecteur écrit n’est pas active. Le connecteur a été fermé et ses jetons ont été supprimés.",
+    "action": "Rien à faire sur ce connecteur."
+  },
   "connector_not_active": {
     "text": "Le connecteur n’est pas actif, donc l’exécution demandée n’a pas démarré.",
     "action": "Reprenez le connecteur, puis relancez l’exécution."
@@ -342,7 +401,7 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
   },
   "consent_outdated": {
     "text": "Le texte du consentement pour les réunions a changé depuis que la personne d’exécution l’a confirmé.",
-    "action": "La personne d’exécution confirme le texte actuel ; les réunions retenues sont alors livrées."
+    "action": "La personne d’exécution confirme le texte actuel. Les réunions retenues dont le contenu est encore conservé retournent alors à la livraison, qui applique ses contrôles habituels et exige un connecteur actif."
   },
   "open_check": {
     "text": "La fiche serait ouverte aux agents, et le contrôle avant ouverture a détecté un contenu qui doit rester fermé.",
@@ -467,6 +526,10 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
   "connector_kind": {
     "text": "Ce type de connecteur est indisponible.",
     "action": "Choisissez un type activé dans cette installation."
+  },
+  "connector_kind_personal": {
+    "text": "Chaque personne connecte ce type elle-même dans Mes sources.",
+    "action": "Demandez à la personne de connecter son propre compte dans Mes sources. Ici, vous ne changez que le nom, la planification et les limites quotidiennes."
   },
   "connector_owner": {
     "text": "Ce connecteur a besoin d’une personne d’exécution.",

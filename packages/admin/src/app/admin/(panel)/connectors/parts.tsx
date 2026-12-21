@@ -3,7 +3,7 @@ import { LocalTime } from "@/components/local-time";
 import { configFields } from "@/lib/connector-form";
 import { explainConnectorError } from "@/lib/connector-errors";
 import type { ConnectorOptions } from "@/lib/connector-options";
-import type { ConnectorKind, ConnectorView } from "@/lib/connectors";
+import { showsNotVerified, type ConnectorKind, type ConnectorView } from "@/lib/connectors";
 import { connectors as M } from "@/messages/connectors";
 import { ConnectorForm } from "./forms";
 import { connectorAction } from "./actions";
@@ -20,7 +20,7 @@ export function Summary({ connector: c, kind, options }: { connector: ConnectorV
   const target = options?.spaces.find((s) => s.id === c.target_space_id);
   return <div>
     <p><State code={c.status} /> <code>{c.kind}</code> {c.pack ? <code>{c.pack}</code> : null}</p>
-    {kind?.verified === "mock_only" ? <p className="notice warn">{M.notVerified}</p> : null}
+    {showsNotVerified(kind) ? <p className="notice warn">{M.notVerified}</p> : null}
     <dl>
       <dt>{M.destination}</dt><dd>{target ? <Link href={`/admin/spaces/${target.slug}`}>{target.name}</Link> : <code>{c.target_space_id ?? (c.owner ? M.personalDestination : M.entityDestination)}</code>}
         <p>{c.data_class === "closed" || target?.default_class === "closed" ? M.closed : target?.default_class === "open" ? M.openRecords : M.spaceClass}</p></dd>

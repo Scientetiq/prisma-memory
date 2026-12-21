@@ -10,10 +10,352 @@
 // the contract would refuse are dropped); bodies lose NUL; lone surrogates become U+FFFD everywhere; strings
 // are written in NFC. Fields that identify an item are never changed — an item whose id would need a change is refused,
 // and so is a body over the contract's length (bodies are never cut).
+//
+// The outer shape of a pull event (pullEventVariant, which is also the one gate of an event that names a deletion, in
+// either of its forms, and gives an item's identity as given, of well-formed text alone; and the check that the copy a
+// caller acts on agrees with it, identity included, copyAgrees) is decided here once, for the runner and the
+// conformance kit alike, and so are a record (isPlainRecord: an ordinary object, isOrdinaryObject; the objects of
+// built-in kinds util.types names, which are no record whatever their prototype, hasBuiltinSlots; among them those the
+// kit keeps as they are, isBufferViewOrDate), the text a property holds on a value's prototype chain (textOnChain), the
+// text that is well-formed (isWellFormedText) and the deletion an event names (deletionOf). What the record rule does
+// not tell apart is said at isOrdinaryObject.
 import { createHash } from "node:crypto";
+import { types as utilTypes } from "node:util";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 import { ajvProblems, contractSchema } from "./contract.ts";
-import { ENTITY_KINDS, ITEM_TYPES, type Item, type Problem } from "./types.ts";
+import { ENTITY_KINDS, ITEM_TYPES, type Item, type ItemType, type Problem } from "./types.ts";
+
+/** The names of the five variants of a pull event (PullEvent). */
+export const PULL_EVENT_KEYS = ["item", "cursor", "deleted", "complete", "skipped"] as const;
+export type PullEventKey = (typeof PULL_EVENT_KEYS)[number];
+
+/**
+ * The identity of an item as given, which the gate gives with its answer for an `item` event: the text its `type` and
+ * its `external_id` hold, each found by textOnChain (a data property holding text, on the item or on its prototype
+ * chain, read from the descriptor) and well-formed (isWellFormedText); null where it is not one. Text that is not
+ * well-formed is no part of an identity: UTF-8 would turn its lone half of a surrogate pair into U+FFFD on its way to
+ * the database, where it would name another item.
+ */
+export interface ItemIdentity { type: string | null; external_id: string | null }
+
+/**
+ * The gate's answer for a pull event (pullEventVariant): its variant, its value (the one read of the event's field),
+ * whether the gate accepted it as a deletion, in the form its variant names (`deleted`, or an `item` of type delete),
+ * for an `item` event alone the item's identity as given (`identity`), and for a `skipped` event alone its reason as
+ * given (`reason`: the text `reason` holds, textOnChain, where the value is an object of one own enumerable key, neither
+ * a proxy nor a list; else null).
+ */
+export interface PullEventAnswer { key: PullEventKey; value: unknown; deletion: boolean; identity?: ItemIdentity; reason?: string | null }
+
+/**
+ * The one variant of a pull event, the outer shape the runner and the conformance kit both decide with this function:
+ * a record (isPlainRecord: not a proxy, an array, a class instance or an object of another built-in kind) whose own
+ * keys — enumerable or not, strings or symbols — are exactly one, the name of a variant, held by a data property (an
+ * accessor is refused unread); its value is not undefined, and `complete` is only `true`. The field is read once, from
+ * its descriptor, and the answer gives its value: a caller takes the value from the answer and does not read the event
+ * again.
+ *
+ * It is also the one gate of a deletion, in both of its forms: an event names a deletion when it is `deleted` and its
+ * value is one (deletionOf), or when it is `item` and the item may name one (mayNameDeletion: a `type` found on the item
+ * or anywhere on its prototype chain is the text `delete`, or an accessor). Such an event is in addition an ordinary
+ * object by the structured clone, and in the `item` form the item as given, before any copy that tidies it, is a
+ * deletion of the contract's shape (isDeletionItem): a record of the deletion contract's fields alone, each of its
+ * type. Past those checks the event holds nothing but the deletion's fields of plain data, so the clone decides for the
+ * event as it decides for the deletion's own record (isOrdinaryObject). An event that names a deletion and fails the
+ * gate is an event of a wrong shape for the runner and for the kit, before anything is acted on. A callable is no item:
+ * an `item` event whose value is a function (a class, a callable proxy) is an event of a wrong shape, told by its kind
+ * and read in no part. The gate answers on the event as given, before a caller copies it; the answer says whether it
+ * accepted a deletion (`deletion`), and for an item gives its identity as given (`identity`: its `type` and
+ * `external_id` by textOnChain, so no code of the item runs, each only when it is well-formed text), which a caller uses
+ * where it has no copy to read (a sighting of an item whose copy is refused); for a skip it gives the reason as given
+ * (`reason`), read the same way. The copy a caller then acts on passes the gate again and must agree with that answer,
+ * its identity included (copyAgrees). Null for any other event. What the value must hold beyond that (an item, a
+ * cursor, a deletion's type of item and id, a skip reason of the kind's list) is each caller's own check.
+ */
+export function pullEventVariant(ev: unknown): PullEventAnswer | null {
+  // a record (isPlainRecord) of one own key, decided with the one read of its field: the steps of isPlainRecord and
+  // isOrdinaryObject for an object of a single property, so the field's descriptor is read here alone
+  if (typeof ev !== "object" || ev === null || utilTypes.isProxy(ev)) return null;
+  const proto: unknown = Object.getPrototypeOf(ev);
+  if ((proto !== Object.prototype && proto !== null) || hasBuiltinSlots(ev)) return null;
+  const keys = Reflect.ownKeys(ev);
+  if (keys.length !== 1) return null;
+  const key = keys[0];
+  if (typeof key !== "string" || !(PULL_EVENT_KEYS as readonly string[]).includes(key)) return null;
+  const d = Reflect.getOwnPropertyDescriptor(ev, key);
+  if (!d || !Object.hasOwn(d, "value")) return null;
+  const value: unknown = d.value;
+  // an event whose one field holds plain data is told from an object of another kind by the structured clone, as
+  // isOrdinaryObject tells it
+  const held = (typeof value === "object" && value !== null) || typeof value === "function" || typeof value === "symbol";
+  if (!held && !clonedAsOrdinary(ev)) return null;
+  if (value === undefined || (key === "complete" && value !== true)) return null;
+  // the gate of a deletion; the item's shape is read before the clone, so the clone reads plain data alone
+  if (key === "deleted") {
+    if (deletionOf(value) === null) return { key, value, deletion: false };
+    return clonedAsOrdinary(ev) ? { key, value, deletion: true } : null;
+  }
+  if (key === "skipped") return { key, value, deletion: false, reason: skipReasonOf(value) };
+  if (key !== "item") return { key: key as PullEventKey, value, deletion: false };
+  // a callable is no item: told by its kind alone, so neither a class nor a callable proxy is read
+  if (typeof value === "function") return null;
+  let deletion = false;
+  if (mayNameDeletion(value)) {
+    if (!(isDeletionItem(value) && clonedAsOrdinary(ev))) return null;
+    deletion = true;
+  }
+  return { key, value, deletion, identity: { type: identityText(value, "type"), external_id: identityText(value, "external_id") } };
+}
+
+/** A part of an item's identity (ItemIdentity): the text textOnChain finds for `key`, when it is well-formed; else null. */
+function identityText(v: unknown, key: string): string | null {
+  const t = textOnChain(v, key);
+  return t !== null && isWellFormedText(t) ? t : null;
+}
+
+/**
+ * The text a property `key` holds where it is found first on a value or on its prototype chain: its value when that is
+ * a data property holding text; null when it is an accessor (not called), holds anything else or is not there, when the
+ * value is neither an object nor a function, and when a proxy is met on the chain before it (the proxy is not read).
+ * Each object or function of the chain is read by its own descriptor of `key` and its prototype, so no code of the value
+ * runs.
+ */
+export function textOnChain(v: unknown, key: string): string | null {
+  if ((typeof v !== "object" && typeof v !== "function") || v === null) return null;
+  for (let o: object | null = v; o !== null; o = Object.getPrototypeOf(o) as object | null) {
+    if (utilTypes.isProxy(o)) return null;
+    const d = Reflect.getOwnPropertyDescriptor(o, key);
+    if (d !== undefined) return Object.hasOwn(d, "value") && typeof d.value === "string" ? d.value : null;
+  }
+  return null;
+}
+
+/**
+ * The reason of a `skipped` event's value as given: the text `reason` holds (textOnChain) where the value is an object of
+ * one own enumerable key (nothing else in the event), neither a proxy (not read) nor a list; null otherwise. Its own
+ * keys are listed by the engine and its fields read from their descriptors, so no code of the value runs.
+ */
+function skipReasonOf(v: unknown): string | null {
+  if (typeof v !== "object" || v === null || utilTypes.isProxy(v) || Array.isArray(v)) return null;
+  let keys: string[];
+  try {
+    keys = Object.keys(v);
+  } catch {
+    // an object of the host whose keys cannot be listed (a module namespace before its bindings are set)
+    return null;
+  }
+  return keys.length === 1 ? textOnChain(v, "reason") : null;
+}
+
+/**
+ * Whether the copy a caller acts on agrees with the gate's answer for the event as given (`given`, pullEventVariant):
+ * the copy, held by an event of its own (`copy`: `{ item: <the tidy copy> }`, or `{ deleted: <the deletion read from
+ * the value> }`, null when it holds none), passes the gate as the same variant, is a deletion exactly when the event
+ * as given was accepted as one, and, for an item, has the identity as given: its `type` and its `external_id`, read by
+ * the gate's same rule (ItemIdentity), are each the same text as the item's as given, or no text on both sides. All
+ * that the gate answers on the item as given before the copy is so compared after it. The runner and the kit act on
+ * their copy alone, and only when it agrees; a disagreement is an event of a wrong shape, as a refusal of the gate is.
+ * A copy can differ from the item as given when making it runs code of the item (an accessor of another field that
+ * changes its `type` or its id, say, or an accessor that holds the id), which the gate, reading descriptors only, never
+ * runs. A caller compares once the tidy copy passed the sanitiser.
+ */
+export function copyAgrees(given: PullEventAnswer, copy: unknown): boolean {
+  const c = pullEventVariant(copy);
+  if (c === null || c.key !== given.key || c.deletion !== given.deletion) return false;
+  if (given.key !== "item") return true;
+  return c.identity !== undefined && given.identity !== undefined
+    && c.identity.type === given.identity.type && c.identity.external_id === given.identity.external_id;
+}
+
+/**
+ * Whether the item of an `item` event may name a deletion: a property `type` found on the item or anywhere on its
+ * prototype chain holds the text `delete`, or is an accessor, which is not called (a copy of the item would call it).
+ * The walk goes through every object and every function of the chain to its end (a class used as a prototype, and the
+ * classes it inherits from, are read like any object), and each is read by its own descriptor of `type` and its
+ * prototype, so no code of the item runs; a proxy on the chain, the item itself included, could answer `type` only
+ * through its traps, so it is taken as one that may name a deletion, unread. Such an item passes the gate only as a
+ * record of the deletion contract's fields alone (isDeletionItem), so an item that takes `type` from its class or from
+ * another prototype is an event of a wrong shape. An item that is itself a function never reaches this walk: the gate
+ * refuses it by its kind.
+ */
+function mayNameDeletion(v: unknown): boolean {
+  if ((typeof v !== "object" && typeof v !== "function") || v === null) return false;
+  for (let o: object | null = v; o !== null; o = Object.getPrototypeOf(o) as object | null) {
+    if (utilTypes.isProxy(o)) return true;
+    const d = Reflect.getOwnPropertyDescriptor(o, "type");
+    if (d !== undefined && (!Object.hasOwn(d, "value") || d.value === "delete")) return true;
+  }
+  return false;
+}
+
+/** The fields of the deletion contract (delete.schema.json), read once from the compiled schema: all and the required. */
+let deletionFields: { all: ReadonlySet<string>; required: readonly string[] } | null = null;
+function deletionContract(): { all: ReadonlySet<string>; required: readonly string[] } {
+  if (deletionFields) return deletionFields;
+  const s = contractSchema("delete").schema as { properties?: Record<string, unknown>; required?: string[] };
+  deletionFields = { all: new Set(Object.keys(s.properties ?? {})), required: [...(s.required ?? [])] };
+  return deletionFields;
+}
+
+/**
+ * Whether an item, as the connector gave it, is a deletion of the contract's shape: a record (isPlainRecord: its
+ * prototype Object.prototype or null, an ordinary object) whose own keys are fields of the deletion contract
+ * (delete.schema.json), its required ones among them, and nothing else (no other field, no symbol), each held by an
+ * enumerable data property of its type: text, as every field of that contract is, and `type` the text `delete`. The
+ * fields are read from their descriptors, so no code of the item runs. The values themselves (a type of item, an id)
+ * are each caller's own check, as for `deleted`.
+ */
+function isDeletionItem(x: unknown): boolean {
+  if (!isPlainRecord(x)) return false;
+  const { all, required } = deletionContract();
+  const keys = Reflect.ownKeys(x);
+  for (const k of keys) {
+    if (typeof k !== "string" || !all.has(k)) return false;
+    const d = Reflect.getOwnPropertyDescriptor(x, k);
+    if (!d || !Object.hasOwn(d, "value") || d.enumerable !== true || typeof d.value !== "string") return false;
+    if (k === "type" && d.value !== "delete") return false;
+  }
+  return required.every((k) => keys.includes(k));
+}
+
+/**
+ * Whether the structured clone copies an object as an ordinary object (an object, not a list, whose prototype is
+ * Object.prototype); false when it refuses the object (a weak reference, a finalization registry, an iterator of an
+ * array or of a text, an Intl object and every other kind it has no copy for) or copies it as an object of another
+ * kind. The clone reads the own enumerable properties of the object and of each object it holds, and no prototype: it is
+ * called only where each of them is a data property, so no code of the value runs.
+ */
+function clonedAsOrdinary(x: object): boolean {
+  try {
+    const copy: unknown = structuredClone(x);
+    return typeof copy === "object" && copy !== null && !Array.isArray(copy) && Object.getPrototypeOf(copy) === Object.prototype;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether a value is a buffer, a view or a date: an object with bytes or a time of its own, told by its kind and not by
+ * its prototype (none included). Such a value is no record, whatever own properties it carries: the runner refuses a
+ * deletion held by one as an event of a wrong shape, and the conformance kit refuses it where it expects a record.
+ */
+export function isBufferViewOrDate(x: unknown): boolean {
+  return typeof x === "object" && x !== null && (ArrayBuffer.isView(x) || utilTypes.isAnyArrayBuffer(x) || utilTypes.isDate(x));
+}
+
+/**
+ * Whether a value is a built-in collection: an array, a map, a set, a weak map or a weak set, told by what it is and not
+ * by its prototype (none included). Such a value is no record, whatever own properties it carries; the kit's copy
+ * makes again only an array, a map or a set with its own prototype, and fails every other collection.
+ */
+export function isCollection(x: unknown): boolean {
+  return Array.isArray(x) || utilTypes.isMap(x) || utilTypes.isSet(x) || utilTypes.isWeakMap(x) || utilTypes.isWeakSet(x);
+}
+
+/**
+ * Whether an object has the internal slots of one of the built-in kinds util.types names, told by what it is and not by
+ * its prototype (none included): a collection (isCollection), a buffer, a view or a date (isBufferViewOrDate), a boxed
+ * primitive, a regular expression, an error, a promise, a generator, an iterator of a map or a set, an arguments
+ * object, a module namespace or a value of the host. Such an object is no record, whatever own properties it carries.
+ */
+export function hasBuiltinSlots(x: object): boolean {
+  return isCollection(x) || isBufferViewOrDate(x) || utilTypes.isBoxedPrimitive(x) || utilTypes.isRegExp(x)
+    || utilTypes.isNativeError(x) || utilTypes.isPromise(x) || utilTypes.isGeneratorObject(x) || utilTypes.isMapIterator(x)
+    || utilTypes.isSetIterator(x) || utilTypes.isArgumentsObject(x) || utilTypes.isModuleNamespaceObject(x)
+    || utilTypes.isExternal(x);
+}
+
+/**
+ * Whether an object is an ordinary object, the only kind of object a record is: not a proxy, without the internal slots
+ * of a kind util.types names (hasBuiltinSlots), and, when every own property is a data property holding neither an
+ * object, a function nor a symbol, copied by the structured clone as an ordinary object (clonedAsOrdinary). The clone
+ * copies an object of another kind as that kind (a boxed primitive, a date, an error) or refuses it (a weak reference,
+ * a finalization registry, an iterator of an array or of a text, an Intl object and every other kind it has no copy
+ * for), so this last step covers those kinds util.types does not name; it runs no code of the value, since nothing it
+ * reads is an accessor or an object, and it reads no prototype.
+ *
+ * What the rule does not tell apart. An object the language itself treats as ordinary (an instance of a class written
+ * in the language, the host's own such classes among them) is ordinary here, and a record when its prototype was
+ * replaced by Object.prototype or null (isPlainRecord): neither util.types nor the clone sees its class. An object with
+ * an accessor or an object among its own properties is told by util.types alone, so an object of a kind util.types does
+ * not name that carries one of them, its prototype replaced, passes here. Held as a deletion it is none, since deletionOf
+ * takes only fields of plain data, where the clone decides; as the event that names a deletion, in either form, it is
+ * decided by the clone too (pullEventVariant); as the event of a variant whose value is itself an object and names no
+ * deletion (an item that is no deletion, for one) it is read as a record: nothing of it is used but its one property,
+ * and that value meets its own check. Neither gives a connector anything an ordinary event does not give it. The kit's copy fails an accessor and
+ * copies an object's fields one by one, so the kit and the runner read such an object alike.
+ */
+export function isOrdinaryObject(x: object): boolean {
+  if (utilTypes.isProxy(x) || hasBuiltinSlots(x)) return false;
+  for (const k of Reflect.ownKeys(x)) {
+    const d = Reflect.getOwnPropertyDescriptor(x, k);
+    if (!d || !Object.hasOwn(d, "value")) return true;
+    const v: unknown = d.value;
+    if ((typeof v === "object" && v !== null) || typeof v === "function" || typeof v === "symbol") return true;
+  }
+  return clonedAsOrdinary(x);
+}
+
+/**
+ * Whether a value is a record, by the rule the conformance kit applies to its own copy of an event's value: an object
+ * whose prototype is Object.prototype or null and that is an ordinary object (isOrdinaryObject). An array, a map or a
+ * set, a buffer, a view or a date, a boxed primitive and an object of every other kind util.types names, with its
+ * prototype or without one, and a class instance with its class's prototype are no record, whatever own properties they
+ * carry; an object of a built-in kind util.types does not name is none when its own properties are data holding text,
+ * numbers, booleans, big integers, null or undefined (isOrdinaryObject says when else, and what the rule does not tell
+ * apart).
+ */
+export function isPlainRecord(x: unknown): x is Record<string, unknown> {
+  // a proxy first: its prototype is read through a trap
+  if (typeof x !== "object" || x === null || utilTypes.isProxy(x)) return false;
+  const proto: unknown = Object.getPrototypeOf(x);
+  return (proto === Object.prototype || proto === null) && isOrdinaryObject(x);
+}
+
+/**
+ * An id an event names, as the kit accepts it: well-formed text (no lone half of a surrogate pair, which UTF-8 would
+ * turn into U+FFFD on its way to the database) of 1 to 200 characters (code points), no control, line-break or
+ * direction character.
+ */
+export const isEventId = (v: unknown): v is string =>
+  typeof v === "string" && v.length > 0 && [...v].length <= 200 && !CTL.test(v) && !HAS_LONE_SURROGATE.test(v);
+
+/**
+ * Whether `v` is well-formed text: a string with no lone half of a surrogate pair, which UTF-8 would turn into U+FFFD on
+ * its way to the database, where it would name another item. Only such text is part of an identity (ItemIdentity), and
+ * the runner records a sighting of no other id.
+ */
+export const isWellFormedText = (v: unknown): v is string => typeof v === "string" && !HAS_LONE_SURROGATE.test(v);
+
+/**
+ * The deletion the value of a `deleted` event names: a record (isPlainRecord) whose own properties, keyed by text or by
+ * symbols, are all data properties holding text, a number, a boolean or null, `of` and `external_id` among them, its
+ * `of` a type of item and its `external_id` an id (isEventId); null for any other value (a value with an accessor or a
+ * function, a record holding an object or a list, a class instance, a collection or an object of another built-in kind
+ * with its prototype or without one). The properties are read from their descriptors, so no code of the value runs. The
+ * runner acts on a `deleted` event only through this function, and the kit decides by it on its own copy of the value.
+ * It is not the whole of either: before it, both refuse as an event of a wrong shape an event that names a deletion and
+ * is no ordinary object by the structured clone (pullEventVariant), the kit fails a value its copy cannot read (an
+ * accessor, a function, a class instance, a collection or an object of another built-in kind without its prototype) and
+ * the runner refuses a buffer, a view or a date as an event of a wrong shape; after it, the kit's first pull checks that
+ * the manifest produces `of`.
+ * A deletion item (type `delete`) is not read here: its shape is the gate's (pullEventVariant), and past it it is an
+ * item, sanitised as one. What this function reads from a `deleted` event's value, and the sanitised copy of an item,
+ * pass the gate again before they are acted on (copyAgrees).
+ */
+export function deletionOf(x: unknown): { of: ItemType; external_id: string } | null {
+  if (!isPlainRecord(x)) return null;
+  const fields = new Map<string | symbol, unknown>();
+  for (const k of Reflect.ownKeys(x)) {
+    const d = Reflect.getOwnPropertyDescriptor(x, k);
+    if (!d || !Object.hasOwn(d, "value")) return null;
+    const v: unknown = d.value;
+    if (v !== null && typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") return null;
+    fields.set(k, v);
+  }
+  const of = fields.get("of"), id = fields.get("external_id");
+  return typeof of === "string" && (ITEM_TYPES as readonly string[]).includes(of) && isEventId(id) ? { of: of as ItemType, external_id: id } : null;
+}
 
 /** Characters the contract refuses in one-line fields (`not: {pattern: CTL}` of the schemas). */
 const CTL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
@@ -21,6 +363,8 @@ const CTL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/
 const DIRECTION = /[\u202a-\u202e\u2066-\u2069]/g;
 const CTL_ALL = new RegExp(CTL.source, "g");
 const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+/** The same pattern without the global flag, for a test that keeps no position between calls. */
+const HAS_LONE_SURROGATE = new RegExp(LONE_SURROGATE.source);
 
 /** Transport fields: not part of the content hash. A new source revision with the same content is `unchanged`. */
 export const TRANSPORT_FIELDS = ["external_version"] as const;

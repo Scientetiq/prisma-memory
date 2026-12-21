@@ -35,4 +35,22 @@ export const CONNECTOR_KIND_TEXT = {
       token: "Access token",
     },
   },
+  zoom: {
+    title: "Zoom",
+    description: "Each person connects their own Zoom account on My sources. Transcripts of the cloud recordings in that account arrive in their personal space.",
+    fields: {
+      language: { title: "Meeting language", description: "Used when the provider does not state a meeting's language." },
+    },
+    secrets: {
+    },
+  },
+  google_meet: {
+    title: "Google Meet",
+    description: "Each person connects their own Google account on My sources. Transcripts of the meetings they organised arrive in their personal space.",
+    fields: {
+      language: { title: "Meeting language", description: "Used when the provider does not state a meeting's language." },
+    },
+    secrets: {
+    },
+  },
 } satisfies Record<string, KindText>;

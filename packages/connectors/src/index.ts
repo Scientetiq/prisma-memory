@@ -36,4 +36,18 @@ export * from "./sdk/signatures.ts";
 export {
   DECLARABLE_CODES, DELIVERY_CODES, FAILURE_CLASSES, failureClass, RUN_CODES, runFailure, runFailureCode, testAnswerCode, type FailureClass,
 } from "./failure.ts";
-export * from "./oauth/index.ts";
+// the OAuth module by name: its helpers browserEndpoint, postForm and exchange stay inside the package
+export {
+  accessToken, beginAuthorization, clientCredentialsToken, compareScopes, completeAuthorization, grantedRights, OAUTH_RESULT_CODES, revoke,
+  type GrantedRightsResult, type OAuthDependencies, type OAuthProvider, type OAuthResultCode,
+} from "./oauth/index.ts";
+export {
+  checkGrant, completionAnswer, loadGrantRecord, oauthKindAvailable, oauthProvider, renewalFailure, startOAuthPull,
+  EXCHANGE_TIMEOUT_MS, OAUTH_CALLBACK_PATH,
+  type CompletionAnswer, type GrantCode, type GrantRecord, type OAuthSettings, type PullStart, type PullStartDeps, type PullStartRefusal, type TokenOutcome,
+} from "./oauth/grant.ts";
+// the gateway's requests of a grant: the authorisation address, the exchange of a code and the revocation of a token
+export {
+  authorizationAddress, exchangeCode, grantedScopes, newAttempt, readAttempt, revokeRefreshToken, sameState, PENDING_TTL_SEC,
+  type OAuthAttempt,
+} from "./oauth/grant.ts";

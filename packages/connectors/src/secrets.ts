@@ -221,6 +221,123 @@ export async function deleteConnectorSecretIf(q: Queryable, connectorId: string,
   return rowCount === 1;
 }
 
+// ---------------------------------------------------------------- the token store of connections to provider accounts
+//
+// connector_oauth_secrets (20-meeting-connectors.sql): the refresh token of a grant (name `refresh`) and the one pending
+// authorisation (name `attempt`), encrypted like a connector secret. The gateway reads, writes and deletes the rows
+// with the helpers below; the workers reach the store only through the two functions of the schema file, called here.
+// No access token is ever stored.
+
+export type OAuthSecretName = "refresh" | "attempt";
+const OAUTH_NAMES: ReadonlySet<string> = new Set(["refresh", "attempt"]);
+
+/** One row of the store as stored: ciphertext, key id, and for an attempt its expiry (database clock). */
+export interface OAuthStoredRow extends StoredSecret { readonly expires_at: Date | null }
+
+function checkOAuthId(connectorId: unknown, name: unknown): void {
+  if (typeof connectorId !== "string" || !UUID.test(connectorId)) throw secretError("secret_invalid", name);
+  if (typeof name !== "string" || !OAUTH_NAMES.has(name)) throw secretError("secret_invalid", name);
+}
+
+/** A value of the store encrypted with the current key, as a row keeps it (and as the replace function takes it). */
+export function sealOAuthValue(keyring: SettingsKeyring, name: OAuthSecretName, plain: string): StoredSecret {
+  checkValue(name, plain);
+  const { kid, key } = keyring.current;
+  return { enc_kid: kid, value: encryptWithKey(key, plain) };
+}
+
+/** The plaintext of a stored row of the store; null when it cannot be read (no key of its kid, damaged, not a string). */
+export function openOAuthValue(keyring: SettingsKeyring, row: { enc_kid: unknown; value: unknown } | null): string | null {
+  return row ? open(keyring, row.enc_kid, row.value) : null;
+}
+
+/** One row of the store as stored, without decrypting it (the gateway); null when absent. */
+export async function readOAuthSecret(q: Queryable, connectorId: string, name: OAuthSecretName): Promise<OAuthStoredRow | null> {
+  checkOAuthId(connectorId, name);
+  const { rows } = await q.query("SELECT enc_kid, value, expires_at FROM connector_oauth_secrets WHERE connector_id = $1 AND name = $2", [connectorId, name]);
+  const r = rows[0] as { enc_kid: string; value: EncryptedValue; expires_at: Date | null } | undefined;
+  return r ? { enc_kid: r.enc_kid, value: r.value, expires_at: r.expires_at ?? null } : null;
+}
+
+/**
+ * Writes one row of the store over any earlier one (the gateway, inside its transaction). An attempt expires `ttlSec`
+ * seconds after the database clock; a refresh row has no expiry. Returns what the row now stores.
+ */
+export async function writeOAuthSecret(q: Queryable, keyring: SettingsKeyring, connectorId: string, name: OAuthSecretName, plain: string,
+                                       ttlSec: number | null = null): Promise<StoredSecret> {
+  checkOAuthId(connectorId, name);
+  if ((name === "attempt") !== (ttlSec !== null) || (ttlSec !== null && !(Number.isSafeInteger(ttlSec) && ttlSec > 0)))
+    throw secretError("secret_invalid", name);
+  const sealed = sealOAuthValue(keyring, name, plain);
+  await q.query(
+    "INSERT INTO connector_oauth_secrets (connector_id, name, enc_kid, value, expires_at) "
+    + "VALUES ($1, $2, $3, $4::jsonb, CASE WHEN $5::integer IS NULL THEN NULL ELSE clock_timestamp() + make_interval(secs => $5::integer) END) "
+    + "ON CONFLICT (connector_id, name) DO UPDATE SET enc_kid = EXCLUDED.enc_kid, value = EXCLUDED.value, expires_at = EXCLUDED.expires_at, updated_at = now()",
+    [connectorId, name, sealed.enc_kid, JSON.stringify(sealed.value), ttlSec]);
+  return sealed;
+}
+
+/** Deletes one row of the store only while it holds exactly what was read; true when it did. */
+export async function deleteOAuthSecretIf(q: Queryable, connectorId: string, name: OAuthSecretName, expected: StoredSecret): Promise<boolean> {
+  checkOAuthId(connectorId, name);
+  const { rowCount } = await q.query(
+    "DELETE FROM connector_oauth_secrets WHERE connector_id = $1 AND name = $2 AND enc_kid = $3 AND value = $4::jsonb",
+    [connectorId, name, expected.enc_kid, JSON.stringify(expected.value)]);
+  return rowCount === 1;
+}
+
+/** Deletes both rows of the store of a connection, whichever exist; the number deleted. */
+export async function deleteOAuthSecrets(q: Queryable, connectorId: string): Promise<number> {
+  if (typeof connectorId !== "string" || !UUID.test(connectorId)) throw secretError("secret_invalid", null);
+  const { rowCount } = await q.query("DELETE FROM connector_oauth_secrets WHERE connector_id = $1", [connectorId]);
+  return rowCount ?? 0;
+}
+
+export const OAUTH_BEGIN_OUTCOMES = ["revoked", "lease_lost", "not_active", "owner_inactive", "consent_outdated", "attempt_pending", "ok"] as const;
+export type OAuthBeginOutcome = (typeof OAUTH_BEGIN_OUTCOMES)[number];
+
+/** What connector_oauth_begin answered. `grant` and `refresh` only with `ok`, each null where absent. */
+export interface OAuthBegin {
+  outcome: OAuthBeginOutcome;
+  /** The grant record: its generation (as text: a bigint), granted scopes and the time it was completed. */
+  grant: { generation: string; scopes_granted: string[] | null; granted_at: Date | null } | null;
+  /** The row `refresh` as stored (not decrypted). */
+  refresh: StoredSecret | null;
+}
+
+/**
+ * The start of a pull of such a connection (the workers): connector_oauth_begin with the run's lease and the fallback
+ * of the consent version, one statement of its own (the caller sends it outside a transaction block).
+ */
+export async function oauthBegin(q: Queryable, connectorId: string, lease: string, consentDefault: string): Promise<OAuthBegin> {
+  if (typeof connectorId !== "string" || !UUID.test(connectorId)) throw secretError("secret_invalid", null);
+  const { rows } = await q.query(
+    "SELECT outcome, generation::text AS generation, scopes_granted, granted_at, enc_kid, value FROM connector_oauth_begin($1::uuid, $2, $3)",
+    [connectorId, lease, consentDefault]);
+  const r = rows[0] as { outcome: unknown; generation: string | null; scopes_granted: string[] | null; granted_at: Date | null; enc_kid: string | null; value: EncryptedValue | null } | undefined;
+  const outcome = OAUTH_BEGIN_OUTCOMES.find((o) => o === r?.outcome);
+  if (!r || !outcome) throw new Error("connector_oauth_begin answered no known outcome");
+  if (outcome !== "ok") return { outcome, grant: null, refresh: null };
+  return {
+    outcome,
+    grant: r.generation === null ? null : { generation: r.generation, scopes_granted: r.scopes_granted ?? null, granted_at: r.granted_at ?? null },
+    refresh: r.enc_kid !== null && r.value !== null ? { enc_kid: r.enc_kid, value: r.value } : null,
+  };
+}
+
+/**
+ * A rotation inside the grant (the workers): connector_oauth_refresh_replace. True when the caller still held the live
+ * lease, the grant had that generation and the row held exactly `expected`; the row then holds `next`.
+ */
+export async function oauthRefreshReplace(q: Queryable, connectorId: string, generation: string, lease: string,
+                                          expected: StoredSecret, next: StoredSecret): Promise<boolean> {
+  if (typeof connectorId !== "string" || !UUID.test(connectorId)) throw secretError("secret_invalid", null);
+  const { rows } = await q.query(
+    "SELECT connector_oauth_refresh_replace($1::uuid, $2::bigint, $3, $4, $5::jsonb, $6, $7::jsonb) AS replaced",
+    [connectorId, generation, lease, expected.enc_kid, JSON.stringify(expected.value), next.enc_kid, JSON.stringify(next.value)]);
+  return rows[0]?.replaced === true;
+}
+
 /**
  * A keyed fingerprint of a secret value for the admin API and the audit journal: "fp:<kid>:<16 hex>" of
  * HMAC-SHA256 under the current settings key. Without the key it cannot be used to test guesses; two fingerprints are

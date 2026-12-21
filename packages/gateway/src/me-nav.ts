@@ -18,6 +18,7 @@ import { requireHuman } from "./workplace.ts";
 import { custodyHeldCount } from "./custody.ts";
 import { navFocusStale, profileEnabled } from "./profile.ts";
 import { hooksReceiving } from "./connectors/hooks.ts";
+import { meetingSourcesShown, type AccountsOptions } from "./connectors/accounts.ts";
 
 export interface MeNav {
   meetings: { new: number; asked: number };
@@ -46,7 +47,10 @@ export interface MeNav {
    * hidden from agents, not counted — no field.
    */
   profile_focus_stale?: string;
-  /** "My sources": the field is there only while the hooks take deliveries (webhooks on, connectors not off). */
+  /**
+   * "My sources": the field is there while the hooks take deliveries (webhooks on, connectors not off), or a kind that a
+   * person connects with their own provider account is available, or the person has a connection of such a kind.
+   */
   sources_enabled?: true;
 }
 
@@ -56,7 +60,7 @@ export type NavPart = typeof NAV_PARTS[number];
 /** No more than this many expiring keys in the answer: a person has no more than limits.personal_keys_max (5) personal keys. */
 const KEYS_MAX = 50;
 
-export async function meNav(app: App, caller: Caller): Promise<MeNav> {
+export async function meNav(app: App, caller: Caller, accounts: AccountsOptions = {}): Promise<MeNav> {
   await requireHuman(app, caller, "View the workspace menu summary", { path: "/", section: "Overview" });
   const me = caller.person!.id;
   const failed = new Set<NavPart>();
@@ -94,6 +98,12 @@ export async function meNav(app: App, caller: Caller): Promise<MeNav> {
     log.warn("me_nav_profile_failed", { error: (logText(e, "message") ?? "").slice(0, 200) });
     return null;
   }) : null;
+  // "My sources": the hooks first; the kinds a person connects themselves only when the hooks do not show it (their one
+  // EXISTS query only when no such kind is available); a failure — no item (the list of parts is closed by the contract)
+  const sources = hooksReceiving(app) || await meetingSourcesShown(app, me, accounts).catch((e: unknown) => {
+    log.warn("me_nav_sources_failed", { error: (logText(e, "message") ?? "").slice(0, 200) });
+    return false;
+  });
   return {
     meetings,
     plans_pending: plans,
@@ -107,15 +117,15 @@ export async function meNav(app: App, caller: Caller): Promise<MeNav> {
     incomplete: NAV_PARTS.filter((p) => failed.has(p)),   // always in the same order
     // like agent sign-in: turning the work profile on shows at once (settings reread above); off — no field
     ...(profileOn ? { profile_enabled: true as const, ...(focusStaleAt ? { profile_focus_stale: focusStaleAt } : {}) } : {}),
-    ...(hooksReceiving(app) ? { sources_enabled: true as const } : {}),
+    ...(sources ? { sources_enabled: true as const } : {}),
   };
 }
 
 /** GET /api/v1/me/nav — only a person in the workplace (an agent key and the preview get 403); the limit bucket is nav. */
-export function registerMeNav(r: Hono<any>, app: App): void {
+export function registerMeNav(r: Hono<any>, app: App, accounts: AccountsOptions = {}): void {
   r.get("/api/v1/me/nav", async (c) => {
     const caller = c.get("caller") as Caller;
     app.limiter.check(caller, "nav");
-    return c.json(await meNav(app, caller));
+    return c.json(await meNav(app, caller, accounts));
   });
 }

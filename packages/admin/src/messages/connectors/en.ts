@@ -147,7 +147,7 @@ export const connectors = {
 
 export const connectorErrors = {
   "egress_request_invalid": {
-    "text": "The connector built a request the egress policy refuses (method, headers or size).",
+    "text": "The connector built a request the egress policy refuses (method, headers or size, or an address that carries the run's access token).",
     "action": "Report it to the connector's author; the run retries by itself."
   },
   "egress_dns": {
@@ -254,6 +254,30 @@ export const connectorErrors = {
     "text": "Object storage is unavailable.",
     "action": "Check object storage; processing retries automatically."
   },
+  "oauth_refused": {
+    "text": "This connector's authorisation at the vendor can no longer be used.",
+    "action": "Open My sources and reconnect the account, or pause and resume it. If it comes back, an administrator checks the vendor application: the API is enabled and the permission is allowed."
+  },
+  "oauth_app_missing": {
+    "text": "Connecting to this vendor is not set up here, or the vendor refuses the application.",
+    "action": "An administrator checks that connectors are turned on, that the workplace address is set and that the application's client id and secret are in the settings."
+  },
+  "oauth_scope_missing": {
+    "text": "The vendor did not grant a permission this connector needs.",
+    "action": "Reconnect and allow it."
+  },
+  "listing_too_large": {
+    "text": "The vendor's list of one day's meetings is longer than a connector can follow.",
+    "action": "Pause and resume the connector to try that day again. A reconnect starts a new reading, which begins after that day only when the day is more than 30 days old."
+  },
+  "oauth_attempt_pending": {
+    "text": "The account was being connected, so this run did not start collecting.",
+    "action": "None: the collection was left out on purpose."
+  },
+  "oauth_owner_inactive": {
+    "text": "The person the connector writes as is not active. The connector was closed and its tokens were removed.",
+    "action": "None: nothing is to be done on this connector."
+  },
   "connector_not_active": {
     "text": "The connector is not active, so the requested run did not start.",
     "action": "Resume the connector, then run it again."
@@ -340,7 +364,7 @@ export const connectorErrors = {
   },
   "consent_outdated": {
     "text": "The meeting consent text changed since the run-as person acknowledged it.",
-    "action": "The run-as person acknowledges the current text; held meetings are then delivered."
+    "action": "The run-as person acknowledges the current text. Held meetings whose content is still kept then go back to delivery, which applies its usual checks and needs an active connector."
   },
   "open_check": {
     "text": "The record would be open to agents, and the open-content check found something that must stay closed.",
@@ -466,6 +490,10 @@ export const connectorErrors = {
     "text": "This connector kind is unavailable.",
     "action": "Choose a kind enabled in this installation."
   },
+  "connector_kind_personal": {
+    "text": "This kind is connected by each person on My sources.",
+    "action": "Ask the person to connect their own account on My sources. Here you can change only the name, the schedule and the daily limits."
+  },
   "connector_owner": {
     "text": "This connector needs a run-as person.",
     "action": "Choose an active person who can write to the target."
@@ -577,5 +605,41 @@ export const connectorErrors = {
   "push_disabled": {
     "text": "Webhook ingestion is disabled for this installation.",
     "action": "Enable webhook ingestion in Integrations after reviewing its reach."
+  }
+};
+
+/** The reasons a pull decided a meeting without an item (the skipped counts of its runs), with what to do. */
+export const connectorSkipReasons = {
+  "no_transcript": {
+    "text": "The meeting had no finished transcript when the connector moved past its day.",
+    "action": "Turn on transcripts at the vendor."
+  },
+  "transcript_unreadable": {
+    "text": "The meeting's transcript could not be used: it had no usable text, or the vendor's answer about it was not in the expected form.",
+    "action": "None: report it if it happens often."
+  },
+  "transcript_too_large": {
+    "text": "The meeting is above a limit of one meeting: the size of its transcript, the number of its transcripts or segments, or the requests needed to read it.",
+    "action": "None."
+  },
+  "download_host_unlisted": {
+    "text": "A download address of the meeting, or a redirect from it, was not one the connector may follow.",
+    "action": "Report it to the connector's author."
+  },
+  "download_refused": {
+    "text": "The vendor refused the request for this meeting's data.",
+    "action": "Check at the vendor who may download this meeting's data."
+  },
+  "provider_gone": {
+    "text": "The vendor answered that this meeting's data is not available.",
+    "action": "None."
+  },
+  "provider_unavailable": {
+    "text": "This meeting could not be read before the connector moved past its day: a request for it failed, or reading it took longer than the time allowed for one meeting.",
+    "action": "Reconnect the account on My sources to read it again, if the meeting is still within the days a first reading covers. If the meeting is skipped the same way after a reconnect, reading it may take longer than the time allowed for one meeting, or a request for it may have failed again."
+  },
+  "field_invalid": {
+    "text": "The meeting's id, start or item could not be used.",
+    "action": "Report it to the connector's author."
   }
 };

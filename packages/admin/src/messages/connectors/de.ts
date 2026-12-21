@@ -149,7 +149,7 @@ export const connectors: Messages<typeof en.connectors> = {
 
 export const connectorErrors: Messages<typeof en.connectorErrors> = {
   "egress_request_invalid": {
-    "text": "Der Connector hat eine Anfrage gebaut, die die Egress-Richtlinie ablehnt (Methode, Header oder Größe).",
+    "text": "Der Connector hat eine Anfrage gebaut, die die Egress-Richtlinie ablehnt (Methode, Header, Größe oder eine Adresse, die das Zugriffstoken des Laufs enthält).",
     "action": "Melden Sie das der Entwicklung des Connectors; der Lauf wird automatisch wiederholt."
   },
   "egress_dns": {
@@ -256,6 +256,30 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
     "text": "Der Objektspeicher ist nicht erreichbar.",
     "action": "Prüfen Sie den Objektspeicher; die Verarbeitung wird automatisch wiederholt."
   },
+  "oauth_refused": {
+    "text": "Die Autorisierung dieses Connectors beim Anbieter kann nicht mehr verwendet werden.",
+    "action": "Öffnen Sie „Meine Quellen“ und verbinden Sie das Konto neu, oder pausieren Sie den Connector und setzen Sie ihn fort. Tritt es wieder auf, prüft ein Administrator die Anwendung beim Anbieter: Die API ist aktiviert und die Berechtigung ist erlaubt."
+  },
+  "oauth_app_missing": {
+    "text": "Die Verbindung zu diesem Anbieter ist hier nicht eingerichtet, oder der Anbieter lehnt die Anwendung ab.",
+    "action": "Ein Administrator prüft, dass Connectors eingeschaltet sind, dass die Adresse des Arbeitsplatzes festgelegt ist und dass Client-ID und Client-Secret der Anwendung in den Einstellungen stehen."
+  },
+  "oauth_scope_missing": {
+    "text": "Der Anbieter hat eine Berechtigung nicht erteilt, die dieser Connector braucht.",
+    "action": "Verbinden Sie das Konto neu und erlauben Sie sie."
+  },
+  "listing_too_large": {
+    "text": "Die Liste der Besprechungen eines Tages beim Anbieter ist länger, als ein Connector verfolgen kann.",
+    "action": "Pausieren Sie den Connector und setzen Sie ihn fort, um diesen Tag erneut zu versuchen. Eine neue Verbindung beginnt ein neues Lesen, das erst nach diesem Tag beginnt, wenn der Tag mehr als 30 Tage zurückliegt."
+  },
+  "oauth_attempt_pending": {
+    "text": "Das Konto wurde gerade verbunden, daher hat dieser Lauf das Abrufen nicht begonnen.",
+    "action": "Keine: Das Abrufen wurde absichtlich ausgelassen."
+  },
+  "oauth_owner_inactive": {
+    "text": "Die Person, als die der Connector schreibt, ist nicht aktiv. Der Connector wurde geschlossen und seine Token wurden entfernt.",
+    "action": "Keine: An diesem Connector ist nichts zu tun."
+  },
   "connector_not_active": {
     "text": "Der Connector ist nicht aktiv, daher wurde der angeforderte Lauf nicht gestartet.",
     "action": "Setzen Sie den Connector fort und starten Sie den Lauf erneut."
@@ -342,7 +366,7 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
   },
   "consent_outdated": {
     "text": "Der Text der Einwilligung für Besprechungen hat sich geändert, seit die ausführende Person ihn bestätigt hat.",
-    "action": "Die ausführende Person bestätigt den aktuellen Text; zurückgehaltene Besprechungen werden dann zugestellt."
+    "action": "Die ausführende Person bestätigt den aktuellen Text. Zurückgehaltene Besprechungen, deren Inhalt noch aufbewahrt wird, gehen dann zurück in die Zustellung, die ihre üblichen Prüfungen anwendet und einen aktiven Connector braucht."
   },
   "open_check": {
     "text": "Der Eintrag wäre für Agenten sichtbar, und die Freigabeprüfung hat etwas gefunden, das geschlossen bleiben muss.",
@@ -468,6 +492,10 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
     "text": "Diese Art von Connector ist nicht verfügbar.",
     "action": "Wählen Sie eine Art, die in dieser Installation eingeschaltet ist."
   },
+  "connector_kind_personal": {
+    "text": "Diese Art verbindet jede Person selbst unter „Meine Quellen“.",
+    "action": "Bitten Sie die Person, ihr eigenes Konto unter „Meine Quellen“ zu verbinden. Hier ändern Sie nur den Namen, den Zeitplan und die Tageslimits."
+  },
   "connector_owner": {
     "text": "Dieser Connector braucht eine ausführende Person.",
     "action": "Wählen Sie eine aktive Person, die in das Ziel schreiben darf."
@@ -579,5 +607,40 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
   "push_disabled": {
     "text": "Die Webhook-Annahme ist für diese Installation ausgeschaltet.",
     "action": "Schalten Sie die Webhook-Annahme unter „Integrationen“ ein, nachdem Sie ihre Reichweite geprüft haben."
+  }
+};
+
+export const connectorSkipReasons: Messages<typeof en.connectorSkipReasons> = {
+  "no_transcript": {
+    "text": "Die Besprechung hatte kein fertiges Transkript, als der Connector ihren Tag abschloss.",
+    "action": "Schalten Sie beim Anbieter Transkripte ein."
+  },
+  "transcript_unreadable": {
+    "text": "Das Transkript der Besprechung ließ sich nicht verwenden: Es hatte keinen verwendbaren Text, oder die Antwort des Anbieters dazu hatte nicht die erwartete Form.",
+    "action": "Keine: Melden Sie es, wenn es häufig vorkommt."
+  },
+  "transcript_too_large": {
+    "text": "Die Besprechung überschreitet eine Grenze einer Besprechung: die Größe ihres Transkripts, die Zahl ihrer Transkripte oder Segmente oder die zum Lesen nötigen Anfragen.",
+    "action": "Keine."
+  },
+  "download_host_unlisted": {
+    "text": "Eine Download-Adresse der Besprechung oder eine Weiterleitung von ihr gehörte nicht zu denen, denen der Connector folgen darf.",
+    "action": "Melden Sie das der Entwicklung des Connectors."
+  },
+  "download_refused": {
+    "text": "Der Anbieter hat die Anfrage nach den Daten dieser Besprechung abgelehnt.",
+    "action": "Prüfen Sie beim Anbieter, wer die Daten dieser Besprechung herunterladen darf."
+  },
+  "provider_gone": {
+    "text": "Der Anbieter hat geantwortet, dass die Daten dieser Besprechung nicht verfügbar sind.",
+    "action": "Keine."
+  },
+  "provider_unavailable": {
+    "text": "Diese Besprechung konnte nicht gelesen werden, bevor der Connector ihren Tag abschloss: Eine Anfrage dafür ist fehlgeschlagen, oder das Lesen dauerte länger als die Zeit, die für eine Besprechung vorgesehen ist.",
+    "action": "Verbinden Sie das Konto unter „Meine Quellen“ neu, um sie erneut zu lesen, wenn die Besprechung noch in den Tagen liegt, die ein erstes Lesen abdeckt. Wird die Besprechung nach einer neuen Verbindung genauso übersprungen, dauert ihr Lesen vielleicht länger als die Zeit, die für eine Besprechung vorgesehen ist, oder eine Anfrage dafür ist erneut fehlgeschlagen."
+  },
+  "field_invalid": {
+    "text": "Kennung, Beginn oder Element der Besprechung konnten nicht verwendet werden.",
+    "action": "Melden Sie das der Entwicklung des Connectors."
   }
 };

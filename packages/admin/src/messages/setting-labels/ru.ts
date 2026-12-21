@@ -1463,6 +1463,18 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "integrations.connectors_sync_concurrency": {
     "label": "Запусков коннекторов одновременно"
   },
+  "integrations.zoom_client_id": {
+    "label": "Приложение Zoom: Client ID"
+  },
+  "integrations.zoom_client_secret": {
+    "label": "Приложение Zoom: секрет клиента"
+  },
+  "integrations.google_client_id": {
+    "label": "Клиент OAuth Google: Client ID"
+  },
+  "integrations.google_client_secret": {
+    "label": "Клиент OAuth Google: секрет клиента"
+  },
   "processing.rebuild_disk": {
     "label": "Проверка свободного места перед пересборкой данных поиска"
   },

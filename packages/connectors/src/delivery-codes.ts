@@ -17,7 +17,7 @@ export const DELIVERY_REASONS = {
   space_denied: { status: "held", text: "The target space is archived, gone, or the run-as person can no longer write there.", action: "Restore the person's membership or choose another target, then resume." },
   space_unsupported: { status: "held", text: "Connectors do not write into the organisation-wide space in this release.", action: "Choose a team, project or personal target space." },
   class_gate: { status: "held", text: "The connector delivers closed records only, and the target space would make this record open.", action: "Target a closed space, or switch the connector's data class to follow the space." },
-  consent_outdated: { status: "held", text: "The meeting consent text changed since the run-as person acknowledged it.", action: "The run-as person acknowledges the current text; held meetings are then delivered." },
+  consent_outdated: { status: "held", text: "The meeting consent text changed since the run-as person acknowledged it.", action: "The run-as person acknowledges the current text. Held meetings whose content is still kept then go back to delivery, which applies its usual checks and needs an active connector." },
   open_check: { status: "held", text: "The record would be open to agents, and the open-content check found something that must stay closed.", action: "Fix the content at the source, or deliver it into a closed space." },
   class_denied: { status: "held", text: "The memory refused to write this record with this data class.", action: "Check the target space and its class." },
   never_open: { status: "held", text: "A rule of this installation keeps this content out of the open class.", action: "Deliver it into a closed space." },

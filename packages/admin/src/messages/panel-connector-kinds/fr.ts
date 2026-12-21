@@ -27,4 +27,22 @@ export const CONNECTOR_KIND_TEXT: Messages<typeof en.CONNECTOR_KIND_TEXT> = {
       token: "Jeton d’accès",
     },
   },
+  zoom: {
+    title: "Zoom",
+    description: "Chaque personne connecte son propre compte Zoom dans Mes sources. Les transcriptions des enregistrements cloud de ce compte arrivent dans son espace personnel.",
+    fields: {
+      language: { title: "Langue des réunions", description: "Utilisée lorsque le fournisseur n’indique pas la langue d’une réunion." },
+    },
+    secrets: {
+    },
+  },
+  google_meet: {
+    title: "Google Meet",
+    description: "Chaque personne connecte son propre compte Google dans Mes sources. Les transcriptions des réunions qu’elle a organisées arrivent dans son espace personnel.",
+    fields: {
+      language: { title: "Langue des réunions", description: "Utilisée lorsque le fournisseur n’indique pas la langue d’une réunion." },
+    },
+    secrets: {
+    },
+  },
 };

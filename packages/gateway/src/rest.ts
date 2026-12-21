@@ -49,6 +49,7 @@ import { registerAgentView } from "./agent-view.ts";
 import { registerMeLanguage } from "./me-language.ts";
 import { registerMorningNote } from "./morning-note.ts";
 import { registerMySources } from "./my-sources.ts";
+import { meetingSourcesNoStore, registerMeetingSources } from "./meeting-sources.ts";
 import { meetingDecisions } from "./decisions.ts";
 import { recordDerivation, recordDerivationSources } from "./derivation.ts";
 import { handover, handoverForm } from "./handover.ts";
@@ -439,6 +440,9 @@ export async function ingestAccess(app: App, caller: Caller, b: any, o: { waitSe
 export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<Env> {
   const r = new Hono<Env>();
   r.onError((e, c) => errorResponse(c, e, app));
+  // the person's meeting sources: before every gate below, so their refusals are no-store too (http.ts does the same in
+  // front of the channel gate)
+  r.use("*", meetingSourcesNoStore);
   // the hooks routes of connectors: signed requests of external systems, without a key, before the general body
   // limit (their own one, integrations.webhooks_max_body_mb) and the key check; everything under /api/v1/hooks ends here
   registerConnectorHooks(r, app, (c) => clientAddress(app, c.req.raw, remoteOf(c)));
@@ -868,6 +872,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   registerMorningNote(r, app);   // personal morning note: GET and PUT /api/v1/me/morning-note, a person in the workspace only
   registerMeLanguage(r, app);    // the person's own interface language: GET and PUT /api/v1/me/language, a human session only
   registerMySources(r, app);     // "My sources": the person's own webhook sources, a person in the workspace only
+  registerMeetingSources(r, app);   // "My sources": the sources a person connects with their own provider account
   // "Handed to me": a custodian reads a departed employee's personal space themselves — only a person in the workplace
   registerCustody(r, app);
   registerEdgeHold(r, app);   // "Show outside again" and the "Outside" block of the record card: only a person in the workplace

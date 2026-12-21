@@ -120,6 +120,22 @@ export const M = defineMessages("shared.settings-integrations", {
     en: "How many connector runs one worker process runs at the same time (1 to 8)",
     ru: "Сколько запусков коннекторов один процесс-воркер выполняет одновременно (от 1 до 8)",
   },
+  zoom_client_id: {
+    en: "Client ID of the Zoom application the organisation registered for meeting transcripts (a General app, user-managed, in the organisation's own Zoom account; its redirect address is the workspace address followed by /auth/sources/callback). With the client secret and access.workplace_url set and connectors not switched off (integrations.connectors_enabled), the Zoom kind is offered on “My sources”, where people of the Zoom account that registered the app can connect their own account; a person of another Zoom account may not be able to. Empty — the Zoom kind is not available",
+    ru: "Client ID приложения Zoom, которое организация зарегистрировала для стенограмм встреч (General app, user-managed, в собственном аккаунте Zoom организации; адрес возврата — адрес рабочего места и /auth/sources/callback). Когда заданы секрет клиента и access.workplace_url и коннекторы не выключены (integrations.connectors_enabled), вид Zoom предлагается на странице «Мои источники»: там свой аккаунт могут подключить люди того аккаунта Zoom, в котором зарегистрировано приложение; человеку из другого аккаунта Zoom это может не удаться. Пусто — вид Zoom недоступен",
+  },
+  zoom_client_secret: {
+    en: "Client secret of that Zoom application (stored encrypted). Empty — the Zoom kind is not available",
+    ru: "Секрет клиента этого приложения Zoom (хранится зашифрованным). Пусто — вид Zoom недоступен",
+  },
+  google_client_id: {
+    en: "Client ID of the Google OAuth client the organisation registered for meeting transcripts (type Web application, user type Internal, with the Google Meet REST API enabled; its redirect address is the workspace address followed by /auth/sources/callback, which Google accepts only with https and a host name under a public top-level domain, not an IP address or a name like memory.internal). With the client secret and access.workplace_url set and connectors not switched off (integrations.connectors_enabled), the Google Meet kind is offered on “My sources”, where only accounts of the organisation that owns the client can connect. Empty — the Google Meet kind is not available",
+    ru: "Client ID клиента OAuth Google, который организация зарегистрировала для стенограмм встреч (тип Web application, тип пользователей Internal, с включённым Google Meet REST API; адрес возврата — адрес рабочего места и /auth/sources/callback, и Google принимает его только с https и именем хоста в публичном домене верхнего уровня, не с IP-адресом и не с именем вроде memory.internal). Когда заданы секрет клиента и access.workplace_url и коннекторы не выключены (integrations.connectors_enabled), вид Google Meet предлагается на странице «Мои источники»: подключить можно только аккаунты организации, которой принадлежит клиент. Пусто — вид Google Meet недоступен",
+  },
+  google_client_secret: {
+    en: "Client secret of that Google OAuth client (stored encrypted). Empty — the Google Meet kind is not available",
+    ru: "Секрет клиента этого клиента OAuth Google (хранится зашифрованным). Пусто — вид Google Meet недоступен",
+  },
   webhooks_enabled: {
     en: "Accept deliveries from external systems at /api/v1/hooks/<connector id> (signed webhooks of connectors). Off: the address answers 404 as if it did not exist",
     ru: "Принимать доставки от внешних систем по адресу /api/v1/hooks/<connector id> (подписанные вебхуки коннекторов). Выключено — адрес отвечает 404, как будто его нет",

@@ -3,7 +3,7 @@
   "server": {
     "name": "prisma-memory",
     "title": "Prisma Memory",
-    "version": "0.55.0",
+    "version": "0.56.0",
     "endpoint": "/mcp",
     "protocol": {
       "primary": "2026-07-28",
@@ -21,7 +21,7 @@
         "Human confirmations: an agent's word; opening the class — a person in the workplace (REST `POST /records/{id}/open`) or an agent on the person's explicit answer in the conversation — only your own record in your own personal space closed by the open check (`memory_open`, in the audit log `confirmation: agent_relayed`); the target — MRTR (`resultType: input_required`) for memory_open, memory_promote, memory_delete with 2026-07-28 clients.",
         "Long operations: memory_process_now returns stages, the agent polls again; the target — the Tasks extension (io.modelcontextprotocol/tasks) for process_now and open.",
         "Version history: contracts/MCP-CHANGELOG.md (the history starts at 0.35.0, the first public version; the note below is the note of the current version).",
-        "Version 0.55.0 adds one optional answer field, `route` in `conversion` of `memory_read` (and in the REST record status): `pdf_text` marks a document whose text is read by the memory's built-in PDF reader. `CustodyRecord.route` and `CustodyRecordText.route` are new required fields of the custodian's two REST answers with text: the route by which the document's text is obtained, chosen when the document is accepted — `pdf_text` for the built-in PDF reader (the text layer of the PDF; what it gives is plain page text), `null` for any other record and for a closed record until its text is confirmed; the value does not say whether any text has been obtained. Tool outputs are strict, so restart agent sessions after the upgrade: a session that holds the older tool listing rejects an answer that carries the new field. The descriptions of `memory_upload`, `memory_me.upload`, `conversion`, the open check and the link to the original say that PDF is accepted without a document converter, that the built-in reader does not recognise pages that are pictures, that processing is asynchronous and the text may be unavailable, and that a different file name can create another record. No tool or argument changes. Both servers report 0.55.0 on initialize. See contracts/MCP-CHANGELOG.md for the full list; the changes of 0.54.0 and before are there too."
+        "Version 0.56.0: REST only. The routes of `/api/v1/me/meeting-sources` let a person in the workspace connect their own account at a meeting provider (the built-in kinds with an OAuth provider): the listing, an addition as a draft, the start and the completion of the provider's sign-in, pause, resume, the confirmation of the consent text and the removal, each refusal of these routes named in `details.reason` (a `400` of a field also with its pointer; the answers of authentication, the person-only check, the rate, fail-closed and the `404` of an id are those of the whole API); `sources_enabled` of `GET /api/v1/me/nav` is also present while such a kind is available or the person has such a connection. No MCP tool, argument, description or answer changes: agent sessions need no restart. Both servers report 0.56.0 on initialize. The changes of 0.55.0 and before are in contracts/MCP-CHANGELOG.md."
       ]
     },
     "auth": {

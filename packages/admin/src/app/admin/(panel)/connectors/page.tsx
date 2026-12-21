@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PageFrame } from "@/components/page-frame";
 import { connectorGw as gw } from "@/lib/connector-api";
-import { CONNECTORS_API, connectorPath, loadRunCounters, type ConnectorsResponse, type KindsResponse, type RunsResponse } from "@/lib/connectors";
+import { CONNECTORS_API, connectorPath, loadRunCounters, showsNotVerified, type ConnectorsResponse, type KindsResponse, type RunsResponse } from "@/lib/connectors";
 import { GatewayError } from "@/lib/gateway";
 import { loadConnectorOptions } from "@/lib/connector-options";
 import { localizeKinds } from "@/lib/connector-kind-text";
@@ -46,7 +46,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
       <form method="get" className="form"><label>{M.choose}<select name="kind" defaultValue={kind?.kind ?? kinds.kinds[0]?.kind}>
         {kinds.kinds.map((k) => <option key={k.kind} value={k.kind}>{k.title}</option>)}
       </select></label><button type="submit" className="btn">{M.add}</button></form>
-      {kind ? <><p>{kind.description}</p>{kind.verified === "mock_only" ? <p className="notice warn">{M.notVerified}</p> : null}
+      {kind ? <><p>{kind.description}</p>{showsNotVerified(kind) ? <p className="notice warn">{M.notVerified}</p> : null}
         <OptionsSearch kind={kind.kind} options={options} peopleQuery={param(sp, "people_query")} spaceQuery={param(sp, "space_query")} />
         <ConnectorForm key={kind.kind} action={createConnectorAction} label={M.create}>
           <input type="hidden" name="kind" value={kind.kind} />

@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Connectors · items, webhook and push API, administration
-  version: 1.2.0
+  version: 1.3.0
   x-version-notes:
     - "Version 1.1.0: the first public version."
     - "Version 1.2.0: the description of the worked examples (examples/index.json) says what each entry identifies. No schema, example, route or field changes."
+    - "Version 1.3.0: a manifest's fixed hosts may carry `egress.suffixes` (at most 2 host names; a name equal to one or ending with a dot and one is allowed too, over https on the default port; built-in kinds only), with the worked example manifest-suffixes.json; the administration routes describe a kind with an OAuth provider (a connection each person makes with their own provider account on My sources): its creation is refused, a change keeps every value but the name and the policy's schedule and daily limits (a refusal names at most five fields), the test makes no request to the provider, and a deletion drops the grant and then, as a best effort, asks the provider once to revoke the stored refresh token when one was read and can be decrypted and the kind is available; the setting of a secret lists the `409` it answers for a revoked connector; a connector's name is stored with the white space around it removed, as the views give it (a name stored earlier keeps its white space until a change sends it back from a view, which stores it trimmed), and its 200 characters are counted in code points, as the schema's `maxLength` counts them. No route or other field changes."
   summary: How external systems bring documents, meetings, notes and entities into memory
   description: |
     The contract of connectors: the normalised items that a connector delivers (`./schemas/`), the public routes that
@@ -319,6 +320,11 @@ paths:
         A kind that takes webhooks gets a webhook secret, shown once in this answer. Meetings and personal-space
         targets run as the administrator who creates the connector and acknowledges the consent text; `owner_id` names
         another run-as person only for team targets.
+
+        A kind with an OAuth provider is connected by each person with their own provider account on My sources, never
+        here: a body whose `kind` is such a kind of this build is refused before any other check of the body — `400`
+        `invalid_argument` with `reason: connector_kind_personal`, the message "This kind is connected by each person
+        on My sources." and the problem `/kind`.
       x-admin-listener: true
       security:
         - AdminSession: []
@@ -383,6 +389,21 @@ paths:
         `kind` and `scope` never change, and neither does the run-as person of a meeting or personal-space connector
         (delete it and create it again). Changing the target space, the data class or the run-as person of a team
         connector pauses it until an explicit resume, so that staged items do not land in a new place by surprise.
+
+        A connection of a kind with an OAuth provider (a person's own, made on My sources) takes `name`,
+        `policy.schedule_sec`, `policy.daily_items` and `policy.daily_mb` as every connector does. Every other field the
+        body may carry is accepted only with the value in force: the stored configuration with the kind's defaults
+        filled in, and a policy value as delivery reads it (an absent `participants`, `on_change` or `on_delete` means
+        `owner_only`, `version` and `keep`). Another value — `400` `invalid_argument` with
+        `reason: connector_kind_personal`, the message "This kind is connected by each person on My sources." and in
+        `details.problems` the pointers of the fields changed, at most five (the limit of the error), in the order
+        `/config`, `/target_space_id`, `/data_class`, `/owner_id`, then `/policy/…`; a value too deep or too large to
+        compare counts as changed. The checks of the body as a whole come first, as for every connector (a body that
+        is not a JSON object, a field outside this body's schema, no field — `400` `connector_request`), then the
+        refusal by status (a revoked connector — `409` `connector_revoked`), then this check. The values of the fields
+        it lets through (the name, the schedule and the daily limits, and the rest of the body) are checked after it,
+        as for every connector: a body that changes another field and carries a value out of range too answers
+        `connector_kind_personal`.
       x-admin-listener: true
       security:
         - AdminSession: []
@@ -415,7 +436,17 @@ paths:
       operationId: deleteConnector
       tags: [admin]
       summary: Delete a connector
-      description: The connector stops at once; records it delivered stay. Its secrets and staged bodies are removed.
+      description: |
+        The connector stops at once; records it delivered stay. Its secrets and staged bodies are removed. Of two
+        deletions of one connector at the same moment, only the one that removed it answers `204`; the other answers
+        `404`.
+
+        A connection of a kind with an OAuth provider: in the transaction of the deletion, after the connector is read
+        again under its lock, its grant is dropped — both rows of its token store (the refresh token and a pending
+        authorisation), its grant record cleared and its lease cleared — and the connection with its dependent rows is
+        removed. After the commit, when a stored refresh token was read and can be decrypted and the kind is available
+        on this installation, the provider is asked once to revoke it; the provider may refuse that request or not
+        answer, and its outcome never undoes the deletion or changes the answer.
       x-admin-listener: true
       security:
         - AdminSession: []
@@ -476,6 +507,8 @@ paths:
           $ref: '#/components/responses/AdminForbidden'
         '404':
           $ref: '#/components/responses/AdminNotFound'
+        '409':
+          $ref: '#/components/responses/AdminConflict'
   /api/v1/admin/connectors/{id}/webhook-secret/rotate:
     post:
       operationId: rotateConnectorWebhookSecret
@@ -507,6 +540,17 @@ paths:
       operationId: testConnector
       tags: [admin]
       summary: Test reachability and authentication (nothing is written)
+      description: |
+        A kind with an OAuth provider (a connection a person made with their own provider account) is tested without a
+        request to the provider and without decrypting a token: the test checks that the kind is available on this
+        installation and that the stored grant record has every permission the kind needs; whether its token can still
+        be used is found by the next sync. Such a kind declares no secret an administrator sets: `PUT
+        …/secrets/{name}` answers `400` `connector_secret_name` for every name. For such a kind present in this build,
+        the checks before that come in this order: a name outside the pattern (`400` `connector_secret_name`), a body
+        that is not a JSON object or has a field other than `value` (`400` `connector_request`), a revoked connector
+        (`409` `connector_revoked`). The value itself (`400` `connector_secret`) is checked only after the name the kind
+        declares, so on such a kind it is never read: a revoked connection answers `409` whatever the value. Runs,
+        pause, resume and reconfirm follow the rules of every connector.
       x-admin-listener: true
       security:
         - AdminSession: []
@@ -1054,6 +1098,12 @@ components:
         status:
           type: string
           enum: [draft, active, paused, error, needs_reconfirm, revoked]
+          description: >-
+            `revoked` — stopped for good: a delivery found the run-as person of a person-scoped connector absent,
+            inactive or a demo person. For a kind with an OAuth provider that delivery drops the grant in the same change
+            and then, as a best effort, asks the provider once to revoke the stored refresh token when it can be read and
+            the kind is available; a pull's start that finds the owner so makes the connection `revoked` too, removes its
+            stored values and asks the provider nothing.
         config:
           description: Configuration by the schema of the kind's manifest; never a secret.
           type: object
@@ -1105,6 +1155,7 @@ components:
         pack:
           $ref: '#/components/schemas/Kind'
         name:
+          description: Checked as sent, its 1–200 characters counted in code points (a character outside the basic plane is one); stored with the white space around it removed, as the views give it.
           $ref: '#/components/schemas/Name'
         scope:
           $ref: '#/components/schemas/Scope'
@@ -1128,6 +1179,7 @@ components:
       additionalProperties: false
       properties:
         name:
+          description: Checked as sent, its 1–200 characters counted in code points (a character outside the basic plane is one); stored with the white space around it removed, as the views give it. A name stored so, sent back as a view gave it, changes nothing. A name stored earlier with white space around it is given trimmed by the views, so the first change that sends that name back stores it trimmed, which is a change of the name; a change without `name` keeps it as it was.
           $ref: '#/components/schemas/Name'
         config:
           type: object
@@ -1157,6 +1209,10 @@ components:
       additionalProperties: false
       properties:
         value:
+          description: >-
+            The gateway counts the limit of 8192 in UTF-16 code units, not in characters: a value longer than 8192 units
+            is refused (`400` `connector_secret`), and a character outside the basic plane counts two, so at most 4096
+            such characters fit.
           type: string
           minLength: 1
           maxLength: 8192

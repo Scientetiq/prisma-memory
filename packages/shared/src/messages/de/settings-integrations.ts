@@ -59,6 +59,14 @@ export default overlay<typeof M>()({
     "Netze innerhalb der privaten Adressbereiche, die Connectors erreichen dürfen (je eine Adresse oder ein CIDR, etwa ein interner Registry-Server). Leer: Connectors erreichen nur öffentliche Adressen; Loopback-, Link-Local- und Cloud-Metadaten-Adressen sind nie erreichbar",
   connectors_sync_concurrency:
     "Wie viele Connector-Läufe ein Worker-Prozess gleichzeitig ausführt (1 bis 8)",
+  zoom_client_id:
+    "Client-ID der Zoom-Anwendung, die die Organisation für Transkripte von Meetings registriert hat (eine General app, user-managed, im eigenen Zoom-Konto der Organisation; ihre Weiterleitungsadresse ist die Adresse des Arbeitsplatzes, gefolgt von /auth/sources/callback). Sind das Client-Geheimnis und access.workplace_url gesetzt und Connectors nicht ausgeschaltet (integrations.connectors_enabled), wird die Art Zoom unter „Meine Quellen“ angeboten: Dort können Personen des Zoom-Kontos, in dem die Anwendung registriert ist, ihr eigenes Konto verbinden; einer Person aus einem anderen Zoom-Konto gelingt das womöglich nicht. Leer – die Art Zoom ist nicht verfügbar",
+  zoom_client_secret:
+    "Client-Geheimnis dieser Zoom-Anwendung (verschlüsselt gespeichert). Leer – die Art Zoom ist nicht verfügbar",
+  google_client_id:
+    "Client-ID des Google-OAuth-Clients, den die Organisation für Transkripte von Meetings registriert hat (Typ Web application, Nutzertyp Internal, mit aktivierter Google Meet REST API; seine Weiterleitungsadresse ist die Adresse des Arbeitsplatzes, gefolgt von /auth/sources/callback, und Google nimmt sie nur mit https und einem Hostnamen unter einer öffentlichen Top-Level-Domain an, nicht mit einer IP-Adresse oder einem Namen wie memory.internal). Sind das Client-Geheimnis und access.workplace_url gesetzt und Connectors nicht ausgeschaltet (integrations.connectors_enabled), wird die Art Google Meet unter „Meine Quellen“ angeboten: Verbinden können nur Konten der Organisation, der der Client gehört. Leer – die Art Google Meet ist nicht verfügbar",
+  google_client_secret:
+    "Client-Geheimnis dieses Google-OAuth-Clients (verschlüsselt gespeichert). Leer – die Art Google Meet ist nicht verfügbar",
   webhooks_enabled:
     "Lieferungen externer Systeme unter /api/v1/hooks/<connector id> annehmen (signierte Webhooks von Connectors). Aus: Die Adresse antwortet mit 404, als gäbe es sie nicht",
   webhooks_max_body_mb:

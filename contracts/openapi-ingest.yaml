@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prisma Memory · Gateway REST API
-  version: 0.55.0
+  version: 0.56.0
   summary: 'Complete REST contract of the gateway: ingest, records, self-service, admin API, first start'
   description: |
     The same gateway that serves MCP on `/mcp` serves REST on `/api/v1/…`. The document describes **all** routes
@@ -3381,6 +3381,319 @@ paths:
         '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/MySourceConflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/meeting-sources:
+    get:
+      tags: [me]
+      operationId: listMeetingSources
+      summary: "“My sources”: the accounts you connect yourself"
+      description: |
+        The second part of “My sources”: the sources a person connects with their own account at a meeting provider (the
+        built-in kinds with an OAuth provider). Each connection is the caller's own (`scope: person`);
+        its meetings go to the person's personal space as closed records. Another person's connections are never listed, nor
+        are the webhook sources of `GET /api/v1/me/connectors`. The answer lists each such kind of this build with whether it
+        is available here (its two client settings and `access.workplace_url` set, `integrations.connectors_enabled` not off)
+        and the `verified` value of its manifest; the caller's connections, newest first, with the grant
+        check's finding as `problem` and the meetings their pulls skipped in the last 30 days by reason; the consent text of
+        meetings and the most connections one person may have. It makes no request to a provider. Only with a workspace
+        session: a key, on behalf of and the preview — `403`. `Cache-Control: no-store`. The rate-limit bucket is
+        `me_keys_view`.
+      responses:
+        '200':
+          description: The kinds and your connections
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSourceList' }
+              examples:
+                one:
+                  value:
+                    kinds:
+                      - { kind: zoom, title: Zoom, available: true, verified: mock_only }
+                    sources:
+                      - id: 0199a0f0-0000-7000-8000-0000000000d1
+                        kind: zoom
+                        name: My Zoom meetings
+                        status: active
+                        last_error: null
+                        problem: null
+                        language: en
+                        consent: true
+                        created_at: '2026-01-05T09:00:00.000Z'
+                        updated_at: '2026-01-05T09:02:00.000Z'
+                        consent_at: '2026-01-05T09:00:00.000Z'
+                        last_run_at: '2026-01-06T10:15:00.000Z'
+                        last_ok_at: '2026-01-06T10:15:00.000Z'
+                        next_run_at: '2026-01-06T10:30:00.000Z'
+                        skipped: [{ reason: no_transcript, count: 2 }]
+                    consent: { version: v1, text: Everyone in the meeting agreed that it is recorded and kept in memory. }
+                    limit: 5
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+    post:
+      tags: [me]
+      operationId: addMeetingSource
+      summary: "“My sources”: add a connection of your own account"
+      description: |
+        Adds a connection of a kind with an OAuth provider as a `draft`: owner — the caller, destination — the caller's
+        personal space, records closed; its account is connected next (`oauth/start`). The body names the kind, the
+        connection and the meetings' language (absent: the installation's language, `locale.language`) and confirms the
+        consent text shown to the person: `accepted` must be `true` and `consent_version` a string of 1 to 200 characters
+        (code points: a character outside the basic plane is one; so are the 1 to 200 characters of `name`).
+        A body that is not a JSON object — `400` `body_invalid`; another field — `400` `field_unknown` (the fields in
+        `details.unknown`); `accepted` — `400` `accepted_invalid`; `consent_version` — `400` `consent_version_invalid`;
+        each of a field with its pointer in `details.problems`. A session of an inactive person or of the demo person is
+        refused when it is authenticated (`401`). Then, in this order: a `kind` that is not one of these kinds, a `name`
+        outside the rule of a source name, a `language` outside the kind's pattern — `400` with `details.reason`
+        (`kind_invalid`, `name_invalid`, `language_invalid`) and the field's pointer in `details.problems`; an outdated
+        consent version (the version is compared, not the text) — `409` `consent_outdated` with
+        `details.consent_version`, the current one; a kind that is not available — `409` `oauth_app_missing`; the person
+        found no longer active, or a demo person, when the addition reads their row under its lock — `409`
+        `status_conflict`; the person already has `limit` connections of these kinds, in any status — `409`
+        `source_limit`. It does not depend on whether webhooks are received. In the audit log — `admin` with
+        `details.op: connector_created`. The rate-limit bucket is `me_keys`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeetingSourceCreate' }
+            examples:
+              add:
+                value: { kind: zoom, name: My Zoom meetings, accepted: true, consent_version: v1, language: en }
+      responses:
+        '201':
+          description: Added as a draft
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSourceCreated' }
+              examples:
+                added:
+                  value: { id: 0199a0f0-0000-7000-8000-0000000000d1 }
+        '400': { $ref: '#/components/responses/InvalidArgument' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '409': { $ref: '#/components/responses/MeetingSourceConflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/meeting-sources/{id}:
+    delete:
+      tags: [me]
+      operationId: removeMeetingSource
+      summary: "“My sources”: remove a connection"
+      description: |
+        Removes your own connection in any status, with its grant and its stored tokens; records it already delivered stay
+        in memory. After the removal, as a best effort, the provider is asked once to revoke the refresh token, when one was
+        stored and can be read and the kind is available; the provider may refuse that request or not answer, and its
+        outcome does not change the answer. Another person's, a webhook
+        source's or a nonexistent id — `404`: the difference is not disclosed. In the audit log — `admin` with
+        `details.op: connector_deleted`. The rate-limit bucket is `me_keys`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204':
+          description: Removed
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/meeting-sources/{id}/oauth/start:
+    post:
+      tags: [me]
+      operationId: startMeetingSourceAuthorization
+      summary: "“My sources”: start connecting the account"
+      description: |
+        Starts an authorisation at the provider for your own connection, in any status but `revoked` (connecting and
+        reconnecting alike): a new state and PKCE verifier are kept for 10 minutes (`expires_in`, seconds) in place of any
+        earlier attempt, and the answer gives the provider's address to send the person's browser to, with the state in it.
+        Nothing else changes: no status, schedule, cursor or grant. A kind that is not available — `409`
+        `oauth_app_missing`; `revoked` — `409` `status_conflict`. A session of an inactive person or of the demo person is
+        refused when it is authenticated (`401`). Another person's id — `404`. A body is ignored. `Cache-Control: no-store`. The rate-limit bucket is `me_keys`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The address of the provider's sign-in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSourceAuthorization' }
+              examples:
+                started:
+                  value: { authorization_url: "https://zoom.us/oauth/authorize?response_type=code&client_id=…&state=…", state: "…", expires_in: 600 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingSourceConflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/meeting-sources/{id}/oauth/complete:
+    post:
+      tags: [me]
+      operationId: completeMeetingSourceAuthorization
+      summary: "“My sources”: complete connecting the account"
+      description: |
+        Completes the attempt the state names with the provider's code: the code is exchanged at the provider, and the grant
+        is stored only while that attempt is still the connection's latest one; one completion per attempt. The answer's
+        `status` is `error` with the grant check's code as `reason` when the grant lacks something the kind needs,
+        `needs_reconfirm` with `reason: consent_outdated` when the consent version stored is not the current one, else
+        `active` with `reason: null`; the next pull reads the account from the start. Refusals (`409`, `details.reason`):
+        `oauth_pending_absent` — no attempt or an expired one, or the attempt no longer stands when the grant would be
+        written (completed or replaced meanwhile, the connection removed or revoked, its owner found no longer active or a
+        demo person); `oauth_state_mismatch` — another attempt's state; `oauth_app_missing` — the kind is not available or
+        the provider refuses the application (the installation's client settings, for its administrator);
+        `oauth_provider_unavailable` — no usable answer from the provider (none, a time-out, a `429`, a `5xx` or an answer
+        above the size allowed); `oauth_exchange_refused` — the provider refused the code, or its answer carries no refresh
+        token or is malformed: it fails the checks of a token answer (a bearer token, each field of its type and size), or
+        one of its strings cannot be stored; `status_conflict` — `revoked`. A session of an inactive person or of the demo
+        person is refused when it is authenticated (`401`). A completion asks the provider to revoke nothing, whatever its
+        outcome (a refusal, a write that fails or is refused, a write whose outcome is not known): the tokens it does not
+        store are dropped, and the provider keeps such a grant by its own rules. Two operations ask the provider to
+        revoke, once each and only the refresh token the connection stored, when it can be read and the kind is
+        available: the connection's removal, and a delivery that finds its owner no longer active and makes it
+        `revoked`. A pull's start that finds the owner no longer active makes the connection `revoked` too, removes its
+        stored values and asks the provider nothing. The body is `state` and `code`, each a string of 1 to 2048
+        characters (code points: a character outside the basic plane is one); another body —
+        `400` with `details.reason`: `body_invalid` (not a JSON object), `field_unknown` (another field, named in `details.unknown`),
+        `state_invalid` or `code_invalid` (the field's pointer in `details.problems`; `state` is checked first). Another
+        person's id — `404`, before the body is read. In the audit log — `admin` with `details.op: connector_status`, `fields:
+        [authorization]` and the status. `Cache-Control: no-store`. The rate-limit bucket is `me_keys`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeetingSourceCompletion' }
+            examples:
+              complete:
+                value: { state: "…", code: "…" }
+      responses:
+        '200':
+          description: Connected; the status of the connection
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSourceCompleted' }
+              examples:
+                active:
+                  value: { status: active, reason: null }
+        '400': { $ref: '#/components/responses/InvalidArgument' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingSourceConflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/meeting-sources/{id}/pause:
+    post:
+      tags: [me]
+      operationId: pauseMeetingSource
+      summary: "“My sources”: pause a connection"
+      description: |
+        An `active` connection, or one in `error`, becomes `paused`; a paused one stays paused. Another status — `409`
+        `status_conflict`; another person's id — `404`. A body is ignored. A change is in the audit log — `admin` with
+        `details.op: connector_status`. The rate-limit bucket is `me_keys`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The status after the pause
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSourceStatus' }
+              examples:
+                paused:
+                  value: { status: paused }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingSourceConflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/meeting-sources/{id}/resume:
+    post:
+      tags: [me]
+      operationId: resumeMeetingSource
+      summary: "“My sources”: resume a connection"
+      description: |
+        A `paused` connection, or one in `error`, becomes `active` when its grant holds what the kind needs and the consent
+        version stored is the current one: failures are cleared, the next pull is due now and the items held are queued
+        again; an active one stays active. Refusals (`409`, `details.reason`, the status stays): the grant check's code —
+        `oauth_app_missing` (the kind is not available: its client settings, `access.workplace_url` or
+        `integrations.connectors_enabled` are for the installation's administrator; reconnecting does not help),
+        `oauth_refused` or `oauth_scope_missing` (no grant is stored, or a permission the kind needs is not in it —
+        connect the account again); `consent_outdated` with `details.consent_version`, also from `needs_reconfirm`
+        (confirm the text first); another status, or the person found no longer active, or a demo person, when the resume
+        reads their row under its lock — `status_conflict`. A session of an inactive person or of the demo person is
+        refused when it is authenticated (`401`). Another person's id — `404`. A body is ignored. A change is in the
+        audit log — `admin` with `details.op: connector_status`. The rate-limit bucket is `me_keys`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The status after the resume
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSourceStatus' }
+              examples:
+                active:
+                  value: { status: active }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingSourceConflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503': { $ref: '#/components/responses/FailClosed' }
+
+  /api/v1/me/meeting-sources/{id}/reconfirm:
+    post:
+      tags: [me]
+      operationId: reconfirmMeetingSource
+      summary: "“My sources”: confirm the current consent text for a connection"
+      description: |
+        The person confirms the consent text shown to them: `accepted: true` and that text's `consent_version`, which must
+        be the current one (the version is compared, not the text); an outdated version — `409` `consent_outdated` with
+        `details.consent_version`. The confirmation is stored in every status but `revoked`, and items held for it are
+        queued again; a `last_error` of `consent_outdated` is cleared. A connection in `needs_reconfirm` becomes
+        `active` when its grant holds what the kind needs, which clears any recorded `last_error`, else `error` with the
+        grant check's code as its `last_error`. A `last_error` of another code stays only where the status does not
+        change. A paused connection stays paused. `revoked`, or, from `needs_reconfirm`, the
+        person found no longer active or a demo person when the reconfirm reads their row under its lock — `409`
+        `status_conflict`. A session of an inactive person or of the demo person is refused when it is authenticated
+        (`401`). Another person's id — `404`, before the body is read. Another body — `400` with `details.reason`, as for
+        the addition: `body_invalid`, `field_unknown`, `accepted_invalid`, `consent_version_invalid`. In the audit log —
+        `admin` with `details.op: connector_status` and `fields: [consent_version]`. The rate-limit bucket is `me_keys`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MySourceConsent' }
+            examples:
+              confirm:
+                value: { accepted: true, consent_version: v2 }
+      responses:
+        '200':
+          description: The status after the confirmation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSourceStatus' }
+              examples:
+                active:
+                  value: { status: active }
+        '400': { $ref: '#/components/responses/InvalidArgument' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenHumanOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/MeetingSourceConflict' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '503': { $ref: '#/components/responses/FailClosed' }
 
@@ -13466,6 +13779,16 @@ components:
           examples:
             consent:
               value: { code: conflict, message: "The consent text has changed. Read the current text and confirm it", details: { consent_version: v2 } }
+    MeetingSourceConflict:
+      description: 'The connection cannot do this now; the cause is `details.reason` (each route names its reasons): `consent_outdated` (with `details.consent_version`, the current one), `source_limit`, a code of the grant check (`oauth_app_missing`, `oauth_refused`, `oauth_scope_missing`), a code of the completion (`oauth_pending_absent`, `oauth_state_mismatch`, `oauth_exchange_refused`, `oauth_provider_unavailable`), or `status_conflict` for the status of the connection or for a person found no longer active, or a demo person, when the operation reads their row under its lock'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            consent:
+              value: { code: conflict, message: "The consent text has changed. Read the current text and confirm it", details: { reason: consent_outdated, consent_version: v2 } }
+            reconnect:
+              value: { code: conflict, message: "The account is not connected. Connect it again", details: { reason: oauth_refused } }
     Unauthorized:
       description: 'Key absent, invalid, revoked, expired, person inactive, service disabled or address mismatch (`net_cidrs`); workspace session ended, expired or outside `access.workplace_peers`'
       content:
@@ -15369,7 +15692,7 @@ components:
         recovery_codes_left: { type: integer, minimum: 0, description: 'With `reason: audit_unavailable` and `spent: recovery` of the administrator sign-in: recovery codes left after the spent one; absent when it cannot be read' }
         skew_sec: { type: integer, description: 'With `reason: clock_skew` of the administrator sign-in: database clock minus gateway clock, whole seconds' }
         reason: { type: string, description: 'For `never_open` — the reason from the installation’s rule; `in_flight` on the `429` of sign-in (through the directory, “Test sign-in”, local administrator) — an attempt for this account is already being checked, repeat after `retry_after` seconds; `in_flight_address` on the `429` of sign-in through the directory and “Test sign-in” — too many sign-ins are in progress from this address now (more than 50 together with failures of the window), the account is not at fault. Admin plane: `test_login_own_only` on the `403` of “Test sign-in” — not your own account and not a test login; `smtp_test_recipient` on the `400` of the test mail — the recipient is not among the allowed ones; `custodian_is_operator` on the `400` of the org table upload and of the custodian assignment — the administrator or the signer would become the custodian (the logins are in `details.logins`). Model usage: `usage_unavailable` with `503 internal` of `GET /api/v1/admin/models/usage` — the model usage table could not be read' }
-        details: { type: object, description: 'Machine-readable details of a refusal: `accepted`, `kinds`, `t1_providers`, `departments`, `errors`, `records` (for `not_empty`), `open_check` (for `open_check` — schema `OpenCheckRefusal`), `limit` (the limit of a person’s spaces: `{setting, max, created}`), `owner_host` and `until` (for `conflict` — whose registration and until when, without identifiers), `archived` (for `class_denied` caused by an archive: `{space, since}` — the space is archived, read-only), `refusal` (for `invalid_argument` of a document upload — why the format was not accepted: `macros`, `encrypted`, `xls`, `mismatch`, `zip_bomb`, `damaged`, `unsupported`, `not_enabled`; conversion queue); `reason` of the work profile: `profile_disabled`, `profile_service`, `profile_preview`, `profile_hidden` (for `forbidden`), `profile_agent_guess`, `profile_private_content` with `topic`, `section`, `word` (for `invalid_argument`); `section`, `tokens`, `max` — for `too_large` of the profile; the copy for colleagues: `profile_public_agent` (the “For the agent” section is not shown), `profile_hidden` (flags of a hidden profile), `no_org`, `profile_public_copy` (the copy is not closed or deleted one by one), `profile_exists` (an old profile from the Trash is not restored next to a new one) — for `invalid_argument`' }
+        details: { type: object, description: 'Machine-readable details of a refusal: `accepted`, `kinds`, `t1_providers`, `departments`, `errors`, `records` (for `not_empty`), `open_check` (for `open_check` — schema `OpenCheckRefusal`), `limit` (the limit of a person’s spaces: `{setting, max, created}`), `owner_host` and `until` (for `conflict` — whose registration and until when, without identifiers), `archived` (for `class_denied` caused by an archive: `{space, since}` — the space is archived, read-only), `refusal` (for `invalid_argument` of a document upload — why the format was not accepted: `macros`, `encrypted`, `xls`, `mismatch`, `zip_bomb`, `damaged`, `unsupported`, `not_enabled`; conversion queue); `reason` of the work profile: `profile_disabled`, `profile_service`, `profile_preview`, `profile_hidden` (for `forbidden`), `profile_agent_guess`, `profile_private_content` with `topic`, `section`, `word` (for `invalid_argument`); `section`, `tokens`, `max` — for `too_large` of the profile; the copy for colleagues: `profile_public_agent` (the “For the agent” section is not shown), `profile_hidden` (flags of a hidden profile), `no_org`, `profile_public_copy` (the copy is not closed or deleted one by one), `profile_exists` (an old profile from the Trash is not restored next to a new one) — for `invalid_argument`; `reason` of the routes of `/api/v1/me/meeting-sources` (each route names its reasons; the answers of the key check, of a person-only route, of the rate, of fail-closed and the `404` of an id are those of the whole API, without a reason): for `invalid_argument` `body_invalid` (the body is not a JSON object), `field_unknown` (with `unknown`, the fields), `accepted_invalid`, `consent_version_invalid`, `state_invalid`, `code_invalid`, `kind_invalid`, `name_invalid`, `language_invalid`, each but `body_invalid` with `problems` (`pointer`, `keyword`) naming the field; for `conflict` the reasons of `MeetingSourceConflict`, and `consent_version` with `consent_outdated`' }
 
     SkillManifest:
       type: object
@@ -15870,7 +16193,7 @@ components:
           items: { type: string, enum: [meetings, plans_pending, corrections_to_confirm, org_review_waiting, expiring_keys, oauth_expiring, custody] }
         profile_enabled: { type: boolean, const: true, description: 'Present only with work profile enabled (`access.profile_enabled`) — workspace shows “My profile” and the Overview line ‘Update “Current work”’. Disabled — absent (the response as without the work profile)' }
         profile_focus_stale: { type: string, format: date-time, description: 'Last update of own work profile “Current work”; older than `access.profile.focus_fresh_days` — the Overview line ‘Update “Current work”’. Enabled profile visible to agents only; fresh, empty, hidden or calculation failed — absent' }
-        sources_enabled: { type: boolean, const: true, description: 'Present only while this installation takes deliveries from sources (`integrations.webhooks_enabled` on, `integrations.connectors_enabled` not off) — workspace shows “My sources”. Otherwise absent' }
+        sources_enabled: { type: boolean, const: true, description: 'Present while this installation takes deliveries from sources (`integrations.webhooks_enabled` on, `integrations.connectors_enabled` not off), or a kind a person connects with their own provider account is available, or the caller has a connection of such a kind (`GET /api/v1/me/meeting-sources`) — workspace shows “My sources”. Otherwise absent' }
     MySourceConsent:
       type: object
       description: The person confirms the consent text shown to them
@@ -15884,7 +16207,7 @@ components:
       required: [name, accepted, consent_version]
       additionalProperties: false
       properties:
-        name: { type: string, minLength: 1, maxLength: 200, description: 'The name the person gives the source; visible characters, no control characters' }
+        name: { type: string, minLength: 1, maxLength: 200, description: 'The name the person gives the source; visible characters, no control characters. Stored with the white space around it removed' }
         accepted: { type: boolean, const: true }
         consent_version: { type: string, minLength: 1, maxLength: 200 }
     MySourceCreated:
@@ -15939,6 +16262,106 @@ components:
             text: { type: string, description: 'Empty — the administrator has not set a text' }
         receiving: { type: boolean, description: 'This installation takes deliveries from sources (`integrations.webhooks_enabled` on and `integrations.connectors_enabled` not off)' }
         limit: { type: integer, minimum: 1, description: 'Most sources one person may have' }
+    MeetingSourceCreate:
+      type: object
+      required: [kind, name, accepted, consent_version]
+      additionalProperties: false
+      properties:
+        kind: { type: string, description: 'A kind with an OAuth provider of this build (`kinds` of the listing)' }
+        name: { type: string, minLength: 1, maxLength: 200, description: 'The name the person gives the connection; visible characters, no control characters. Stored with the white space around it removed' }
+        accepted: { type: boolean, const: true }
+        consent_version: { type: string, minLength: 1, maxLength: 200 }
+        language: { type: string, description: 'The language of the meetings, by the pattern of the kind; absent — the installation''s language' }
+    MeetingSourceCreated:
+      type: object
+      required: [id]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+    MeetingSourceAuthorization:
+      type: object
+      required: [authorization_url, state, expires_in]
+      additionalProperties: false
+      properties:
+        authorization_url: { type: string, format: uri, description: 'The provider''s sign-in address for the person''s browser: the client, the redirect address (the workspace address followed by `/auth/sources/callback`), the scopes, the state and the PKCE challenge' }
+        state: { type: string, description: 'The state of this attempt; the provider returns it with the code' }
+        expires_in: { type: integer, minimum: 1, description: 'Seconds until the attempt expires' }
+    MeetingSourceCompletion:
+      type: object
+      required: [state, code]
+      additionalProperties: false
+      properties:
+        state: { type: string, minLength: 1, maxLength: 2048 }
+        code: { type: string, minLength: 1, maxLength: 2048 }
+    MeetingSourceCompleted:
+      type: object
+      required: [status, reason]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [active, needs_reconfirm, error] }
+        reason: { type: [string, 'null'], description: '`null` for `active`, `consent_outdated` for `needs_reconfirm`, the grant check''s code for `error`' }
+    MeetingSourceStatus:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { type: string, enum: [draft, active, paused, error, needs_reconfirm] }
+    MeetingSourceKind:
+      type: object
+      required: [kind, title, available, verified]
+      additionalProperties: false
+      properties:
+        kind: { type: string }
+        title: { type: string }
+        available: { type: boolean, description: 'Its two client settings and `access.workplace_url` are set and `integrations.connectors_enabled` is not off: connections can be added and connected' }
+        verified: { type: string, enum: [live, mock_only], description: 'The `verified` value of the kind''s manifest' }
+    MeetingSource:
+      type: object
+      required: [id, kind, name, status, last_error, problem, language, consent, created_at, updated_at, consent_at, last_run_at, last_ok_at, next_run_at, skipped]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        name: { type: string }
+        status:
+          type: string
+          enum: [draft, active, paused, error, needs_reconfirm, revoked]
+          description: '`draft` — added, its account not connected yet; `active` — pulled when due: a pull renews the grant first. A pull''s start checks, in this order, that the connection is still `active`, that its owner is active (else `revoked`) and that the consent version stored is the current one (else `needs_reconfirm`); only then, when an authorisation of the connection is pending (an attempt not yet expired), it makes no request to the provider: the run claimed ends `failed` with `oauth_attempt_pending`, the status, the failures, `last_error` and the cursor stay as they were, and the next pull is due at the attempt''s expiry. A pull that had started before the authorisation began goes on; `paused` — stopped by the person or by an administrator; `error` — stopped by a failure or by the grant check (`last_error`); `needs_reconfirm` — a recorded requirement that the person confirm the consent text again (`reconfirm`): set when a pull''s start, a completion or a delivery found the consent version stored absent or not the current one (`meetings.consent_version`). The status is that record, not the comparison: it does not end by itself when the current version changes back, and it lasts until an operation changes the status, such as the confirmation (`active`, or `error` when the grant check fails), the completion of a new authorisation (which sets the status again from the comparison and the grant check) or an administrator''s pause (`paused`). Whether the version stored is the current one now is `consent`; `revoked` — stopped for good: its owner was found absent, inactive or a demo person, by a pull''s start (which removes the stored values and asks the provider nothing) or by a delivery (which drops the grant and then, as a best effort, asks the provider once to revoke the stored refresh token when it can be read and the kind is available)'
+        last_error: { type: [string, 'null'], description: 'Code of the last failure; `internal` for anything else' }
+        problem: { type: [string, 'null'], enum: [oauth_app_missing, oauth_refused, oauth_scope_missing, null], description: 'What the grant check finds now: the kind is not available, no grant, or a permission the kind needs is not granted; `null` — none' }
+        language: { type: [string, 'null'] }
+        consent: { type: boolean, description: 'The consent version stored for the connection is the current one (`meetings.consent_version`); only the version is compared, so a changed text with the same version leaves it `true`' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        consent_at: { type: [string, 'null'], format: date-time }
+        last_run_at: { type: [string, 'null'], format: date-time }
+        last_ok_at: { type: [string, 'null'], format: date-time }
+        next_run_at: { type: [string, 'null'], format: date-time }
+        skipped:
+          type: array
+          description: 'Meetings the pulls finished in the last 30 days skipped, by the kind''s reasons; a count of events, not of different meetings'
+          items:
+            type: object
+            required: [reason, count]
+            additionalProperties: false
+            properties:
+              reason: { type: string }
+              count: { type: integer, minimum: 1 }
+    MeetingSourceList:
+      type: object
+      required: [kinds, sources, consent, limit]
+      additionalProperties: false
+      properties:
+        kinds: { type: array, items: { $ref: '#/components/schemas/MeetingSourceKind' } }
+        sources: { type: array, items: { $ref: '#/components/schemas/MeetingSource' } }
+        consent:
+          type: object
+          required: [version, text]
+          additionalProperties: false
+          properties:
+            version: { type: string }
+            text: { type: string, description: 'Empty — the administrator has not set a text' }
+        limit: { type: integer, minimum: 1, description: 'Most connections of these kinds one person may have, in any status' }
     ProfileSectionCode:
       type: string
       description: 'Work profile section: role/responsibility, currently working on, expertise, how to work with me, for agent'

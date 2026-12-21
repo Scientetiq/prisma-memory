@@ -10,6 +10,7 @@ import { audit } from "../audit.ts";
 import { personCols } from "../auth.ts";
 import type { App, Caller, PersonRow } from "../context.ts";
 import { consentText } from "../meetings.ts";
+import { trimmedLine } from "./accounts.ts";
 import { WEBHOOK_ROTATE_OVERLAP_SEC, WEBHOOK_SECRET_NAME } from "./admin.ts";
 import { wakeDelivery } from "./deliver.ts";
 import { invalidateHookConnectors } from "./hooks.ts";
@@ -54,7 +55,7 @@ function callerPerson(caller: Caller): PersonRow | null {
   return caller.principalType === "person" ? caller.person : null;
 }
 
-async function lockActivePerson(q: PoolClient, instanceId: string, personId: string): Promise<boolean> {
+export async function lockActivePerson(q: PoolClient, instanceId: string, personId: string): Promise<boolean> {
   const { rows: [person] } = await q.query<PersonRow>(
     `SELECT ${personCols()} FROM people WHERE id = $1 AND instance_id = $2 FOR UPDATE`, [personId, instanceId]);
   return person?.active === true && !person.demo;
@@ -90,7 +91,7 @@ async function changeOwnedSource<T extends object>(
 }
 
 /** Requeue in the same transaction that clears the hold. */
-async function requeueHeldItems(q: PoolClient, id: string, reason: string | null): Promise<boolean> {
+export async function requeueHeldItems(q: PoolClient, id: string, reason: string | null): Promise<boolean> {
   const { rowCount } = await q.query(
     `UPDATE connector_items SET status = 'staged', reason = NULL, attempts = 0, next_attempt_at = now(), lease_until = NULL
      WHERE connector_id = $1 AND status = 'held' AND ($2::text IS NULL OR reason = $2)`, [id, reason]);
@@ -145,9 +146,10 @@ export async function createMySource(app: App, caller: Caller, input: Consent & 
   if (!person.active || person.demo) return refuse("status_conflict");
   const version = consentText(app).version;
   if (input.consent_version !== version) return refuse("consent_outdated");
-  const { name } = input;
-  if (typeof name !== "string" || name.length < 1 || name.length > 200 || CONTROL.test(name) || !VISIBLE.test(name))
+  const given = input.name;
+  if (typeof given !== "string" || given.length < 1 || given.length > 200 || CONTROL.test(given) || !VISIBLE.test(given))
     return refuse("name_invalid");
+  const name = trimmedLine(given);
 
   const id = randomUUID();
   const secret = generateWebhookSecret();

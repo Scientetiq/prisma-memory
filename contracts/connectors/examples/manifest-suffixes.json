@@ -1,0 +1,41 @@
+{
+  "kind": "meeting_archive",
+  "sdk": 1,
+  "version": "1.0.0",
+  "title": "Meeting archive",
+  "description": "Pulls meeting transcripts from an API host and downloads them from names under the vendor's own domain.",
+  "verified": "mock_only",
+  "scopes": [
+    "person"
+  ],
+  "produces": [
+    "meeting"
+  ],
+  "capabilities": {
+    "pull": true
+  },
+  "config": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "language": {
+        "type": "string",
+        "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+      }
+    }
+  },
+  "secrets": [],
+  "egress": {
+    "hosts": [
+      "api.example.com"
+    ],
+    "suffixes": [
+      "example.com"
+    ]
+  },
+  "limits": {
+    "minIntervalSec": 900,
+    "maxItemsPerRun": 200,
+    "maxBytesPerItem": 4194304
+  }
+}

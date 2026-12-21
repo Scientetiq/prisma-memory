@@ -3,14 +3,20 @@
 // their role-specific gateway transport enforces the boundary.
 import { NextResponse, type NextRequest } from "next/server";
 import { PATH_HEADER } from "@/lib/login-return";
+import { isSourceOAuthReturn } from "@/lib/my-sources";
 import { inOwnSection, isPanelPath, LEGACY_ADMIN_COOKIE, legacyPanelPath, MISSING_ROUTE, roleAllows, webRole, type WebRole } from "@/lib/web-role";
 import { adminPlaneSeparate, gatewayBase, gatewayFetch } from "@/lib/gateway-transport";
 import { contentSecurityPolicy } from "@/lib/security-headers.mjs";
 
-/** The request headers the proxy hands on. Both path headers are set here only: a browser's x-memory-client-path is overwritten, its x-memory-path dropped. */
+/**
+ * The request headers the proxy hands on. Both path headers are set here only: a browser's x-memory-client-path is
+ * overwritten, its x-memory-path dropped. For the return route of a provider's sign-in (any spelling of its path) the
+ * client path is the path alone: its query holds the sign-in's state and code.
+ */
 function pathHeaders(req: NextRequest): Headers {
   const headers = new Headers(req.headers);
-  headers.set("x-memory-client-path", `${req.nextUrl.pathname}${req.nextUrl.search}`.slice(0, 2048));
+  const query = isSourceOAuthReturn(req.nextUrl.pathname) ? "" : req.nextUrl.search;
+  headers.set("x-memory-client-path", `${req.nextUrl.pathname}${query}`.slice(0, 2048));
   headers.delete(PATH_HEADER);
   return headers;
 }
@@ -67,7 +73,8 @@ export async function proxy(req: NextRequest): Promise<NextResponse> {
     return res;
   }
   if (isPanelPath(path) || path.startsWith("/auth/")) return NextResponse.next({ request: { headers } });
-  headers.set(PATH_HEADER, `${path}${req.nextUrl.search}`.slice(0, 2048));
+  // another spelling of the return route's path that reaches here keeps its query out of this header too
+  headers.set(PATH_HEADER, `${path}${isSourceOAuthReturn(path) ? "" : req.nextUrl.search}`.slice(0, 2048));
   return NextResponse.next({ request: { headers } });
 }
 

@@ -30,7 +30,7 @@ export const RUN_ERRORS: Readonly<Record<string, RunError>> = {
   ...Object.fromEntries(Object.entries(BLOCKED).map(([k, text]) => [`egress_blocked:${k}`, {
     text, action: "Correct the address of the connector, or allow its private network in the integrations settings, then resume.", config: true as const,
   }])),
-  egress_request_invalid: { text: "The connector built a request the egress policy refuses (method, headers or size).", action: "Report it to the connector's author; the run retries by itself." },
+  egress_request_invalid: { text: "The connector built a request the egress policy refuses (method, headers or size, or an address that carries the run's access token).", action: "Report it to the connector's author; the run retries by itself." },
   egress_dns: { text: "The vendor's host name could not be resolved.", action: "Check the address and the DNS of the workers; the run retries by itself." },
   egress_tls: { text: "The TLS connection to the vendor failed (certificate or handshake).", action: "Check the vendor's certificate; the run retries by itself." },
   egress_unreachable: { text: "The vendor could not be reached.", action: "None if it is short; the run retries by itself." },
@@ -57,6 +57,32 @@ export const RUN_ERRORS: Readonly<Record<string, RunError>> = {
   state_readonly: { text: "The connector tried to change its state during a test, which writes nothing.", action: "Report it to the connector's author." },
   state_not_json: { text: "The connector tried to keep a state that is not plain JSON.", action: "Report it to the connector's author." },
   storage_unavailable: { text: "Object storage of the closed class did not answer, so items could not be staged.", action: "Check the storage; the run retries by itself." },
+  oauth_refused: {
+    text: "This connector's authorisation at the vendor can no longer be used.",
+    action: "Open My sources and reconnect the account, or pause and resume it. If it comes back, an administrator checks the vendor application: the API is enabled and the permission is allowed.",
+    config: true,
+  },
+  oauth_app_missing: {
+    text: "Connecting to this vendor is not set up here, or the vendor refuses the application.",
+    action: "An administrator checks that connectors are turned on, that the workplace address is set and that the application's client id and secret are in the settings.",
+    config: true,
+  },
+  oauth_scope_missing: { text: "The vendor did not grant a permission this connector needs.", action: "Reconnect and allow it.", config: true },
+  listing_too_large: {
+    text: "The vendor's list of one day's meetings is longer than a connector can follow.",
+    action: "Pause and resume the connector to try that day again. A reconnect starts a new reading, which begins after that day only when the day is more than 30 days old.",
+    config: true,
+  },
+  oauth_attempt_pending: { text: "The account was being connected, so this run did not start collecting.", action: "None: the collection was left out on purpose." },
+  oauth_owner_inactive: {
+    text: "The person the connector writes as is not active. The connector was closed and its tokens were removed.",
+    action: "None: nothing is to be done on this connector.",
+  },
+  // the text and action of the delivery reason of the same code (delivery-codes.ts); this file imports nothing
+  consent_outdated: {
+    text: "The meeting consent text changed since the run-as person acknowledged it.",
+    action: "The run-as person acknowledges the current text. Held meetings whose content is still kept then go back to delivery, which applies its usual checks and needs an active connector.",
+  },
   connector_not_active: { text: "The connector is not active, so the requested run did not start.", action: "Resume the connector, then run it again." },
   connector_revoked: { text: "The connector was revoked or deleted while the run waited.", action: "None." },
   lease_lost: { text: "Another worker process took the run over after this one stopped answering.", action: "None: one run continues." },

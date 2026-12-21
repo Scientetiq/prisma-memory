@@ -1,6 +1,6 @@
 // Generated TypeScript representation of the SQL definitions in contracts/schema/ using drizzle-kit 0.31.11.
 // The SQL definitions are authoritative.
-// ddl-sha256: 6d246acccd2470c3817cc99a5960489b91e419a9aac98c8cc1c495195f85e1a4
+// ddl-sha256: e9b6b2d5dc9b20bd8fc2fc6185ba4197b2d0e294b6b369633265a9e793b1887d
 import { bytea } from "../custom-types";
 import { bigint, bigserial, boolean, check, cidr, date, foreignKey, index, inet, integer, jsonb, pgTable, pgView, primaryKey, real, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
@@ -825,6 +825,42 @@ export const connectorItems = pgTable("connector_items", {
 	index("connector_items_record_idx").using("btree", table.recordId.asc().nullsLast().op("uuid_ops")).where(sql`(record_id IS NOT NULL)`),
 	index("connector_items_work_idx").using("btree", table.nextAttemptAt.asc().nullsLast().op("timestamptz_ops")).where(sql`(status = ANY (ARRAY['staged'::text, 'delivering'::text]))`),
 	unique("connector_items_key").on(table.connectorId, table.itemType, table.externalId),
+]);
+
+export const connectorOauthGrants = pgTable("connector_oauth_grants", {
+	connectorId: uuid("connector_id").primaryKey().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	generation: bigint({ mode: "number" }).notNull(),
+	scopesAsked: text("scopes_asked").array(),
+	scopesGranted: text("scopes_granted").array(),
+	grantedAt: timestamp("granted_at", { withTimezone: true, mode: 'string' }),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	check("connector_oauth_grants_generation_check", sql`generation > 0`),
+	foreignKey({
+			columns: [table.connectorId],
+			foreignColumns: [connectors.id],
+			name: "connector_oauth_grants_connector_id_fkey"
+		}).onDelete("cascade"),
+]);
+
+export const connectorOauthSecrets = pgTable("connector_oauth_secrets", {
+	connectorId: uuid("connector_id").notNull(),
+	name: text().notNull(),
+	encKid: text("enc_kid").notNull(),
+	value: jsonb().notNull(),
+	expiresAt: timestamp("expires_at", { withTimezone: true, mode: 'string' }),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	check("connector_oauth_secrets_expiry_check", sql`(name = 'attempt'::text) = (expires_at IS NOT NULL)`),
+	check("connector_oauth_secrets_name_check", sql`name = ANY (ARRAY['refresh'::text, 'attempt'::text])`),
+	check("connector_oauth_secrets_value_check", sql`jsonb_typeof(value) = 'object'::text`),
+	foreignKey({
+			columns: [table.connectorId],
+			foreignColumns: [connectors.id],
+			name: "connector_oauth_secrets_connector_id_fkey"
+		}).onDelete("cascade"),
+	primaryKey({ columns: [table.connectorId, table.name], name: "connector_oauth_secrets_pkey"}),
 ]);
 
 export const connectorRuns = pgTable("connector_runs", {

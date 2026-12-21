@@ -309,6 +309,18 @@ export const SETTING_LABELS_OVERLAY: Readonly<Record<string, SettingLabelText>> 
   "integrations.connectors_sync_concurrency": {
     "label": "Exécutions simultanées de connecteurs"
   },
+  "integrations.zoom_client_id": {
+    "label": "Application Zoom\u202f: client ID"
+  },
+  "integrations.zoom_client_secret": {
+    "label": "Application Zoom\u202f: secret client"
+  },
+  "integrations.google_client_id": {
+    "label": "Client OAuth Google\u202f: client ID"
+  },
+  "integrations.google_client_secret": {
+    "label": "Client OAuth Google\u202f: secret client"
+  },
   "processing.night_window": {
     "label": "Plage nocturne de traitement"
   },

@@ -117,6 +117,10 @@ export function ActionForm({ action, children, submitLabel, pendingLabel, resetO
   useEffect(() => {
     if (state?.ok && resetOnSuccess) ref.current?.reset();
   }, [state, resetOnSuccess]);
+  // the start of a provider's sign-in: the script's navigation after the action's answer (the page's form-action stays 'self')
+  useEffect(() => {
+    if (state?.ok && state.leaveTo && /^https:\/\//.test(state.leaveTo)) window.location.assign(state.leaveTo);
+  }, [state]);
 
   useEffect(() => {
     const form = ref.current;

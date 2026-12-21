@@ -17,6 +17,7 @@ import { channelGate, NOT_FOUND_BODY } from "./channel.ts";
 import { processTopology } from "./admin-plane/listeners.ts";
 import { compilePath, matchRoute } from "./admin-plane/registry.ts";
 import { probeRoutes } from "./probes.ts";
+import { meetingSourcesNoStore } from "./meeting-sources.ts";
 
 export interface HttpOptions {
   /** Which listener the assembly serves: the main one or the workplace socket (they share one set of routes). */
@@ -68,6 +69,8 @@ export function buildHttp(app: App, mcp: ReturnType<typeof buildMcp> = buildMcp(
     c.header("X-Content-Type-Options", "nosniff");
     if (!c.res.headers.has("Content-Security-Policy")) c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
   });
+  // the person's meeting sources: no answer on their paths is stored, also the channel gate's 404 and 429
+  http.use("*", meetingSourcesNoStore);
   http.use("*", channelGate(app, remoteOf));
   // after the channel handler: from outside and on the agents' address its 404 already closes these paths; here they get the same 404
   if (adminSeparate) {

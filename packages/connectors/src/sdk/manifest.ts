@@ -200,6 +200,11 @@ export function validateManifest(manifest: unknown): Problem[] {
       const why = hostLiteralProblem(h);
       if (why) out.push(problem("egress_host_literal", `/egress/hosts/${i}`, `egress host ${i} ${why}: fixed hosts are public names`));
     });
+    // a suffix is held to the rules of a host (the contract already caps the list at 2 and refuses a port)
+    (m.egress.suffixes ?? []).forEach((h, i) => {
+      const why = hostLiteralProblem(h);
+      if (why) out.push(problem("egress_host_literal", `/egress/suffixes/${i}`, `egress suffix ${i} ${why}: suffixes are public names`));
+    });
   }
   return out;
 }

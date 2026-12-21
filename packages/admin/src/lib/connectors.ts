@@ -7,6 +7,12 @@ export interface ConnectorKind {
   config: Schema; secrets: Array<{ name: string; title: string; required: boolean }>;
   limits: { minIntervalSec: number };
 }
+/**
+ * Whether the panel shows its notice for a kind: it does when the kind's manifest says `mock_only`, unless the kind's
+ * scopes are `person` alone. The panel tells such a kind by its manifest, which the kinds route gives.
+ */
+export const showsNotVerified = (k: ConnectorKind | undefined): boolean =>
+  k?.verified === "mock_only" && !(k.scopes.length === 1 && k.scopes[0] === "person");
 export interface ConnectorView {
   id: string; kind: string; pack: string | null; name: string; scope: "instance" | "person";
   owner: { id: string; login: string; name: string } | null;

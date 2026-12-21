@@ -150,7 +150,7 @@ export const connectors: Messages<typeof en.connectors> = {
 
 export const connectorErrors: Messages<typeof en.connectorErrors> = {
   "egress_request_invalid": {
-    "text": "El conector generó una petición que la política de tráfico saliente rechaza por el método, las cabeceras o el tamaño.",
+    "text": "El conector generó una petición que la política de tráfico saliente rechaza por el método, las cabeceras, el tamaño o una dirección que lleva el token de acceso de la ejecución.",
     "action": "Comunícaselo a quien desarrolló el conector. La ejecución se reintentará automáticamente."
   },
   "egress_dns": {
@@ -257,6 +257,30 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
     "text": "El almacenamiento de objetos no está disponible.",
     "action": "Comprueba el almacenamiento de objetos. El procesamiento se reintentará automáticamente."
   },
+  "oauth_refused": {
+    "text": "La autorización de este conector en el proveedor ya no se puede usar.",
+    "action": "Abre Mis fuentes y vuelve a conectar la cuenta, o pausa y reanuda el conector. Si vuelve a ocurrir, un administrador comprueba la aplicación en el proveedor: la API está habilitada y el permiso está permitido."
+  },
+  "oauth_app_missing": {
+    "text": "La conexión con este proveedor no está configurada aquí, o el proveedor rechaza la aplicación.",
+    "action": "Un administrador comprueba que los conectores están activados, que la URL del portal está configurada y que el ID de cliente y el secreto de la aplicación están en la configuración."
+  },
+  "oauth_scope_missing": {
+    "text": "El proveedor no concedió un permiso que este conector necesita.",
+    "action": "Vuelve a conectar la cuenta y concede ese permiso."
+  },
+  "listing_too_large": {
+    "text": "La lista de reuniones de un día en el proveedor es más larga de lo que un conector puede recorrer.",
+    "action": "Pausa y reanuda el conector para volver a intentar ese día. Una nueva conexión empieza una nueva lectura, que comienza después de ese día solo cuando el día tiene más de 30 días."
+  },
+  "oauth_attempt_pending": {
+    "text": "La cuenta se estaba conectando, por lo que esta ejecución no empezó a recoger datos.",
+    "action": "No hace falta intervenir. La recogida se omitió a propósito."
+  },
+  "oauth_owner_inactive": {
+    "text": "La persona en cuyo nombre actúa el conector no está activa. El conector se cerró y sus tokens se eliminaron.",
+    "action": "No hace falta intervenir en este conector."
+  },
   "connector_not_active": {
     "text": "La ejecución solicitada no se inició porque el conector está inactivo.",
     "action": "Reanuda el conector y vuelve a ejecutarlo."
@@ -343,7 +367,7 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
   },
   "consent_outdated": {
     "text": "El texto del consentimiento para reuniones cambió desde que lo confirmó la persona en cuyo nombre actúa el conector.",
-    "action": "La persona en cuyo nombre actúa el conector debe confirmar el texto vigente. Después se entregarán las reuniones retenidas."
+    "action": "La persona en cuyo nombre actúa el conector debe confirmar el texto vigente. Después, las reuniones retenidas cuyo contenido aún se conserva vuelven a la entrega, que aplica sus comprobaciones habituales y necesita un conector activo."
   },
   "open_check": {
     "text": "El registro quedaría abierto a los agentes y la comprobación previa a la apertura detectó contenido que debe quedar cerrado.",
@@ -469,6 +493,10 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
     "text": "Este tipo de conector no está disponible.",
     "action": "Elige un tipo de conector que esté activado en esta instalación."
   },
+  "connector_kind_personal": {
+    "text": "Cada persona conecta este tipo en Mis fuentes.",
+    "action": "Pide a la persona que conecte su propia cuenta en Mis fuentes. Aquí solo puedes cambiar el nombre, la programación y los límites diarios."
+  },
   "connector_owner": {
     "text": "Este conector necesita actuar en nombre de una persona.",
     "action": "Elige una persona activa que pueda escribir en el destino."
@@ -580,5 +608,40 @@ export const connectorErrors: Messages<typeof en.connectorErrors> = {
   "push_disabled": {
     "text": "La recepción de notificaciones HTTP está desactivada en esta instalación.",
     "action": "Revisa el alcance de la recepción de notificaciones HTTP y luego actívala en «Integraciones»."
+  }
+};
+
+export const connectorSkipReasons: Messages<typeof en.connectorSkipReasons> = {
+  "no_transcript": {
+    "text": "La reunión no tenía una transcripción terminada cuando el conector dejó atrás su día.",
+    "action": "Activa las transcripciones en el proveedor."
+  },
+  "transcript_unreadable": {
+    "text": "No se pudo usar la transcripción de la reunión: no tenía texto utilizable, o la respuesta del proveedor sobre ella no tenía la forma esperada.",
+    "action": "No hace falta intervenir. Comunícalo si ocurre a menudo."
+  },
+  "transcript_too_large": {
+    "text": "La reunión supera un límite de una reunión: el tamaño de su transcripción, el número de sus transcripciones o segmentos, o las peticiones necesarias para leerla.",
+    "action": "No hace falta intervenir."
+  },
+  "download_host_unlisted": {
+    "text": "Una dirección de descarga de la reunión, o una redirección desde ella, no era de las que el conector puede seguir.",
+    "action": "Comunícaselo a quien desarrolló el conector."
+  },
+  "download_refused": {
+    "text": "El proveedor rechazó la petición de los datos de esta reunión.",
+    "action": "Comprueba en el proveedor quién puede descargar los datos de esta reunión."
+  },
+  "provider_gone": {
+    "text": "El proveedor respondió que los datos de esta reunión no están disponibles.",
+    "action": "No hace falta intervenir."
+  },
+  "provider_unavailable": {
+    "text": "Esta reunión no se pudo leer antes de que el conector dejara atrás su día: una petición para leerla falló, o leerla llevó más tiempo del permitido para una reunión.",
+    "action": "Vuelve a conectar la cuenta en Mis fuentes para leerla de nuevo, si la reunión aún está dentro de los días que cubre una primera lectura. Si tras volver a conectarla la reunión se omite de la misma forma, puede que leerla lleve más tiempo del permitido para una reunión o que una petición para leerla haya vuelto a fallar."
+  },
+  "field_invalid": {
+    "text": "No se pudo usar el identificador, el inicio o el elemento de la reunión.",
+    "action": "Comunícaselo a quien desarrolló el conector."
   }
 };

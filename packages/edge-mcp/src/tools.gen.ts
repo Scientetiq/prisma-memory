@@ -13,7 +13,7 @@ export interface EdgeToolSpec {
  * locale.mcp_language says: the edge does not receive that setting, and changing it affects the gateway only, so on an
  * installation with `locale.mcp_language = ru` the edge's tool titles and descriptions are English while the gateway's are Russian.
  */
-export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.55.0"} as const;
+export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.56.0"} as const;
 
 /**
  * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and

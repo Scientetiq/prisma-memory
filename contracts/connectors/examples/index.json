@@ -104,6 +104,12 @@
       "title": "Manifest of a pull kind with a secret"
     },
     {
+      "file": "manifest-suffixes.json",
+      "schema": "https://memory.internal/connectors/schemas/manifest.schema.json",
+      "valid": true,
+      "title": "Manifest of a pull kind with a host suffix"
+    },
+    {
       "file": "external-id-control.json",
       "schema": "https://memory.internal/connectors/schemas/item.schema.json",
       "valid": false,

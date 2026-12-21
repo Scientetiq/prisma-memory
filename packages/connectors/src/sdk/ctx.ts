@@ -84,21 +84,29 @@ export function stateTextBytes(value: unknown): number {
 
 /** A state value that cannot be stored: not JSON (or not jsonb), or larger than STATE_MAX_BYTES; null — it can. */
 export function stateProblem(value: unknown): Problem | null {
+  return stateCheck(value).problem;
+}
+
+/**
+ * The check of stateProblem with the JSON text it made of the value (null when it made none): a caller that needs the
+ * text, as the conformance kit does, gets it without serializing the value once more.
+ */
+export function stateCheck(value: unknown): { problem: Problem | null; text: string | null } {
   const text = stateJson(value);
   const notJson: Problem = { code: "state_not_json", message: "connector state must be plain JSON (objects, arrays, strings without NUL or lone surrogates, finite numbers, booleans, null)" };
-  if (text === null) return notJson;
+  if (text === null) return { problem: notJson, text };
   let bytes: number;
   // the walks recurse: a value nested deeper than the call stack allows is refused as not JSON, never thrown
   try {
     const parsed: unknown = JSON.parse(text);
-    if (jsonbRefuses(parsed)) return notJson;
+    if (jsonbRefuses(parsed)) return { problem: notJson, text };
     bytes = jsonbBytes(parsed);
   } catch {
-    return notJson;
+    return { problem: notJson, text };
   }
   if (bytes > STATE_MAX_BYTES)
-    return { code: "state_too_large", message: `connector state is ${bytes} bytes as stored; at most ${STATE_MAX_BYTES} — files go to the bucket, not to state` };
-  return null;
+    return { problem: { code: "state_too_large", message: `connector state is ${bytes} bytes as stored; at most ${STATE_MAX_BYTES} — files go to the bucket, not to state` }, text };
+  return { problem: null, text };
 }
 
 /**

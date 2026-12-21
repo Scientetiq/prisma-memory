@@ -80,7 +80,7 @@ function jsonObject(read: () => unknown): Record<string, unknown> | null {
   } catch { return null; }
 }
 
-function browserEndpoint(endpoint: string): URL {
+export function browserEndpoint(endpoint: string): URL {
   let url: URL;
   try { url = new URL(endpoint); } catch { throw new EgressError("egress_blocked:url"); }
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new EgressError("egress_blocked:scheme");
@@ -124,27 +124,39 @@ async function takePending(deps: OAuthDependencies, connectorId: string): Promis
 
 const formEncode = (value: string): string => new URLSearchParams([["", value]]).toString().slice(1);
 
-function postForm(http: EgressClient, endpoint: string, provider: OAuthProvider, fields: Record<string, string>): Promise<EgressResponse> {
+/**
+ * How a form goes to a token or revocation endpoint: `clientAuth` "body" puts the client id and secret into the form;
+ * otherwise a secret goes as HTTP Basic (the client id alone into the form when there is no secret). `timeoutMs` — the
+ * request's time limit (the client's default when absent).
+ */
+export interface PostFormOptions { clientAuth?: "basic" | "body"; timeoutMs?: number }
+
+export function postForm(http: EgressClient, endpoint: string, provider: OAuthProvider, fields: Record<string, string>,
+                         options: PostFormOptions = {}): Promise<EgressResponse> {
   const body = new URLSearchParams(fields);
   const headers: Record<string, string> = {
     "content-type": "application/x-www-form-urlencoded", accept: "application/json",
   };
-  if (provider.client_secret === undefined) {
+  if (options.clientAuth === "body") {
+    body.set("client_id", provider.client_id);
+    if (provider.client_secret !== undefined) body.set("client_secret", provider.client_secret);
+  } else if (provider.client_secret === undefined) {
     body.set("client_id", provider.client_id);
   } else {
     const credentials = `${formEncode(provider.client_id)}:${formEncode(provider.client_secret)}`;
     headers.authorization = `Basic ${Buffer.from(credentials).toString("base64")}`;
   }
-  return http.request({ method: "POST", url: endpoint, headers, body: body.toString() });
+  return http.request({ method: "POST", url: endpoint, headers, body: body.toString(),
+                        ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}) });
 }
 
 function isToken(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= SECRET_MAX_CHARS && !/[\x00-\x1f\x7f]/.test(value);
 }
 
-async function exchange(deps: OAuthDependencies, provider: OAuthProvider, fields: Record<string, string>,
-                        defaultScope: string, secrets: readonly string[] = []): Promise<TokenReply> {
-  const response = await postForm(deps.http, provider.token_endpoint, provider, fields);
+export async function exchange(deps: OAuthDependencies, provider: OAuthProvider, fields: Record<string, string>,
+                               defaultScope: string, secrets: readonly string[] = [], form: PostFormOptions = {}): Promise<TokenReply> {
+  const response = await postForm(deps.http, provider.token_endpoint, provider, fields, form);
   const value = jsonObject(() => response.json());
   if (response.status < 200 || response.status >= 300 || typeof value?.error === "string") {
     return { ok: false, code: "oauth_exchange_refused", invalidGrant: value?.error === "invalid_grant", response };

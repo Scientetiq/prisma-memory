@@ -504,6 +504,31 @@ of the workers container) and `MEMORY_HEAP_WORKERS` (the heap of the workers ser
 `deploy/compose/.env` and run `setup` again: `setup` and `setup upgrade` add a key to `.env` only when it is missing,
 so a value written there stays.
 
+## Meeting accounts
+
+**What it provides.** Each person can connect their own Zoom account or Google account on **My sources**, and the
+transcripts of their meetings arrive as meetings in their personal space. Four settings hold the application the
+organisation registered at each provider; what to register and what to assess first is in
+[Connectors](./connectors.md#meeting-accounts-zoom-and-google_meet).
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `integrations.zoom_client_id` | `""` | Client ID of the Zoom app; not secret: API answers and the audit show the value |
+| `integrations.zoom_client_secret` | `null` | Client secret of the Zoom app; secret: a mask in API answers, a fingerprint in the audit |
+| `integrations.google_client_id` | `""` | Client ID of the Google OAuth client; not secret |
+| `integrations.google_client_secret` | `null` | Client secret of the Google OAuth client; secret |
+
+A kind is available when both its settings and `access.workplace_url` are set and `integrations.connectors_enabled`
+is not off. A client ID is a string: an empty string counts as not set, and `null` resets it to `""`. The settings are
+on the panel's settings page under **Integrations**. The workplace address is also where the provider sends the
+browser back, followed by `/auth/sources/callback`.
+
+Adding these settings changes `contracts/edge/settings-policy.json`: all four are anchored settings. An installation
+made with `deploy/compose/setup` has no administrator anchors (see
+[Security mode and anchors](#security-mode-and-anchors)), so nothing is to be done there.
+
+On an installation that has administrator anchors, a new anchored key reads as not set until it is pinned.
+
 ## Agent tools
 
 `contracts/mcp-tools.json` describes 19 tools. What `tools/list` shows an agent depends on `access.mcp_tools_profile`:

@@ -26,4 +26,22 @@ export const CONNECTOR_KIND_TEXT: Messages<typeof en.CONNECTOR_KIND_TEXT> = {
       token: "Zugriffstoken",
     },
   },
+  zoom: {
+    title: "Zoom",
+    description: "Jede Person verbindet ihr eigenes Zoom-Konto unter „Meine Quellen“. Transkripte der Cloud-Aufzeichnungen dieses Kontos kommen in ihrem persönlichen Bereich an.",
+    fields: {
+      language: { title: "Sprache der Besprechung", description: "Wird verwendet, wenn der Anbieter die Sprache einer Besprechung nicht angibt." },
+    },
+    secrets: {
+    },
+  },
+  google_meet: {
+    title: "Google Meet",
+    description: "Jede Person verbindet ihr eigenes Google-Konto unter „Meine Quellen“. Transkripte der Besprechungen, die sie organisiert hat, kommen in ihrem persönlichen Bereich an.",
+    fields: {
+      language: { title: "Sprache der Besprechung", description: "Wird verwendet, wenn der Anbieter die Sprache einer Besprechung nicht angibt." },
+    },
+    secrets: {
+    },
+  },
 };

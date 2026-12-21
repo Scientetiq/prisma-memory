@@ -58,6 +58,14 @@ export default overlay<typeof M>()({
     "Redes dentro de los rangos privados a las que pueden llegar los conectores (una dirección o un CIDR en cada entrada, por ejemplo un servidor de registro interno). Vacío: los conectores solo llegan a direcciones públicas; las direcciones de loopback, de enlace local y de metadatos de la nube nunca son accesibles",
   connectors_sync_concurrency:
     "Cuántas ejecuciones de conectores ejecuta a la vez un proceso worker (de 1 a 8)",
+  zoom_client_id:
+    "Client ID de la aplicación de Zoom que la organización registró para las transcripciones de reuniones (una General app, user-managed, en la propia cuenta de Zoom de la organización; su dirección de redirección es la dirección del portal seguida de /auth/sources/callback). Con el secreto de cliente y access.workplace_url definidos y los conectores no desactivados (integrations.connectors_enabled), el tipo Zoom se ofrece en «Mis fuentes»: allí pueden conectar su propia cuenta las personas de la cuenta de Zoom en la que se registró la aplicación; es posible que una persona de otra cuenta de Zoom no pueda. Vacío: el tipo Zoom no está disponible",
+  zoom_client_secret:
+    "Secreto de cliente de esa aplicación de Zoom (se guarda cifrado). Vacío: el tipo Zoom no está disponible",
+  google_client_id:
+    "Client ID del cliente OAuth de Google que la organización registró para las transcripciones de reuniones (tipo Web application, tipo de usuario Internal, con la Google Meet REST API habilitada; su dirección de redirección es la dirección del portal seguida de /auth/sources/callback, y Google solo la acepta con https y un nombre de host bajo un dominio de nivel superior público, no con una dirección IP ni con un nombre como memory.internal). Con el secreto de cliente y access.workplace_url definidos y los conectores no desactivados (integrations.connectors_enabled), el tipo Google Meet se ofrece en «Mis fuentes»: solo pueden conectarse las cuentas de la organización a la que pertenece el cliente. Vacío: el tipo Google Meet no está disponible",
+  google_client_secret:
+    "Secreto de cliente de ese cliente OAuth de Google (se guarda cifrado). Vacío: el tipo Google Meet no está disponible",
   webhooks_enabled:
     "Aceptar entregas de sistemas externos en /api/v1/hooks/<connector id> (webhooks firmados de los conectores). Desactivado: la dirección responde 404 como si no existiera",
   webhooks_max_body_mb:

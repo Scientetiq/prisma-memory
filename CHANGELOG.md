@@ -4,6 +4,75 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.5 — 22 December 2026
+
+A person connects their own Zoom account or Google account on **My sources**, and the transcripts the provider made
+of their meetings arrive as meetings in their personal space. This release publishes two connector kinds for it, `zoom`
+and `google_meet`. The internal database gains two tables (`connector_oauth_grants`, `connector_oauth_secrets`) and two
+functions (`connector_oauth_begin`, `connector_oauth_refresh_replace`) in the schema part `20-meeting-connectors.sql`;
+the edge schema does not change. Four settings are new and empty by default: `integrations.zoom_client_id`,
+`integrations.zoom_client_secret`, `integrations.google_client_id` and `integrations.google_client_secret`. Until an
+administrator sets them, nothing new is offered. The MCP and REST contract moves to 0.56.0, REST only
+([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)), and the connectors contract to 1.3.0. Agent sessions
+need no restart.
+
+To move an installation of 0.4.4 to this release, check out the tag `v0.4.5` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)): the upgrade applies the new schema
+part. Where an external server is set up, sign the anchors, build the kit and install it on the external host as for
+any upgrade ([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps
+of 0.3.1 below with the tag `v0.4.5` in place of `v0.3.1`: the upgrade goes straight to this release. An installation
+that upgrades from 0.4.0 or earlier crosses the contract change of 0.4.1 and restarts agent sessions as that section
+says.
+
+- **The four settings are anchored settings.** An installation made with `deploy/compose/setup` has no administrator
+  anchors and has nothing to do. On an installation that has administrator anchors, a new anchored key reads as not
+  set until it is pinned ([meeting accounts](docs/configuration.md#meeting-accounts)).
+
+### Added
+
+- **Meeting accounts on My sources.** Where an administrator has set up a provider, **My sources** has a part "Sources
+  you connect with your account". A person adds a source with a name, a meeting language and the confirmation of the
+  consent text, then presses **Connect account**, signs in at the provider and allows the access; the browser comes
+  back to **My sources** through `/auth/sources/callback`. Connecting needs a browser that runs the page's scripts, a
+  start from the workspace's main address (`access.workplace_url`) and a sign-in finished in the same browser within
+  10 minutes. The card shows the state, the last run and the meetings skipped in the last 30 days by reason; it offers
+  pause, resume, reconnect, the confirmation of the consent text when its version changed, and removal. A person has
+  at most five such connections ([meeting accounts](docs/connectors.md#meeting-accounts-zoom-and-google_meet)).
+- **What arrives.** The person's meetings that have a transcript made by the provider arrive as closed meeting records
+  in the person's personal space, with the speakers' names where they were obtained: from Zoom the cloud recordings of
+  the person's own Zoom account, from Google Meet the meetings the person organised. A meeting arrives when its
+  transcript was read within the limits of one meeting and delivery accepted the record. The first reading reaches 30
+  days back. The texts are normalised on the way (control characters, line breaks and runs of spaces become one
+  space), so the white space of the provider's text is not kept as the provider wrote it. Meetings without a
+  transcript of the provider's, the rest of a recording, Calendar data and participant e-mail addresses do not arrive.
+- **For the administrator.** The organisation registers its own application at each provider and assesses the
+  provider's terms for its own case before it turns a kind on; the product checks none of them. Accepting those terms
+  and keeping to them, for Zoom and for Google alike, is the responsibility of that organisation; the publisher of the
+  product is no party to the agreement that organisation makes with the provider, registers no application for an
+  installation and gives no assurance that a given use keeps to the provider's terms. A closed network allows outbound
+  HTTPS from the gateway and the workers to the provider's hosts. The panel lists these connections and their runs: an
+  administrator changes the name, the schedule and the daily limits of one and cannot create one
+  (`connector_kind_personal`). New run codes for these connections: `oauth_refused`, `oauth_app_missing`,
+  `oauth_scope_missing`, `listing_too_large`, `oauth_attempt_pending`, `oauth_owner_inactive` ([trouble with meeting
+  accounts](docs/connectors.md#trouble-with-meeting-accounts)).
+- **Removing a connection.** The meetings already delivered stay in memory. The connection and its tokens are removed,
+  and the provider is asked once to revoke the access when the stored token can still be read and the kind is still
+  available. A person can always end the access at the provider itself.
+- **For connector authors.** A manifest's fixed hosts may carry `egress.suffixes` (at most two host names). The
+  registry takes host suffixes, an OAuth provider and skip reasons only from the built-in connectors
+  ([write your own connector](docs/connectors.md#write-your-own-connector)).
+
+### Changed
+
+- **Names of sources and connectors.** The name a person gives a source that sends to an address, and the name an
+  administrator gives a connector when creating or changing it, are stored with the white space around them removed.
+  The administrator's create and change count a name's 200 characters in code points (a character outside the basic
+  plane is one), as the meeting accounts do. A name stored earlier is not rewritten: the administrator's views give it
+  trimmed, and the first change that sends that name back stores it so.
+- **The My sources menu** is shown also while a meeting account kind is available, and to a person who has such a
+  connection, when the installation takes no deliveries from sources that send to an address (`sources_enabled` of
+  `GET /api/v1/me/nav`).
+
 ## 0.4.4 — 19 December 2026
 
 PDF files with a text layer work without a document converter: the memory reads the text layer with its built-in PDF

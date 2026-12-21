@@ -26,14 +26,42 @@
 // configuration errors (run-codes.ts: refused addresses, unreadable or missing secrets, invalid config, a vendor that
 // refuses the key) → status error at once. A stop of the process or the run deadline is no failure: the cursor of the
 // last finished page is kept and the next run continues.
+//
+// A kind with an OAuth provider (a connection a person made with their own provider account): its test run is the
+// grant check of oauth/grant.ts alone (the settings and the grant record; no request, nothing decrypted); its pull
+// starts with "a pull's start" of grant.ts before the redactor is built, and the redactor also covers the stored
+// refresh token, a new one and the access token. A refusal of that start is recorded with its own code, also when a heartbeat
+// notices the lease it cleared. `{skipped}` events of a kind with skipReasons are counted in detail.skipped by reason.
+// Every pull event is checked whole before it has any effect, as the kit checks it: exactly one of item, cursor, deleted,
+// complete (true) and skipped, and no other key; any other event fails the run with internal, and so do an event that
+// names a deletion, as `deleted` or as an item of type delete, and fails the SDK's gate (pullEventVariant: the event no
+// ordinary object by the structured clone, or the item no record of the deletion contract's fields alone, also when it
+// takes `type` from its prototype chain), an item that is a function (a class, a callable proxy: refused unread), and a
+// deletion held by a buffer, a view or a date, which is no record. An item a webhook refetch fetches passes the same gate
+// as the item of a pull event. The gate answers on the event as given, before any copy, with the event's field read once
+// and, for an item, the item's identity as given (its `type` and `external_id`, read from their descriptors, each only
+// when it is well-formed text), for a skip its reason, read alike; the runner takes them from that answer and does not
+// read the event again. After the answer the item as given is read once more, by the runner's own structured clone, and
+// never again: the runner acts on its copy alone (the sanitised item, or what deletionOf reads), which passes the gate
+// again and must agree with the first answer (copyAgrees: the same variant, a deletion exactly when the event as given
+// was one, and for an item the identity as given), else the run fails with internal before any refusal, sighting,
+// staging, entity, deletion and before the cursor after it. An item whose copy is refused is seen by its identity as
+// given alone, and not at all when that identity is not whole; every other sighting names the copy's identity, which
+// agreed with the one as given; no sighting names an id that is not well-formed text (markSeen). A refused copy of type
+// delete where the answer accepted no deletion fails the run with internal before a sighting and before the cursor. An
+// error thrown while the copy is made (a field that holds a function, an accessor that throws) is not caught: it fails
+// the run as an error of the connector does, before a refusal, a sighting and the cursor after it. A deletion is acted
+// on only when it is one by the kit's rule (deletionOf, or the sanitised deletion item): any other value is left,
+// counted as refused, and touches no stored item.
 import { hostname } from "node:os";
 import { randomUUID } from "node:crypto";
 import {
-  allowedOrigins, applyConfigDefaults, auditConnectorPaused, auditConnectorRun, ConnectorError, createEgressClient, runFailure, testAnswerCode, RUN_CODES,
-  bindDiag, isConfigErrorCode, itemHashBytes, loadConnectorSecrets, markEntitiesDeleted, createRedactor, sanitiseItem,
+  allowedOrigins, allowedSuffixes, applyConfigDefaults, auditConnectorPaused, auditConnectorRun, checkGrant, ConnectorError, createEgressClient, loadGrantRecord,
+  runFailure, startOAuthPull, testAnswerCode, RUN_CODES,
+  bindDiag, copyAgrees, deletionOf, isBufferViewOrDate, isConfigErrorCode, isEventId, isWellFormedText, itemHashBytes, loadConnectorSecrets, markEntitiesDeleted, createRedactor, pullEventVariant, sanitiseItem,
   stageRecordItem, stateProblem, upsertEntityBatch, validateConfig, ENTITY_BATCH_MAX, ITEM_TYPES, type Connector, type ConnectorAuditEvent,
   type ConnectorCtx, type ConnectorRef, type ConnectorRegistry, type DiagBinding, type EgressClient, type EgressOptions, type EntityItem, type Item, type ItemType, type LoadedSecrets,
-  type Queryable, type RecordItem,
+  type OAuthKind, type PullEventAnswer, type Queryable, type RecordItem,
 } from "@memory/connectors";
 import { addDays, instanceTz, zonedMidnight } from "@memory/shared";
 import type { SettingsKeyring } from "@memory/shared/crypto";
@@ -60,6 +88,8 @@ const MAX_CURSOR = 4096;
 const CTL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 const RECORD_TYPES: readonly string[] = ["document", "meeting", "note"];
 const MIB = 1024 * 1024;
+/** The count of one skip reason in a run's detail stops here. */
+const SKIPPED_MAX = 100_000;
 /** Codes of a refused entity call that stop the run (the others skip the items). */
 const ENTITY_STOP = new Set(["connector_missing", "connector_revoked", "entity_system:missing", "entity_system:invalid", "entity_system:reserved", "entity_system:taken"]);
 
@@ -168,6 +198,8 @@ export interface RunResult {
   error: string | null;
   seen: number; staged: number; entities: number; unchanged: number; refused: number; deleted: number; bytes: number;
   complete: boolean; stop: "capped" | "quota" | "paused" | null;
+  /** Kinds with skipReasons: the {skipped} events by reason (each at most SKIPPED_MAX). */
+  skipped?: Record<string, number>;
   /** Lease expired or another worker owns the connector now. */
   leaseLost?: boolean;
   /** Webhook runs: ids not fetched when the run was cut. */
@@ -203,10 +235,28 @@ interface Prepared<C = Record<string, unknown>> {
   config: C;
   secrets: LoadedSecrets;
   redact: (t: string) => string;
+  /** A pull of a kind with an OAuth provider: ctx.oauth of the run. */
+  oauth?: { token: string; grantedAt: string };
 }
 
-/** Kind, configuration and secrets of a connector; a ConnectorError with a configuration code when one is not usable. */
-async function prepare(d: ConnectorRunDeps, c: RunConnector): Promise<Prepared> {
+/** A pull's start of a kind with an OAuth provider: the run's access token and the values its redactor also covers. */
+type OAuthStart = (connector: Connector) => Promise<{ token: string; grantedAt: string; redact: string[] }>;
+
+/** integrations.connectors_private_networks, read on every request of a run's clients. */
+const privateNetworksOf = (d: ConnectorRunDeps) => (): string[] => d.settings.get<string[]>("integrations.connectors_private_networks", []);
+
+/** The client of a pull's start: the kind's token endpoint is its only origin; an answer may have 1 MiB. */
+function tokenClient(d: ConnectorRunDeps, oauth: OAuthKind, signal: AbortSignal): EgressClient {
+  let origins: string[] = [];
+  try { origins = [new URL(oauth.token_endpoint).origin]; } catch { /* no origin: every request is refused */ }
+  return (d.egress ?? createEgressClient)({ origins, privateNetworks: privateNetworksOf(d), maxResponseBytes: MIB, signal });
+}
+
+/**
+ * Kind, configuration and secrets of a connector; a ConnectorError with a configuration code when one is not usable.
+ * With `start` (a pull) a kind with an OAuth provider runs a pull's start here, before the redactor is built.
+ */
+async function prepare(d: ConnectorRunDeps, c: RunConnector, start?: OAuthStart): Promise<Prepared> {
   const connector = d.registry().kinds.get(c.kind) as Connector<Record<string, unknown>> | undefined;
   if (!connector) throw coreError("kind_unknown");
   const m = connector.manifest;
@@ -219,11 +269,12 @@ async function prepare(d: ConnectorRunDeps, c: RunConnector): Promise<Prepared> 
   const names = new Set(secrets.names());
   if (m.secrets.some((s) => s.required && !names.has(s.name))) throw coreError("secret_missing");
   const values = [...own].filter((n) => names.has(n)).map((n) => secrets.get(n));
+  const oauth = start && connector.oauth ? await start(connector as Connector) : null;
   // The redactor is built before the context and before test/pull/fetch; partial redaction is never used. A secret
   // it cannot cover in its budget gives the closed redactor (every text changes) — the run goes on, every diagnostic line
   // of it is the constant refusal (diag.ts), so the value reaches no log line; the run's codes are the core's (failure.ts)
-  const redact = createRedactor(values);
-  return { connector, config, secrets, redact };
+  const redact = createRedactor([...values, ...(oauth?.redact ?? [])]);
+  return { connector, config, secrets, redact, ...(oauth ? { oauth: { token: oauth.token, grantedAt: oauth.grantedAt } } : {}) };
 }
 
 /**
@@ -240,9 +291,12 @@ function makeCtx(d: ConnectorRunDeps, run: ClaimedRun, p: Prepared, signal: Abor
   const own = new Set(m.secrets.map((s) => s.name));
   const egressOpts: EgressOptions = {
     origins: allowedOrigins(m, p.config),
-    privateNetworks: () => d.settings.get<string[]>("integrations.connectors_private_networks", []),   // read on every request
+    suffixes: allowedSuffixes(m),
+    privateNetworks: privateNetworksOf(d),   // read on every request
     maxResponseBytes: Math.min(64 * MIB, Math.max(MIB, m.limits.maxBytesPerItem)),
     signal,
+    // a pull of a kind with an OAuth provider: the client refuses an address that carries the run's access token
+    ...(p.oauth ? { token: p.oauth.token } : {}),
   };
   let state: unknown = run.connector.state ?? {};
   return {
@@ -264,6 +318,7 @@ function makeCtx(d: ConnectorRunDeps, run: ClaimedRun, p: Prepared, signal: Abor
     log: (event: unknown, fields?: unknown) => { diag.connector(event, fields); },
     signal,
     now: () => new Date(),
+    ...(p.oauth ? { oauth: Object.freeze({ token: p.oauth.token, grantedAt: p.oauth.grantedAt }) } : {}),
   };
 }
 
@@ -273,7 +328,6 @@ function itemBytes(item: RecordItem): number {
   if (item.type === "document" && typeof item.content_base64 === "string") return Math.floor((item.content_base64.length * 3) / 4);
   return Buffer.byteLength(JSON.stringify(item), "utf8");
 }
-
 
 /** A test run: test() under its deadline; the result (ok or a code, latency) goes into the run row. */
 export async function runTest(d: ConnectorRunDeps, run: ClaimedRun): Promise<RunResult & { code: string; latencyMs: number }> {
@@ -288,13 +342,19 @@ export async function runTest(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
     if (run.connector.status === "revoked") throw coreError("connector_revoked");
     const p = await prepare(d, run.connector);
     signal.throwIfAborted();
-    const ctx = makeCtx(d, run, p, signal, () => undefined, runDiag(d, run, p));
-    const res = await Promise.race([
-      p.connector.test(ctx),
-      new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(coreError(d.abort?.aborted ? "aborted" : "deadline")), { once: true })),
-    ]);
-    // `ok`, or a code a connector may declare, read as own data (no getter, no proxy); anything else internal
-    code = testAnswerCode(res);
+    if (p.connector.oauth) {
+      // a kind with an OAuth provider: the grant check alone (the settings and the grant record); no request, no token read.
+      // Whether the refresh token can still be used is found by the next pull.
+      code = checkGrant(p.connector, d.settings, await loadGrantRecord(d.db, run.connector.id)) ?? "ok";
+    } else {
+      const ctx = makeCtx(d, run, p, signal, () => undefined, runDiag(d, run, p));
+      const res = await Promise.race([
+        p.connector.test(ctx),
+        new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(coreError(d.abort?.aborted ? "aborted" : "deadline")), { once: true })),
+      ]);
+      // `ok`, or a code a connector may declare, read as own data (no getter, no proxy); anything else internal
+      code = testAnswerCode(res);
+    }
   } catch (e) {
     code = signal.aborted ? (d.abort?.aborted ? "aborted" : "deadline") : failureOf(e).code;
   } finally {
@@ -362,9 +422,29 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
   const counted = { events: 0, pages: 0 };
   let diag: DiagBinding | null = null;
   let maxItems = 0, minInterval = 60;
+  /**
+   * The code a pull's start refused the run with (a kind with an OAuth provider): it stays the run's code, also when a
+   * heartbeat notices the lease the refusal cleared before the run is closed.
+   */
+  let refused: string | null = null;
+  const oauthStart: OAuthStart = async (connector) => {
+    const s = await startOAuthPull({
+      q: d.db, keyring: d.keyring, settings: d.settings, http: tokenClient(d, connector.oauth!, signal), kind: connector, connectorId: c.id,
+      lease: token, holdLease,
+    });
+    if (s.ok) return s;
+    if (s.stop === "lease_lost") { lost(); throw coreError("lease_lost"); }
+    refused = s.code;
+    // the connection was stopped by the start itself: its audit event first, with the recorded code
+    if (s.code === "oauth_owner_inactive" || s.code === "consent_outdated") await d.audit(auditConnectorPaused(ref(c), s.code)).catch(() => undefined);
+    throw coreError(s.code);
+  };
+  const skipped = new Map<string, number>();
   try {
-    p = await prepare(d, c);
+    p = await prepare(d, c, oauthStart);
     const m = p.connector.manifest;
+    const skipReasons = p.connector.skipReasons;
+    if (skipReasons) r.skipped = {};
     maxItems = m.limits.maxItemsPerRun;
     minInterval = m.limits.minIntervalSec;
     if (run.kind === "webhook" ? !p.connector.fetch : !p.connector.pull) throw coreError("pull_unsupported");
@@ -386,7 +466,10 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
     const quotaLeft = (): boolean => usedItems + r.staged < quota.items && usedBytes + r.bytes < quota.bytes;
 
     let entityBuf: EntityItem[] = [];
-    const markSeen = async (type: string, ids: string[]): Promise<void> => {
+    const markSeen = async (type: string, given: string[]): Promise<void> => {
+      // an id that is not well-formed text is no identity: UTF-8 would turn its lone half of a surrogate pair into
+      // U+FFFD on the way to the database, where it would name another item, so no sighting is sent for it
+      const ids = given.filter((x) => isWellFormedText(x));
       if (!(ITEM_TYPES as readonly string[]).includes(type) || ids.length === 0) return;
       checkLease();
       // The shared writers receive no runId: every sighting, including their unchanged and duplicate paths, is
@@ -414,7 +497,7 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
       entityBuf = [];
     };
     const deleted = async (of: unknown, externalId: unknown): Promise<void> => {
-      if (typeof externalId !== "string" || !(ITEM_TYPES as readonly string[]).includes(of as string)) { r.refused++; return; }
+      if (!isEventId(externalId) || !(ITEM_TYPES as readonly string[]).includes(of as string)) { r.refused++; return; }
       if (!(await holdLease())) throw coreError("lease_lost");
       if (of === "entity") {
         await flushEntities();
@@ -442,19 +525,37 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
       return (x.rowCount ?? 0) > 0;
     };
 
-    /** One item of the source; false — the run stops here (cap or quota). */
-    const take = async (raw: Item): Promise<boolean> => {
+    /**
+     * One item of the source, by the gate's answer for it as given (`given`, pullEventVariant: the item and its identity
+     * as given, taken before any copy); false — the run stops here (cap or quota).
+     */
+    const take = async (given: PullEventAnswer): Promise<boolean> => {
       checkLease();
       if (signal.aborted) throw coreError(stopCode());
       r.seen++;
-      const s0 = sanitiseItem(raw);
+      // the one read of the item as given after the answer: the runner's own structured clone, the copy it acts on alone
+      // from here. An error thrown while it is made (a field that holds a function, an accessor that throws) is not
+      // caught: it fails the run as an error of the connector does, before a refusal, a sighting and the cursor after it
+      const copy: unknown = structuredClone(given.value);
+      const s0 = sanitiseItem(copy as Item);
       if (!s0.ok) {
+        // a refused copy of type delete where the answer accepted no deletion: an event of a wrong shape, before a
+        // sighting and before the cursor (the copy is plain data of the runner's own, so reading it runs no code)
+        if (!given.deletion && typeof copy === "object" && copy !== null && (copy as { type?: unknown }).type === "delete")
+          throw coreError("internal");
         r.refused++;
-        const x = raw as { type?: unknown; external_id?: unknown } | null;
-        if (x && typeof x.type === "string" && typeof x.external_id === "string") await markSeen(x.type, [x.external_id]);
+        // a sighting for the identity as given and for nothing else; none when it is not whole
+        const id = given.identity;
+        if (id && id.type !== null && id.external_id !== null) await markSeen(id.type, [id.external_id]);
         return true;
       }
       const item = s0.item;
+      // the copy passes the gate again before any effect and agrees with the answer for the item as given: a deletion
+      // exactly when the item as given was accepted as one, and the identity as given (making the copy may run code of
+      // the item that the gate did not run); else the event is of a wrong shape, before any refusal, sighting, staging,
+      // entity and deletion and before the cursor after it. Every sighting below names the copy's identity, which is
+      // then the identity as given
+      if (!copyAgrees(given, { item })) throw coreError("internal");
       if (item.type === "delete") { await deleted(item.of, item.external_id); return true; }
       if (!m.produces.includes(item.type as ItemType)) { r.refused++; await markSeen(item.type, [item.external_id]); return true; }
       if (item.type === "entity") {
@@ -480,8 +581,16 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
         for (; i < run.refetch.length; i++) {
           if (signal.aborted) break;
           const item = await guard(Promise.resolve(p.connector.fetch!(ctx, run.refetch[i]!)));
-          if (item?.type === "entity" && bufferedFrom === null) bufferedFrom = i;
-          if (item && !(await take(item))) { i++; break; }
+          if (item) {
+            // the gate of an item a pull gives (pullEventVariant), on the fetched item as given, before any copy and any
+            // effect: a fetched item that names a deletion is a record of the deletion contract's fields alone, and one
+            // that is a function is none, else the run fails with internal; take() puts its copy through the gate again.
+            // The item's type is the identity's as given: the item as given is read again only by take()'s copy
+            const given = pullEventVariant({ item });
+            if (!given) throw coreError("internal");
+            if (given.identity?.type === "entity" && bufferedFrom === null) bufferedFrom = i;
+            if (!(await take(given))) { i++; break; }
+          }
           if (entityBuf.length === 0) bufferedFrom = null;
         }
       } finally {
@@ -502,14 +611,21 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
           if (signal.aborted) break;
           const next = await guard(it.next());
           if (next.done) { r.complete = listedComplete; break; }
-          const ev = next.value as Record<string, unknown>;
           counted.events++;
           if (signal.aborted) break;
-          if (ev && typeof ev === "object" && "item" in ev) {
-            if (!(await take(ev.item as Item))) break;
-          } else if (ev && "cursor" in ev) {
+          // the whole event as given, before any copy and any effect, by the SDK's function the kit uses too: exactly one
+          // variant and no other own key, enumerable or not, and an event that names a deletion, in either form, through
+          // the gate of a deletion (the event an ordinary object by the structured clone; an item that may name a
+          // deletion, by its own `type` or one of its prototype chain, a record of the deletion contract's fields alone);
+          // else internal, before the deletion and before the cursor after it. Each branch takes the value from the
+          // answer, and the copy it acts on passes the gate again (copyAgrees): take() for an item, below for a deletion
+          const ev = pullEventVariant(next.value);
+          if (!ev) throw coreError("internal");
+          if (ev.key === "item") {
+            if (!(await take(ev))) break;
+          } else if (ev.key === "cursor") {
             await flushEntities();
-            const cur = ev.cursor;
+            const cur = ev.value;
             if (typeof cur !== "string" || cur.length === 0 || cur.length > MAX_CURSOR || CTL.test(cur)) { diag?.core("connector_cursor_refused", {}, "warn"); continue; }
             checkLease();
             const sentAt = performance.now();
@@ -520,11 +636,31 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
             extendedAt = Math.max(extendedAt, sentAt);
             counted.pages++;
             if (x.rows[0].status !== "active") { r.stop = "paused"; break; }
-          } else if (ev && "deleted" in ev) {
-            const del = ev.deleted as { of?: unknown; external_id?: unknown } | null;
-            await deleted(del?.of, del?.external_id);
-          } else if (ev && "complete" in ev && ev.complete === true) {
+          } else if (ev.key === "deleted") {
+            // a buffer, a view or a date is no record, whatever fields it carries: an event of a wrong shape, as the
+            // kit refuses it
+            if (isBufferViewOrDate(ev.value)) throw coreError("internal");
+            // a deletion is acted on only when deletionOf reads one: a plain record of data properties holding text,
+            // numbers, booleans or null, with a type of item and a well-formed id; any other value (a collection or an
+            // object of another built-in kind with its prototype or without one, a class instance, an accessor, a
+            // function, a field holding an object, a text, an empty, ill-formed or refused id, another type) is left and
+            // counted as refused: no stored item is touched
+            const del = deletionOf(ev.value);
+            // what the runner acts on (del, a new record of the two fields; null: no deletion) passes the gate again and
+            // agrees with the answer for the event as given: a deletion exactly when the gate accepted one; else the
+            // event is of a wrong shape
+            if (!copyAgrees(ev, { deleted: del })) throw coreError("internal");
+            if (!del) { r.refused++; continue; }
+            await deleted(del.of, del.external_id);
+          } else if (ev.key === "complete") {
             listedComplete = true;
+          } else {
+            // one entry decided without an item: a reason of the kind's closed list, nothing else in the event. The reason
+            // is the gate's, read with its answer by descriptors alone (a proxy is refused unread, an accessor is not
+            // called); the value as given is not read again
+            const reason = ev.reason ?? null;
+            if (!skipReasons || reason === null || !skipReasons.includes(reason)) throw coreError("internal");
+            skipped.set(reason, Math.min(SKIPPED_MAX, (skipped.get(reason) ?? 0) + 1));
           }
         }
       } finally {
@@ -561,14 +697,15 @@ export async function runPull(d: ConnectorRunDeps, run: ClaimedRun): Promise<Run
       }
     }
   } catch (e) {
-    failure = signal.aborted ? { code: stopCode(), retryAfterSec: null } : failureOf(e);
+    failure = refused !== null ? { code: refused, retryAfterSec: null } : signal.aborted ? { code: stopCode(), retryAfterSec: null } : failureOf(e);
   } finally {
     clearTimeout(deadline);
     clearInterval(heartbeat);
   }
+  if (r.skipped) r.skipped = Object.fromEntries(skipped);
   if (r.stop === "capped" || r.stop === "quota" || r.stop === "paused") r.complete = false;
   if (failure) { r.status = "failed"; r.error = failure.code; }
-  if (why === "lease_lost" || failure?.code === "lease_lost") {
+  if (refused === null && (why === "lease_lost" || failure?.code === "lease_lost")) {
     r.leaseLost = true;
     r.status = "failed";
     r.error = "lease_lost";
@@ -590,6 +727,7 @@ async function finishPull(d: ConnectorRunDeps, run: ClaimedRun, r: RunResult, fa
     await d.db.query("INSERT INTO connector_runs (id, connector_id, kind, status, detail) VALUES ($1, $2, 'webhook', 'queued', $3::jsonb)",
       [randomUUID(), c.id, JSON.stringify({ refetch: r.remaining, requeued: requeued + 1 })]).catch(() => undefined);
   const detail = { complete: r.complete, stop: r.stop, entities: r.entities, unchanged: r.unchanged, refused: r.refused, deleted: r.deleted, bytes: r.bytes,
+                   ...(r.skipped ? { skipped: r.skipped } : {}),
                    ...(webhook ? { refetched: run.refetch.length, ...(r.remaining?.length ? { not_fetched: r.remaining.length } : {}) } : {}) };
   await d.db.query("UPDATE connector_runs SET status = $2, error = $3, seen = $4, staged = $5, detail = $6::jsonb, finished_at = now() WHERE id = $1",
     [run.runId, r.status, r.error, r.seen, r.staged, JSON.stringify(detail)]);

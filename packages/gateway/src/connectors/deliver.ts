@@ -39,6 +39,7 @@ import type { App, Caller } from "../context.ts";
 import { healthState } from "../health.ts";
 import { acceptMeeting, parseMeetingBody } from "../meetings.ts";
 import { remember, upload } from "../write.ts";
+import { accountKind, dropGrant, revokeDropped, type AccountsOptions } from "./accounts.ts";
 import { runAs, type ConnectorRow } from "./caller.ts";
 import { documentPlan, versionRefusal, type DocumentPlan } from "./changes.ts";
 import { anyDeleteDue, claimDelete, handleDelete } from "./deletes.ts";
@@ -65,7 +66,7 @@ const MIB = 1024 * 1024;
  * Make and scripts number their meetings themselves) gets the connector in the meeting id, so two connectors of one
  * person never turn each other's meetings into versions.
  */
-const VENDOR_MEETING_KINDS: ReadonlySet<string> = new Set(["fireflies", "fathom"]);
+const VENDOR_MEETING_KINDS: ReadonlySet<string> = new Set(["fireflies", "fathom", "zoom", "google_meet"]);
 
 /** The meeting id of a meeting item: `<kind>:<external_id>` for vendor kinds, `<kind>:<connector id>:<external_id>` otherwise. */
 export const connectorMeetingId = (c: Pick<ConnectorRow, "id" | "kind">, externalId: string): string =>
@@ -281,15 +282,36 @@ export function outcomeOf(e: unknown, bytes?: number): Outcome {
 
 const cref = (c: ConnectorRow) => ({ id: c.id, kind: c.kind, scope: c.scope });
 
-/** Stops a connector whose every next item would meet the same code; one audit event when it was active. */
-async function stopConnector(app: App, caller: Caller | null, c: ConnectorRow, kind: StopKind, reason: string): Promise<void> {
+/**
+ * Stops a connector whose every next item would meet the same code; one audit event when it was active. A connection of
+ * a kind with `oauth` that becomes `revoked` drops its grant in the transaction of that change, and the revocation
+ * request follows the commit (accounts.ts).
+ */
+async function stopConnector(app: App, caller: Caller | null, c: ConnectorRow, kind: StopKind, reason: string, accounts: AccountsOptions = {}): Promise<void> {
   const status = kind === "needs_reconfirm" ? "needs_reconfirm" : reason === "owner_inactive" && c.scope === "person" ? "revoked" : "error";
-  const { rowCount } = await app.db.control.query("UPDATE connectors SET status = $2, last_error = $3, updated_at = now() WHERE id = $1 AND status = 'active'", [c.id, status, reason]);
-  if (rowCount) await audit(app, caller, auditConnectorPaused(cref(c), reason));
+  const stop = "UPDATE connectors SET status = $2, last_error = $3, updated_at = now() WHERE id = $1 AND status = 'active'";
+  const personal = status === "revoked" ? accountKind(app, c.kind, accounts) : null;
+  if (!personal) {
+    const { rowCount } = await app.db.control.query(stop, [c.id, status, reason]);
+    if (rowCount) await audit(app, caller, auditConnectorPaused(cref(c), reason));
+    return;
+  }
+  const out = await tx(app.db.control, async (q) => {
+    const { rowCount } = await q.query(stop, [c.id, status, reason]);
+    return rowCount ? { stored: await dropGrant(q, c.id) } : null;
+  });
+  if (!out) return;
+  try {
+    await audit(app, caller, auditConnectorPaused(cref(c), reason));
+  } finally {
+    // the revocation request also when the audit event could not be written: the token read by "drop" is only in memory
+    await revokeDropped(app, personal.reg, personal.kind, c.id, out.stored, accounts);
+  }
 }
 
 /** Writes the outcome while the row is still the claimed one; false — a newer staging replaced it (nothing written). */
-async function finish(app: App, caller: Caller | null, c: ConnectorRow, it: ClaimedItem, o: Outcome): Promise<{ status: string; reason: string | null } | null> {
+async function finish(app: App, caller: Caller | null, c: ConnectorRow, it: ClaimedItem, o: Outcome,
+                      accounts?: AccountsOptions): Promise<{ status: string; reason: string | null } | null> {
   const q = app.db.control;
   const own = "id = $1 AND status = 'delivering' AND content_hash = $2";
   const base = [it.id, it.content_hash];
@@ -325,7 +347,7 @@ async function finish(app: App, caller: Caller | null, c: ConnectorRow, it: Clai
     case "held": case "failed": case "skipped": {
       const r = await q.query(`UPDATE connector_items SET status = $3, reason = $4, lease_until = NULL, next_attempt_at = NULL WHERE ${own}`, [...base, o.kind, o.reason]);
       if (!r.rowCount) return null;
-      if (o.stop) await stopConnector(app, caller, c, o.stop, o.reason);
+      if (o.stop) await stopConnector(app, caller, c, o.stop, o.reason, accounts);
       return { status: o.kind, reason: o.reason };
     }
     case "retry": {
@@ -362,6 +384,8 @@ async function finish(app: App, caller: Caller | null, c: ConnectorRow, it: Clai
 export interface DeliveryHooks {
   /** Runs after the write and before the item update; a throw leaves the row as it is, as a crash at that point would. */
   afterWrite?: (itemId: string) => Promise<void>;
+  /** The registry, client and keyring of "drop" when a connection of a kind with `oauth` becomes revoked. */
+  accounts?: AccountsOptions;
 }
 
 async function deliverItem(app: App, it: ClaimedItem, hooks: DeliveryHooks): Promise<DeliveryResult> {
@@ -377,7 +401,8 @@ async function deliverItem(app: App, it: ClaimedItem, hooks: DeliveryHooks): Pro
   heartbeat.unref?.();
   try {
     const who = await runAs(app, c, it.item_type);
-    if (!who.ok) return result(await finish(app, null, c, it, { kind: "held", reason: who.reason, stop: who.reason === "consent_outdated" ? "needs_reconfirm" : "error" }));
+    if (!who.ok) return result(await finish(app, null, c, it, { kind: "held", reason: who.reason, stop: who.reason === "consent_outdated" ? "needs_reconfirm" : "error" },
+                                            hooks.accounts));
     const caller = who.caller;
     const gate = await deliveryTarget(app, caller, c, it.item_type);
     if (!gate.ok) return result(await finish(app, caller, c, it, { kind: "held", reason: gate.reason, stop: "error" }));

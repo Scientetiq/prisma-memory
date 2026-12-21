@@ -22,12 +22,19 @@
 // Deleting a connector removes its rows (secrets, events, items and runs cascade); staged bodies in the closed bucket are
 // removed by the workers' cleanup (the gateway storage has no delete).
 //
+// A kind with `oauth` is connected by each person with their own provider account on My sources (accounts.ts): the
+// create is refused (connector_kind_personal) before any other check; a change takes the name and the policy's
+// schedule and daily limits, every other field of the body only with its stored value; a delete drops the grant in its
+// transaction and, after the commit, makes one revocation request for the stored refresh token when that token can be
+// read and the kind is available (the provider may refuse it or not answer; the outcome changes nothing).
+//
 // Imports from the gateway follow the rule of this folder: no module that reads records.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Context, Hono } from "hono";
 import {
   applyConfigDefaults, auditConnectorAdmin, builtinConnectors, ConnectorSecretError, entitySystemRefusal, loadConnectorSecrets, rotateConnectorSecret,
   secretFingerprint, setConnectorSecret, validateConfig, WEBHOOK_SIGNING_SECRET, type Connector, type Queryable, type ConnectorAdminOp, type ConnectorManifest, type ConnectorRegistry, type Pack,
+  type EgressClient, type EgressOptions,
 } from "@memory/connectors";
 import { settingsKeyring, type SettingsKeyring } from "@memory/shared/crypto";
 import { MemoryError, tx } from "@memory/shared";
@@ -35,6 +42,7 @@ import { personCols } from "../auth.ts";
 import type { App, Caller, PersonRow } from "../context.ts";
 import { consentText } from "../meetings.ts";
 import { operatorOf } from "../operator.ts";
+import { dropGrant, overChars, revokeDropped, trimmedLine } from "./accounts.ts";
 import { connectorCaller } from "./caller.ts";
 import { requeueHeld } from "./deliver.ts";
 import { deliveryTarget } from "./gates.ts";
@@ -79,7 +87,14 @@ export interface ConnectorsAdminOptions {
   registry?: (packs: readonly string[]) => ConnectorRegistry;
   /** The settings keyring (default: the keyring of the process, from its key files and the application secret). */
   keyring?: SettingsKeyring;
+  /** Builds the client of the revocation request after a delete of a kind with `oauth` (default: createEgressClient). */
+  egress?: (o: EgressOptions) => EgressClient;
 }
+
+/** A kind with `oauth` is connected by each person on My sources: the admin API creates none and changes little. */
+const PERSONAL_KIND_TEXT = "This kind is connected by each person on My sources.";
+/** The values a policy means where it names none (delivery reads them so). */
+const POLICY_DEFAULTS: Readonly<Record<string, string>> = { participants: "owner_only", on_change: "version", on_delete: "keep" };
 
 // ---------------------------------------------------------------- errors (the Error shape of the contract)
 
@@ -109,11 +124,14 @@ function uuidField(b: Record<string, unknown>, k: string): string | undefined {
   if (!isUuid(b[k])) throw bad("connector_request", `${k} must be a lowercase UUID.`, [{ pointer: `/${k}`, keyword: "pattern" }]);
   return b[k] as string;
 }
+/** A name (and a consent version) of 1–200 characters, counted in code points as the schema's `maxLength` counts them. */
 function nameField(v: unknown, at: string): string {
-  if (typeof v !== "string" || v.length < 1 || v.length > 200 || CONTROL.test(v) || !VISIBLE.test(v))
+  if (typeof v !== "string" || v.length < 1 || overChars(v, 200) || CONTROL.test(v) || !VISIBLE.test(v))
     throw bad("connector_request", "The name is one line of 1–200 characters.", [{ pointer: at, keyword: "pattern" }]);
   return v;
 }
+/** A connector's name as it is stored: checked as sent (nameField), then the one normalization of a name (trimmedLine). */
+const connectorName = (v: unknown, at: string): string => trimmedLine(nameField(v, at));
 function enumField<T extends string>(b: Record<string, unknown>, k: string, values: readonly T[]): T | undefined {
   if (b[k] === undefined) return undefined;
   if (!values.includes(b[k] as T)) throw bad("connector_request", `${k} must be one of: ${values.join(", ")}.`, [{ pointer: `/${k}`, keyword: "enum" }]);
@@ -162,12 +180,59 @@ function configField(v: unknown, connector: Connector, presetConfig: Record<stri
   return config;
 }
 
+/** How deep and how large two values may be for sameValue to look inside them. */
+const SAME_DEPTH = 32, SAME_NODES = 10_000;
+
+/**
+ * Whether two parsed JSON values mean the same (the keys of an object in any order). Bounded and total: it never
+ * throws and never recurses deeper than SAME_DEPTH; a value nested deeper, or with more than SAME_NODES parts in all, is
+ * not the same as anything (a change, refused as any other).
+ */
+function sameValue(a: unknown, b: unknown): boolean {
+  let budget = SAME_NODES;
+  const same = (x: unknown, y: unknown, depth: number): boolean => {
+    if (--budget < 0 || depth > SAME_DEPTH) return false;
+    if (x === y) return true;
+    if (x === null || y === null || typeof x !== "object" || typeof y !== "object" || Array.isArray(x) !== Array.isArray(y)) return false;
+    if (Array.isArray(x)) {
+      const ys = y as unknown[];
+      return x.length === ys.length && x.every((v, i) => same(v, ys[i], depth + 1));
+    }
+    const xo = x as Record<string, unknown>, yo = y as Record<string, unknown>;
+    const keys = Object.keys(xo);
+    return keys.length === Object.keys(yo).length && keys.every((k) => Object.hasOwn(yo, k) && same(xo[k], yo[k], depth + 1));
+  };
+  return same(a, b, 0);
+}
+
+/**
+ * A change of a person's own connection (a kind with `oauth`): the name and the policy's schedule and daily limits as
+ * for every kind; every other field of the body only with its stored value (the configuration with the kind's defaults
+ * filled in, a policy value as delivery reads it), else 400 connector_kind_personal with the fields' pointers.
+ */
+function personalChange(b: Record<string, unknown>, row: Row, m: ConnectorManifest): void {
+  const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+  const changed: string[] = [];
+  if (b.config !== undefined && !sameValue(object(b.config) ? applyConfigDefaults(m, b.config) : b.config, row.config)) changed.push("/config");
+  for (const k of ["target_space_id", "data_class", "owner_id"] as const)
+    if (b[k] !== undefined && !sameValue(b[k], row[k])) changed.push(`/${k}`);
+  if (object(b.policy)) {
+    const stored = row.policy ?? {};
+    const meant = (p: Record<string, unknown>, k: string): unknown => p[k] ?? POLICY_DEFAULTS[k];
+    for (const k of new Set([...Object.keys(stored), ...Object.keys(b.policy)]))
+      if (!POLICY_INTS.includes(k) && !sameValue(meant(b.policy, k), meant(stored, k))) changed.push(`/policy/${k}`);
+  }
+  if (changed.length) throw bad("connector_kind_personal", PERSONAL_KIND_TEXT, changed.map((pointer) => ({ pointer, keyword: "const" })));
+}
+
 // ---------------------------------------------------------------- views (never a secret value)
 
 const iso = (d: Date | null): string | null => (d ? new Date(d).toISOString() : null);
 const reasonOf = (v: string | null): string | null => (v === null ? null : REASON.test(v) && v.length <= 64 ? v : "internal");
+// trimmed as a name is at its write (trimmedLine), and cut at 200 code points, never inside a pair: the first 400 units
+// hold at least the first 200 code points whole
 const oneLine = (v: unknown, fallback: string): string => {
-  const s = typeof v === "string" ? v.replace(new RegExp(CONTROL.source, "g"), " ").trim().slice(0, 200) : "";
+  const s = typeof v === "string" ? [...trimmedLine(v.replace(new RegExp(CONTROL.source, "g"), " ")).slice(0, 400)].slice(0, 200).join("") : "";
   return s || fallback;
 };
 
@@ -361,6 +426,7 @@ export function registerConnectorsAdmin(r: Hono<any>, app: App, adminAudit: Admi
   // ---------------------------------------------------------------- create (status draft)
   r.post("/connectors", async (c) => {
     const b = await body(c);
+    if (typeof b.kind === "string" && registry().kinds.get(b.kind)?.oauth) throw bad("connector_kind_personal", PERSONAL_KIND_TEXT, [{ pointer: "/kind", keyword: "enum" }]);
     onlyFields(b, ["kind", "pack", "name", "scope", "config", "owner_id", "target_space_id", "data_class", "policy", "consent_version"]);
     for (const k of ["kind", "name", "scope", "config"]) if (b[k] === undefined) throw bad("connector_request", `${k} is required.`, [{ pointer: `/${k}`, keyword: "required" }]);
     if (typeof b.kind !== "string" || !KIND.test(b.kind)) throw bad("connector_kind", "kind is the name of a connector kind.", [{ pointer: "/kind", keyword: "pattern" }]);
@@ -374,7 +440,7 @@ export function registerConnectorsAdmin(r: Hono<any>, app: App, adminAudit: Admi
       if (!preset || preset.kind !== m.kind) throw bad("connector_preset", "No switched-on preset of this name for this kind.", [{ pointer: "/pack", keyword: "enum" }]);
       pack = preset.id; presetConfig = preset.config;
     }
-    const name = nameField(b.name, "/name");
+    const name = connectorName(b.name, "/name");
     const scope = enumField(b, "scope", ["instance", "person"] as const)!;
     if (!m.scopes.includes(scope)) throw bad("connector_scope", `A ${m.kind} connector has scope ${m.scopes.join(" or ")}.`, [{ pointer: "/scope", keyword: "enum" }]);
     const target = uuidField(b, "target_space_id") ?? null;
@@ -452,9 +518,10 @@ export function registerConnectorsAdmin(r: Hono<any>, app: App, adminAudit: Admi
     const reg = registry();
     const kind = kindOf(reg, row.kind);
     const m = kind.manifest;
+    if (kind.oauth) personalChange(b, row, m);
     const next = { ...row };
     const fields: string[] = [];
-    if (b.name !== undefined) { next.name = nameField(b.name, "/name"); if (next.name !== row.name) fields.push("name"); }
+    if (b.name !== undefined) { next.name = connectorName(b.name, "/name"); if (next.name !== row.name) fields.push("name"); }
     if (b.policy !== undefined) {
       next.policy = policyField(b.policy, m);
       fields.push(...[...new Set([...Object.keys(row.policy ?? {}), ...Object.keys(next.policy)])]
@@ -502,7 +569,29 @@ export function registerConnectorsAdmin(r: Hono<any>, app: App, adminAudit: Admi
 
   r.delete("/connectors/:id", async (c) => {
     const row = await load(c.req.param("id"));
-    await ctl.query("DELETE FROM connectors WHERE id = $1 AND instance_id = $2", [row.id, app.instanceId]);
+    const reg = registry();
+    const kind = reg.kinds.get(row.kind);
+    // of two deletions at the same moment only the one that removed the row answers 204 and writes the audit event; the
+    // other answers 404
+    if (kind?.oauth) {
+      // "drop" in the transaction of the deletion, after the row is read again under its lock; the revocation request after it
+      const stored = await tx(ctl, async (q) => {
+        await load(row.id, q, true);
+        const read = await dropGrant(q, row.id);
+        const { rowCount } = await q.query("DELETE FROM connectors WHERE id = $1 AND instance_id = $2", [row.id, app.instanceId]);
+        if (!rowCount) throw notFound();
+        return read;
+      });
+      try {
+        await audited(c, "connector_deleted", row, { ...(row.owner_id ? { run_as: row.owner_id } : {}) });
+      } finally {
+        // the revocation request also when the audit event could not be written: the token read by "drop" is only in memory
+        await revokeDropped(app, reg, kind, row.id, stored, { registry: o.registry, egress: o.egress, keyring: keyring() });
+      }
+      return c.body(null, 204);
+    }
+    const { rowCount } = await ctl.query("DELETE FROM connectors WHERE id = $1 AND instance_id = $2", [row.id, app.instanceId]);
+    if (!rowCount) throw notFound();
     await audited(c, "connector_deleted", row, { ...(row.owner_id ? { run_as: row.owner_id } : {}) });
     return c.body(null, 204);
   });

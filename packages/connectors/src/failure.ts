@@ -24,7 +24,8 @@ const SECRET_CODES: ReadonlySet<string> = new Set(["secret_unreadable", "secret_
  * answered and its own configuration. A connector cannot make the core store a code of the core's own branches (egress,
  * secrets, state, lease, storage, stop).
  */
-export const DECLARABLE_CODES: ReadonlySet<string> = new Set(["auth_failed", "rate_limited", "vendor_unavailable", "vendor_not_found", "vendor_refused", "config_invalid"]);
+export const DECLARABLE_CODES: ReadonlySet<string> = new Set(["auth_failed", "rate_limited", "vendor_unavailable", "vendor_not_found", "vendor_refused", "config_invalid",
+  "oauth_refused", "listing_too_large"]);
 
 /** Classes of an infrastructure failure, for the logs of the processes. */
 export { FAILURE_CLASSES, type FailureClass } from "@memory/shared";

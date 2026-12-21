@@ -20,6 +20,9 @@ export interface ActionResult {
   /** Workplace sign-in forms only: a path of this site, already checked by safeNext, that the form opens by a full document
    *  load after a successful sign-in, so that the next page is served with its own response headers. */
   fullLoadTo?: string;
+  /** The start of a provider's sign-in only: an https address of another site, already checked by the action, that the
+   *  form's script opens after the answer. A submission without scripts does not move. */
+  leaveTo?: string;
   at: number;
 }
 export type ActionState = ActionResult | null;

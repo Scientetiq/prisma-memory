@@ -7,6 +7,34 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.56.0
+
+REST only: a person connects their own account at a meeting provider on "My sources". No MCP tool, argument,
+description or answer field changes: agent sessions need no restart. Both servers report the version 0.56.0 in
+`serverInfo.version` of `initialize`.
+
+- The routes of `/api/v1/me/meeting-sources` serve a person in the workspace only, and each acts on the caller's own
+  connection of a built-in kind with an OAuth provider. `GET` lists those kinds with whether
+  each is available on this installation, the caller's connections with what the grant check finds and the meetings
+  their pulls skipped in the last 30 days, the consent text and the limit of five connections. `POST` adds a
+  connection as a draft. `oauth/start` gives the provider's sign-in address with a state valid for 10 minutes;
+  `oauth/complete` exchanges the provider's code and answers the resulting status. `pause`, `resume`, `reconfirm` and
+  `DELETE` act on the connection. When the kind is available, the provider is asked once to revoke the stored refresh
+  token, when it can be read, after a removal and after a delivery that finds the owner no longer active makes the
+  connection `revoked`. That request is a best effort: the provider may refuse it or not answer, and its outcome does
+  not change the answer. A pull's start that finds the owner no longer active makes the connection `revoked` too,
+  removes the stored values and asks the provider nothing. A completion asks the provider to revoke nothing, whatever
+  its outcome: the tokens it does not store are dropped. A malformed answer of the provider is refused like one
+  without a refresh token. The lengths of the bodies are counted in code points, as the schema counts them. A refusal
+  of these routes names its cause in `details.reason`, a `400` of a field also the field's pointer in
+  `details.problems`; the answers of authentication, of the person-only check, of the rate, of fail-closed and the
+  `404` of an id are those of the whole API. Every answer is `no-store`.
+- `sources_enabled` of `GET /api/v1/me/nav` is also present while such a kind is available or the caller has a
+  connection of such a kind.
+- The name a person gives a connection or a webhook source (`POST /api/v1/me/connectors`) is checked as sent and
+  stored with the white space around it removed. A name stored before this version is not rewritten: the
+  administrator's views give it trimmed, and the first change that sends that name back stores it so.
+
 ## 0.55.0
 
 PDF without a document converter. One optional answer field, two new required REST fields and new descriptions; no

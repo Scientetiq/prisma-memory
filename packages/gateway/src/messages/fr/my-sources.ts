@@ -11,4 +11,15 @@ export default overlay<typeof MY_SOURCES>()({
   accepted: "accepted : true, une fois que la personne a confirmé le texte du consentement qui lui a été présenté",
   consent_version: "consent_version : la version du texte du consentement présenté à la personne",
   receiving_off: "La réception depuis des sources est désactivée sur cette installation",
+  kind_invalid: "kind\u202f: un type de compte que chacun connecte lui-même sur cette installation",
+  language_invalid: "language\u202f: un code de langue comme en ou en-US",
+  oauth_body: "state et code\u202f: des chaînes de 1 à 2048 caractères",
+  source_limit:
+    "Aucune source n’a été ajoutée\u202f: la limite de sources de réunions est atteinte, y compris celles qui ne sont pas encore connectées",
+  oauth_app_missing: "La connexion de ce type de compte n’est pas configurée ici, ou le fournisseur refuse l’application",
+  oauth_scope_missing: "Le fournisseur n’a pas accordé une autorisation dont cette source a besoin. Reconnectez le compte et autorisez-la",
+  oauth_refused: "Le compte n’est pas connecté. Reconnectez-le",
+  oauth_attempt_invalid: "Cette connexion n’est plus valide. Recommencez",
+  oauth_exchange_refused: "Le fournisseur n’a pas terminé la connexion. Recommencez",
+  oauth_provider_unavailable: "Le fournisseur n’a donné aucune réponse exploitable. Réessayez plus tard",
 });

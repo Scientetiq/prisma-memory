@@ -42,8 +42,16 @@ export interface ConnectorRow {
   created_by: string;
 }
 
-/** Client label of the connector's writes: `connector:<kind>:<name>` (one line, capped). */
-export const connectorClientLabel = (kind: string, name: string): string => `connector:${kind}:${cleanLine(String(name ?? ""), 80)}`;
+/** The most code points of the connector's name the client label keeps. */
+const LABEL_NAME_MAX = 80;
+
+/**
+ * Client label of the connector's writes: `connector:<kind>:<name>`, the name one line and cut at LABEL_NAME_MAX code
+ * points, never inside a pair: the item cleaner cuts in UTF-16 units, and twice as many units hold that many code points
+ * whole, which are counted here.
+ */
+export const connectorClientLabel = (kind: string, name: string): string =>
+  `connector:${kind}:${[...cleanLine(String(name ?? ""), 2 * LABEL_NAME_MAX)].slice(0, LABEL_NAME_MAX).join("").trim()}`;
 
 /** The caller of a connector for its run-as person (a personal script key of that person, without the key). */
 export function connectorCaller(app: App, c: Pick<ConnectorRow, "id" | "kind" | "name">, owner: PersonRow): Caller {

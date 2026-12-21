@@ -3,8 +3,12 @@
 // installation. Every refusal is a stable code (EGRESS_CODES), never a text: the address rules of @memory/shared are
 // used as decisions only, their (OIDC-specific) wording never leaves this module.
 //
-// Policy, checked for every request and for every redirect hop, first failure wins:
-//   request shape → URL → scheme (http, https) → exact origin (scheme, host, port) → address of an IP literal, or every
+// Policy, first failure wins. A request: its shape → its address as given carries the run's access token (a pull of a
+//   kind with an OAuth provider) → URL → its address as parsed carries the token → the address checks. A redirect hop
+//   (when the runtime opts in): the number of hops → its Location, resolved against the current address (absent or not
+//   a URL: egress_blocked:redirect) → the Location as given or as parsed carries the token → the address checks.
+// The address checks: scheme (http, https) → exact origin (scheme, host, port), or a host suffix of a built-in kind
+//   on a label boundary (https on the default port, never an address literal) → address of an IP literal, or every
 //   DNS answer of a name. Loopback, link-local, cloud metadata, multicast, broadcast, unspecified and reserved addresses
 //   are always refused; private addresses only inside integrations.connectors_private_networks; plain http only to an
 //   allowed private address. The socket connects to the checked answers (no second resolution). No connection pool, no
@@ -16,6 +20,7 @@ import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { oidcAddressKind, oidcAddressRefusal, oidcLookup, privateNetworkProblem, type OidcResolve } from "@memory/shared";
 import { NO_EGRESS_HOST } from "../sdk/manifest.ts";
+import { tokenSearch, type TokenSearch } from "../token-search.ts";
 import type { ConnectorManifest, EgressClient, EgressRequest, EgressResponse } from "../sdk/types.ts";
 import { retryAfterSec } from "../sdk/errors.ts";
 import { markCore } from "../failure.ts";
@@ -35,15 +40,29 @@ export class EgressError extends Error {
    * a JSON copy, a spread or util.inspect of the error does not carry the address.
    */
   declare readonly host: string | null;
-  constructor(code: EgressCode, host: string | null = null) {
+  /**
+   * What the client knew of the answer when it failed: the HTTP status and the Retry-After header as received, on an
+   * error raised after the head of the answer was read (a body above the cap, a close before the end, a time-out, an
+   * error of the stream, a stop, a refused redirect, a body json() cannot parse); null when no head arrived. Nothing of
+   * the body is kept. Not
+   * enumerable, like `host`.
+   */
+  declare readonly status: number | null;
+  declare readonly retryAfter: string | null;
+  constructor(code: EgressCode, host: string | null = null, head: EgressHead | null = null) {
     super(code);
     this.name = "EgressError";
     this.code = code;
     Object.defineProperty(this, "host", { value: host, enumerable: false, writable: false, configurable: false });
+    Object.defineProperty(this, "status", { value: head?.status ?? null, enumerable: false, writable: false, configurable: false });
+    Object.defineProperty(this, "retryAfter", { value: head?.retryAfter ?? null, enumerable: false, writable: false, configurable: false });
   }
 }
+/** The head of an answer as far as an error carries it. */
+export interface EgressHead { status: number; retryAfter: string | null }
 /** An EgressError built by the egress client itself: marked as the core's, so the runner stores its code. */
-const egressError = (code: EgressCode, host: string | null = null): EgressError => markCore(new EgressError(code, host), code);
+const egressError = (code: EgressCode, host: string | null = null, head: EgressHead | null = null): EgressError =>
+  markCore(new EgressError(code, host, head), code);
 
 /** A refusal by the policy (a configuration problem): the scheduler sets the connector to error at once, without retries. */
 export const isEgressConfigError = (code: string): boolean => code.startsWith("egress_blocked:");
@@ -51,6 +70,11 @@ export const isEgressConfigError = (code: string): boolean => code.startsWith("e
 export interface EgressOptions {
   /** Exact URL origins (scheme://host[:port]) the connector may reach — from allowedOrigins(). */
   origins: readonly string[];
+  /**
+   * Host suffixes — from allowedSuffixes(): a host equal to one or ending with "." and one is allowed too, over https on
+   * the default port; an address literal never matches.
+   */
+  suffixes?: readonly string[];
   /** integrations.connectors_private_networks, read on every request (a settings change applies without a restart). */
   privateNetworks: () => readonly string[];
   /** Body cap of the client, 1 … 67 108 864 bytes; a request's own maxBytes (default 1 MiB) cannot exceed it. */
@@ -59,6 +83,13 @@ export interface EgressOptions {
   maxRedirects?: 0 | 1 | 2 | 3;
   /** The run's signal: an abort ends the request with egress_aborted. */
   signal?: AbortSignal;
+  /**
+   * The access token of a pull of a kind with an OAuth provider (the runner sets it). The client looks for it in two
+   * places, each as given and as parsed: the request's address and a redirect's Location. One that carries it, as
+   * written or percent-encoded (token-search.ts, the meeting kinds' search), is refused with egress_request_invalid
+   * before anything is sent to it. Headers and bodies are not searched.
+   */
+  token?: string;
   /** Override that the product never sets: a resolver instead of the system DNS, and loopback addresses allowed. */
   test?: { resolve?: OidcResolve; allowLoopback?: boolean };
 }
@@ -219,6 +250,23 @@ export function allowedOrigins(manifest: ConnectorManifest, config: unknown): st
   return [];
 }
 
+/** The host suffixes a connector may reach: the manifest's `egress.suffixes` (empty for every other form of egress). */
+export function allowedSuffixes(manifest: ConnectorManifest): string[] {
+  const e = manifest.egress as { hosts?: unknown; suffixes?: unknown };
+  if (!Array.isArray(e.hosts) || !Array.isArray(e.suffixes)) return [];
+  return e.suffixes.filter((s): s is string => typeof s === "string");
+}
+
+/** A suffix the client takes: a lower-case host name of at least two labels, not an address. */
+const usableSuffix = (s: unknown): s is string =>
+  typeof s === "string" && /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/.test(s) && s.includes(".") && !/^[0-9.]+$/.test(s) && isIP(s) === 0;
+
+/** The URL matches a suffix on a label boundary, over https on the default port, and its host is a name. */
+function suffixMatch(url: URL, host: string, suffixes: readonly string[]): boolean {
+  if (suffixes.length === 0 || url.protocol !== "https:" || url.port !== "" || isIP(host) !== 0) return false;
+  return suffixes.some((s) => host === s || host.endsWith(`.${s}`));
+}
+
 // Retry-After of a response: defined beside ConnectorError (the SDK reads it without the runtime), the same function here
 export { retryAfterSec };
 
@@ -227,17 +275,18 @@ export { retryAfterSec };
 interface Target { url: URL; host: string; literal: boolean }
 
 /** The URL checks before any connection; throws the code of the first failure. */
-function checkUrl(raw: string | URL, origins: ReadonlySet<string>, policy: () => EgressAddressPolicy): Target {
+function checkUrl(raw: string | URL, origins: ReadonlySet<string>, suffixes: readonly string[], policy: () => EgressAddressPolicy,
+                  head: EgressHead | null = null): Target {
   let url: URL;
-  try { url = typeof raw === "string" ? new URL(raw) : raw; } catch { throw egressError("egress_blocked:url"); }
+  try { url = typeof raw === "string" ? new URL(raw) : raw; } catch { throw egressError("egress_blocked:url", null, head); }
   const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw egressError("egress_blocked:scheme", host || null);
-  if (url.username || url.password || url.port === "0" || !host) throw egressError("egress_blocked:url", host || null);
-  if (!origins.has(url.origin)) throw egressError("egress_blocked:host", host);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw egressError("egress_blocked:scheme", host || null, head);
+  if (url.username || url.password || url.port === "0" || !host) throw egressError("egress_blocked:url", host || null, head);
+  if (!origins.has(url.origin) && !suffixMatch(url, host, suffixes)) throw egressError("egress_blocked:host", host, head);
   const literal = isIP(host) !== 0;
   if (literal) {
     const code = egressAddressCode(host, { ...policy(), scheme: url.protocol as "http:" | "https:" });
-    if (code) throw egressError(code, host);
+    if (code) throw egressError(code, host, head);
   }
   return { url, host, literal };
 }
@@ -268,13 +317,14 @@ function joinHeaders(res: IncomingMessage): Record<string, string> {
   return out;
 }
 
-function makeResponse(status: number, headers: Record<string, string>, body: Uint8Array): EgressResponse {
+/** A finished answer; json() of a body that is not JSON raises egress_bad_json with the host and the answer's head. */
+function makeResponse(status: number, headers: Record<string, string>, body: Uint8Array, host: string | null, head: EgressHead): EgressResponse {
   return {
     status, headers, body,
     text: () => Buffer.from(body.buffer, body.byteOffset, body.byteLength).toString("utf8"),
     json: () => {
       try { return JSON.parse(Buffer.from(body.buffer, body.byteOffset, body.byteLength).toString("utf8")) as unknown; }
-      catch { throw egressError("egress_bad_json"); }
+      catch { throw egressError("egress_bad_json", host, head); }
     },
   };
 }
@@ -316,21 +366,25 @@ export function createEgressClient(o: EgressOptions): EgressClient {
   for (const x of o.origins) {
     try { const u = new URL(x); if (u.protocol === "https:" || u.protocol === "http:") origins.add(u.origin); } catch { /* ignored */ }
   }
+  const suffixes = (o.suffixes ?? []).filter(usableSuffix);
   const allowLoopback = o.test?.allowLoopback === true;
   const base = o.test?.resolve ?? systemResolve;
   const policy = (): EgressAddressPolicy => ({ privateNetworks: readNetworks(o.privateNetworks), scheme: "https:", allowLoopback });
+  const carriesToken: TokenSearch = typeof o.token === "string" ? tokenSearch(o.token) : () => false;
 
   /** One hop: connect, send, read the body under the cap. */
   function hop(t: Target, method: EgressRequest["method"], headers: Record<string, string>, body: Buffer | undefined, cap: number, call: Call,
                nets: EgressAddressPolicy): Promise<EgressResponse> {
     return new Promise<EgressResponse>((resolve, reject) => {
       let settled = false, blocked: EgressCode | null = null;
+      // the head of this hop's answer once it was read: every error after it carries the status and the Retry-After
+      let head: EgressHead | null = null;
       const isHttps = t.url.protocol === "https:";
       // keepAlive false with the default maxSockets: Node then sends "Connection: close" (a finite maxSockets makes it
       // announce keep-alive although the agent is destroyed after the answer)
       const agent = isHttps ? new HttpsAgent({ keepAlive: false, rejectUnauthorized: true, minVersion: "TLSv1.2" }) : new HttpAgent({ keepAlive: false });
       const finish = (fn: () => void) => { if (settled) return; settled = true; call.track(null); fn(); queueMicrotask(() => agent.destroy()); };
-      const fail = (e: unknown) => finish(() => reject(egressError(call.stopped() ?? blocked ?? failureCode(e), t.host)));
+      const fail = (e: unknown) => finish(() => reject(egressError(call.stopped() ?? blocked ?? failureCode(e), t.host, head)));
       const scheme = t.url.protocol as "http:" | "https:";
       const lookup = policyLookup(base, { ...nets, scheme }, (c) => { blocked = c; });
       const opts: RequestOptions = {
@@ -345,9 +399,12 @@ export function createEgressClient(o: EgressOptions): EgressClient {
       req.on("response", (res) => {
         res.on("error", fail);
         const status = res.statusCode ?? 0;
+        const retryAfter = res.headers["retry-after"];
+        const answered: EgressHead = { status, retryAfter: retryAfter === undefined ? null : Array.isArray(retryAfter) ? retryAfter.join(", ") : String(retryAfter) };
+        head = answered;
         const declared = res.headers["content-length"];
         if (method !== "HEAD" && declared !== undefined && /^[0-9]+$/.test(declared) && Number(declared) > cap) {
-          finish(() => reject(egressError("egress_too_large", t.host)));
+          finish(() => reject(egressError("egress_too_large", t.host, head)));
           req.destroy();
           return;
         }
@@ -358,16 +415,16 @@ export function createEgressClient(o: EgressOptions): EgressClient {
         res.on("data", (c: Buffer) => {
           if (size > cap) return;
           size += c.length;
-          if (size > cap) { finish(() => reject(egressError("egress_too_large", t.host))); req.destroy(); return; }
+          if (size > cap) { finish(() => reject(egressError("egress_too_large", t.host, head))); req.destroy(); return; }
           chunks.push(c);
         });
         res.on("end", () => {
           if (size > cap) return;
           const stopped = call.stopped();
-          if (stopped) { finish(() => reject(egressError(stopped, t.host))); return; }
+          if (stopped) { finish(() => reject(egressError(stopped, t.host, head))); return; }
           // a copy: a small Buffer.concat result is a view of Node's shared pool, and .buffer of a view would expose it
           const bytes = new Uint8Array(Buffer.concat(chunks));
-          finish(() => resolve(makeResponse(status, joinHeaders(res), bytes)));
+          finish(() => resolve(makeResponse(status, joinHeaders(res), bytes, t.host, answered)));
         });
         res.on("close", () => { if (!res.complete) fail(Object.assign(new Error("closed"), { code: "ECONNRESET" })); });
       });
@@ -379,10 +436,16 @@ export function createEgressClient(o: EgressOptions): EgressClient {
   return {
     async request(req: EgressRequest): Promise<EgressResponse> {
       checkRequest(req);
+      // the address in both forms the redirect check reads too, before any policy check and any network activity: as
+      // given, then as parsed (what is requested is the parsed form: parsing can drop characters or path segments)
+      if (carriesToken(req.url)) throw egressError("egress_request_invalid");
+      let first: URL;
+      try { first = new URL(req.url); } catch { throw egressError("egress_blocked:url"); }
+      if (carriesToken(first.href)) throw egressError("egress_request_invalid");
       const cap = Math.min(req.maxBytes ?? DEFAULT_MAX_BYTES, o.maxResponseBytes);
       const timeoutMs = Math.min(MAX_TIMEOUT_MS, Math.max(MIN_TIMEOUT_MS, Math.round(req.timeoutMs ?? DEFAULT_TIMEOUT_MS)));
       const nets = policy();
-      let target = checkUrl(req.url, origins, () => nets);
+      let target = checkUrl(first, origins, suffixes, () => nets);
       const body = req.body === undefined ? undefined : typeof req.body === "string" ? Buffer.from(req.body, "utf8") : Buffer.from(req.body);
       let headers: Record<string, string> = { ...(req.headers ?? {}) };
       const call = new Call(timeoutMs, o.signal);
@@ -392,12 +455,15 @@ export function createEgressClient(o: EgressOptions): EgressClient {
           const res = await hop(target, req.method, headers, body, cap, call, nets);
           const follow = maxRedirects > 0 && REDIRECTS.has(res.status) && (req.method === "GET" || req.method === "HEAD");
           if (!follow) return res;
-          if (n >= maxRedirects) throw egressError("egress_blocked:redirect", target.host);
+          // a refused redirect is an error raised after the head of the 3xx answer: it carries that head
+          const head: EgressHead = { status: res.status, retryAfter: res.headers["retry-after"] ?? null };
+          if (n >= maxRedirects) throw egressError("egress_blocked:redirect", target.host, head);
           const location = res.headers.location;
           let next: URL;
-          try { if (!location) throw new Error("none"); next = new URL(location, target.url); } catch { throw egressError("egress_blocked:redirect", target.host); }
+          try { if (!location) throw new Error("none"); next = new URL(location, target.url); } catch { throw egressError("egress_blocked:redirect", target.host, head); }
+          if (carriesToken(location) || carriesToken(next.href)) throw egressError("egress_request_invalid", target.host, head);
           const crossOrigin = next.origin !== target.url.origin;
-          target = checkUrl(next, origins, () => nets);
+          target = checkUrl(next, origins, suffixes, () => nets, head);
           if (crossOrigin) {
             const keep: Record<string, string> = {};
             for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() === "accept") keep[k] = v;

@@ -33,7 +33,10 @@ export interface ConnectorManifest {
   /** English; the panel may localise by the key `connectors.<kind>.*`. */
   title: string;
   description: string;
-  /** `mock_only`: not verified against a live account — the panel and the docs say so. */
+  /**
+   * `mock_only`: not verified against a live account. The administrator's panel shows a notice of it with the kind and
+   * its connectors, except for a kind whose scopes are `person` alone (one each person connects on My sources).
+   */
   verified: "live" | "mock_only";
   scopes: ConnectorScope[];
   produces: ItemType[];
@@ -48,8 +51,12 @@ export interface ConnectorManifest {
   config: JsonSchema;
   /** Secrets the connector reads through ctx.secret(name); their values never appear in the config. */
   secrets: Array<{ name: string; title: string; required: boolean }>;
-  /** Fixed vendor hosts, or the name of the config field whose URL host is the only allowed host. */
-  egress: { hosts: string[] } | { hostFromConfig: string };
+  /**
+   * Fixed vendor hosts, or the name of the config field whose URL host is the only allowed host. `suffixes` (at most 2,
+   * built-in kinds only): host names under which every name on a label boundary is allowed too, over https on the
+   * default port — each a domain that one vendor alone controls.
+   */
+  egress: { hosts: string[]; suffixes?: string[] } | { hostFromConfig: string };
   limits: { minIntervalSec: number; maxItemsPerRun: number; maxBytesPerItem: number };
 }
 
@@ -157,13 +164,15 @@ export type Item = RecordItem | EntityItem | DeleteItem;
  * that the listing is complete. `{complete: true}` says that this pull named every item the source has now (a folder
  * scan, a full export): when the run ends without being cut (no cap, quota, stop or error), the runner marks the items
  * of earlier runs that this one did not name as deleted at the source. An incremental pull (changes since a cursor)
- * never yields it — it reports deletions with `{deleted}`.
+ * never yields it — it reports deletions with `{deleted}`. `{skipped}` says that one entry of the source was decided
+ * without an item, for a reason of the connector's `skipReasons` (built-in kinds only); it carries nothing else.
  */
 export type PullEvent =
   | { item: Item }
   | { cursor: string }
   | { deleted: { of: ItemType; external_id: string } }
-  | { complete: true };
+  | { complete: true }
+  | { skipped: { reason: string } };
 
 export interface TestResult {
   ok: boolean;
@@ -246,10 +255,38 @@ export interface ConnectorCtx<C = unknown> {
   log(event: string, fields?: LogFields): void;
   signal: AbortSignal;
   now(): Date;
+  /**
+   * Kinds with an OAuth provider, in a pull: the access token of this pull (fixed for the run) and the time the grant
+   * was completed (ISO 8601). Absent in a test and for every other kind.
+   */
+  oauth?: { readonly token: string; readonly grantedAt: string };
+}
+
+/**
+ * The OAuth provider of a built-in kind that a person connects with their own account (authorization code with PKCE).
+ * The client id and secret are read from the settings `client_settings` names; the redirect address is the workplace
+ * address followed by /auth/sources/callback.
+ */
+export interface OAuthKind {
+  authorization_endpoint: string;
+  token_endpoint: string;
+  revocation_endpoint: string;
+  /** How the client id and secret go to the token endpoint: HTTP Basic, or both in the form body. */
+  client_auth: "basic" | "body";
+  /** The settings that hold the client id and the client secret, in this order. */
+  client_settings: readonly [string, string];
+  /** Asked at authorisation; every one is needed. */
+  scopes: readonly string[];
+  /** Further parameters of the browser's authorisation address. */
+  authorization_params?: Readonly<Record<string, string>>;
 }
 
 export interface Connector<C = unknown> {
   manifest: ConnectorManifest;
+  /** A built-in kind that a person connects with their own provider account (the registry refuses it elsewhere). */
+  oauth?: OAuthKind;
+  /** The closed list of reasons of its `{skipped}` events (built-in kinds only; at most 16, ^[a-z][a-z0-9_]{0,39}$). */
+  skipReasons?: readonly string[];
   /** Checks beyond the config schema; pure. */
   validate?(config: C): Problem[];
   /** Reachability and authentication; writes no data. */
