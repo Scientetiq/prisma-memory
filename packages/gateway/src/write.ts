@@ -213,6 +213,19 @@ async function spaceForWrite(app: App, caller: Caller, ref: string | undefined):
   return space;
 }
 
+/** The place the connector delivery approved before it called the writer; a separate argument, never part of a request. */
+export interface ExpectedPlace { spaceId: string; closedOnly: boolean }
+
+/**
+ * The space the writer resolved is the one the delivery approved and, under "closed only", not open by default — checked
+ * before anything is searched, stored or written. The id first; the refusal carries the cause in details.expected.
+ */
+function checkExpected(space: Pick<SpaceAccess, "id" | "default_class">, expected: ExpectedPlace | undefined): void {
+  if (!expected) return;
+  const cause = space.id !== expected.spaceId ? "space_denied" : expected.closedOnly && space.default_class === "open" ? "class_gate" : null;
+  if (cause) throw new MemoryError("class_denied", "The resolved space is not the place the delivery approved", { details: { expected: cause } });
+}
+
 /** A service with a write space writes only there; the second line — admitRecord (records.ts), with the same text. */
 export function serviceSpaceOnly(caller: Pick<Caller, "service">, space: Pick<SpaceAccess, "id">): void {
   if (caller.service?.write_space_id && space.id !== caller.service.write_space_id)
@@ -235,7 +248,7 @@ export async function rememberTool(app: App, caller: Caller, a: RememberArgs) {
 /** Text tail for explicit entities that did not link (memory_remember, memory_upload): empty when all linked. */
 const unresolvedTail = (u: string[]): string => (u.length ? ` · entities not found in the registry: ${u.join(", ")}` : "");
 
-export async function remember(app: App, caller: Caller, a: RememberArgs) {
+export async function remember(app: App, caller: Caller, a: RememberArgs, expected?: ExpectedPlace) {
   // section and mode — only for a profile write (rememberTool); a note and an event have none
   if (a.kind === "profile") throw invalid(tr(WORKPLACE_REQUEST.to_write_to_the_work), { field: "kind" });
   if (a.section !== undefined || a.mode !== undefined)
@@ -245,6 +258,7 @@ export async function remember(app: App, caller: Caller, a: RememberArgs) {
   // the origin input — before the space (a kind and list conflict is an input error, not a rights one)
   const derivedIn = checkDerivation(a.derived_from, a.derivation);
   const space = await spaceForWrite(app, caller, a.space);
+  checkExpected(space, expected);
   const kind = a.kind ?? "note", origin = a.origin ?? "agent";
   const title = a.title?.trim() || firstLine(a.text);
   const type = kind === "note" ? "note" : "event";
@@ -702,7 +716,7 @@ export const placedNote = (o: { path: string; home: string; target: string; titl
   + `It is one record, not a copy: ${o.titleKept ? "the title you sent is not applied, the record keeps its own title and author" : "its title and author stay as they are"}, `
   + `and moving it to the trash removes it from both spaces`;
 
-export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller?: Caller) {
+export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller?: Caller, expected?: ExpectedPlace) {
   const max = app.settings.get("limits.upload_max_bytes", 20_971_520);
   if (a.bytes.length > max) throw tooLarge(tr(WORKPLACE_REQUEST.file_exceeds, { mb: Math.floor(max / 1_048_576) }));
   if (!a.bytes.length) throw invalid(tr(WORKPLACE_REQUEST.the_file_is_empty));
@@ -756,9 +770,11 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   // a call from outside: the action is the kind the bytes are, decided above — before anything is stored or converted
   if (caller.edgeCall) edgeUploadKind(caller, a.mime, converting);
   // a new version of an existing document — its own path (doc-versions.ts); without `replaces` nothing below changes
+  // (`expected` is not handed on: the version path keeps the class of the version it replaces)
   if (a.replaces !== undefined && a.replaces !== "")
     return uploadVersion(app, caller, a, { mime, converting, ...(format ? { format } : {}), converterConfigured, hashes: uploadHashes(a.bytes, sentName), entityKeys }, headCaller);
   const space = await spaceForWrite(app, caller, a.space);
+  checkExpected(space, expected);
   const cls: DataClass = space.default_class;
   // the first — by the NFC name (the new record writes it), the others — by the name as sent and in NFD: a record whose
   // fingerprint was taken over an NFD name (a file from a Mac) is recognized

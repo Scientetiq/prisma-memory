@@ -262,9 +262,10 @@
         "SERVICE_SPACE_ONLY",
         "`The record is hidden from agents. It is processed automatically, and this key cannot process it. Only the author can show it to agents in the workspace: ${showAnywayWhere(id, workplaceUrl(app, showAnywayPath(id)))}`",
         "`The open check closed the record: ${openCheckWhy(mark)}. It is processed automatically, and this key cannot process it. ${openCheckAdvice(mark, { tool: keyHasTool(caller, \"memory_open\"), byWord: view.by_word, write: keyCanSave(caller) })}`",
-        "A T2 key cannot process closed records. Use a T0 service or ask the person to show the record to agents in the workspace"
+        "A T2 key cannot process closed records. Use a T0 service or ask the person to show the record to agents in the workspace",
+        "The resolved space is not the place the delivery approved"
       ],
-      "reason": "a write of a service key outside its write space (SERVICE_SPACE_ONLY), a record this key cannot process and a closed record for a T2 key: a key's agent or program reads them"
+      "reason": "a write of a service key outside its write space (SERVICE_SPACE_ONLY), a record this key cannot process and a closed record for a T2 key: a key's agent or program reads them; the refusal of a space that is not the place the connector delivery approved: only the delivery hands that place to the writer (connectors/deliver.ts) and it reads the cause in details.expected (outcomeOf), never the message"
     },
     {
       "path": "packages/gateway/src/records.ts",

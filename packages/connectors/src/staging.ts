@@ -19,7 +19,9 @@
 // changed content, an item that was held, failed, skipped or deleted at the source) → `staged` again with no attempts:
 // the source sending it again is the new delivery that a held or failed item waits for. One exception: an item
 // deleted at the source whose record stayed, sent again with the content it delivered, is `unchanged` (the deletion is
-// cancelled); one whose record went to the trash or is gone is staged again (a new record).
+// cancelled); one whose record went to the trash or is gone is staged again (a new record). Both updates to `unchanged`
+// hold only while the row is still what was read (its hash, status and deletion state); otherwise the row is read again,
+// at most three times, then the item is staged as new content — one delivery too many is safe, lost content is not.
 import { randomUUID } from "node:crypto";
 import type { Queryable } from "./secrets.ts";
 import { itemHash, MAX_FILE_BYTES, validateItem } from "./sdk/items.ts";
@@ -36,6 +38,8 @@ export const STAGED_HEADER_MAX = 16 * 1024 * 1024;
 /** Largest staged object: the header and the largest file body. */
 export const STAGED_OBJECT_MAX = STAGED_HEADER_MAX + MAX_FILE_BYTES;
 const VERSION = 1;
+/** Readings of the item in one staging at most: an update that no longer matches what was read voids the decision. */
+const STAGE_READINGS = 3;
 
 /** Object key of one staged body of an item. */
 export function stagingKey(connectorId: string, itemId: string, bodyId: string): string {
@@ -112,32 +116,42 @@ export async function stageRecordItem(q: Queryable, put: PutStaged, connectorId:
   const hash = itemHashBytes(item);
   const runId = o.runId !== undefined && UUID.test(o.runId) ? o.runId : null;
   const version = typeof item.external_version === "string" ? item.external_version : null;
-  const cur = (await q.query(
-    `SELECT id, content_hash, status, record_id IS NOT NULL AND delivered_at IS NOT NULL AND delivered_at >= received_at AS delivered_this,
-            reason IS NULL AND lease_until IS NOT NULL AND lease_until >= now() AS leased, reason
-       FROM connector_items WHERE connector_id = $1 AND item_type = $2 AND external_id = $3`,
-    [connectorId, item.type, item.external_id])).rows[0] as
-    { id: string; content_hash: Buffer; status: string; delivered_this: boolean; leased: boolean; reason: string | null } | undefined;
-  if (cur && Buffer.compare(Buffer.from(cur.content_hash), hash) === 0) {
+  let cur: { id: string; content_hash: Buffer; status: string; delivered_this: boolean; leased: boolean; reason: string | null } | undefined;
+  // a decision to keep the row is written only while the row is still what was read; an update that matches no row
+  // voids it: the row is read again and decided from the beginning, at most STAGE_READINGS times, then staged as new
+  for (let reading = 1; reading <= STAGE_READINGS; reading++) {
+    cur = (await q.query(
+      `SELECT id, content_hash, status, record_id IS NOT NULL AND delivered_at IS NOT NULL AND delivered_at >= received_at AS delivered_this,
+              reason IS NULL AND lease_until IS NOT NULL AND lease_until >= now() AS leased, reason
+         FROM connector_items WHERE connector_id = $1 AND item_type = $2 AND external_id = $3`,
+      [connectorId, item.type, item.external_id])).rows[0];
+    if (!cur || Buffer.compare(Buffer.from(cur.content_hash), hash) !== 0) break;
     if (cur.status === "delivered" || cur.status === "unchanged") {
-      await q.query("UPDATE connector_items SET status = 'unchanged', external_version = $2, seen_run = COALESCE($3, seen_run) WHERE id = $1",
-                    [cur.id, version, runId]);
-      return { ok: true, status: "unchanged", itemId: cur.id, changed: false };
+      const r = await q.query(
+        `UPDATE connector_items SET status = 'unchanged', external_version = $2, seen_run = COALESCE($3, seen_run)
+          WHERE id = $1 AND content_hash = $4 AND status IN ('delivered', 'unchanged')`, [cur.id, version, runId, hash]);
+      if (r.rowCount) return { ok: true, status: "unchanged", itemId: cur.id, changed: false };
+      continue;
     }
     // deleted at the source, and the source lists it again with the content this item already delivered while its
     // record stayed (kept by on_delete, or not handled yet and not being handled now): nothing changed for the memory —
     // `unchanged`, the pending deletion is cancelled; never a "changed document" (versions_unavailable) or a second
     // delivery that takes the connector's quota again (a pull run that missed the file once, a folder that came back)
     if (cur.status === "deleted_at_source" && cur.delivered_this && !cur.leased && (cur.reason === null || KEPT_ON_DELETE.has(cur.reason))) {
-      await q.query(
+      const r = await q.query(
         `UPDATE connector_items SET status = 'unchanged', reason = NULL, attempts = 0, next_attempt_at = NULL, lease_until = NULL, external_version = $2,
-                seen_run = COALESCE($3, seen_run) WHERE id = $1 AND status = 'deleted_at_source'`, [cur.id, version, runId]);
-      return { ok: true, status: "unchanged", itemId: cur.id, changed: false };
+                seen_run = COALESCE($3, seen_run)
+          WHERE id = $1 AND content_hash = $4 AND status = 'deleted_at_source' AND reason IS NOT DISTINCT FROM $5::text
+            AND record_id IS NOT NULL AND delivered_at IS NOT NULL AND delivered_at >= received_at
+            AND NOT (reason IS NULL AND lease_until IS NOT NULL AND lease_until >= now())`, [cur.id, version, runId, hash, cur.reason]);
+      if (r.rowCount) return { ok: true, status: "unchanged", itemId: cur.id, changed: false };
+      continue;
     }
     if (cur.status === "staged" || cur.status === "delivering") {
       if (runId) await q.query("UPDATE connector_items SET seen_run = $2 WHERE id = $1", [cur.id, runId]);
       return { ok: true, status: "staged", itemId: cur.id, changed: false };
     }
+    break;
   }
   const id = cur?.id ?? randomUUID();
   const key = stagingKey(connectorId, id, randomUUID());

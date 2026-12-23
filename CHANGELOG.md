@@ -4,6 +4,55 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.6 — 23 December 2026
+
+Connector delivery checks the place of each new document or note again before it writes: a connector set to "closed
+only" (the data class `closed`, the default) whose space was opened in between holds the item and stops instead of
+writing an open record. No database table changes, no new settings, and no setting changes its value or its
+description. The MCP and REST contract stays at 0.56.0 ([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)):
+after an upgrade from 0.4.4 or 0.4.5 agent sessions need no restart.
+
+To move an installation of 0.4.5 to this release, check out the tag `v0.4.6` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)); where an external server is set
+up, build its images, sign the anchors, build the kit and install it on the external host as for any upgrade
+([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps of 0.3.1
+below with the tag `v0.4.6` in place of `v0.3.1`: the upgrade goes straight to this release. An installation that
+upgrades from 0.4.3 or earlier crosses the contract change of 0.4.4, and one that upgrades from 0.4.0 or earlier
+also that of 0.4.1: restart agent sessions as those sections say.
+
+- **Spaces whose slug is `me` or `org`.** Existing spaces keep their slugs. If a connector targets a team or project
+  whose slug is `me` or `org`, choose another writable target that has neither slug and matches the connector's data
+  class. The change leaves the connector paused (a draft stays a draft). Before you resume it, look at its held, staged
+  and delivering items and, with `on_delete` `trash`, those deleted at source under **Items** on its page in the panel
+  ([registry and lifecycle](docs/connectors.md#registry-and-lifecycle)). A document or note whose delivery was cut short
+  can stay delivering, show no record ID and be written to the new target after the resume. The resume returns all its
+  held items to delivery, and held and staged documents and notes can then go to the new target. With `on_delete`
+  `trash` the connector can, after the resume, put the record of a document or note deleted at the source in the trash
+  when it finds that record in the new target.
+- **What such a connector wrote before.** A document or note that a connector delivered as a new record while it
+  had such a target was written by earlier releases to the run-as person's personal space for `me`, and for `org`
+  to the company space when that person could write there. A new record in the company space got that space's data
+  class, whatever the connector's. Neither the upgrade nor the new target moves these records. With `on_change`
+  `version` (the default) a later change of such a document at the source can be held with `record_moved`, which
+  does not stop the connector. When the connector handles a document or note deleted at the source and finds its
+  record outside the target, it leaves the record in place, also with `on_delete` `trash`. **Items** shows an
+  item's reason and its record ID, where it has them. The panel's advice for `record_moved` reads "Move the record
+  back, or delete it to get a new record, then retry the held item." A delivery attempt that finds the record deleted
+  adds no version to it and does not hold the item with `record_moved`.
+
+### Fixed
+
+- **Connector delivery of new documents and notes.** When a connector delivers a new document or note, the writer
+  checks that the space is the one the delivery approved and, for a connector set to "closed only", that the space
+  is still closed. A team or project whose slug is `me` or `org` holds the item with `space_denied`, or with
+  `class_gate` where "closed only" refuses it as open before the writer is called. Under "closed only", another target
+  opened in between holds the item with `class_gate`. Either stops the connector instead of writing. The staging
+  writer marks an item unchanged, or by that mark cancels its deletion at the source, only while the facts it decided on
+  still hold; when they do not, the writer reads the item again and decides anew, at most three readings in all. If the
+  third decision cannot be written either, the item is staged as new content without another reading, also over a
+  deletion that arrived in between. Creating a space in the administrator's API refuses the slugs `me` and `org` (`org`
+  stays for the company space).
+
 ## 0.4.5 — 22 December 2026
 
 A person connects their own Zoom account or Google account on **My sources**, and the transcripts the provider made
@@ -13,16 +62,16 @@ functions (`connector_oauth_begin`, `connector_oauth_refresh_replace`) in the sc
 the edge schema does not change. Four settings are new and empty by default: `integrations.zoom_client_id`,
 `integrations.zoom_client_secret`, `integrations.google_client_id` and `integrations.google_client_secret`. Until an
 administrator sets them, nothing new is offered. The MCP and REST contract moves to 0.56.0, REST only
-([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)), and the connectors contract to 1.3.0. Agent sessions
-need no restart.
+([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)), and the connectors contract to 1.3.0. After an upgrade
+from 0.4.4 agent sessions need no restart.
 
 To move an installation of 0.4.4 to this release, check out the tag `v0.4.5` in the same folder and run
 `deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)): the upgrade applies the new schema
 part. Where an external server is set up, sign the anchors, build the kit and install it on the external host as for
 any upgrade ([upgrading](docs/external-server.md#upgrading)). An installation of an earlier version follows the steps
 of 0.3.1 below with the tag `v0.4.5` in place of `v0.3.1`: the upgrade goes straight to this release. An installation
-that upgrades from 0.4.0 or earlier crosses the contract change of 0.4.1 and restarts agent sessions as that section
-says.
+that upgrades from 0.4.3 or earlier crosses the contract change of 0.4.4, and one that upgrades from 0.4.0 or earlier
+also that of 0.4.1: restart agent sessions as those sections say.
 
 - **The four settings are anchored settings.** An installation made with `deploy/compose/setup` has no administrator
   anchors and has nothing to do. On an installation that has administrator anchors, a new anchored key reads as not

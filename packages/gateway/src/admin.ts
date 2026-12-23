@@ -94,6 +94,7 @@ import { actorText, SYSTEM_KEY_ACTOR } from "./admin-plane/approvals.ts";
 import { ADMIN_REFUSAL } from "./messages/admin-refusals.ts";
 import { tr } from "@memory/i18n/context";
 import { ADMIN_REQUEST } from "./messages/admin-requests.ts";
+import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { ADMIN_IMPORT } from "./messages/admin-import.ts";
 
 type Env = { Variables: { caller: Caller; admin: string; breakglassNarrowOnly?: boolean } };
@@ -1824,6 +1825,9 @@ export function adminRoutes(app: App): Hono<Env> {
     if (!owner) throw invalid(tr(ADMIN_REQUEST.the_owner_was_not_found));
     const slug = b.slug ?? slugify(b.name, b.kind === "project" ? "project" : "team");
     if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(slug)) throw invalid(tr(ADMIN_REQUEST.slug_use_latin_letters_digits));
+    // `me` and `org` name the caller's personal space and the company space in requests that resolve aliases: no
+    // other space takes them
+    if (slug === "me" || (slug === "org" && b.kind !== "org")) throw invalid(tr(WORKPLACE_REQUEST.slug_is_reserved_me_org, { base: slug }));
     if ((await ctl.query("SELECT 1 FROM spaces WHERE slug = $1", [slug])).rowCount) throw invalid(tr(ADMIN_REQUEST.this_slug_is_already_in));
     if (b.kind === "org" && (await ctl.query("SELECT 1 FROM spaces WHERE kind = 'org' AND instance_id = $1", [app.instanceId])).rowCount)
       throw invalid(tr(ADMIN_REQUEST.company_knowledge_org_already_exists));

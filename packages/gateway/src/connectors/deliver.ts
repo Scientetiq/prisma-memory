@@ -187,7 +187,8 @@ async function writeDocument(app: App, caller: Caller, c: ConnectorRow, gate: Ex
   // a newer version added meanwhile (not_current): the version goes on top of the current one — a few times at most
   for (let turn = 0; turn < 3 && !out; turn++) {
     try {
-      out = (await upload(app, caller, (replaces ? { ...args, replaces } : args) as Parameters<typeof upload>[2], replaces ? headCaller : undefined)) as unknown as UploadOut;
+      out = (await upload(app, caller, (replaces ? { ...args, replaces } : args) as Parameters<typeof upload>[2], replaces ? headCaller : undefined,
+                          { spaceId: gate.space.id, closedOnly: c.data_class === "closed" })) as unknown as UploadOut;
     } catch (e) {
       const r = replaces ? versionRefusal(e) : null;
       if (!r) throw e;
@@ -209,7 +210,8 @@ async function writeNote(app: App, caller: Caller, c: ConnectorRow, gate: Extrac
   const ents = entityKeys(n.entities);
   const out = (await remember(app, caller, { text: n.text, title: n.title, space: gate.ref, kind: n.kind ?? "note", entities: ents.keys, occurred_at: n.occurred_at,
                                              // "stated by a human, confirmed" only when an administrator switched it on for this connector
-                                             origin: c.config?.human_authored === true ? "human" : "agent" })).result;
+                                             origin: c.config?.human_authored === true ? "human" : "agent" },
+                               { spaceId: gate.space.id, closedOnly: c.data_class === "closed" })).result;
   return { kind: "delivered", recordId: out.id, cls: out.class, version: 1, adopted: out.already_known === true,
            reason: ents.dropped || out.entities_unresolved.length ? "entities_unresolved" : null };
 }
@@ -254,6 +256,8 @@ export function outcomeOf(e: unknown, bytes?: number): Outcome {
   if (e instanceof HttpReject) return { kind: "held", reason: "run_as_denied", stop: "error" };
   if (!(e instanceof MemoryError)) return { kind: "retry", reason: "internal" };
   const details = (e.extra.details ?? {}) as Record<string, unknown>;
+  // the writer resolved another space than the gate approved, or one opened since under "closed only": the gate's outcome
+  if (details.expected === "space_denied" || details.expected === "class_gate") return { kind: "held", reason: details.expected, stop: "error" };
   switch (e.code) {
     case "invalid_argument":
       if (details.consent) return { kind: "held", reason: "consent_outdated", stop: "needs_reconfirm" };
