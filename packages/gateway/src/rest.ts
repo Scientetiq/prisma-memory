@@ -84,6 +84,7 @@ import { registerExport } from "./export/routes.ts";
 import { inReaderLanguage, readerLocale } from "./request-locale.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 type Env = { Variables: { caller: Caller } };
 
@@ -557,7 +558,7 @@ export function buildRest(app: App, o: { adminSeparate?: boolean } = {}): Hono<E
   // archived mark: reading an archive is access too, and the person sees its basis
   r.get("/api/v1/me/access", limited(app, ME_LISTS), async (c) => {
     const caller = c.get("caller"); requireOp(caller, "me");
-    const spaces = [...(await readableSpaces(app, caller, { archived: true })).values()].sort((a, b) => a.slug.localeCompare(b.slug));
+    const spaces = [...(await readableSpaces(app, caller, { archived: true })).values()].sort((a, b) => cmp(a.slug, b.slug));
     const grants = caller.person ? (await app.db.control.query(
       `SELECT g.id, g.role_code, r.name, r.memory_effect, g.actions, g.scope_kind, g.scope_ref, g.basis_source, g.basis_ref, g.approved_by, g.valid_from, g.valid_to
        FROM role_grants g JOIN roles r ON r.code = g.role_code WHERE g.person_id = $1 AND g.revoked_at IS NULL AND (g.valid_to IS NULL OR g.valid_to > now())`, [caller.person.id])).rows : [];

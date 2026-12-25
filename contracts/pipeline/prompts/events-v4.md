@@ -1,6 +1,6 @@
 ---
 stage: events
-version: events-v4               # the English wording of events-v2 with the meaning of `actors` of events-v3: who is to do an action, who made a decision
+version: events-v4               # the English wording of events-v2; `actors`: who does an action, who decided, else who said it
 output_schema: ../schemas/events-v4.json
 texts: en                        # the service phrases that code puts into the placeholders are English for this version
 sampling: production-profile     # temperature and the rest of the sampling come from the active profile of the model; the prompt sets none
@@ -8,7 +8,7 @@ max_output_tokens: 6000           # at 4 000 the answer for a transcript of 85 u
 input_budget_tokens: 20000        # a longer transcript goes in parts of about 12 000 with an overlap of about 1 000
 response_format: json_schema      # strict
 post_processing: verify.verify_events   # quotes, time marks, duplicates, the limit: checked by code
-actors_role: assignee            # `actors` holds who is to do an action and who made a decision; the card stores attrs.actors_role
+actors_role: assignee            # `actors`: who does an action, who decided, else who said it (attrs.actors_role)
 summary_actions: events          # the section of actions in the summary is built by code from the same action cards
 ---
 

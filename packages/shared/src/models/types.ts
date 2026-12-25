@@ -100,7 +100,7 @@ export interface ModelUsageReport {
 /**
  * A JSON exchange through the model transport: the status and the parsed body (null when the body is not JSON). A failed
  * answer (400 and above) may carry `retryAfterMs` (the provider's Retry-After, at most 10 minutes) and `providerDetail`
- * (its short code and message, redacted, at most 200 characters) —.
+ * (its short code and message, redacted, at most 200 characters).
  */
 export interface ModelReply { status: number; json: any; retryAfterMs?: number; providerDetail?: string }
 

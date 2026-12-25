@@ -20,11 +20,11 @@ it to test the check. After a finding this does not apply: offer both ways and a
 
 ## Finding in a shared open space
 
-A new note or document headed for an open project, team or "Company knowledge" with a finding is not refused: it is
-saved closed in the person's own personal space, and nothing appears in the shared space. The answer says so: `class:
-closed` and the personal `space`; over the external address, `saved_closed`. Tell the person in
-plain words: it did not pass the open-data check, it was saved closed in their personal space where colleagues and
-agents don't see it, and give the record's link if the answer has one. Whether colleagues need the data is the person's decision.
+A new note or document headed for an open project, team or "Company knowledge" with a finding: go by the answer.
+A refusal: nothing was saved and there is no closed copy; relay its reason. `class: closed` and the personal
+`space` (from outside, `saved_closed`): nothing appears in the shared space; tell the person in
+plain words: it did not pass the open-data check and was saved closed in their personal space, and give the
+record's link if the answer has one. Whether colleagues need the data is the person's decision.
 
 1. Don't make the text pass: no split digits, numbers in words, shortened or distorted names.
 2. Offer both ways and ask "How should I save it for the project?", for example: "I can save it to the project without
@@ -34,11 +34,11 @@ agents don't see it, and give the record's link if the answer has one. Whether c
      role `owner` or `member`); choose by `description`, name it by `name`, and offer exactly that one. None fits: ask
      where. A team space is allowed here without the words "for the team". "Yes, to the closed one" means the one you
      offered. Their answer replaces the "Save anyway?" question.
-   - The closed copy in their personal space stays; they change its status or delete it on the record page.
+   - A closed copy the answer named stays; they change its status or delete it on the record page.
 3. Write only after the answer. Secrets are the exception: not written anywhere, so don't offer the closed way.
 
 Over the external address the closed way does not exist (a space that keeps closed records refuses writes from
-outside): offer only the save without the data, and say the full text stays in their personal space.
+outside): offer only the save without the data.
 
 - Refused `memory_promote` (a move is still refused): the record stays where it is. The hint may suggest closing it
   first: `memory_close` only on the person's explicit request.
@@ -48,10 +48,10 @@ outside): offer only the save without the data, and say the full text stays in t
 ## Finding in the person's own personal space
 
 Over the external address there is no `open_check` and no `memory_open`: the answer has `saved_closed` and does not
-say what was found. Say the record is saved closed and agents don't see it, give `saved_closed.link` if the answer has one, and say only the person can
+say what was found. Say the record is saved closed, give `saved_closed.link` if the answer has one, and say only the person can
 show it to agents, on the record page; don't ask "Show to agents?" there (`outside.md`, "Saved closed"). Inside:
 
-Not a refusal: the record is saved closed (`open_check.result: closed`), and the answer names the reason and field.
+A record saved closed (`open_check.result: closed`): the answer names the reason and field.
 Don't save it again or reword it. Name the reason and, with `open_check.by_word: true`, ask "Show to agents?" (not
 "say 'show'", not "I can show it if you want"):
 

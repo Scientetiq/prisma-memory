@@ -53,12 +53,15 @@ export function connectedAgents(connected: readonly Connected[]): string | null 
 
 const FORMAT_WORDS: Record<string, string> = derived(() => ({
   [MIME_PLAIN["application/msword"]!]: "Word", [MIME_PLAIN["application/vnd.ms-excel"]!]: "Excel", [MIME_PLAIN["application/vnd.ms-powerpoint"]!]: "PowerPoint", PDF: "PDF",
-  [MIME_PLAIN["application/rtf"]!]: "Word", [MIME_PLAIN["application/vnd.oasis.opendocument.text"]!]: "Word", [MIME_PLAIN["application/vnd.oasis.opendocument.presentation"]!]: "PowerPoint", [MIME_PLAIN["application/vnd.oasis.opendocument.spreadsheet"]!]: "Excel", [MIME_PLAIN["text/csv"]!]: "Excel",
+  [MIME_PLAIN["application/rtf"]!]: "Word", [MIME_PLAIN["application/vnd.oasis.opendocument.text"]!]: "Word", [MIME_PLAIN["application/vnd.oasis.opendocument.presentation"]!]: "PowerPoint", [MIME_PLAIN["application/vnd.oasis.opendocument.spreadsheet"]!]: "Excel", [MIME_PLAIN["text/csv"]!]: M.csvTables,
   [MIME_PLAIN["text/markdown"]!]: M.text, [mimeKinds.text]: M.text, [mimeKinds.image]: M.images,
 }));
-const FORMAT_ORDER = derivedList(() => (["Word", "Excel", "PowerPoint", "PDF", M.text, M.images]));
+const FORMAT_ORDER = derivedList(() => (["Word", "Excel", "PowerPoint", "PDF", M.csvTables, M.text, M.images]));
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 export function formatsLine(accepted: readonly string[], maxBytes: number): string {
-  const words = [...new Set(accepted.map((a) => FORMAT_WORDS[a] ?? a))]
+  // "Excel" covers CSV tables only where .xlsx itself is accepted: an OpenDocument table gives that word too
+  const excel = accepted.includes(MIME_PLAIN[XLSX]!);
+  const words = [...new Set(accepted.filter((a) => !(excel && a === MIME_PLAIN["text/csv"])).map((a) => FORMAT_WORDS[a] ?? a))]
     .sort((a, b) => (FORMAT_ORDER.indexOf(a) + 1 || 99) - (FORMAT_ORDER.indexOf(b) + 1 || 99));
   return M.upToMb(words.join(", "), Math.round(maxBytes / 1048576));
 }

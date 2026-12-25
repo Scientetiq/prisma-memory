@@ -11,6 +11,7 @@ import { admitRecord, checkText, createRecord, sourceHash, type NewRecord } from
 import { requireHuman } from "./workplace.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 export type HandoverReason = "not_meeting_decision" | "not_participant" | "not_current" | "no_projects";
 
@@ -74,7 +75,7 @@ export async function handoverSpaces(app: App, caller: Caller): Promise<Map<stri
 }
 
 export const projectTargets = (spaces: Map<string, SpaceAccess>): SpaceAccess[] =>
-  [...spaces.values()].filter((s) => s.kind === "project" && !s.archived_at && canWrite(s)).sort((a, b) => a.name.localeCompare(b.name, currentLocale()) || a.slug.localeCompare(b.slug));
+  [...spaces.values()].filter((s) => s.kind === "project" && !s.archived_at && canWrite(s)).sort((a, b) => cmp(a.name, b.name, currentLocale()) || cmp(a.slug, b.slug));
 
 export const HANDOVER_TARGETS_MAX = 200;
 

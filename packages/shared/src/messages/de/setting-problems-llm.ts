@@ -3,7 +3,7 @@ import { overlay } from "../../i18n-overlay.ts";
 import type { SP_LLM } from "../setting-problems-llm.ts";
 
 export default overlay<typeof SP_LLM>()({
-  noMoreThanOneRequestTo: "höchstens eine Anfrage an das Modell gleichzeitig; andere Werte werden nicht gespeichert",
+  noMoreThanOneRequestTo: "höchstens eine Anfrage an das Modell gleichzeitig; ein Wert mit einer anderen Zahl oder einem anderen Feld wird nicht gespeichert",
   expectedASetOfValues: "erwartet wird eine Gruppe von Werten",
   theSettingContainsUnexpectedFieldsRemove: "Die Einstellung enthält unerwartete Felder. Entfernen Sie sie",
   pauseWhenTheModelIsBusy: "Pause bei ausgelastetem Modell: eine ganze Zahl von Sekunden, von 10 Sekunden bis zu einer Stunde",

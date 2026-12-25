@@ -5,10 +5,12 @@ import type * as en from "./en";
 export const STORED_TEXT: Messages<typeof en.STORED_TEXT> = {
   // Conversion refusals (workers convert.ts, doc-version-finish.ts), stored as “<code>: <text>” in the stage’s last error
   original_closed: "Para volver a procesar el archivo, oculta primero el registro a los agentes",
-  open_check_personal: "el documento se rechazó porque su texto no se comprobó o no superó la comprobación. Súbelo de nuevo",
-  open_check_shared: "el texto del documento no superó la comprobación previa a la apertura. Sube el documento a un espacio de equipo cerrado",
+  open_check_personal: "el documento se rechazó porque no se comprobó o no superó la comprobación. Súbelo de nuevo",
+  open_check_shared: "el documento no superó la comprobación previa a la apertura. Sube el documento a un espacio de equipo cerrado",
   unchecked_personal_later: "{unchecked}: el documento se rechazó porque su texto no se comprobó. El archivo original se eliminó. Súbelo de nuevo más tarde",
   unchecked_personal_soon: "{unchecked}: el documento se rechazó porque su texto no se comprobó. El archivo original se eliminó. Súbelo de nuevo en unos minutos",
+  unchecked_personal_kept_later: "{unchecked}: el documento se rechazó porque su texto no se comprobó. Súbelo de nuevo más tarde",
+  unchecked_personal_kept_soon: "{unchecked}: el documento se rechazó porque su texto no se comprobó. Súbelo de nuevo en unos minutos",
   unchecked_busy: "{unchecked}: el documento no se pudo comprobar en ningún intento y el espacio compartido lo rechazó. Súbelo de nuevo más tarde o a un espacio de equipo cerrado",
   unchecked_shared: "{unchecked}: este documento no se puede aceptar en un espacio compartido. Súbelo a un espacio de equipo cerrado",
   findings_shared: "{findings}; sube el documento a un espacio de equipo cerrado",
@@ -19,11 +21,11 @@ export const STORED_TEXT: Messages<typeof en.STORED_TEXT> = {
   file_moved: "el archivo original ya está en el almacenamiento cerrado. «Reintentar» en «Cambios de clase de datos» reanuda la conversión",
   file_removed: "el archivo original se eliminó (el almacenamiento cerrado lo rechazó). «Reintentar» en «Cambios de clase de datos» reanuda la conversión",
   file_missing: "falta el archivo original. «Reintentar» en «Cambios de clase de datos» reanuda la conversión",
-  version_refused: "{why}: no se añadió y solo tú puedes verlo. Súbelo de nuevo o elimínalo",
+  version_refused: "{why}: no se añadió. Súbelo de nuevo o elimínalo",
   version_head_gone: "El documento se eliminó mientras este archivo se procesaba como su versión nueva",
   version_head_moved: "El documento se movió, o se ocultó o se mostró a los agentes, mientras este archivo se procesaba como su versión nueva",
   version_head_changed: "La persona titular o el público del documento cambió mientras este archivo se procesaba como su versión nueva",
-  version_head_newer: "Se añadió una versión más reciente del documento después de que este archivo fallara al procesarse",
+  version_head_newer: "Se añadió una versión más reciente del documento antes de que este archivo se procesara",
   version_conversion_failed: "No se pudo convertir este archivo",
   version_open_check: "Este archivo no superó la comprobación de secretos",
   // Class move errors (workers maintenance.ts), stored in class_moves.error

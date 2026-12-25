@@ -142,7 +142,7 @@ export function registerOperatorAdmin(r: Hono<any>, app: App, adminAudit: AdminA
       }
       return sessions;
     });
-    // the reason of the ended sessions is stored as role_lost until adds one of its own (contracts/schema enums):
+    // the ended sessions are stored with the reason role_lost: the schema has no reason of its own for a changed link;
     // the journal row says why
     await adminAudit(c, "operator_linked", { admin_login: adminLogin, from: prev?.login ?? null, to: next?.login ?? null, directory_linked: next?.directory_linked ?? null,
       sessions_ended: ended.ended, sessions_ended_reason: "link_changed" });

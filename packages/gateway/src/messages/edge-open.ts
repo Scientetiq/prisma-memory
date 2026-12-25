@@ -13,8 +13,8 @@ export const EDGE_OPEN = defineMessages("gateway.edge-open", {
     ru: "Службы ещё не подтвердили действующие якоря доверия: через несколько минут после запуска это проходит само, подождите и повторите команду; если не прошло, проверьте, что якоря установлены на обоих серверах",
   },
   reconcileDirty: {
-    en: "The last comparison of the external server with the internal one found differences: open the external access page of the admin panel, see what differs and resolve it",
-    ru: "Последняя сверка внешнего сервера с внутренним нашла расхождения: откройте страницу доступа извне в панели администратора, посмотрите, что расходится, и устраните это",
+    en: "The last comparison of the external server with the internal one did not end clean. The page “Edge export” of the admin panel shows the extra and the missing records and a canary that was found; when it shows none of these, the comparison itself could not be carried out to its end: check that the external server and the link services run",
+    ru: "Последняя сверка внешнего сервера с внутренним не закончилась чисто. Страница «Экспорт на ребро» в панели администратора показывает лишние и недостающие записи и найденную приманку; если там нет ни того, ни другого, саму сверку не удалось довести до конца: проверьте, что работают внешний сервер и службы связи с ним",
   },
   settingLdapChannel: {
     en: "The connection to the company directory is not encrypted in a way this security mode allows: set up an encrypted directory connection in the admin panel",

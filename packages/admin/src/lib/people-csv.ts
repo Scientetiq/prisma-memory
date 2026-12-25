@@ -1,5 +1,6 @@
 import { parserText } from "../messages/people-csv";
 import { formatCount } from "../i18n/format";
+import { nf } from "./nf";
 
 export const CSV_COLUMNS = ["login", "display_name", "given_name", "employee_id", "department", "department_code", "parent_department_code", "manager_login", "role", "unit_relation"] as const;
 const OPTIONAL_EXTRA = ["active"] as const;
@@ -82,7 +83,7 @@ const HEADER_ALIASES_INTL: Record<string, string> = {
   "rôle dans le service": "unit_relation", "rôle dans le département": "unit_relation",
   "actif": "active", "active": "active",
 };
-const foldHeader = (k: string): string => k.replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replace(/[’‘]/g, "'");
+const foldHeader = (k: string): string => nf(nf(k.replace(/ß/g, "ss"), "NFD").replace(/[\u0300-\u036f]/g, ""), "NFC").replace(/[’‘]/g, "'");
 const umlautsAsTwo = (k: string): string => k.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue");
 const foldedMap = <V>(rec: Record<string, V>): Map<string, V> =>
   new Map(Object.entries(rec).flatMap(([k, v]) => [[foldHeader(umlautsAsTwo(k)), v], [foldHeader(k), v]] as Array<[string, V]>));

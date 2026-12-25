@@ -240,19 +240,23 @@ const fp = (app: Pick<App, "appSecret">, value: unknown): string => settingFinge
 
 /**
  * Remember that these settings were last written by automation (provisioning or the system key), with the fingerprint
- * of the value written. A failure is logged and changes nothing: the mark only decides what provisioning may write
- * again while setup mode is open.
+ * of the value written. Without `q` a failure is logged and changes nothing: the mark only decides what provisioning
+ * may write again while setup mode is open. With `q`, the client of the transaction of the save, it is logged and
+ * thrown on: that save does not stand without its mark.
  */
 export async function noteAutomationWrites(app: Pick<App, "db" | "instanceId" | "appSecret">, writer: "provision" | "system_key",
                                            changes: ReadonlyArray<{ category: string; key: string; value: unknown }>, q?: Q): Promise<void> {
   if (!changes.length) return;
-  try {
-    await (q ?? app.db.control).query(
+  const note = () => (q ?? app.db.control).query(
       `INSERT INTO setup_mode_writes (instance_id, category, key, value_fp, writer)
        SELECT $1, x.category, x.key, x.value_fp, $2 FROM jsonb_to_recordset($3::jsonb) AS x(category text, key text, value_fp text)
        ON CONFLICT (instance_id, category, key) DO UPDATE SET value_fp = EXCLUDED.value_fp, writer = EXCLUDED.writer, written_at = now()`,
       [app.instanceId, writer, JSON.stringify(changes.map((ch) => ({ category: ch.category, key: ch.key, value_fp: fp(app, ch.value) })))]);
-  } catch (e) { log.warn("setup_mode_writes_failed", { error: pgMessage(e).slice(0, 160) }); }
+  try { await (q ? inSavepoint(q, "setup_mode_writes_note", note) : note()); }
+  catch (e) {
+    log.warn("setup_mode_writes_failed", { error: pgMessage(e).slice(0, 160) });
+    if (q) throw e;
+  }
 }
 
 /**
@@ -276,10 +280,10 @@ export async function inSavepoint<R>(q: Q, name: string, run: () => Promise<R>):
 /**
  * A save by anyone but automation: the marks of the keys whose value it changes go, so provisioning keeps what a person
  * wrote. A save that writes back the value in force (`before`, in the order of `changes`) clears nothing: a re-save is
- * not a review. Inside the save transaction; a failure is logged.
+ * not a review. Inside the save transaction; a failure is logged, and with `strict` thrown on.
  */
 export async function clearAutomationWrites(q: Q, instanceId: string, changes: ReadonlyArray<{ category: string; key: string; value?: unknown }>,
-                                            before: readonly unknown[]): Promise<void> {
+                                            before: readonly unknown[], strict = false): Promise<void> {
   // only a key whose value the save changes: writing back the value in force is not a review of it
   const moved = changes.filter((ch, n) => canonicalJson(before[n] ?? null) !== canonicalJson(ch.value ?? null));
   if (!moved.length) return;
@@ -287,7 +291,10 @@ export async function clearAutomationWrites(q: Q, instanceId: string, changes: R
     await inSavepoint(q, "setup_mode_writes_clear", () => q.query(
       "DELETE FROM setup_mode_writes WHERE instance_id = $1 AND (category || '.' || key) = ANY($2::text[])",
       [instanceId, moved.map((ch) => `${ch.category}.${ch.key}`)]));
-  } catch (e) { log.warn("setup_mode_writes_clear_failed", { error: pgMessage(e).slice(0, 160) }); }
+  } catch (e) {
+    log.warn("setup_mode_writes_clear_failed", { error: pgMessage(e).slice(0, 160) });
+    if (strict) throw e;
+  }
 }
 
 /**

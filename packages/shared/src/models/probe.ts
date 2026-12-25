@@ -287,13 +287,14 @@ export async function probeModel(c: ModelConnection, o: ModelProbeOptions): Prom
     if (locality.status === "unresolved") throw new ProbeFailure("dns_error");
     result.locality = locality.locality; result.suggested_policy = suggestPolicy(locality);
     result.checks.push({ id: "address", ok: true, code: "ok" });
-    // Lead (condition 1): the name is resolved once, by the check above. The transport's own check
-    // classifies that same answer again (it is given no resolver of its own), and every socket connects to those
-    // addresses with the name kept for Host and TLS. A later DNS answer is never asked for.
+    // The name is resolved once, by the check above. The transport's own check classifies that same answer again (it is
+    // given no resolver of its own), and every socket connects to those addresses with the name kept for Host and TLS.
+    // A later DNS answer is never asked for.
     const checked = locality.addresses.map((a) => ({ address: a.address }));
     const transport = new ModelTransport({ texts: ENGLISH_MODEL_TEXTS, lookup: async () => checked, guard: () => check(),
       send: o.network ?? pinnedModelFetch(c.endpoint.host, locality.addresses) });
-    // E supplies the embedding wire/profile; native Gemini authentication is an option of the common transport.
+    // A Gemini embeddings connection without an auth_scheme of its own gets Gemini's native scheme here (x-goog-api-key);
+    // whether a key is sent depends on whether the connection has one.
     const wireConnection = c.role === "embeddings" && c.provider === "gemini" && c.params.auth_scheme === undefined
       ? { ...c, params: { ...c.params, auth_scheme: "x-goog-api-key" } } : c;
     const base = transport.io(wireConnection, o.report, { stage: o.providerCase ? "provider_probe" : "model_probe" });

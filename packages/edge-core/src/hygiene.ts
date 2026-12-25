@@ -48,7 +48,7 @@ export interface HygieneOptions {
   proc: EdgeProcessName;
   anchors: Pick<EdgeAnchorsView, "hosts" | "originOf" | "proxyCidrs">;
   events: EdgeEvents;
-  /** tool class for the /mcp body limit (c1 for now) */
+  /** tool class for the /mcp body limit: c2 while writing from outside is on, otherwise c1 (the default) */
   toolClass?: string;
   /** the link store (edge_link_resolve) */
   links: Pick<LinkResolver, "byHash">;

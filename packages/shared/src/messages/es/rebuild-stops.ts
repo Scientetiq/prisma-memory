@@ -12,7 +12,7 @@ export default overlay<typeof REBUILD_STOP>()({
   id_not_index_rule: "el id de búsqueda semántica {id} no cumple la regla de los índices de vectores",
   index_missing: "falta el índice de vectores de {id} en {cls}: aplica el esquema",
   index_not_made: "no se puede crear el índice de vectores de {id} en {cls}{code}: aplica el esquema o revisa el modelo de búsqueda semántica",
-  stalled: "el modelo de búsqueda semántica de {id} rechaza más de {max} fragmentos",
+  stalled: "más de {max} fragmentos con la entrada rechazada (suma de todos los modelos); el último, por el modelo de búsqueda semántica de {id}",
   other_embedder: "la fachada respondió por un modelo de búsqueda semántica distinto de {id}",
   legacy_model_moved: "{id} conserva vectores de {was}, pero su conexión ahora nombra {now}: vuelve a poner {was} en retrieval.embeddings_model",
   lock_waits: "un lote esperó más de 5 s un bloqueo en {runs} ejecuciones seguidas",
@@ -26,4 +26,25 @@ export default overlay<typeof REBUILD_STOP>()({
   fts_unknown_config: "configuración de búsqueda de texto desconocida: {configs}",
   fts_needs_rebuild: "la base de datos tiene pasajes: para cambiar el idioma hay que reconstruir el índice de texto completo",
   fts_held: "no se aplicó: la base de datos de registros {cls} aún no puede asumirlo; las dos bases de datos de registros cambian de idioma a la vez",
+  fts_passage_limit: "un pasaje de la base de datos de registros {cls} no se pudo reescribir en {sec} s en cinco "
+    + "intentos. Revisa la carga y el disco de la base de datos; el worker lo intenta de nuevo aproximadamente una "
+    + "vez por minuto",
+  fts_lock_waits: "otro trabajo ocupa la base de datos de registros {cls}; el worker lo intenta de nuevo "
+    + "aproximadamente una vez por minuto",
+  fts_vector_unstable: "un pasaje de la base de datos de registros {cls} sigue sin coincidir con su nuevo índice de "
+    + "palabras clave tras reescribirlo; el worker lo intenta de nuevo aproximadamente una vez por minuto",
+  fts_preference_damaged: "la copia de search.fts_configs guardada con el cambio no se puede leer, así que el cambio "
+    + "no puede terminar; restaura la instalación desde una copia de seguridad",
+  fts_cancel_count_damaged: "el número registrado de creaciones canceladas del índice de títulos {config} en la base "
+    + "de datos de registros {cls} no se puede leer, así que el cambio no puede continuar; restaura la instalación "
+    + "desde una copia de seguridad",
+  fts_lists_conflict: "las listas de idiomas guardadas para la base de datos de registros {cls} no coinciden con el "
+    + "cambio en curso",
+  fts_lists_invalid: "una lista de idiomas guardada para la base de datos de registros {cls} no es válida o nombra "
+    + "un idioma que la base de datos no conoce",
+  fts_step_mismatch: "la base de datos de registros {cls} no está en el paso que el cambio tiene registrado",
+  fts_progress_mismatch: "en lugar del progreso del cambio actual está el de uno anterior, así que el cambio no puede "
+    + "continuar; restaura la instalación desde una copia de seguridad",
+  fts_row_missing: "falta la fila de configuración de la base de datos de registros {cls}; consulta «A missing "
+    + "settings row» en docs/configuration.md",
 });

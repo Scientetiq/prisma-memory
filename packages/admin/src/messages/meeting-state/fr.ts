@@ -14,7 +14,7 @@ export const text: Messages<typeof en.text> = {
   tomorrowAt: (value0: string | number | null | undefined): string => `demain à ${value0}`,
   at2: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `le ${value0} à ${value1}`,
   theOrganiserCanSelectRetryOn: (value0: string | number | null | undefined): string => `${value0} : la personne qui organise la réunion peut sélectionner « Réessayer » sur la page de la réunion`,
-  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} : une nouvelle tentative n’y changera rien, contactez l’équipe d’administration`,
+  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} : les nouvelles tentatives automatiques sont arrêtées, contactez l’équipe d’administration`,
   theModelIsBusyNowWe: (value0: string | number | null | undefined): string => `le modèle est occupé pour l’instant, nouvelle tentative ${value0}. Vous n’avez rien à faire`,
   theModelWasBusyTryingAgain: "le modèle était occupé, nouvelle tentative en cours, en général sous quelques minutes",
   theSummaryWillBeReadyAfter: "le compte rendu sera prêt après le traitement de nuit",

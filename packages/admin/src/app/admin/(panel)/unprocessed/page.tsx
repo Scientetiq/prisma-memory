@@ -29,6 +29,7 @@ import { TzField } from "@/components/tz-field";
 import type { ClassMove, ConverterState, LlmGateState, Page, SettingsResponse, UnprocessedResponse } from "@/lib/types";
 import { checkConverterNowAction, clearHoldsAction, holdConverterAction, probeConverterAction, probeNowAction, reconcileAction, resumeConverterAction, retryFailedAction, retryMoveAction,
          retryRecordAction } from "./actions";
+import { cmp } from "@/lib/nf";
 
 export function generateMetadata(): Metadata { return { title: msg.processing }; }
 
@@ -70,7 +71,7 @@ export default async function UnprocessedPage({ searchParams }: { searchParams: 
   const now = new Date();
   const lastMoves = moves?.ok ? moves.data.items : [];
   const movesTotal = moves?.ok ? moves.data.total ?? lastMoves.length : 0;
-  const counts = res.ok ? Object.entries(res.data.counts).sort(([a], [b]) => a.localeCompare(b)) : [];
+  const counts = res.ok ? Object.entries(res.data.counts).sort(([a], [b]) => cmp(a, b)) : [];
   const items = res.ok ? res.data.items : [];
   const reasons = res.ok ? res.data.reasons ?? [] : [];
   const tooSlowTotal = gate.ok ? gate.data.waiting.too_slow : 0;
@@ -230,7 +231,7 @@ export default async function UnprocessedPage({ searchParams }: { searchParams: 
                             {stageErrors(s) ? <div className="cell-sub">{errorsLine(stageErrors(s), retriesLimit)}</div> : null}
                             {isWaitingModel(s) ? <div className="cell-sub">{waitingLine(s, now)}</div> : null}
                             {isTooSlow(s) ? <div className="cell-sub">{STAGES_TEXT.tooSlowText}</div> : null}
-                            {s.terminal ? <div className="cell-sub" title={msg.theWorkerMarkedThisRejectionAsFinalThe}>{msg.retryingWillProduceTheSameRejection}</div> : null}
+                            {s.terminal && s.status === "failed" ? <div className="cell-sub" title={msg.theWorkerMarkedThisRejectionAsFinalThe}>{msg.retryingWillProduceTheSameRejection}</div> : null}
                             {isConverterWait(s) ? <div className="cell-sub" title={s.last_error ?? undefined}>{converterWaitLine(s.last_error ?? "", now)}</div> : null}
                             {s.last_error && !isWaitingModel(s) && !isTooSlow(s) && !isConverterWait(s) ? (() => {
                               const e = stageErrorTitle(s.last_error);

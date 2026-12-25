@@ -4,7 +4,7 @@
 // to the next day. An automatic shift would edit records unknown to the author, need an edit of chunks.occurred_at and change
 // the record address at a month boundary — so only a list: the author, when created, a link to the card. The event time is
 // not in the list: for a closed record the panel sees only year and month (the folder in the address), an exact time is more than
-// the decision allows; the author is asked to check the time — they see it in their record.
+// the panel may show; the author is asked to check the time — they see it in their record.
 //
 // The criterion ("the time was typed by hand" can be told from "empty — now" only roughly):
 //  1) the record is live (records_live), "said by a person" by hand: source_kind = agent, method = stated_by_human,
@@ -21,6 +21,7 @@
 // for a day at each opening) and other report clients do not ask: they need no pass over both bases' records_live and journal.
 import type { App } from "./context.ts";
 import { log, logText } from "@memory/shared";
+import { cmp } from "@memory/shared";
 
 /** The maintenance_state key: the moment from which a time without a zone is read in the memory time zone (the first start that wrote it). */
 export const WALL_TIME_FIX_KEY = "wall_time_fix";
@@ -76,7 +77,7 @@ export async function wallTimeReview(app: App): Promise<WallTimeReview | null> {
          AND COALESCE(details->>'op', '') <> 'handover'`, [app.instanceId, part])).rows) viaWorkplace.add(x.id);
   }
   const rows = ids.filter((id) => viaWorkplace.has(id)).map((id) => ({ id, ...found.get(id)! }))
-    .sort((a, b) => b.ingested_at.getTime() - a.ingested_at.getTime() || a.id.localeCompare(b.id));
+    .sort((a, b) => b.ingested_at.getTime() - a.ingested_at.getTime() || cmp(a.id, b.id));
   const top = rows.slice(0, WALL_TIME_ITEMS);
   const owners = [...new Set(top.map((r) => r.owner_id))];
   const logins = new Map<string, string>(owners.length

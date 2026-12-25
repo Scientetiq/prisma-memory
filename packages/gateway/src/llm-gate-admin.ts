@@ -37,10 +37,10 @@ export interface LlmGateView {
   /**
    * May chat be called now? The rule of the workers' `Platform.chatBlock()`: `"off"` — no usable chat connection
    * (the dispatcher takes no chat stage), `"budget"` — the money budget is exhausted, null — yes. Stub mode is
-   * always null. An internal field until documents it.
+   * always null. An internal field: LlmGateState of the contract does not describe it.
    */
   chat_block: ChatBlock;
-  /** Internal diagnostics until documents the shape; no stored values. */
+  /** Internal diagnostics, not described in LlmGateState of the contract; no stored values. */
   model_problems: ModelConfigurationProblem[];
   can_call_now: boolean; blocked_by: GateBlockKind | null; blocked_until: string | null;
   fault_probe?: { active: number; max: number; calls: number };

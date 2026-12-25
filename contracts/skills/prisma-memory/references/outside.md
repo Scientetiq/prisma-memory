@@ -66,7 +66,7 @@ the call and is still working on it. Nothing is confirmed yet.
 | `done` with `result` | The tool's own answer: report it as you would a direct one (with `saved_closed`, see below). |
 | `done` with `error` | The tool refused: act on its `code`. |
 | `not_run` | Nothing was written: repeat the same call once. |
-| `unknown` | It started and the outcome was lost: check with `memory_search` or `memory_list` whether the change is there (a save: the record is found; a delete or close: it is gone). There: don't repeat. Not there: repeat once, or ask the person. A record saved closed and a meeting are never found from outside; a repeat of them is safe (the memory recognises the same note for a day, a file by its content, a meeting by its `meeting_ref`). |
+| `unknown` | It started and the outcome was lost: check with `memory_search` or `memory_list` whether the change is there (a save: the record is found; a delete or close: it is gone). There: don't repeat. A delete or close not done: repeat it once. Any other change not found: don't repeat it on your own. It may be saved closed, still being processed or a meeting, none of which is found from outside; a repeat can make a second copy, open again what the person closed, or bring back a meeting participant they removed. Ask the person to look in the workspace; repeat only if it is not there. |
 
 - `call_answer_lost`, `status_unavailable`: it may have been carried out. Call `memory_status` (again in a minute);
   don't repeat the write.
@@ -81,7 +81,10 @@ the call and is still working on it. Nothing is confirmed yet.
 
 - Formats and size are not listed outside (there is no `memory_me.upload`): don't name them in advance. The tool's
   schema, its answer or a refusal says (`too_large` names the limit). The rules of `documents.md` stand: no renaming,
-  no changed type, no converting the file yourself.
+  no changed type, no converting the file yourself. Declare the type the file has: a `.csv` as `text/csv`, its own
+  type; sent as plain text it is stored as plain text. A file declared as text whose name and bytes are a
+  document's, or the other way round, is refused with `invalid_argument`. What a CSV becomes: `documents.md`,
+  "What is accepted".
 - `memory_upload`: a small file (up to about 3 MiB) may go in `content_base64`. Without it — a larger file, or the
   person does not want the file in the conversation — the answer is a one-time link: `mode: upload`, `upload`
   (`url`, `expires_at`, `max_bytes`), a ready `command` and `call` with `state: awaiting_body`.
@@ -100,8 +103,10 @@ the call and is still working on it. Nothing is confirmed yet.
   that processing is asynchronous, that the text may be unavailable and that the person sees the document in the
   workspace.
 - Key decisions of an uploaded report (`documents.md`) with `derived_from` only once you have the document's id: after
-  `state: accepted`, from `memory_status`. A PDF or office file: wait until its conversion is done; an open note derived
-  from a document that became closed is refused.
+  `state: accepted`, from `memory_status`. A PDF, CSV or office file: wait until `memory_read` finds it by its id. From
+  outside it is not found until its conversion is done, nor if it became closed; an open note derived from a closed
+  document is refused. Still not found on a later turn: write no derived note and ask the person to look at the
+  document in the workspace.
 - `memory_meeting_upload` only when it is in your list: the consent and the steps of `meetings.md` stand; use the
   command of the answer as above. The answer has the meeting's `id` and `path` (link: `record_links.base` + `path`)
   and no `workplace_url`. Participants carry `status` only where the administrator turned participant statuses on, up
@@ -113,7 +118,7 @@ the call and is still working on it. Nothing is confirmed yet.
 ## Saved closed
 
 A write answer with `saved_closed {reason, intended_space?, link?}`: the record did not pass the open-data check and
-was saved closed in the person's personal space. Colleagues and agents, this one included, don't see it. The answer
+was saved closed in the person's personal space. The answer
 does not say what was found.
 
 - Tell the person so in plain words. With `intended_space`, say which space it was meant for (its `name` from

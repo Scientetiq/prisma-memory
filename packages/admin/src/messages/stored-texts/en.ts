@@ -7,10 +7,12 @@
 export const STORED_TEXT = {
   // Conversion refusals (workers convert.ts, doc-version-finish.ts), stored as “<code>: <text>” in the stage’s last error
   original_closed: "To process the file again, first hide the record from agents",
-  open_check_personal: "the document was refused because its text was not checked or failed the check. Upload it again",
-  open_check_shared: "document text did not pass the open check. Upload the document to a closed team space",
+  open_check_personal: "the document was refused because it was not checked or failed the check. Upload it again",
+  open_check_shared: "the document did not pass the open check. Upload the document to a closed team space",
   unchecked_personal_later: "{unchecked}: the document was refused because its text was not checked. The original file was deleted. Upload it again later",
   unchecked_personal_soon: "{unchecked}: the document was refused because its text was not checked. The original file was deleted. Upload it again in a few minutes",
+  unchecked_personal_kept_later: "{unchecked}: the document was refused because its text was not checked. Upload it again later",
+  unchecked_personal_kept_soon: "{unchecked}: the document was refused because its text was not checked. Upload it again in a few minutes",
   unchecked_busy: "{unchecked}: the document could not be checked on any attempt and was refused by the shared space. Upload it again later or to a closed team space",
   unchecked_shared: "{unchecked}: this document cannot be accepted in a shared space. Upload it to a closed team space",
   findings_shared: "{findings}; upload the document to a closed team space",
@@ -21,11 +23,11 @@ export const STORED_TEXT = {
   file_moved: "the original file is already in closed storage. “Retry” in “Data class moves” resumes conversion",
   file_removed: "the original file was deleted (closed storage rejected it). “Retry” in “Data class moves” resumes conversion",
   file_missing: "the original file is missing. “Retry” in “Data class moves” resumes conversion",
-  version_refused: "{why}: it was not added, only you can see it. Upload it again or delete it",
+  version_refused: "{why}: it was not added. Upload it again or delete it",
   version_head_gone: "The document was deleted while this file was being processed as its new version",
   version_head_moved: "The document was moved, or hidden from or shown to agents, while this file was processed as its new version",
   version_head_changed: "The document's owner or audience changed while this file was being processed as its new version",
-  version_head_newer: "A newer version of the document was added after this file failed to process",
+  version_head_newer: "A newer version of the document was added before this file was processed",
   version_conversion_failed: "This file could not be converted",
   version_open_check: "This file did not pass the secrets check",
   // Class move errors (workers maintenance.ts), stored in class_moves.error

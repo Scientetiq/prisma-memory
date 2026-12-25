@@ -13,7 +13,7 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { pgTls, PgTlsConfigError, registerInstanceLocale, registerInstanceProduct, logText } from "@memory/shared";
+import { pgTls, PgTlsConfigError, poolMax, registerInstanceLocale, registerInstanceProduct, logText } from "@memory/shared";
 import { passwordSourceOf } from "@memory/wire/common";
 import { readServiceEnv, type ServiceEnv } from "@memory/shared/service-env";
 import { ldapDirectory, type Directory } from "./ad/directory.ts";
@@ -103,7 +103,7 @@ export async function main(deps: MainDeps = {}): Promise<number> {
   }
   const pool = new pg.Pool({
     host: env.pgHost, port: env.pgPort, database: deps.database ?? "memory_control", user: "memory_authcheck", password: creds.pgPassword,
-    max: 12, idleTimeoutMillis: 30_000, application_name: PROCESS,
+    max: poolMax("authcheck", "control"), idleTimeoutMillis: 30_000, application_name: PROCESS,
     ssl,
   });
   pool.on("error", (e) => log.warn("pg_pool_error", { sqlstate: (e as { code?: string }).code ?? null }));

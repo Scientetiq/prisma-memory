@@ -29,10 +29,12 @@
 //
 //   node --import tsx tools/release/edge-keys.mjs rotate --dir DIR --key authcheck-x25519|edge-auth-sign|k_rt|mfa-key|mfa-recovery-key|callexec-x25519|edge-mcp-sign
 //        add the next generation NAME-(N+1) of a key beside the old ones; the four anchored keys (authcheck-x25519,
-//        edge-auth-sign, callexec-x25519, edge-mcp-sign) are signed into the anchors at once (serial + 1)
-//   node --import tsx tools/release/edge-keys.mjs retire --dir DIR --file NAME-N
+//        edge-auth-sign, callexec-x25519, edge-mcp-sign) are signed into the anchors at once (serial + 1). A newest
+//        generation of such a key that the anchors do not carry yet is signed in, and no other is made
+//   node --import tsx tools/release/edge-keys.mjs retire --dir DIR --file NAME-N [--check]
 //        move an old generation out of its service folder into DIR/retired/ (kept, never deleted); never the newest;
-//        an anchored key leaves the anchors at once (serial + 1)
+//        an anchored key leaves the anchors at once (serial + 1). A file that is in DIR/retired/ already is not moved
+//        again: the anchors are signed without it when they still carry it. --check makes the checks and writes nothing
 //
 // Calls from outside (contracts/edge/calls.md 3): the call key callexec-x25519-N (svc/callexec, anchors call_keys), the
 // edge-mcp signing key edge-mcp-sign-N (edge/calls, carried by the kit into secrets/edge-mcp/, anchors
@@ -48,15 +50,19 @@
 // public keys and fingerprints); a file that exists in the wrong form, a certificate that does not belong to its key or
 // CA, or anchors that no longer match the keys are refusals (exit 3), never repairs. The same call twice changes
 // nothing. Keys with generations (NAME-N) are discovered in their folders and every generation is used and signed.
-// Once the anchors exist, a missing key, secret, certificate or signer is a refusal that names it: only the first run
-// (before the anchors) makes files, and later only rotate makes one, on request.
+// Once the anchors exist, a missing key, secret, certificate or signer is a refusal that names it: files are made
+// by the first run (before the anchors), by the "anchors" run that brings in the lane, and by rotate, on request.
 //
-// Exit codes: 0 done; 1 failed; 2 wrong call; 3 refused (files made before the refusal are complete and are reused,
-// unchanged, by the next run).
+// A new file gets its name by a rename once it is written whole.
+//
+// Exit codes: 0 done; 1 failed; 2 wrong call; 3 refused. anchors, rotate and retire refuse only before their first
+// write, a folder included; whatever stops their work after it is 1, and the last line then says what exists and what
+// is left: "edge-keys: state: FACT. Left: LEFT." A 1 after the work (the report was not printed) has no such line. A
+// refusal of init can come after files were made: they are complete and are reused, unchanged, by the next run.
 import { createHash, createHmac, createPrivateKey, createPublicKey, generateKeyPairSync, pbkdf2Sync, randomBytes, sign, X509Certificate } from "node:crypto";
 import { closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
 import { isIP } from "node:net";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import { certSha256, issueLeaf, makeCa } from "../edge/stand-pki.mjs";
@@ -65,6 +71,10 @@ import { anchorsDocumentProblems, verifyAnchors } from "../../packages/wire/src/
 
 export class Refused extends Error {}
 export class Usage extends Error {}
+/** anchors, rotate or retire ended after its first write, or by an error that is no refusal: state is the last line. */
+export class Stopped extends Error {
+  constructor(cause, state) { super(cause?.message ?? String(cause), { cause }); this.state = state; }
+}
 const refuse = (msg) => { throw new Refused(msg); };
 
 export const ORG = "Prisma Memory";
@@ -118,6 +128,15 @@ const LEAF_DAYS = 825;
 const KEY_TERM_DAYS = 365;
 
 // ---------------------------------------------------------------- files
+/** Whether this run has begun to change the folder: every change goes through change(), which notes it first, and
+ * refuses while a pass runs that only checks. */
+let changed = false, checking = false;
+const change = (f, ...args) => {
+  if (checking) refuse(`a checking pass writes nothing (${f.name}): nothing was changed`);
+  changed = true;
+  return f(...args);
+};
+const checkingPass = (work, was = checking) => { checking = true; try { return work(); } finally { checking = was; } };
 /** Path must not be a symbolic link; returns its kind or null when absent. */
 function kind(path) {
   let st;
@@ -127,14 +146,18 @@ function kind(path) {
   if (st.isFile()) return "file";
   refuse(`${path} is neither a file nor a directory`);
 }
-function ensureDir(path) {
+/** With dry nothing is made: a folder that is missing is left to the run itself. */
+function ensureDir(path, dry = false) {
   const k = kind(path);
   if (k === "file") refuse(`${path} exists and is not a directory`);
-  if (k === null) mkdirSync(path, { mode: 0o700 });
+  if (k === null && !dry) change(mkdirSync, path, { mode: 0o700 });
 }
-/** Writes a NEW file (exclusive create), fsynced, with the mode; an existing file is never touched. */
-function writeNew(path, data, mode = 0o400) {
-  const fd = openSync(path, "wx", mode);
+/** The name a file has until it is whole: no service, kit or key list reads a name that begins with a dot. */
+const unfinishedName = (path) => join(dirname(path), `.${basename(path)}.new`);
+/** Writes a file under a temporary name (exclusive create), fsynced, with the mode; a leftover of that name goes. */
+function writeTemp(temp, data, mode) {
+  if (kind(temp) === "file") change(rmSync, temp);
+  const fd = change(openSync, temp, "wx", mode);
   try {
     const buf = Buffer.isBuffer(data) ? data : Buffer.from(data, "utf8");
     let off = 0;
@@ -143,6 +166,26 @@ function writeNew(path, data, mode = 0o400) {
   } finally {
     closeSync(fd);
   }
+}
+/** Writes NEW files, each [path, data, mode]: all of them whole under temporary names first, then each gets its own in
+ * the order given; an existing file is never touched. */
+function writeAll(...files) {
+  for (const [path] of files) if (kind(path) !== null) throw new Error(`${path} exists: it is never replaced`);
+  for (const [path, data, mode] of files) writeTemp(unfinishedName(path), data, mode);
+  for (const [path] of files) change(renameSync, unfinishedName(path), path);
+}
+const writeNew = (path, data, mode = 0o400) => writeAll([path, data, mode]);
+/** A pair whose private half is in place while the public one still has its temporary name: a run stopped between the
+ * two renames. Before the anchors exist it is finished when the half belongs to the private one (belongs throws or
+ * answers false otherwise); returns whether it was. */
+function finishPair(key, pub, created, belongs) {
+  if (kind(key) !== "file" || kind(pub) !== null) return false;
+  const temp = unfinishedName(pub);
+  if (created.sealed || kind(temp) !== "file") return false;
+  try { if (!belongs(readFileSync(temp, "utf8"))) return false; } catch { return false; }
+  change(renameSync, temp, pub);
+  created.push(pub);
+  return true;
 }
 /** Before the anchors exist every missing file is made; once they exist a missing file is a refusal by name. */
 function mayCreate(path, created) {
@@ -247,7 +290,8 @@ export function readOpensshPrivate(text, what) {
  * publicOnly (the anchor signers), once the anchors exist the private file may be kept elsewhere (offline): the public
  * key alone is then used, and signing names the missing private file. */
 function ensureSshKey(path, comment, created, { publicOnly = false } = {}) {
-  const k = kind(path), kp = kind(`${path}.pub`);
+  const k = kind(path);
+  let kp = kind(`${path}.pub`);
   if (publicOnly && created.sealed && k === null && kp === "file") {
     const parsed = parsePublicKeyLine(readText(`${path}.pub`).trim());
     return { pubLine: `ssh-ed25519 ${parsed.blob.toString("base64")}`, blob: parsed.blob, raw: parsed.raw, fingerprint: sshFingerprint(parsed.blob), hasPrivate: false };
@@ -258,10 +302,17 @@ function ensureSshKey(path, comment, created, { publicOnly = false } = {}) {
     const pkcs8 = privateKey.export({ format: "der", type: "pkcs8" });
     const seed = Buffer.from(pkcs8.subarray(pkcs8.length - 32));
     const pubRaw = edRawPub(publicKey);
-    writeNew(path, opensshPrivate(seed, pubRaw, comment));
+    const line = `ssh-ed25519 ${sshPubBlob(pubRaw).toString("base64")} ${comment}\n`;
+    writeAll([path, opensshPrivate(seed, pubRaw, comment), 0o400], [`${path}.pub`, line, 0o444]);
     seed.fill(0); pkcs8.fill(0);
-    writeNew(`${path}.pub`, `ssh-ed25519 ${sshPubBlob(pubRaw).toString("base64")} ${comment}\n`, 0o444);
     created.push(path, `${path}.pub`);
+    kp = "file";
+  } else if (finishPair(path, `${path}.pub`, created, (line) => {
+    const own = readOpensshPrivate(readText(path), path);
+    own.seed.fill(0);
+    return parsePublicKeyLine(line.trim()).raw.equals(own.pubRaw);
+  })) {
+    kp = "file";
   } else if (k === null || kp === null) {
     refuse(`${k === null ? path : path + ".pub"} is missing but its pair exists: restore it from backup (a key is never made again over half a pair)`);
   }
@@ -322,7 +373,7 @@ function ensureEd25519Seed(path, created) {
 
 // ---------------------------------------------------------------- keys with generations (NAME-N)
 /** The keys that rotate: NAME-N files side by side in one folder; the services use every generation (the newest to
- * make, the older ones to read what they made). The two anchored ones go into the anchors (two at most). */
+ * make, the older ones to read what they made). The four anchored ones go into the anchors (two generations each). */
 export const KEY_FAMILIES = {
   "authcheck-x25519": { folder: "svc/authcheck", anchored: true, ensure: (p, c) => ensureX25519(p, c) },
   "mfa-key": { folder: "svc/authcheck", anchored: false, ensure: (p, c) => ensureRandom(p, c) },
@@ -354,7 +405,7 @@ function generations(d, name) {
  * [{ n, pub }] (pub for the anchored keys). */
 function keyGenerations(d, name, created) {
   const fam = KEY_FAMILIES[name];
-  let gens = generations(d, name);
+  let gens = generations(d, name).filter((n) => `${name}-${n}` !== created.leaving);
   if (!gens.length) gens = [1];
   if (fam.anchored && gens.length > MAX_ANCHORED) {
     refuse(`${join(d, fam.folder)} holds ${gens.length} generations of ${name}; the anchors take ${MAX_ANCHORED}: retire the oldest (setup edge-link retire ${name}-${gens[0]})`);
@@ -369,10 +420,9 @@ function ensureCa(dir, name, opts, created) {
   if (k === null && c === null) {
     mayCreate(key, created);
     const ca = makeCa({ ...opts, org: ORG, days: CA_DAYS });
-    writeNew(key, ca.keyPem);
-    writeNew(crt, ca.certPem, 0o444);
+    writeAll([key, ca.keyPem, 0o400], [crt, ca.certPem, 0o444]);
     created.push(key, crt);
-  } else if (k === null || c === null) {
+  } else if ((k === null || c === null) && !finishPair(key, crt, created, (pem) => matchKey(pem, readText(key), crt))) {
     refuse(`${k === null ? key : crt} is missing but its pair exists: restore it from backup`);
   }
   const ca = { keyPem: readText(key), certPem: readText(crt) };
@@ -387,26 +437,28 @@ function matchKey(certPem, keyPem, what) {
   if (!a.equals(b)) refuse(`${what} does not belong to its key`);
   return cert;
 }
+const issuedBy = (cert, ca) => cert.verify(new X509Certificate(ca.certPem).publicKey);
 /** A leaf pair crt/key issued by ca; an existing pair must belong together and to this CA. Returns the sha256 of the DER. */
 function ensureLeaf(crt, key, ca, opts, created) {
   const k = kind(key), c = kind(crt);
   if (k === null && c === null) {
     mayCreate(key, created);
     const l = issueLeaf({ ca, days: LEAF_DAYS, ...opts });
-    writeNew(key, l.keyPem);
-    writeNew(crt, l.certPem, 0o444);
+    writeAll([key, l.keyPem, 0o400], [crt, l.certPem, 0o444]);
     created.push(key, crt);
-  } else if (k === null || c === null) {
-    refuse(`${k === null ? key : crt} is missing but its pair exists: restore it from backup, or rotate`);
+  } else if ((k === null || c === null)
+    && !finishPair(key, crt, created, (pem) => issuedBy(matchKey(pem, readText(key), crt), ca))) {
+    refuse(`${k === null ? key : crt} is missing but its pair exists: restore it from backup`);
   }
   const certPem = readText(crt);
   const cert = matchKey(certPem, readText(key), crt);
-  if (!cert.verify(new X509Certificate(ca.certPem).publicKey)) refuse(`${crt} was not issued by this installation's CA`);
+  if (!issuedBy(cert, ca)) refuse(`${crt} was not issued by this installation's CA`);
   return certSha256(certPem);
 }
 /** A public copy of a file (a CA certificate): written once, later it must be byte-equal. */
 function ensureCopy(path, text, created) {
   const k = kind(path);
+  if (k === null && created.dry) return;
   if (k === null) { writeNew(path, text, 0o444); created.push(path); return; }
   if (readText(path) !== text) refuse(`${path} differs from the file it copies: restore it, it is never replaced`);
 }
@@ -414,6 +466,7 @@ function ensureCopy(path, text, created) {
 function ensureJson(path, doc, created, mode = 0o444) {
   const text = JSON.stringify(doc, null, 2) + "\n";
   const k = kind(path);
+  if (k === null && created.dry) return;
   if (k === null) { writeNew(path, text, mode); created.push(path); return; }
   if (readText(path) !== text) refuse(`${path} differs from what these options produce: the link was set up with other values (rotate or restore)`);
 }
@@ -569,9 +622,13 @@ export function anchorsCore(doc) {
  *   edge/calls/                       edge-mcp-sign-N (the kit puts it into secrets/edge-mcp/) and calls.verifiers
  *                                     (into secrets/edge-pg/)
  * o.withoutCalls (re-sign only): anchors without the calls lane, and no file of the lane is made.
+ * dry (re-sign only): every check a re-sign makes before its first write, and no write; leaving names a generation that
+ * the re-sign will not find any more (retire); laneIn: whether the anchors in place carry the lane, as read.
  */
-export function init(o, { now = Date.now(), resign = false } = {}) {
+export function init(o, { now = Date.now(), resign = false, dry = false, leaving = null, laneIn = null } = {}) {
   const created = [];
+  created.dry = dry;
+  created.leaving = leaving;
   const d = o.dir;
   if (kind(d) !== "dir") refuse(`${d} is not a directory`);
   // once the anchors exist nothing is made again: a missing file is a refusal that names it
@@ -581,13 +638,16 @@ export function init(o, { now = Date.now(), resign = false } = {}) {
   // a link whose anchors do not carry the calls lane yet gets its files from a re-sign
   // (and only then; init again on such a link refuses and names the command). Once the anchors carry call_keys, the
   // lane's files are sealed like every other.
-  const laneSigned = created.sealed && anchorsCarryCalls(d);
+  const laneSigned = created.sealed && (laneIn ?? hasLane(documentInPlace(d)));
   if (created.sealed && !resign && !laneSigned) {
     refuse(`this link was set up before calls from outside (its anchors carry no call_keys): run "setup edge-link sign-anchors", which makes the keys of that lane and signs them in; nothing was changed`);
   }
-  const lane = { push: (...xs) => created.push(...xs), sealed: created.sealed && laneSigned };
-  for (const sub of ["signers", "kit", "pki", "etc", "svc", "edge", ...Object.keys(INNER_ROLES).filter((s) => s !== "callexec").map((s) => `svc/${s}`), "svc/relay", "edge/edge-mcp", "edge/edge-auth", "edge/edge-pg"]) ensureDir(join(d, sub));
-  if (withCalls) for (const sub of ["svc/callexec", "svc/gateway", EDGE_CALLS_DIR]) ensureDir(join(d, sub));
+  if (dry && !created.sealed) refuse(`${join(d, "etc", "anchors")} is missing: run init first`);
+  const lane = { push: (...xs) => created.push(...xs), sealed: created.sealed && laneSigned, dry, leaving };
+  const inner = Object.keys(INNER_ROLES).filter((s) => s !== "callexec").map((s) => `svc/${s}`);
+  const folders = ["signers", "kit", "pki", "etc", "svc", "edge", ...inner, "svc/relay", "edge/edge-mcp",
+    "edge/edge-auth", "edge/edge-pg", ...(withCalls ? ["svc/callexec", "svc/gateway", EDGE_CALLS_DIR] : [])];
+  for (const sub of folders) ensureDir(join(d, sub), dry);
 
   const linkPath = join(d, "link.json");
   const old = kind(linkPath) === "file" ? readLink(d) : null;
@@ -595,7 +655,7 @@ export function init(o, { now = Date.now(), resign = false } = {}) {
   const source = o.passwordSource ?? "directory";
   if (source === "agents" && o.mfaMin !== "required") throw new Usage(AGENTS_FLOOR);
   const docPath = join(d, "etc", "anchors", "trust-anchors.json");
-  const was = created.sealed ? signedSource(docPath) : old !== null ? sourceOf(old, linkPath) : null;
+  const was = created.sealed ? sourceOf(documentInPlace(d), docPath) : old !== null ? sourceOf(old, linkPath) : null;
   if (was !== null && was !== source) {
     refuse(`${created.sealed ? docPath : linkPath} was made for the password source ${was}, not ${source}: a link keeps the source it was made with (another one is a new key ceremony in a new folder); nothing was changed`);
   }
@@ -709,34 +769,42 @@ export function init(o, { now = Date.now(), resign = false } = {}) {
   const anchorsDir = join(d, "etc", "anchors");
   const docFile = join(anchorsDir, "trust-anchors.json");
   let serial;
-  // a new document is signed into a staging folder and verified there before it is put in place
-  const signStaged = (n) => {
+  // the signers and the new document are judged before anything is written
+  const judged = (n) => {
     const by = signingSigners(d, signers);
-    const stage = join(d, "etc", "anchors.new");
-    if (kind(stage) === "dir") rmSync(stage, { recursive: true });
-    mkdirSync(stage, { mode: 0o700 });
     const text = JSON.stringify(anchorsDoc({ serial: n, now, ...input }), null, 2) + "\n";
     const problems = anchorsDocumentProblems("edge", text);
     if (problems.length) refuse(`the anchors document would be invalid (${problems.map((p) => `${p.code} ${p.detail}`).join(", ")}): check the clients file`);
+    return { by, text };
+  };
+  // a new document is signed into a staging folder and verified there before it is put in place
+  const signStaged = (n) => {
+    const { by, text } = judged(n);
+    const stage = join(d, "etc", "anchors.new");
+    if (kind(stage) === "dir") change(rmSync, stage, { recursive: true });
+    change(mkdirSync, stage, { mode: 0o700 });
     writeNew(join(stage, "trust-anchors.json"), text, 0o444);
     by.forEach((i, j) => writeNew(join(stage, `trust-anchors.json.sig.${j + 1}`), sshsigSign(join(d, "signers", `signer-${i}`), ANCHORS_NS, Buffer.from(text)), 0o444));
     verifyDir(stage, signersPub);
     return stage;
   };
   if (kind(anchorsDir) === "dir") {
-    const v = verifyDir(anchorsDir, signersPub);
+    const v = verifyInPlace(d, signersPub);
+    if (dry) {
+      judged(v.serial + 1);
+      return { created, summary: summary(d, signersPub), serial: v.serial };
+    }
     if (resign) {
       serial = v.serial + 1;
       const stage = signStaged(serial);
       keepHistory(d, anchorsDir, v.serial);
       // the link options first (clients), then the anchors: an interrupted re-sign is finished by running it again
       const tmp = join(d, ".link.json.new");
-      if (kind(tmp) === "file") rmSync(tmp);
-      writeNew(tmp, JSON.stringify(link, null, 2) + "\n", 0o444);
-      renameSync(tmp, linkPath);
+      writeTemp(tmp, JSON.stringify(link, null, 2) + "\n", 0o444);
+      change(renameSync, tmp, linkPath);
       replaceInPlace(stage, anchorsDir);
-      rmSync(stage, { recursive: true });
-      verifyDir(anchorsDir, signersPub);
+      change(rmSync, stage, { recursive: true });
+      verifyInPlace(d, signersPub);
       created.push(docFile);
     } else {
       if (anchorsCore(v.document) !== anchorsCore(anchorsDoc({ serial: v.serial, now, ...input }))) refuse(`${docFile} no longer matches the keys and options of this link: run "setup edge-link sign-anchors" after a deliberate change, or restore the changed files`);
@@ -745,7 +813,7 @@ export function init(o, { now = Date.now(), resign = false } = {}) {
   } else {
     if (resign) refuse(`${anchorsDir} is missing: run init first`);
     serial = 1;
-    renameSync(signStaged(serial), anchorsDir);
+    change(renameSync, signStaged(serial), anchorsDir);
     created.push(docFile);
   }
   return { created, summary: summary(d), serial };
@@ -760,63 +828,204 @@ function signingSigners(d, signers) {
   }
   return ready.slice(0, 2);
 }
-const signersOf = (d) => [1, 2, 3].map((i) => ({ hasPrivate: kind(join(d, "signers", `signer-${i}`)) === "file" }));
 
-/** rotate: the next generation of a key, beside the old ones; an anchored key is signed in at once. */
-export function rotate({ dir, key }) {
+/** The list of the anchors that holds a family of keys, and the name of the number in it. */
+const ANCHORED_LISTS = {
+  "authcheck-x25519": ["authcheck_keys", "kid"], "edge-auth-sign": ["edge_auth_sign_keys", "skid"],
+  "callexec-x25519": ["call_keys", "kid"], "edge-mcp-sign": ["edge_mcp_sign_keys", "skid"],
+};
+/** Whether a document of the anchors carries the generation n of an anchored key. */
+function carries(document, name, n) {
+  const [list, number] = ANCHORED_LISTS[name];
+  return Array.isArray(document?.[list]) && document[list].some((k) => k?.[number] === n);
+}
+/** The document in place, read before it is verified; one that is missing or no JSON object does not verify. */
+function documentInPlace(dir) {
+  let v, failed;
+  try {
+    v = JSON.parse(readFileSync(join(dir, "etc", "anchors", "trust-anchors.json"), "utf8"));
+  } catch (e) { failed = readFailure(e.code); }
+  if (!v || typeof v !== "object" || Array.isArray(v)) notVerified(dir, null, failed ?? "anchors_json");
+  return v;
+}
+const hasLane = (document) => Array.isArray(document.call_keys);
+// only sign-anchors changes whether the calls lane is in the anchors: laneIn is what the command read, once
+function signAgain(dir, laneIn, opts = {}) {
+  return init(resignOptions({ dir, withoutCalls: !laneIn }), { ...opts, resign: true, laneIn });
+}
+/** What a rotation or a retirement reads before its first write: the anchors in place verify, the answer can be made
+ * and the re-sign, if one follows (laneIn is not null), would not be refused. The answer is of a run without one. */
+const checkFirst = (dir, laneIn, leaving = null) => checkingPass(() => {
+  if (laneIn !== null) return signAgain(dir, laneIn, { dry: true, leaving });
+  const { serial } = verifyInPlace(dir, signersRoot(dir));
+  return { created: [], serial, summary: summary(dir) };
+});
+/** Every generation of a key that the anchors carry, but for the file that leaves, is in its folder with the public
+ * half that is signed; otherwise a refusal by name. */
+function signedInPlace(dir, name, document, leaving = null) {
+  const { folder, ensure } = KEY_FAMILIES[name], [list, number] = ANCHORED_LISTS[name];
+  for (const { [number]: n, pub } of document[list] ?? []) {
+    const file = `${name}-${n}`, at = `${folder}/${file}`, signed = `${file} is signed in the anchors`;
+    if (file === leaving) continue;
+    if (kind(join(dir, at)) !== null) {
+      if (ensure(join(dir, at), { sealed: true }) === pub) continue;
+      refuse(`${signed} with another public key than ${at} holds: restore that file from backup`);
+    }
+    if (kind(join(dir, "retired", at)) === null) refuse(`${signed} and ${at} is missing: restore it from backup`);
+    newerSigned(document, name, n);
+    refuse(`${signed} and lies in retired/${folder}: finish its retirement first `
+      + `(deploy/compose/setup edge-link retire ${file})`);
+  }
+}
+/** The same for every anchored key: a signature is made from the folders of all of them. */
+const allInPlace = (dir, document, leaving) => {
+  for (const name of Object.keys(ANCHORED_LISTS)) signedInPlace(dir, name, document, leaving);
+};
+/** The newest generation that the anchors carry is never signed out. */
+function newerSigned(document, name, n) {
+  const [list, number] = ANCHORED_LISTS[name];
+  if (document[list].some((k) => k[number] > n)) return;
+  refuse(`the anchors carry no generation of ${name} newer than ${name}-${n}, and the newest signed one is never `
+    + `signed out: put ${name}-${n} back into ${KEY_FAMILIES[name].folder} if it was moved, then rotate`);
+}
+
+/** rotate: the next generation of a key, beside the old ones; an anchored key is signed in at once. A newest generation
+ * of an anchored key that the anchors do not carry is signed in and no other is made. run.file: the generation of this
+ * run (for the state line); say: a line for the operator. */
+export function rotate({ dir, key }, { run = {}, say = () => {} } = {}) {
   const fam = KEY_FAMILIES[key];
   if (!fam) throw new Usage(`--key: ${Object.keys(KEY_FAMILIES).join(", ")}`);
   readLink(dir);
   if (kind(join(dir, "etc", "anchors")) !== "dir") refuse(`${join(dir, "etc", "anchors")} is missing: run init first`);
-  if (fam.calls && !anchorsCarryCalls(dir)) refuse(`the anchors carry no calls lane yet: run "setup edge-link sign-anchors" first`);
+  const document = fam.anchored ? verifyInPlace(dir, signersRoot(dir)).document : null;
+  const laneIn = document && hasLane(document);
+  if (fam.calls && !laneIn) refuse(`the anchors carry no calls lane yet: run "setup edge-link sign-anchors" first`);
   const gens = generations(dir, key);
   if (!gens.length) refuse(`${join(dir, fam.folder, `${key}-1`)} is missing: restore it from backup before a rotation`);
-  if (fam.anchored && gens.length >= MAX_ANCHORED) refuse(`${key} has ${gens.length} generations; the anchors take ${MAX_ANCHORED}: retire the oldest first (setup edge-link retire ${key}-${gens[0]})`);
-  const n = gens[gens.length - 1] + 1;
+  const newest = gens[gens.length - 1];
+  if (fam.anchored) allInPlace(dir, document);
+  const adopt = fam.anchored && !carries(document, key, newest);
+  if (!adopt && fam.anchored && gens.length >= MAX_ANCHORED) {
+    const oldest = `${key}-${gens[0]}`;
+    refuse(`${key}-${newest} is in place and the anchors carry it; ${key} has ${gens.length} generations and the `
+      + `anchors take ${MAX_ANCHORED}. What a rotation that stopped after its signature leaves: ${leftReload(key)}. `
+      + `A further rotation needs ${oldest} retired first (deploy/compose/setup edge-link retire ${oldest}), `
+      + "once no kit in use needs it");
+  }
+  const n = adopt ? newest : newest + 1;
   if (n > MAX_KID) refuse(`${key}: no generation number is left`);
-  if (fam.anchored) signingSigners(dir, signersOf(dir));
-  const path = join(dir, fam.folder, `${key}-${n}`);
+  run.file = `${key}-${n}`;
+  const path = join(dir, fam.folder, run.file);
+  const answer = checkFirst(dir, laneIn);
   const created = [];
-  fam.ensure(path, created);
-  if (!fam.anchored) return { created, serial: verifyDir(join(dir, "etc", "anchors"), readText(join(dir, "etc", "anchor-signers.pub"))).serial, summary: summary(dir), file: path };
-  // a rotation never changes whether the calls lane is in the anchors: only sign-anchors does
-  const r = resign({ dir, withoutCalls: !anchorsCarryCalls(dir) });
+  if (adopt) {
+    say(`rotate: ${run.file} is in place and the anchors do not carry it: `
+      + "this run signs it in and makes no other generation");
+  } else fam.ensure(path, created);
+  if (!fam.anchored) return { ...answer, created, file: path };
+  const r = signAgain(dir, laneIn);
   return { ...r, created: [...created, ...r.created], file: path };
 }
-/** retire: an old generation leaves its service folder for DIR/retired/ (never the newest, never deleted). */
-export function retire({ dir, file }) {
+/** retire: an old generation leaves its service folder for DIR/retired/ (never the newest, never deleted). One that is
+ * there already is not moved again: the anchors are signed without it when they still carry it. With check: the checks
+ * only, and null. */
+export function retire({ dir, file, check = false }, { say = () => {} } = {}) {
   const name = Object.keys(KEY_FAMILIES).find((k) => genRe(k).test(file));
   if (!name) throw new Usage(`--file: a key generation NAME-N, NAME one of ${Object.keys(KEY_FAMILIES).join(", ")}`);
   const fam = KEY_FAMILIES[name];
+  const n = Number(genRe(name).exec(file)[1]);
   readLink(dir);
   if (kind(join(dir, "etc", "anchors")) !== "dir") refuse(`${join(dir, "etc", "anchors")} is missing: run init first`);
   const from = join(dir, fam.folder, file);
-  if (kind(from) !== "file") refuse(`${from} is missing`);
-  const gens = generations(dir, name);
-  if (Number(genRe(name).exec(file)[1]) === gens[gens.length - 1]) refuse(`${file} is the newest generation of ${name}: it is never retired (rotate first)`);
-  if (fam.anchored) signingSigners(dir, signersOf(dir));
-  let to = join(dir, "retired");
-  for (const part of fam.folder.split("/")) { ensureDir(to); to = join(to, part); }
-  ensureDir(to);
-  to = join(to, file);
-  if (kind(to) !== null) refuse(`${to} exists: a retired key is never replaced`);
-  renameSync(from, to);
-  if (!fam.anchored) return { created: [], serial: verifyDir(join(dir, "etc", "anchors"), readText(join(dir, "etc", "anchor-signers.pub"))).serial, summary: summary(dir), file: to };
-  // nor does a retirement
-  return { ...resign({ dir, withoutCalls: !anchorsCarryCalls(dir) }), file: to };
+  const folders = ["retired", ...fam.folder.split("/")].map((_, i, all) => join(dir, ...all.slice(0, i + 1)));
+  for (const f of folders) ensureDir(f, true);
+  const to = join(folders[folders.length - 1], file);
+  const moved = kind(from) === null && kind(to) === "file";
+  if (!moved) {
+    if (kind(from) !== "file") refuse(`${from} is missing`);
+    const gens = generations(dir, name);
+    if (n === gens[gens.length - 1]) {
+      refuse(`${file} is the newest generation of ${name}: it is never retired (rotate first)`);
+    }
+    if (kind(to) !== null) refuse(`${to} exists: a retired key is never replaced`);
+  }
+  const document = fam.anchored ? verifyInPlace(dir, signersRoot(dir)).document : null;
+  const laneIn = document && hasLane(document);
+  const carried = fam.anchored && carries(document, name, n);
+  if (carried) newerSigned(document, name, n);
+  if (fam.anchored && (carried || !moved)) allInPlace(dir, document, file);
+  const answer = checkFirst(dir, carried || !moved ? laneIn : null, file);
+  if (check) return null;
+  if (moved && !carried) {
+    say(`retire: ${file} is in retired/${fam.folder} already: nothing is moved`);
+    return { ...answer, file: to };
+  }
+  if (moved) {
+    say(`retire: ${file} is in retired/${fam.folder} already and the anchors still carry it: `
+      + "this run signs them without it");
+  } else {
+    for (const f of folders) ensureDir(f);
+    change(renameSync, from, to);
+  }
+  if (!fam.anchored) return { ...answer, file: to };
+  return { ...signAgain(dir, laneIn), file: to };
+}
+
+/** What is left once a rotation or a retirement is made: the services, and the kit for a key that one carries. */
+const leftReload = (name) => "the link services read the keys at their start: deploy/compose/setup edge-link down, "
+  + "then up (up --probe where the probe ran; a link stopped on purpose: at its next up); "
+  + (name === "mfa-key" || name === "mfa-recovery-key" ? "no kit: this key is in none"
+    : "then a new kit (sign-anchors first while the anchors lack the keys of calls from outside) and its setup on the "
+      + "external server: DIR/compose-edge/setup upgrade --kit DIR (with its --home DIR, if it has one)");
+/** The key folder by the name the host has for it (--dir is a path of the tool's container). */
+const HOME = "the key folder (MEMORY_HOME/secrets/edge-link)";
+/** The code of a read that failed; null for another error and for a file that is missing. */
+const readFailure = (code) => (/^E[A-Z0-9]+$/.test(code ?? "") && code !== "ENOENT" ? code : null);
+/** The last line of a run of anchors, rotate or retire that stopped, read from the folder as it is now. file: the
+ * generation the run was about (null: it did not come so far). */
+function stateLine(cmd, dir, file) {
+  const name = file === null ? null : Object.keys(KEY_FAMILIES).find((k) => genRe(k).test(file));
+  const fam = name ? KEY_FAMILIES[name] : null;
+  let lost = false; // a look that fails is no absence
+  const there = (...at) => { try { return kind(join(dir, ...at)) === "file"; } catch { lost = true; return false; } };
+  const isMade = cmd === "rotate" && fam !== null && there(fam.folder, file);
+  const isMoved = cmd === "retire" && fam !== null && !there(fam.folder, file) && there("retired", fam.folder, file);
+  const key = cmd === "anchors" ? "" : lost ? `where ${file} is could not be read` : isMade ? `${file} is in place`
+    : cmd === "rotate" ? "no generation was made" : `${file} is in ${isMoved ? "retired/" : ""}${fam?.folder}`;
+  const line = (fact, left) => `edge-keys: state: ${fact}. Left: ${left}.`;
+  const again = "the same command again";
+  let v;
+  try { v = verifyDir(join(dir, "etc", "anchors"), signersRoot(dir)); } catch (e) {
+    const and = key && `${key} and `, failed = readFailure(e.code);
+    if (failed) return line(`${and}the anchors could not be read (${failed})`, again);
+    return line(`${and}the anchors do not verify`, `in ${HOME}: ${putRight(dir)}; then ${again}`);
+  }
+  const at = `the anchors are at serial ${v.serial}`;
+  if (!key) return line(at, again);
+  if (lost || (!isMade && !isMoved)) return line(`${key} and ${at}`, again);
+  if (!fam.anchored) return line(`${key} and ${at}`, leftReload(name));
+  const carried = carries(v.document, name, Number(genRe(name).exec(file)[1]));
+  const fact = `${key} and the anchors (serial ${v.serial})`;
+  if (isMade && !carried) {
+    return line(`${fact} do not carry it`, `${again}: it signs ${file} in and makes no other generation`);
+  }
+  if (isMoved && carried) {
+    return line(`${fact} still carry it`, `${again}: it signs the anchors without ${file} and moves nothing`);
+  }
+  return line(`${fact} ${isMade ? "carry it" : "no longer carry it"}`, leftReload(name));
+}
+/** Runs anchors, rotate or retire: a refusal before the first write stays one; whatever else ends it is Stopped. */
+function stateful(cmd, dir, run, work) {
+  changed = false;
+  try { return work(); } catch (e) {
+    if (e instanceof Usage || (e instanceof Refused && !changed)) throw e;
+    throw new Stopped(e, stateLine(cmd, dir, run.file ?? null));
+  }
 }
 
 /** The password source link.json records (absent = directory); another value is a refusal. */
 function sourceOf(link, path) {
   const s = link.password_source ?? "directory";
-  if (!PASSWORD_SOURCES.has(s)) refuse(`${path}: password_source is neither directory nor agents`);
-  return s;
-}
-/** The password source of the anchors in place (absent = directory), read for that only: verifyDir checks the document
- * before it is used; a document that cannot be read is a refusal. */
-function signedSource(path) {
-  let s;
-  try { s = JSON.parse(readFileSync(path, "utf8")).password_source ?? "directory"; } catch { refuse(`${path} cannot be read: restore it from backup`); }
   if (!PASSWORD_SOURCES.has(s)) refuse(`${path}: password_source is neither directory nor agents`);
   return s;
 }
@@ -836,19 +1045,25 @@ const FLOOR_RANK = { off: 0, optional: 1, required: 2 };
  * raises the second-factor floor of the anchors and of link.json; the same floor is a plain re-sign; a lower one is
  * refused before anything is signed. Without it the floor is kept.
  */
-export function resign({ dir, clientsFile = null, withoutCalls = false, mfaMin = null }, opts = {}) {
+export function resign(args, opts = {}) {
+  const o = resignOptions(args);
+  const laneIn = kind(join(o.dir, "etc", "anchors")) === "dir" && hasLane(documentInPlace(o.dir));
+  // the checks first; a lane that this run brings in is left out of them: its folders and files are made after them
+  const pass = { ...opts, resign: true, laneIn };
+  checkingPass(() => init({ ...o, withoutCalls: o.withoutCalls || !laneIn }, { ...pass, dry: true }));
+  return init(o, pass);
+}
+function resignOptions({ dir, clientsFile = null, withoutCalls = false, mfaMin = null }) {
   if (mfaMin !== null && !RESIGN_MFA.includes(mfaMin)) throw new Usage("--mfa-min: required or optional (a re-sign never lowers the floor)");
   const l = readLink(dir);
   const was = MFA.has(l.mfa_min) ? l.mfa_min : null;
   if (was === null) refuse(`${join(dir, "link.json")} names no second-factor floor this release knows`);
   if (mfaMin !== null && FLOOR_RANK[mfaMin] < FLOOR_RANK[was]) refuse(`the second-factor floor is never lowered by a re-sign: it is ${was}`);
-  const o = {
+  return {
     dir, edgeName: l.edge_name, linkMode: l.link_mode, linkHost: l.link_host, linkPort: l.link_port, relayPgHost: l.relay_pg.host,
     relayPgPort: l.relay_pg.port, front: l.front, proxyCidrs: l.proxy_cidrs, mfaMin: mfaMin ?? was, relayApiIp: l.relay_api_ip,
     originals: l.originals, clientsFile, withoutCalls, passwordSource: sourceOf(l, join(dir, "link.json")),
   };
-  if (clientsFile === null) o.clientsFile = null;
-  return init(o, { ...opts, resign: true });
 }
 const ANCHOR_FILE_RE = /^trust-anchors\.json(\.sig\.\d+)?$/;
 /** A copy of the anchors a re-sign replaces: etc/anchors-history/serial-N (made complete under a temporary name). */
@@ -858,28 +1073,21 @@ function keepHistory(d, anchorsDir, serial) {
   const to = join(hist, `serial-${serial}`);
   if (kind(to) === "dir") return;
   const tmp = `${to}.new`;
-  if (kind(tmp) === "dir") rmSync(tmp, { recursive: true });
-  mkdirSync(tmp, { mode: 0o700 });
+  if (kind(tmp) === "dir") change(rmSync, tmp, { recursive: true });
+  change(mkdirSync, tmp, { mode: 0o700 });
   for (const f of readdirSync(anchorsDir).filter((f) => ANCHOR_FILE_RE.test(f))) writeNew(join(tmp, f), readFileSync(join(anchorsDir, f)), 0o444);
-  renameSync(tmp, to);
+  change(renameSync, tmp, to);
 }
 /** The staged files take the place of the old ones INSIDE the folder (it is bind-mounted into the services): signatures
  * first, the document last; a signature file the new document does not have is removed. */
 function replaceInPlace(stage, anchorsDir) {
   const names = readdirSync(stage).filter((f) => ANCHOR_FILE_RE.test(f)).sort().reverse(); // sig.2, sig.1, then the document
-  for (const f of names) {
-    const t = join(anchorsDir, `.${f}.new`);
-    if (kind(t) === "file") rmSync(t);
-    writeNew(t, readFileSync(join(stage, f)), 0o444);
-  }
-  for (const f of names) renameSync(join(anchorsDir, `.${f}.new`), join(anchorsDir, f));
-  for (const f of readdirSync(anchorsDir)) if (ANCHOR_FILE_RE.test(f) && !names.includes(f)) rmSync(join(anchorsDir, f));
+  for (const f of names) writeTemp(unfinishedName(join(anchorsDir, f)), readFileSync(join(stage, f)), 0o444);
+  for (const f of names) change(renameSync, unfinishedName(join(anchorsDir, f)), join(anchorsDir, f));
+  const gone = readdirSync(anchorsDir).filter((f) => ANCHOR_FILE_RE.test(f) && !names.includes(f));
+  for (const f of gone) change(rmSync, join(anchorsDir, f));
 }
 
-/** Whether the anchors in place carry the calls lane (read only for that; verifyDir checks the document before any use). */
-function anchorsCarryCalls(d) {
-  try { return Array.isArray(JSON.parse(readFileSync(join(d, "etc", "anchors", "trust-anchors.json"), "utf8")).call_keys); } catch { return true; }
-}
 function checkVerifiers(path, relayDir, want = RELAY_ROLES) {
   const lines = readText(path).split("\n").filter(Boolean);
   const roles = lines.map((l) => l.split(" ")[0]);
@@ -898,16 +1106,42 @@ function verifyDir(dir, signersPub) {
     const document = readFileSync(join(dir, "trust-anchors.json"));
     const signatures = readdirSync(dir).filter((f) => /^trust-anchors\.json\.sig\.\d+$/.test(f)).sort().map((f) => readFileSync(join(dir, f), "utf8"));
     const v = verifyAnchors({ kind: "edge", document, signatures, trustedSigners: signersPub, stored: null });
-    if (v.rejected.length) refuse(`${dir}: ${v.rejected.length} signature(s) of the anchors do not verify`);
+    if (v.rejected.length) throw Object.assign(new Error("a signature does not verify"), { code: v.rejected[0].code });
     return { serial: v.serial, document: JSON.parse(document.toString("utf8")) };
   } catch (e) {
-    if (e instanceof Refused) throw e;
-    refuse(`the anchors in ${dir} do not verify (${e?.code ?? e?.name ?? "error"}): restore them from backup`);
+    const code = e?.code ?? e?.name ?? "error";
+    throw Object.assign(new Refused(`the anchors in ${dir} do not verify (${code})`), { code });
   }
 }
+/** The trust root of the link: etc/anchor-signers.pub. */
+const signersRoot = (d) => readText(join(d, "etc", "anchor-signers.pub"));
+/** verifyDir for the set in place: its refusal says how to put it right. */
+function verifyInPlace(d, signersPub) {
+  try { return verifyDir(join(d, "etc", "anchors"), signersPub); } catch (e) {
+    return notVerified(d, signersPub, e.code);
+  }
+}
+function notVerified(d, signersPub, code) {
+  const at = `the anchors in etc/anchors of ${HOME}`;
+  if (readFailure(code)) refuse(`${at} could not be read (${code})`); // it says nothing of them: no repair is named
+  refuse(`${at} do not verify (${code}): ${putRight(d, signersPub)}`);
+}
+/** How anchors that do not verify are put right. A signature that stops between its renames leaves the old document
+ * under newer signature files: the history then holds that document, byte for byte, with the signatures it had. */
+function putRight(d, signersPub = null) {
+  const restore = "restore etc/anchors from the backup of the secrets";
+  try {
+    const document = readFileSync(join(d, "etc", "anchors", "trust-anchors.json"));
+    const kept = `etc/anchors-history/serial-${Number(JSON.parse(document.toString("utf8")).serial)}`;
+    if (!readFileSync(join(d, kept, "trust-anchors.json")).equals(document)) return restore;
+    verifyDir(join(d, kept), signersPub ?? signersRoot(d));
+    return `the document of etc/anchors is the one of ${kept}: put the signature files of that folder in place of `
+      + "those of etc/anchors (a signature that was interrupted left newer ones)";
+  } catch { return restore; }
+}
 
-/** Non-secret summary: fingerprints, pins, serial. */
-export function summary(d) {
+/** Non-secret summary: fingerprints, pins, serial. signersPub: the trust root when its file is still to be made. */
+export function summary(d, signersPub = null) {
   const fp = (p) => sshFingerprint(parsePublicKeyLine(readText(p).trim()).blob);
   const pin = (p) => certSha256(readText(p));
   const doc = JSON.parse(readText(join(d, "etc", "anchors", "trust-anchors.json")));
@@ -924,7 +1158,7 @@ export function summary(d) {
     anchors_serial: doc.serial,
     anchors_sha256: createHash("sha256").update(readFileSync(join(d, "etc", "anchors", "trust-anchors.json"))).digest("hex"),
     signers: [1, 2, 3].map((i) => fp(join(d, "signers", `signer-${i}.pub`))),
-    signers_sha256: createHash("sha256").update(readFileSync(join(d, "etc", "anchor-signers.pub"))).digest("hex"),
+    signers_sha256: createHash("sha256").update(signersPub ?? signersRoot(d)).digest("hex"),
     kit_signing: fp(join(d, "kit", "kit-signing.pub")),
     skill_signing: fp(join(d, "signers", "skill-signing.pub")),
     relay_cert_sha256: pin(join(d, "svc", "relay", "relay.crt")),
@@ -991,16 +1225,26 @@ export function main(argv, out = process.stdout, err = process.stderr) {
     for (let j = 0; j < pairs.length; j += 2) if (!["--dir", "--clients", "--mfa-min"].includes(pairs[j])) throw new Usage(`unknown argument ${pairs[j]}`);
     const m = pairs.indexOf("--mfa-min");
     const mfaMin = m >= 0 ? (pairs[m + 1] ?? "") : null;
-    const r = resign({ dir: argOf(pairs, "--dir"), clientsFile, withoutCalls, mfaMin });
+    const dir = argOf(pairs, "--dir");
+    const r = stateful(cmd, dir, {}, () => resign({ dir, clientsFile, withoutCalls, mfaMin }));
     out.write(JSON.stringify({ resigned: r.serial, ...r.summary }, null, 2) + "\n");
     warnMfa(r.summary, err);
     return 0;
   }
   if (cmd === "rotate" || cmd === "retire") {
     const flag = cmd === "rotate" ? "--key" : "--file";
-    for (let j = 0; j < rest.length; j += 2) if (!["--dir", flag].includes(rest[j])) throw new Usage(`unknown argument ${rest[j]}`);
-    const dir = argOf(rest, "--dir"), v = argOf(rest, flag);
-    const r = cmd === "rotate" ? rotate({ dir, key: v }) : retire({ dir, file: v });
+    const check = cmd === "retire" && rest.includes("--check");
+    const pairs = check ? rest.filter((a) => a !== "--check") : rest;
+    for (let j = 0; j < pairs.length; j += 2) {
+      if (!["--dir", flag].includes(pairs[j])) throw new Usage(`unknown argument ${pairs[j]}`);
+    }
+    const dir = argOf(pairs, "--dir"), v = argOf(pairs, flag);
+    const say = (text) => err.write(`edge-keys: ${text}\n`);
+    const run = cmd === "retire" ? { file: v } : {};
+    const work = cmd === "rotate" ? () => rotate({ dir, key: v }, { run, say })
+      : () => retire({ dir, file: v, check }, { say });
+    const r = stateful(cmd, dir, run, check ? () => checkingPass(work) : work);
+    if (r === null) return 0;
     out.write(JSON.stringify({ [cmd === "rotate" ? "added" : "retired"]: r.file.slice(dir.length + 1), anchors_serial: r.serial, ...r.summary }, null, 2) + "\n");
     if (r.summary.anchors_serial !== undefined && KEY_FAMILIES[cmd === "rotate" ? v : Object.keys(KEY_FAMILIES).find((k) => genRe(k).test(v))].anchored) warnMfa(r.summary, err);
     return 0;
@@ -1052,6 +1296,7 @@ if (runAsMain()) {
         // only the message: it names files and never holds a value
         const code = e instanceof Usage ? 2 : e instanceof Refused ? 3 : 1;
         process.stderr.write(`edge-keys: ${code === 2 ? "usage" : code === 3 ? "refused" : "failed"}: ${e?.message ?? e}\n`);
+        if (e instanceof Stopped) process.stderr.write(`${e.state}\n`);
         process.exitCode = code;
       },
     );

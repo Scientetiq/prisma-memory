@@ -79,10 +79,10 @@ export const PLAN_TEXT = defineMessages("gateway.plans", {
     en: "Correct the assignee",
     ru: "Исправить исполнителя",
   },
-  /** Effect of a correct_bulk item before applying: {was} — the assignees removed, {now} — the assignees added (comma-separated) */
+  /** Effect of a correct_bulk item before applying: {was} — the names removed, {now} — the names added (comma-separated) */
   correct_change: {
-    en: "Assignee “{was}” → “{now}”",
-    ru: "Исполнитель «{was}» → «{now}»",
+    en: "Name “{was}” → “{now}”",
+    ru: "Имя «{was}» → «{now}»",
   },
   /** The title of the target space in an effect line, in the quotation marks of the language: {name} — the space title */
   space_title: {

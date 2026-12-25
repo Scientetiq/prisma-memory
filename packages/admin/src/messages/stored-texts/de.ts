@@ -4,10 +4,12 @@ import type * as en from "./en";
 export const STORED_TEXT: Messages<typeof en.STORED_TEXT> = {
   // Conversion refusals (workers convert.ts, doc-version-finish.ts), stored as “<code>: <text>” in the stage’s last error
   original_closed: "Um die Datei erneut zu verarbeiten, verbergen Sie den Eintrag zuerst vor Agenten",
-  open_check_personal: "Das Dokument wurde abgelehnt, weil sein Text nicht geprüft wurde oder die Prüfung nicht bestanden hat. Laden Sie es erneut hoch",
-  open_check_shared: "Der Text des Dokuments hat die Freigabeprüfung nicht bestanden. Laden Sie das Dokument in einen geschlossenen Teambereich hoch",
+  open_check_personal: "Das Dokument wurde abgelehnt, weil es nicht geprüft wurde oder die Prüfung nicht bestanden hat. Laden Sie es erneut hoch",
+  open_check_shared: "Das Dokument hat die Freigabeprüfung nicht bestanden. Laden Sie das Dokument in einen geschlossenen Teambereich hoch",
   unchecked_personal_later: "{unchecked}: Das Dokument wurde abgelehnt, weil sein Text nicht geprüft wurde. Die Originaldatei wurde gelöscht. Laden Sie es später erneut hoch",
   unchecked_personal_soon: "{unchecked}: Das Dokument wurde abgelehnt, weil sein Text nicht geprüft wurde. Die Originaldatei wurde gelöscht. Laden Sie es in einigen Minuten erneut hoch",
+  unchecked_personal_kept_later: "{unchecked}: Das Dokument wurde abgelehnt, weil sein Text nicht geprüft wurde. Laden Sie es später erneut hoch",
+  unchecked_personal_kept_soon: "{unchecked}: Das Dokument wurde abgelehnt, weil sein Text nicht geprüft wurde. Laden Sie es in einigen Minuten erneut hoch",
   unchecked_busy: "{unchecked}: Das Dokument konnte bei keinem Versuch geprüft werden und wurde vom gemeinsamen Bereich abgelehnt. Laden Sie es später oder in einen geschlossenen Teambereich hoch",
   unchecked_shared: "{unchecked}: Dieses Dokument kann in einem gemeinsamen Bereich nicht angenommen werden. Laden Sie es in einen geschlossenen Teambereich hoch",
   findings_shared: "{findings}; laden Sie das Dokument in einen geschlossenen Teambereich hoch",
@@ -18,11 +20,11 @@ export const STORED_TEXT: Messages<typeof en.STORED_TEXT> = {
   file_moved: "Die Originaldatei liegt bereits im geschlossenen Speicher. „Erneut versuchen“ unter „Klassenwechsel“ setzt die Umwandlung fort",
   file_removed: "Die Originaldatei wurde gelöscht (der geschlossene Speicher hat sie abgelehnt). „Erneut versuchen“ unter „Klassenwechsel“ setzt die Umwandlung fort",
   file_missing: "Die Originaldatei fehlt. „Erneut versuchen“ unter „Klassenwechsel“ setzt die Umwandlung fort",
-  version_refused: "{why}: Die Datei wurde nicht hinzugefügt, nur Sie sehen sie. Laden Sie sie erneut hoch oder löschen Sie sie",
+  version_refused: "{why}: Die Datei wurde nicht hinzugefügt. Laden Sie sie erneut hoch oder löschen Sie sie",
   version_head_gone: "Das Dokument wurde gelöscht, während diese Datei als seine neue Version verarbeitet wurde",
   version_head_moved: "Das Dokument wurde verschoben oder vor Agenten verborgen bzw. Agenten gezeigt, während diese Datei als seine neue Version verarbeitet wurde",
   version_head_changed: "Die verantwortliche Person oder der Kreis der Lesenden des Dokuments hat sich geändert, während diese Datei als seine neue Version verarbeitet wurde",
-  version_head_newer: "Eine neuere Version des Dokuments wurde hinzugefügt, nachdem die Verarbeitung dieser Datei fehlgeschlagen war",
+  version_head_newer: "Eine neuere Version des Dokuments wurde hinzugefügt, bevor diese Datei verarbeitet wurde",
   version_conversion_failed: "Diese Datei konnte nicht umgewandelt werden",
   version_open_check: "Diese Datei hat die Prüfung auf Geheimnisse nicht bestanden",
   // Class move errors (workers maintenance.ts), stored in class_moves.error

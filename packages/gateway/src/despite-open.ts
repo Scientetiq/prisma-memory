@@ -19,6 +19,7 @@ import { neverOpenReason, openTarget } from "./owner.ts";
 import { requireHuman } from "./workplace.ts";
 import { DESPITE_OPEN } from "./messages/despite-open.ts";
 import { currentLocale, tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 // ---------------------------------------------------------------- keys
 const keyCache = new Map<string, DespiteKeys>();
@@ -157,7 +158,7 @@ export const DISCOVER_ROUNDS = ACCEPTABLE_RULES.length + 1;
 export async function discoverRules(app: App, caller: Caller, a: { texts: OpenCheckText[]; unchecked: OpenCheckUnchecked | null; settings: OpenCheckSettings;
                                                                    recordId: string; spaceId: string }): Promise<Discovery> {
   const found = new Map<string, FoundRule>();
-  const done = (o: Partial<Discovery> = {}): Discovery => ({ rules: [...found.keys()].sort(), found: [...found.values()].sort((x, y) => x.rule.localeCompare(y.rule)), never: [], unchecked: null, ...o });
+  const done = (o: Partial<Discovery> = {}): Discovery => ({ rules: [...found.keys()].sort(), found: [...found.values()].sort((x, y) => cmp(x.rule, y.rule)), never: [], unchecked: null, ...o });
   let passes = 0;
   const pass = (accepted: string[]) => {
     passes++;

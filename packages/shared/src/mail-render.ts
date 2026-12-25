@@ -27,6 +27,7 @@ import { M as OPS } from "./messages/mail-ops.ts";
 import type { OpenRecheckReason } from "./open-recheck.ts";
 import type { DigestCounts } from "./org-review.ts";
 import { fallbackTz } from "./zoned-time.ts";
+import { cmp } from "./nf.ts";
 
 /** Subject and plain-text body of one mail. */
 export interface MailText { subject: string; text: string }
@@ -279,7 +280,7 @@ const TEMPLATES: { readonly [K in MailTemplate]: Build<K> } = {
       else { cur.n += weight(r); if (ms(r.at) > ms(cur.last.at)) cur.last = r; }
     }
     const total = rows.reduce((s, r) => s + weight(r), 0);
-    const groups = [...byCode.entries()].sort((x, y) => y[1].n - x[1].n || x[0].localeCompare(y[0]));
+    const groups = [...byCode.entries()].sort((x, y) => y[1].n - x[1].n || cmp(x[0], y[0]));
     const recent = [...rows].sort((x, y) => ms(y.at) - ms(x.at)).slice(0, 30);
     const open = [...(o.openSecurity ?? [])].sort((x, y) => ms(y.last_at) - ms(x.last_at));
     const openAlerts = open.reduce((s, x) => s + x.alerts, 0);

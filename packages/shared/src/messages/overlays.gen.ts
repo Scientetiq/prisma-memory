@@ -23,6 +23,7 @@ import de_open_check_health from "./de/open-check-health.ts";
 import de_open_check from "./de/open-check.ts";
 import de_profile_check from "./de/profile-check.ts";
 import de_rebuild_stops from "./de/rebuild-stops.ts";
+import de_record_frame from "./de/record-frame.ts";
 import de_retrieval_tuning from "./de/retrieval-tuning.ts";
 import de_security_mode from "./de/security-mode.ts";
 import de_setting_problems_admin from "./de/setting-problems-admin.ts";
@@ -102,6 +103,7 @@ import es_open_check_health from "./es/open-check-health.ts";
 import es_open_check from "./es/open-check.ts";
 import es_profile_check from "./es/profile-check.ts";
 import es_rebuild_stops from "./es/rebuild-stops.ts";
+import es_record_frame from "./es/record-frame.ts";
 import es_retrieval_tuning from "./es/retrieval-tuning.ts";
 import es_security_mode from "./es/security-mode.ts";
 import es_setting_problems_admin from "./es/setting-problems-admin.ts";
@@ -181,6 +183,7 @@ import fr_open_check_health from "./fr/open-check-health.ts";
 import fr_open_check from "./fr/open-check.ts";
 import fr_profile_check from "./fr/profile-check.ts";
 import fr_rebuild_stops from "./fr/rebuild-stops.ts";
+import fr_record_frame from "./fr/record-frame.ts";
 import fr_retrieval_tuning from "./fr/retrieval-tuning.ts";
 import fr_security_mode from "./fr/security-mode.ts";
 import fr_setting_problems_admin from "./fr/setting-problems-admin.ts";
@@ -263,6 +266,7 @@ export const OVERLAYS: Overlays = {
   "shared.open-check-health": { de: de_open_check_health, es: es_open_check_health, fr: fr_open_check_health },
   "shared.profile-check": { de: de_profile_check, es: es_profile_check, fr: fr_profile_check },
   "shared.rebuild-stops": { de: de_rebuild_stops, es: es_rebuild_stops, fr: fr_rebuild_stops },
+  "shared.record-frame": { de: de_record_frame, es: es_record_frame, fr: fr_record_frame },
   "shared.retrieval-tuning": { de: de_retrieval_tuning, es: es_retrieval_tuning, fr: fr_retrieval_tuning },
   "shared.security-mode": { de: de_security_mode, es: es_security_mode, fr: fr_security_mode },
   "shared.setting-problems-admin": { de: de_setting_problems_admin, es: es_setting_problems_admin, fr: fr_setting_problems_admin },

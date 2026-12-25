@@ -6,6 +6,7 @@ import { intlRules } from "./open-check-intl.ts";
 import { activePacks, OPEN_CHECK_PACKS, openCheckPacksProblems, packOfRule, type OpenCheckPack } from "./open-check-packs.ts";
 import { tr } from "@memory/i18n/context";
 import { SP_OPEN_CHECK } from "./messages/setting-problems-open-check.ts";
+import { nf } from "./nf.ts";
 
 export type OpenCheckKind = "secret" | "pii" | "money" | "contract" | "nda" | "custom";
 export const OPEN_CHECK_KINDS: readonly OpenCheckKind[] = ["secret", "pii", "money", "contract", "nda", "custom"];
@@ -2309,10 +2310,10 @@ function unmix(s: string): string {
 
 function ndaLow(w: string): string {
   let s = w.toLowerCase();
-  if (/[\u0300-\u036f]/.test(s)) s = s.normalize("NFC").replace(/[\u0300-\u036f]/g, "");
+  if (/[\u0300-\u036f]/.test(s)) s = nf(s, "NFC").replace(/[\u0300-\u036f]/g, "");
   if (s.includes("ё")) s = s.replace(/ё/g, "е");
   if (NDA_JOINER.test(s)) s = s.replace(/[\u00ad\u200b-\u200d\u2060\ufeff'’ʼ`]/g, "");
-  if (/[\u00e0-\u024f]/.test(s)) s = s.replace(LATIN_MARKED, (c) => c.normalize("NFD")[0]).replace(/[\u0300-\u036f]/g, "");
+  if (/[\u00e0-\u024f]/.test(s)) s = s.replace(LATIN_MARKED, (c) => nf(c, "NFD")[0]).replace(/[\u0300-\u036f]/g, "");
   return s;
 }
 const ndaNorm = (w: string): string => unmix(ndaLow(w));
@@ -3281,7 +3282,7 @@ export function openCheckConfig(s: OpenCheckSettings): OpenCheckConfig {
     const name = runAs[k];
     if (name === null) continue;
     const rule: OpenCheckRule = name === (stored as OpenCheckRule).name ? stored as OpenCheckRule : { ...(stored as OpenCheckRule), name };
-    const re = new RegExp(rule.pattern, "giu"), yo = yoPattern(rule.pattern.normalize("NFC"));
+    const re = new RegExp(rule.pattern, "giu"), yo = yoPattern(nf(rule.pattern, "NFC"));
     let reN: RegExp | null = re;
     if (yo !== rule.pattern) try { reN = new RegExp(yo, "giu"); } catch { reN = null; }
     compiled.push({ rule, re, builtin: false, nda: null, reN });
@@ -3328,7 +3329,7 @@ function normCompose(a: number, m: number): number {
   const k = a * 0x10000 + m;
   let r = NORM_PAIRS.get(k);
   if (r === undefined) {
-    const t = (String.fromCharCode(a) + String.fromCharCode(m)).normalize("NFC");
+    const t = nf(String.fromCharCode(a) + String.fromCharCode(m), "NFC");
     r = t.length === 1 ? t.charCodeAt(0) : -1;
     if (NORM_PAIRS.size >= 4096) NORM_PAIRS.clear();
     NORM_PAIRS.set(k, r);

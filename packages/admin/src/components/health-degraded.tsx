@@ -12,7 +12,7 @@ export const CHECK_PAGES: Readonly<Record<string, string>> = {
   settings: "/admin/settings", embedder: "/admin/settings", platform: "/admin/settings", storage: "/admin/settings",
   origin_allowlist: "/admin/settings", t1_gate: "/admin/settings", llm: "/admin/settings", test_hooks: "/admin/settings",
   ldap: "/admin/ldap", group_sync: "/admin/ldap", oidc: "/admin/sso", smtp: "/admin/smtp", open_check: "/admin/open-check",
-  oauth: "/admin/settings", models: "/admin/settings",
+  oauth: "/admin/settings", models: "/admin/settings", fts_index: "/admin/settings",
   class_consistency: "/admin/unprocessed", converter: "/admin/unprocessed",
 };
 

@@ -1,5 +1,5 @@
-// memory-logship — pulling edge logs from edge-pg under role edge_logship and handing them to intake;
-// for now only the startup guard: without anchors it does not start (code 78). Intake pulls the logs through memory-relay.
+// memory-logship — the startup guard alone: it checks the anchors, does no work and exits with code 78.
+// The edge logs do not go through it: intake pulls them through memory-relay (role edge_logship).
 import { isMainModule, runScaffold, type AnchorsPaths, type LogSink } from "./guard.ts";
 
 export const PROCESS = "memory-logship";

@@ -4,6 +4,483 @@ All notable changes to Prisma Memory are recorded in this file. The project uses
 Changes to the MCP tool contract and the REST API are recorded per contract version in
 [`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md).
 
+## 0.4.7 — 25 December 2026
+
+Without a document converter the memory now reads a CSV as a table, and an administrator can change the language of
+keyword search of an installation that already holds documents. An administrator revokes a colleague's personal
+sign-in link in the panel, and the panel's page **AI providers** shows stale vectors and has a button that requests
+their recomputation. By default the pause of a company link follows the number of people with access from outside. On
+an installation with an external server the exporter keeps at most one LISTEN connection per channel set, and a
+replacement waits for confirmed closure; the disabled mark of the kill switch can arrive later than in 0.4.5 and
+0.4.6 (see "Known limitations" below). Unicode normalisation and locale-aware comparison of text with very long runs
+of combining marks take time proportional to the length of the text, within the runtime's string-size limits;
+comparison order can change for text with such runs and for text that contains supplementary-plane characters or
+unpaired surrogates. PostgreSQL of the Compose installation accepts 180 connections by default instead of 100.
+
+No database table changes and no new settings; `deploy/compose/.env` may carry one new variable,
+`MEMORY_PG_MAX_CONNECTIONS`. The upgrade adds two functions to the control database (`login_link_team_counted` and
+`login_link_team_limits`) and one to each of the two records databases (`memory_fts_title_index_drop`). It updates
+the descriptions of eleven settings: `retrieval.reembed`, `processing.rebuild_disk`, `processing.concurrency`,
+`processing.entity_linking`, `locale.language`, `search.fts_configs`, `integrations.converter_url`,
+`integrations.converter_formats`, `open_check.enabled`, `edge.team_link_failures_per_hour` and
+`edge.team_link_failures_per_day`. It changes the value of the last two alone, and only where one still holds the
+earlier default, 20 an hour or 60 a day, with that default stored: it becomes 0, which means counted from the number
+of people with access from outside, also where an administrator had saved exactly that number (see "Changed" below).
+
+The MCP and REST contract moves to 0.57.0 ([`contracts/MCP-CHANGELOG.md`](contracts/MCP-CHANGELOG.md)). No MCP tool,
+argument or answer field is added or removed; descriptions change, and `conversion.route` in the answer of
+`memory_read` can hold a second value, `office_text`, for a CSV the memory read itself. REST has the same new value
+where an answer names the route of a document, three new administrator routes
+(`GET /api/v1/admin/models/vectors`, `GET /api/v1/admin/search-language` and
+`POST /api/v1/admin/search-language/rebuild`) and two new answer fields (`personal_link` and `limits`, both described
+below). Restart agent sessions after the upgrade: a session that holds the older tool listing can reject an answer
+with the new value.
+
+To move an installation of 0.4.6 to this release, check out the tag `v0.4.7` in the same folder and run
+`deploy/compose/setup upgrade` ([upgrade](docs/installation.md#upgrade-and-backup)). Where an external server is set
+up, stop it before these steps, on its own host (`docker compose -p prisma-edge stop`), and upgrade both servers in one
+window ([upgrading](docs/external-server.md#upgrading)): until its own upgrade starts it again, agents connected from
+outside can neither read nor write. `setup upgrade` asks for this stop and does not make it. After an upgrade that
+rolled back by itself, leave it stopped ([what to do then](docs/installation.md#upgrade-and-backup)). With the external
+server on the same server, run `deploy/compose/setup edge-link one-server-upgrade` after `setup upgrade`. With the
+external server on a second server, build its images, sign the anchors, build the kit and install it on the external
+host with the setup of the new kit. Agents that connect from outside get the tool texts and the skill of this release
+only once that kit is installed. An ordinary failure of the link step of `setup upgrade` is a warning: the upgrade of
+the core goes on, and the lines above the warning say what is left
+([when a link command stops part-way](docs/external-server.md#when-a-link-command-stops-part-way)). An installation
+of an earlier version follows the steps of 0.3.1 below with the tag `v0.4.7` in place of `v0.3.1` and, where an
+external server is set up, with the steps above in place of those that section names for it: the upgrade goes
+straight to this release, and agent sessions are restarted once, after it. Whoever comes from 0.4.5 also reads the
+section 0.4.6 below, in particular on spaces whose slug is `me` or `org`. An installation whose signed administrator
+anchors are in force needs a new anchors document for this release (see "The settings policy file" below); one made
+with `deploy/compose/setup` has no such anchors.
+
+### Added
+
+- **Revoking a personal link in the panel.** On the page **External access**, tab **Colleagues**, the row of a
+  colleague who has a live personal sign-in link (active or frozen) offers **Revoke personal link**, whether the
+  colleague's access from outside is on or off. It needs a personal administrator session; in another session the
+  row says "Revoke personal link: personal administrator session only". The confirmation needs scripts in the
+  browser. The link and every connection made through it are revoked in the memory at once, and this cannot be
+  undone; the colleague can issue a new link in the workplace only while personal links are on. A notice to the
+  external server is queued only if sending records to it has been on at least once on this installation, and it is
+  sent only when the exporter's configuration allows it to send link changes; a failed attempt is repeated. The step
+  over the API is the one earlier releases have, `POST /api/v1/admin/external/people/:id/link/revoke`. Every item of
+  `GET /api/v1/admin/external/people` now carries `personal_link`: the state of the link and the number of live
+  connections made through it, or null; never the link itself
+  ([company links](docs/external-server.md#connecting-agents-company-links)).
+- **Stale vectors on the page AI providers.** The page has a block **Stale vectors**. For the search model and for a
+  candidate it shows the number of stale vectors the worker recorded and the time of that record, where they are
+  known, and the vectors stored before an upgrade that the worker took as made by the connection it saw then. These
+  are stored observations, not counts made when the page loads. **Recompute stale vectors** asks for a confirmation,
+  which needs scripts in the browser, and then saves `recompute_stale` of `retrieval.reembed` as true. The request
+  covers the whole installation, not only what the block lists. Recomputing vectors calls the embedding model, and
+  these calls can cost money. The setting can stay on after the work finishes or turn off while vectors are still
+  stale. The block has the button only while it lists a model and no recomputation is requested; while one is
+  requested, it says so and can show the progress the worker last stored. The block reads the new administrator route
+  `GET /api/v1/admin/models/vectors`, which writes nothing
+  ([changing the embedding model](docs/models.md#changing-the-embedding-model-on-a-filled-database)).
+- **CSV tables without a document converter.** While no converter is connected, the memory reads a CSV itself. Send
+  the file under its `.csv` name with the type `text/csv`. In the stored text each value of the rows after the
+  header stands beside the name of its column; up to the header, and where the header gives no usable names, it stands
+  beside a general one (`Column 3`). Each row keeps its number in the file, under headings such as `Rows 101-200`; the
+  words `Rows`, `Row` and `Column` are English in every installation, and a CSV has no pages. Columns are separated by
+  commas, semicolons, tabs or vertical bars: the reader chooses by the first 20 rows with text, and on a tie the comma
+  gives way to the others. A first line such as `sep=;` names the separator. For a CSV in open data the open check
+  looks at the title, the file name, the prepared text and the file as it was sent, because agents can be given the
+  file. A CSV sent as plain text (`text/plain` or `text/markdown`) is stored as plain text, as before: its values do
+  not stand beside column names and row numbers. The same file sent again keeps the form of its first upload, plain
+  text or table; to have a plain text read as a table, upload it under another name with the type `text/csv`. Word,
+  PowerPoint and Excel files still need a converter; the refusal of an `.xlsx` file advises to save the sheet as CSV
+  ([the built-in CSV reader](docs/configuration.md#the-built-in-csv-reader)).
+- **How large a CSV can be.** The stored text is at most 1 MiB, measured on its stored form as JSON. Every value is
+  stored with the name of its column, so that text is usually larger than the file, 1.2 to 5 times in the tables
+  measured, and in every one of them this limit was reached first: a file of 0.2 to 0.8 MiB, by its shape, can already
+  be refused as too large. Empty cells are not stored, so a table with many of them can take less than its file. With
+  shorter cells, or with column names that are longer or hold letters outside ASCII, a smaller file can be refused too.
+  The other limits are 4 MiB for the file, 100 000 rows, 256 columns, 65 536 UTF-16 code units in one
+  cell and 120 seconds for the reading of one file; a worker process reads one document at a time, a PDF or a CSV. Split
+  a larger table into several files, each with the row of names. The guide has a table of the sizes that were read
+  ([the built-in CSV reader](docs/configuration.md#the-built-in-csv-reader)).
+- **CSV with a document converter connected.** The converter reads it then, not the memory. A new CSV is refused until
+  `csv` is added to `integrations.converter_formats` (the default is `["pdf"]`) and the converter reports that it
+  supports fast conversion of office files. A CSV uploaded while no converter was connected is still read by the
+  memory itself after one is connected.
+- **Changing the language of keyword search on a filled installation.** An administrator starts the change in the
+  panel: **Settings**, tab **Search**, block **Keyword search language**. The block takes one to three names of
+  PostgreSQL text search configurations and first shows what the change would do, with estimates of the passages, the
+  disk space and the time; it starts the change after a confirmation. It then shows how far the change is, a stop with
+  its reason, and the result, as they were when the page was loaded. On the server
+  `deploy/bin/memory-admin search-language status` shows the state and
+  `deploy/bin/memory-admin search-language set <names> --check` what a change would do; without `--check` the second
+  command starts the change, in the security mode `basic` only. The setting `processing.rebuild_disk` decides about
+  the free space, and a start can be refused for lack of it.
+
+  The service keeps working while the workers rewrite the search data of the passages and switch both records
+  databases to the new list. Saving a document, a meeting or a note can wait behind a short step of the change, a
+  search that waits too long fails and can be repeated, and until the change ends a word may find more or fewer of its
+  other forms. One change runs at a time. A change that has started cannot be stopped or turned back: the way back is a
+  second change. Finish a change before an upgrade you may want to roll back
+  ([keyword search languages](docs/configuration.md#keyword-search-languages)).
+
+  Two things can need the owner of a database. When the preparation of the title search for a new configuration was
+  cancelled three times, the change ends without changing the language, and the title indexes can be built by hand. The
+  copy on the external server has a search language of its own: while it holds more than 10 000 passages, it does not
+  switch by itself, and the owner of the external server changes it by hand
+  ([search language of the copy](docs/external-server.md#search-language-of-the-copy)).
+
+  While the external database lacks a name of the list, the copy keeps its language, and a change by hand does nothing
+  either: choose a list whose names both servers have. When the stored facts about the search language do not agree, no
+  change starts, and the way out can be a restore from a backup; the guide says what to look at first.
+
+### Changed
+
+- **The database accepts 180 connections.** PostgreSQL of the Compose installation accepts 180 connections by default
+  (it was 100); `MEMORY_PG_MAX_CONNECTIONS` in `deploy/compose/.env` sets another value, and `setup` accepts it and does
+  not write it ([Compose variables](deploy/compose/README.md)). The upgrade applies the new default when it makes the
+  `db` container anew. Each open connection takes memory, so on the 4 GB profile the database may use more of
+  `MEMORY_MEM_DB` under load than before.
+- **Database connections.** One table in the code states the pools of every service that connects to the
+  installation's own database. The workers keep at most two connections for journal writes and at most two for lock
+  guards, instead of four each, and may open 40 connections to the control database instead of 10 (see "Fixed" below);
+  a connection that is not used is closed after 30 seconds. The default of `max_connections` leaves at least 13
+  connections for PostgreSQL's superuser, backup, restore and an administrator under the assumptions the Compose guide
+  states.
+- **Which events a meeting keeps under the limit.** When a meeting has more events than
+  `processing.events.max_per_transcript` (40 by default), decisions and tasks are kept before questions, risks and
+  facts; inside a kind the more certain and then the earlier events stay. Meetings processed earlier keep their events
+  until they are processed again.
+- **What the settings and messages say about stale vectors.** The description of the setting `retrieval.reembed` now
+  says that vectors stored before this version and still taken as made by the current connection are searched while
+  no recorded request to recompute applies to them, that saving `false` does not by itself withdraw a request the
+  worker has recorded, and that a recomputation uses the embedding model and can cost money. While `recompute_stale`
+  stays on, one saving can lead to paid calls for successive sources of the same model. An upgrade updates the
+  stored description and keeps the value.
+
+  The settings descriptions and messages now explain that a backfill can continue under a request it read before
+  withdrawal, which chunks it can recompute, and that an automatic switch to a candidate requires `auto_switch` to
+  be enabled for that run and coverage checks that show no loss of coverage. When estimated growth is positive,
+  `auto` and `require` need a gateway report no more than ten minutes old before filling vectors. Health reports
+  stored exclusions and parked chunks, and the count of shortened inputs and the parked-chunk limit are shared
+  across models. An upgrade updates both stored descriptions and preserves the chosen values.
+
+  The two descriptions are those of `retrieval.reembed` and `processing.rebuild_disk`; `auto` and `require` are
+  values of `processing.rebuild_disk`. The health line on vectors gives, for the search model and for a candidate, the
+  number of stale vectors the worker recorded, the time of that record where it is known, and whether a recomputation
+  is requested.
+- **The note of a search answer about stale vectors.** While stale vectors of the search model are not used, a
+  search answer that used semantic search carries a note that begins "Semantic search does not use stale vectors"
+  and ends "their chunks are found by keyword only", or in the mode `semantic` "their chunks are not found — use
+  mode = hybrid to find them by keyword". In brackets it gives the number the worker recorded, with the time of that
+  record where it is known, or "number unknown". The note states no cause and no recomputation. It stands in place of
+  the note that began "The semantic part is being rebuilt". `memory_search` prints the notes of an answer as before;
+  the search page of the workplace now shows them also when nothing is found.
+- **The alarm `listen_failed`.** Its English title is now "The exporter could not establish its LISTEN subscription"
+  (it was "The subscription to the export queues dropped"). The title and the hint are rewritten in all five
+  interface languages; the code, the level and the detail keys do not change.
+- **The guides say what the product does.** The README, the installation guide and the models guide say which records
+  the chat model works on: a meeting gets a summary and events, a document a description, a note only passages for
+  search ("How it works" shows it in a table); the README says which results of the chat model are optional and names
+  the letters that carry a meeting's title. The README and the connectors guide say that a connected `mcp_source`
+  connector receives names the chat model found in meetings and documents, from open and closed records alike, what
+  decides those lookups, and how `processing.entity_linking` stops or caps them. The models and troubleshooting guides
+  say that the chat model gets one request at a time, what the panel's "At the model now" and "Waiting for the model"
+  show, and that keyword search finds a record's passages before their embeddings.
+- **The guide to a restore with an external server.** With an external server, a restore from a backup and a rollback
+  begin before their command: the external server is stopped on its own host, then the link, and what was closed,
+  removed or switched off after the copy is written down. The restored database does not know these changes, for
+  records, for members of spaces and for people alike, so they are made again by hand before the external server is
+  started again. Read
+  [After restoring the internal database](docs/external-server.md#after-restoring-the-internal-database) before you need
+  it.
+- **`processing.entity_linking`** says when a change of `external_lookup` takes effect: once the workers have read
+  their settings again, which they try every minute.
+- **`processing.concurrency`** is described as the product reads it: one request at a time whatever is stored.
+- **Keyword search follows the language of the installation.** While the memory holds no passages and
+  `search.fts_configs` is empty, keyword search takes its text search configurations from `locale.language`: English
+  and Russian their own, German, Spanish and French their own together with English. Earlier a new installation used
+  English whatever its language. An installation without passages whose `search.fts_configs` is empty takes that list
+  once the workers of this release have started; with the setting empty, an installation that holds passages keeps the
+  configurations it applies. Where these are not the ones of its language, as after an upgrade of an installation in
+  German, Spanish, French or Russian that searched with English, the health check `fts_index` shows a lasting warning,
+  which leaves the overall status unchanged, until an administrator changes the language of keyword search or saves
+  the configurations in use as `search.fts_configs`. On a new installation choose the language before adding documents.
+- **The pause of a company link follows the number of people with access.** By default the pause of a team link follows
+  the number of people with access from outside. While `edge.team_link_failures_per_hour` and
+  `edge.team_link_failures_per_day` hold 0, the new default, the hourly threshold is one refused sign-in for every five
+  people with access from outside, rounded up, at least 20 and at most 1000, and the daily one three times that, 60 to
+  3000; up to 100 people that is the earlier 20 and 60. The tab **Company links** shows the numbers in force, when they
+  can be read, and where each comes from.
+
+  The upgrade moves each of the two settings on its own: one that still holds the earlier default (20 an hour, 60 a
+  day) with that default stored becomes 0, counted — also where an administrator had saved exactly that number; any
+  other number stays, fixed in the settings, and so does a 20 or 60 saved after the upgrade. Values kept keep what the
+  readiness page asks a person to acknowledge about them. With more than 100 people with access from outside a
+  threshold moved to 0 is higher than before (300 people: 60 an hour and 180 a day; 1000 people: 200 and 600); saving
+  20 and 60 keeps the earlier numbers and is no weakening
+  ([company links](docs/external-server.md#connecting-agents-company-links)).
+- **The thresholds in the list of company links.** `GET /api/v1/admin/external/team-links` answers `limits`: the
+  thresholds of the pause in force and whether each is counted from the people with access; left out when they cannot
+  be read.
+- **What counts as a weakening of these two settings.** Two different checks see them. Saving: a change that is a
+  weakening — 0 in place of a number (also in place of 20 or 60, since the count can be higher), a number above 20 (60)
+  in place of 0, or a number above the one it replaces — may be saved, while sign-in from outside is on, only by an
+  administrator in a personal session; in the basic security mode it is saved at once and raises the alert
+  `external_weakened`; in the advanced mode another person, a memory administrator or a security auditor, approves it
+  first (this release cannot switch the advanced mode on anew). Readiness compares the value in force with the default,
+  now 0: 0 is never weaker, a fixed threshold above 20 (60) is. Such a value stays among the settings to confirm until a
+  person acknowledges that exact value as the page asks (an edit of the setting asks again; the check before the
+  advanced mode counts only an acknowledgement by a person who had a security key then); the page's list of settings
+  that deviate from the defaults shows every weaker value, acknowledged or not. So a change from a fixed 20 to 0 is a
+  weakening at the save and leaves no weaker-than-default entry afterwards.
+- **The settings policy file** (`contracts/edge/settings-policy.json`) changed: the two thresholds have a new rule of
+  weakening. An installation made with `deploy/compose/setup` has no administrator anchors and needs nothing; signing
+  the anchors of the external server (`setup edge-link sign-anchors`) does not touch this. An installation whose signed
+  administrator anchors are in force (`MEMORY_ANCHORS_DIR`) needs a new anchors document for the new file: drafted
+  (`memory-admin anchors draft`, which the running gateway answers), signed by two distinct trusted signers and loaded
+  (`memory-admin anchors reload`; the workers take it after a restart). While the document in force at the gateway
+  carries a hash other than that of the new file, the panel's ordinary settings save and, in the basic mode,
+  `memory-admin provision apply` (of a file that contains settings; a file with objects only is not refused for this,
+  the hash being compared in the settings part) and `memory-admin edge on` are refused: by the policy check with
+  `policy_mismatch`, unless an earlier check of the same request refuses it first; server recovery (`memory-admin
+  recover set`) has its own keys and checks and does not compare the policy hash. Where the advanced mode or an advanced
+  floor is already in force, the running gateway drafts only a document without the floor (`memory-admin anchors draft
+  --floor basic`): its floor check refuses an advanced floor, giving the reason `roles_not_split`. Whether to load such
+  a document is a decision for the administrators; loading it does not change the configured security mode.
+- **What is said of a document that gave no text.** After a final refusal the general messages of the panel and the
+  workplace say that automatic retries have stopped, no longer that a retry gives the same result. In the panel's list,
+  a refusal that can have several causes refers to the reason of each record. When the original of a document is lost or
+  was changed in storage, the advice is to upload the file again under another file name: it becomes a new document, and
+  the failed record stays; a new version is sent as a new version again. An agent that reads a failed document is told a
+  step that can help, such as another file name, a corrected file or a retry by the administrator, and to send the same
+  file again only where the memory takes it as a new upload. When the memory itself stops sending new documents to the
+  converter, the messages say so; only an administrator's stop is called a pause.
+- **The language of summaries and cards.** Summaries and cards of a meeting now carry their headings and labels in one
+  of the five interface languages (English, Russian, German, Spanish, French) instead of always English; the language
+  is not promised to be the one the content is written in. The title of a summary record starts with the same word as
+  the first line of its text, so it follows that language too. It is the first supported language of an order, where
+  supported means one of the five: a step that gives another language, or none, is passed over, and this holds at every
+  step. A summary starts from the language the model names for the meeting. Cards start from the language recorded with
+  the current summary of their meeting, as the cards stage finds it before it writes them: the heading language stored
+  with that summary when it is a supported one, and otherwise (a summary written before this release stores none, also
+  after the cards stage has written it anew for a changed list of actions) the language the model named for it. Cards
+  whose stage finds no summary (none written, or deleted or hidden at that moment) have no such step. The next step, for
+  a summary and for cards, is the language stored with the meeting when it was received: the one the request named, else
+  the installation language at that moment; from a connector, the language of the item, else the language configured for
+  the connector, else English; a request or a connector that gave another language stored that language, and this step
+  is then passed over. The last steps are the settings: a value `processing.output_language` where the settings of an
+  installation hold one (the product defines no such setting), then the installation language, then English.
+- **Summaries and cards written before this release** are not converted: they keep their English headings and labels
+  and store no language for them. Whatever writes a record again from what is stored reads only the value stored with
+  it, and reads it exactly: one of the codes en, ru, de, es, fr gives that language, and anything else there (no value,
+  another language, a regional form such as de-AT, an upper-case one such as DE) gives English. So a card of before this
+  release that a person corrects keeps English labels, and a summary of before it that the cards stage writes anew for a
+  changed list of actions keeps its English headings, that list included, and stores for them what it stored before. The
+  cards stage does not write that summary when the open-data check refuses the new one for an open meeting: the earlier
+  summary then stays current as it was. The two kinds are written by two stages that run again independently: a summary
+  gets its headings by the rule above when the summary stage runs again for the meeting, cards get their labels by it
+  when the cards stage does. New cards can therefore stand beside a summary that keeps its English headings, and a new
+  summary beside earlier cards. The labels of such cards start from the language the model named for that summary only
+  when the summary stores no heading language, or one that names none of the five; a stored regional form counts there
+  as its language, though the summary itself stays English. A card a person has corrected is not replaced when the cards
+  of the same version of the transcript are written again: it keeps the labels it has. A summary or a card restored
+  after deletion keeps the headings and labels it was written with, and so can differ from records written in between.
+- **The people of a card.** Three texts of the workplace name the people of a card without calling them assignees: the
+  people line of a correction ("People: …", or "People: nobody"), the block of suggested people of a meeting ("Spoke or
+  are named, but are not participants"), and the effect line of a bulk replacement before it is applied, where it shows
+  the change (`Name “X” → “Y”`, also in the `effect` field of the plan).
+- **What the workplace shows of summaries and meetings.** A search preview in the workplace shows the first heading of a
+  summary and the kind word of a card in the language they were written in; the English ones are taken out as before,
+  where the preview recognises them. On the page of a summary the workplace looks for the due label in the language of
+  the actions heading and shows "check the due date" when it reads the due date as a day before the meeting. A meeting
+  received without a title gets the word for a meeting and the day it started, by UTC, as the title
+  ("Besprechung 2026-10-05"): the word follows the language stored with the meeting when that names one of the five,
+  else a value `processing.output_language`, then the installation language, then English. The Spanish correction form
+  names who decided with the word of the cards ("Quién decidió"). When a summary is written, runs of line breaks inside
+  its outcome, topics, decisions, actions, questions and mentions become spaces. The same applies to action lines built
+  from cards, including when those lines replace the actions in an older summary. Notes on the source can contain
+  several lines. When the line of an outcome would be read as a heading or as the start of a code block, the marks at
+  its start that would do so are stored as character references, the first of them alone when the line would be read so
+  only once its time marks are left out, and the rest is left as written. In every outcome line the opening of a comment
+  (`<!--`) is stored so too, unless it stands between the first and the last back-tick of the line or behind a
+  backslash.
+
+### Fixed
+
+- **Normalisation and comparison of text.** Unicode normalisation and locale-aware comparison of text with very long
+  runs of combining marks now take time proportional to the length of the text, within the runtime's string-size
+  limits. Normalisation returns the same text as before. On exceptionally large inputs, an intermediate string can
+  exceed the runtime limit even when the final result would fit. At every updated comparison site, a pair of short
+  texts containing supplementary-plane marks that could previously stall comparison now compares successfully.
+
+  In the supported locales, comparison order can change in two cases. Runs of more than 30 combining marks after
+  canonical decomposition are compared in pieces of 30, which can separate characters previously compared
+  together. Text containing supplementary-plane characters or unpaired surrogates is compared in canonical
+  decomposition, with the same rule for long runs. A partially displayed list, including directory search
+  results, can show different entries. A comparison whose working text exceeds the runtime's string limit can
+  fail with its string-length error.
+
+  Invitations, new projects and meeting participant lookups still use only the first entries of the sorted
+  directory answer, and a change in who is found, which entry supplies their details, which candidates are shown
+  or whether an upload, retry or edit succeeds can first arise only from a comparison involving a name or login
+  of either kind above, including those of meeting candidates already in memory.
+- **The exporter's LISTEN connections.** The exporter keeps at most one LISTEN connection per channel set, including a
+  connection opening or closing. A replacement waits for confirmed closure. The reconnect timer ticks every five
+  seconds, including during startup. Missed ticks can prompt one immediate retry after failure unless the listener has
+  stopped. Each LISTEN statement of a timer retry has a ten-second deadline. Initial LISTEN statements retain their
+  unbounded wait.
+
+  A failed connect or LISTEN is reported when the listener reaches its cleanup path, unless the listener has stopped.
+  An error event alone can request closure while the outstanding operation still awaits an answer or confirmation.
+  Failure to construct an initial client ends startup with an error after cleanup. Failure to construct a retry client
+  is reported as `listen_failed`.
+
+  After a failed initial attempt, the exporter waits for any `end()` it requested for that initial client to settle
+  before starting its loops. A synchronous exception counts as a rejection. An end event alone can permit a
+  replacement while startup continues waiting. A requested `end()` that never settles can prevent startup
+  indefinitely.
+
+  A shutdown signal interrupts startup and requests closure. The listener normally requests socket destruction after
+  three seconds without confirmation. Before shutdown, the listener does not request socket destruction while the
+  initial client's `end()` remains pending. If `end()` rejects first, the time already spent closing counts toward the
+  three seconds. If the listener is stopped first while `end()` is pending, the three seconds run from that stop. When
+  shutdown itself requests the close, the three seconds run from that request. Work in the same turn does not extend
+  them.
+
+  Socket destruction does not confirm closure. The pools close after both listeners have confirmed closure. Shutdown
+  can remain pending indefinitely.
+- **The chat-model connection test.** Within one gateway process, the gateway takes the model slot for one chat-model
+  connection test at a time through its dedicated PostgreSQL connection: a test in that process that asks for the slot
+  while another test's connection is open or still closing opens none and is answered as skipped. A connection that has
+  not closed within three seconds has its socket destroyed, and it counts as closing until that close is confirmed.
+- **Background work under many jobs at once.** Jobs of the workers that each keep a connection to the control database
+  and wait for one more could together keep all ten, and all background work then stood still until the workers were
+  restarted. The workers may now open 40, which is more than the jobs known to wait in this way can keep. At most five
+  moves of a record between open and closed run at once and the others wait for their turn. The scheduler's own updates
+  of stages and records leave out what other work holds at that moment; a later scan takes it.
+- **A wrong code counts toward the pause of a company link.** A wrong or locked second-factor code entered through a
+  team link now counts toward the link's pause, as the contract says; earlier releases did not count it on the link. A
+  wrong code also takes from the person's code budget; a code refused because that budget is already locked takes
+  nothing from it. A code the method could not check at that moment takes nothing from the code budget and is not
+  counted on the link; the outside sign-in page still counts it as a sign-in step and a failure of the address
+  (`edge.login_ip_limits`). A personal link still counts wrong passwords only. For a wrong or a locked code the log line
+  `code_refused` now names the reason `code_bad` or `code_locked` (earlier `bad` or `locked`).
+- **Turning the export on while records are missing outside.** Records that the last reconciliation counted as missing
+  outside no longer refuse `edge.export_enabled` (`reconcile_dirty`): only the export can send them. Earlier releases
+  refused it, for example after a restore whose copy had the export off. Extra records, a found canary, an error of the
+  reconciliation and a failed revocation still refuse it; nothing changes for sign-in and writing from outside.
+- **A document deleted or closed while its text is checked.** When the open check would refuse a document that was
+  deleted or is being closed at that moment, its file is kept, and the reading goes on after a restore or in the closed
+  space. Earlier releases could remove the file, and a restored document then had none. A refusal says that the original
+  file was deleted only when it was.
+- **A new version with a finding of the open check.** When the open check finds something in a new version of a PDF in
+  a shared open space, the version is refused and the document it was sent for stays as it was; the same holds for a
+  CSV. Earlier releases could move such a version of a PDF to its author's personal space.
+- **Sending a file again after a refusal.** A document that the memory refused no longer counts as "already in memory"
+  when its author sends the file again to a closed space through a key that does not read closed records: the memory
+  goes on to the author's next record with the same file, or takes the file as new. Earlier releases could answer with
+  the refused document.
+- **The reason of a PDF that exhausts the memory of its reader.** When the process of the built-in PDF reader ends for
+  lack of memory, the worker recognises it by the process's diagnostics as they arrive, not by their last part alone,
+  and more of such ends get the reason `memory_limit` in place of `converter_crashed` or `converter_output_invalid`.
+  Whether the document is tried again does not change.
+- **The link to the external server after a restart of Docker or of the host.** On an installation with an
+  external server (every release that has one, 0.3.0 and later), after a restart of Docker or of the host,
+  `memory-relay` could fail to start and remain down. The earlier link commands made no automatic attempt to
+  free its address. The relay has a fixed address in the internal network `relay-api`; the other link services
+  of that network get theirs from Docker out of the same subnet, and one that started first could be given the
+  relay's. Docker then refuses the relay's start (on the Docker release we measured, with `Address already in
+  use`); `setup edge-link up` could meet the same refusal. While the relay does not run, agents connected from
+  outside can get `edge_stale`, and the renewal of a sign-in from outside can be refused with
+  `temporarily_unavailable` (HTTP 503). From this release, in `setup edge-link boot`: Once boot has seen the
+  core running, it requests starts for eligible services its snapshots show as present and not running. On two
+  servers it requests `link-egress` first, then the relay, then the remaining services. It prints the last
+  lines of Docker's output when a start command fails. When boot's start command for the relay fails, or the
+  start step of `setup edge-link up` fails (also inside `setup upgrade`), the command makes at most one
+  attempt in that run to free the relay's address (the repair), and only when every read it makes first
+  holds - among them: Docker reads the relay's container as `created` or `exited`; Docker lists exactly one
+  member at its address (the holder), lists it as a regular container of one of the other link services of this
+  folder's Compose project, and reads it as running; on two servers Docker also lists exactly one regular
+  `link-egress` container and reads it as running. Immediately before the stop, the repair checks the relay's
+  state and the listed holder again. When the checks pass, the repair requests a stop of the holder, requests a
+  start of the relay only if the stop returned 0, and requests a start of the holder in either case. If the
+  repair reaches its final report, it prints the command results and the three observations. A command can fail
+  or have no effect. Interruption can leave the holder stopped without a final report. Only when the three
+  commands returned 0 and the relay's container was read as running, it was the sole listed holder of the
+  address, and the original holder's container was read as running does boot drop the relay's failed start from
+  its result, and `up` run its start step once more. This does not establish continued operation. The
+  conditions, the limits and what to do after each outcome:
+  [When the relay does not run after a restart](docs/external-server.md#when-the-relay-does-not-run-after-a-restart).
+  An earlier release makes no such attempt; the upgrade to this release brings it.
+- **A link command that stops says what is the case, and two factor keys are retired by a count.** `setup edge-link
+  reseal` is new: it restarts `authcheck` where it runs, and then seals the stored second factors with the newest
+  generation of `mfa-key`. `setup edge-link retire` of a generation of `mfa-key` or `mfa-recovery-key` first restarts
+  `authcheck` where it runs, then counts in the database the second factors, or the unused recovery codes, that still
+  need it, and moves nothing while the count is not 0 or is not known. The key tool makes its checks before its first
+  write: `rotate`, `retire` and `sign-anchors` that are refused by it (exit code 3) leave the key folder as it was.
+  Before a rotation or a retirement signs the anchors, the tool compares the signed generations of every key in them
+  with the files in place, but for the file that is retired, and refuses when one is missing or holds another key; a
+  rotation or a retirement never signs out the newest signed generation of any key. When the tool fails after its
+  first write, its line `edge-keys: state:`, where it came to print one, says what exists and what is left; without
+  it the error says what to do. The key ceremony runs in a container named after the installation: while one that
+  writes has not ended, a second is refused by Docker, and the error says how to look for the first. A command that
+  ends at a step without an error line of its own now ends with one, and with what to do next. When the run that first
+  signs in the keys of calls from outside has ended its signature and could not confirm the request for the one full
+  publish of the people's places, a note at its end says so and what to do. A kit that fails, or whose number could
+  not be recorded, has its folder removed, or the run names the folder that stays; after a hard kill it can stay
+  without a word. When `sign-anchors` cannot restart the gateway, it tries to start the gateway alone, without a link
+  service, and reports success only when the gateway runs and its calls socket is there. `setup edge-link boot` names
+  `up --probe` for a probe that does not run, and a refusal in the link step of `setup upgrade` is followed by the
+  commands to run afterwards.
+- **Link commands no longer take a failed list of running services for "nothing runs".** When Docker Compose could
+  not list the running services, or listed only a part before it failed, `setup edge-link sign-anchors`, `rotate` and
+  `retire` could restart nothing or only some of the services and report success; `setup edge-link up`, which reads
+  the list after it has started the services and only when the anchors carry the keys of calls from outside, could
+  leave out its last steps. They now end with an error, and so do they, and `setup upgrade --rollback` before it
+  touches anything, when the anchors are there and their read fails.
+  When `sign-anchors`, `rotate` or `retire` stops after its change is made, the error usually says what is done, names
+  the first safe command (`first:`) and the next step after it (`then:`). What the last lines of a stopped command
+  mean:
+  [When a link command stops part-way](docs/external-server.md#when-a-link-command-stops-part-way). After its
+  signature, `sign-anchors` decides by the services that run then; with the first anchors that carry the keys of
+  calls from outside it requests one full publish of the people's places where the relay runs, and otherwise, or when
+  the request fails, a note at the end of the run says so. Once the key tool has ended its signature without an error,
+  `sign-anchors --without-calls` always asks Docker to stop `memory-callexec`, whatever the list says, and names
+  `edge-link down` as the next step. After a rotation of `mfa-key` or `mfa-recovery-key` no kit is needed, and nothing
+  is re-sealed for `mfa-recovery-key`.
+- **`setup edge-link up` starts an agents link only when `authcheck` is on its two internal networks alone.** Before
+  it starts the services, `up` reads the configuration as Docker Compose renders it; so do the commands that go
+  through the same start, `setup edge-link one-server` and the link step of `setup upgrade`, and `reseal` before its
+  program. It refused `authcheck` on the network `auth-dc`; it now also refuses a failed rendering, any other network
+  and a list it does not recognise, and starts nothing. `setup edge-link boot`, a restart by Docker and the restarts
+  after `sign-anchors`, `rotate` and `retire` do not make this check.
+- **Names are checked by the shell itself.** The repair goes on only when the value of `MEMORY_INSTANCE_ID` that setup
+  reads has, as a whole, the shape setup writes, and `setup edge-link retire` takes only a whole key name `NAME-N`. The
+  earlier check of `retire` went line by line: a value of several lines passed when one whole line matched. A trailing
+  space could pass only when the program that checked the name got a part of it.
+
+### Known limitations
+
+- **The encoding of a CSV.** The memory recognises UTF-8, and UTF-16 with a byte-order mark. A file in a single-byte
+  encoding is read in the code page that `locale.legacy_charset` names at the upload (`windows-1252` by default); when
+  its own code page is a different one, the text gets wrong letters. When very few letters of such a file are outside
+  ASCII (a single one, or at most about one character in a hundred), it is taken for UTF-8 and loses them, whatever the
+  setting. Save a CSV in any other encoding as UTF-8 before the upload.
+- **A CSV read as one column.** Without a first line that names the separator, a CSV with one row, or one in whose first
+  20 rows with text no separator gives two rows the same number of columns, two or more, is read as one column, with
+  the separators left in the text. With a first line such as `sep=;` a CSV is read by that separator.
+- **A CSV wider than 256 columns** is refused, read as one column, or split wrongly at another sign it holds, such as a
+  decimal comma. With a first line that names its separator, such as `sep=;`, it is always refused.
+- **The names of the columns of a CSV** are taken from the first row of the usual width among its first 20 rows with
+  text, when each cell of that row has a text of its own of at most 64 characters as stored (a `|` takes two) and none
+  reads like `Column 3`; otherwise the columns are called `Column 1`, `Column 2` and so on.
+- **The search language during a change.** Keyword search can answer differently while a change of its language runs,
+  and the external copy can keep the earlier language after it ends (see "Added" above).
+- **The kill switch and the exporter.** Setting the kill switch does not immediately prevent every publication, and the
+  disabled mark can arrive later than in 0.4.5 and 0.4.6, or not at all when the exporter is being stopped. The list
+  [Known limits of this release](docs/external-server.md#known-limits-of-this-release) says when, and what simulations
+  showed.
+
 ## 0.4.6 — 23 December 2026
 
 Connector delivery checks the place of each new document or note again before it writes: a connector set to "closed

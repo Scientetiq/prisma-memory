@@ -70,8 +70,9 @@ the same rules.
 
 ## Compose environment variables
 
-`.env.example` lists every variable that `compose.yaml` reads. This table explains the instance name and the limits
-that `setup` writes into `.env` when it sizes the install for the server's memory.
+`.env.example` lists every variable that `compose.yaml` reads. This table explains the instance name, the limits that
+`setup` writes into `.env` when it sizes the install for the server's memory, and one limit that `setup` leaves to its
+default.
 
 | Variable | Explanation |
 | --- | --- |
@@ -90,6 +91,13 @@ that `setup` writes into `.env` when it sizes the install for the server's memor
 | `MEMORY_PG_EFFECTIVE_CACHE_SIZE` | Estimate of cache available to the PostgreSQL query planner. |
 | `MEMORY_PG_WORK_MEM` | Base memory limit for PostgreSQL query operations such as sorts or hash tables. |
 | `MEMORY_PG_SHM_SIZE` | Size of the `db` container's `/dev/shm` filesystem. |
+| `MEMORY_PG_MAX_CONNECTIONS` | PostgreSQL's `max_connections`. Defaults to 180; `setup` does not write it. |
+
+The default of `MEMORY_PG_MAX_CONNECTIONS` covers the connection pools and the dedicated connections of every service
+of this install, the external-server link included, with one process per service and one model connection test at a
+time in the gateway. It leaves at least 13 connections free: 3 that PostgreSQL keeps for its superuser and at least 10
+for backup, restore and an administrator's own sessions. Raise it only when you add something that connects to `db`.
+Every open connection uses memory inside `MEMORY_MEM_DB`.
 
 ## Checks
 
@@ -228,15 +236,24 @@ command acts on the install of this clone only, the one its `.env` names. A stop
 reboot of the server; a running core starts again when Docker starts.
 
 The link services of the external part (`setup edge-link up`) restart only after a failure: a service that exits
-without its keys must not loop. After a restart of Docker or a reboot they stay stopped until
-`deploy/compose/setup edge-link boot` runs. It starts the link services whose containers exist and do not run, and
-nothing else: no build, no key, no setting. It starts them only while the core (`db`, `gateway`) runs: Docker may
-still be starting the core when boot runs, so boot waits for it up to 180 seconds, then starts nothing and says so;
-a stopped install therefore stays stopped. It prints one line per service it starts, nothing when all run, and exits
-1 when one does not start. After `setup edge-link down` the services stay stopped, a restart and `setup upgrade`
-included, until `setup edge-link up`. To have boot run at every start of Docker, install the boot unit once as root (`setup` and
-`setup edge-link up` print the command with this install's values; [deploy/host/README.md](../host/README.md)). For
-an install made by the account `user` in `/home/user/prisma-memory`:
+without its keys must not loop. After a restart of Docker or a reboot the ones that do not run wait for
+`deploy/compose/setup edge-link boot`. Once boot has seen the core running, it requests starts for eligible services its
+snapshots show as present and not running. On two servers it requests `link-egress` first, then the relay, then the
+remaining services. It builds nothing, makes no key and changes no setting. It starts them only while the core (`db`,
+`gateway`) runs: Docker may still be starting the core when boot runs, so boot waits for it up to 180 seconds, then
+starts nothing and says so; a stopped install therefore stays stopped. When the start command for the relay fails it
+makes at most one attempt to free the relay's address (the repair), and only when its checks find a link container that
+holds it (the holder), [the guide](../../docs/external-server.md#when-the-relay-does-not-run-after-a-restart). When the
+checks pass, the repair requests a stop of the holder, requests a start of the relay only if the stop returned 0, and
+requests a start of the holder in either case. If the repair reaches its final report, it prints the command results and
+the three observations. A command can fail or have no effect. Interruption can leave the holder stopped without a final
+report. Boot is quiet when its first checks find all the link services running. It reports its start commands, prints up
+to 20 lines from a failed command and reports any repair as described in the guide. After the pass, boot returns 1 if it
+reached a service absent from the container snapshot, or if any start command failed, disregarding only the failed relay
+start for which the repair returned 0. Otherwise it returns 0. After `setup edge-link down` the services stay stopped, a
+restart and `setup upgrade` included, until `setup edge-link up`. To have boot run at every start of Docker, install the
+boot unit once as root (`setup` and `setup edge-link up` print the command with this install's values;
+[deploy/host/README.md](../host/README.md)). For an install made by the account `user` in `/home/user/prisma-memory`:
 
 ```bash
 sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-inner /home/user/prisma-memory/deploy/compose

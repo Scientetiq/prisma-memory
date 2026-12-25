@@ -25,6 +25,7 @@
 // for, and a run of eight or more of them is a strong rule of its own. The verdict names the visible parts a rule
 // fired on, so the text form marks the part that holds the instruction, not the first part of the line.
 import { BREAKS, fold, spaced, spacedApart } from "./skeleton.ts";
+import { nf } from "./nf.ts";
 
 /** One window of a visible part, in code units after the spaces are collapsed. */
 const WINDOW = 2000;
@@ -338,7 +339,7 @@ function verdict(line: string): number[] {
     // its other steps and those of spacedApart() write no letter. A part without an APART character has no second view, no
     // place readings and no unpaired surrogates for a removal to join. So such a part fires nothing, and it costs this one
     // pass instead of its windows and comments (one line of "<!--" × 250,000;: 9,900 lines of them).
-    if (!LETTER.test(s) && !APART.test(s) && !LETTER.test(fold(s.normalize("NFKD").toLowerCase()))) continue;
+    if (!LETTER.test(s) && !APART.test(s) && !LETTER.test(fold(nf(s, "NFKD").toLowerCase()))) continue;
     let hit = false;
     const read = views(s);
     if (read.split) { weak.add("split-words"); weakAt.add(i); }

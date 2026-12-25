@@ -341,6 +341,17 @@ BEGIN
         END IF;
         RETURN NULL;
     END IF;
+    -- A passage is published again only when something but its full-text vector changed: a new vector alone publishes
+    -- nothing. Every other column is compared, also one added later.
+    IF TG_TABLE_NAME = 'chunks' AND TG_OP = 'UPDATE' THEN
+        PERFORM edge_enqueue('publish', 'record', ARRAY(
+            SELECT DISTINCT u.rid
+              FROM old_t o FULL JOIN new_t n ON n.id = o.id
+             CROSS JOIN LATERAL (VALUES (o.record_id), (n.record_id)) AS u(rid)
+             WHERE o.id IS NULL OR n.id IS NULL
+                OR (to_jsonb(o) - 'tsv') IS DISTINCT FROM (to_jsonb(n) - 'tsv')), 'content');
+        RETURN NULL;
+    END IF;
     IF TG_OP = 'DELETE' AND TG_TABLE_NAME IN ('record_people', 'record_placements') THEN
         PERFORM edge_enqueue('revoke', 'record', ARRAY(SELECT DISTINCT (to_jsonb(o)->>'record_id')::uuid FROM old_t o),
                              CASE TG_TABLE_NAME WHEN 'record_people' THEN 'people_removed' ELSE 'placement_removed' END);

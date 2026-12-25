@@ -184,27 +184,34 @@ export function converterMissing(settings: Settings): string[] {
 
 /** The route of the built-in PDF text reader, stored in the `conversion` mark of a record at intake. */
 export const CONVERSION_ROUTE_READER = "pdf_text";
+/** The route of the built-in office reader, stored in the same mark. */
+export const CONVERSION_ROUTE_OFFICE = "office_text";
+export type ConversionRoute = typeof CONVERSION_ROUTE_READER | typeof CONVERSION_ROUTE_OFFICE;
+/** The formats the built-in office reader reads (values of CONVERTER_FORMATS in document-formats.ts, which imports this file). */
+export const OFFICE_ROUTE_FORMATS: readonly string[] = ["csv"];
 
-export interface PendingConversionMark { status: "pending"; profile: string; route?: typeof CONVERSION_ROUTE_READER }
+export interface PendingConversionMark { status: "pending"; profile: string; route?: ConversionRoute }
 
 /**
  * The pending `conversion` mark of a new record (or a new version). The route is chosen here, once, from the caller's
- * captured reading of the converter settings (the same value that accepted the format): a PDF uploaded while no external
- * converter is configured belongs to the built-in reader for good; every other document belongs to the external path.
+ * captured reading of the converter settings (the same value that accepted the format): a PDF, or a document of
+ * OFFICE_ROUTE_FORMATS, uploaded while no external converter is configured belongs to the built-in reader of that format
+ * for good; every other document belongs to the external path and has no route.
  */
 export function pendingConversionMark(o: { profile: string; format: string | null | undefined; converterConfigured: boolean }): PendingConversionMark {
-  return !o.converterConfigured && o.format === "pdf"
-    ? { status: "pending", profile: o.profile, route: CONVERSION_ROUTE_READER }
-    : { status: "pending", profile: o.profile };
+  const mark: PendingConversionMark = { status: "pending", profile: o.profile };
+  if (o.converterConfigured || !o.format) return mark;
+  if (o.format === "pdf") return { ...mark, route: CONVERSION_ROUTE_READER };
+  return OFFICE_ROUTE_FORMATS.includes(o.format) ? { ...mark, route: CONVERSION_ROUTE_OFFICE } : mark;
 }
 
 /**
- * SQL condition "not a record of the built-in reader" for a row alias of `records`: the external queue, its panel and
- * its wakes select only such records.
+ * SQL condition "not a record of a built-in reader" (of either route) for a row alias of `records`: the external queue,
+ * its panel and its wakes select only such records.
  */
 export function notReaderRecordSql(alias: string): string {
   if (!/^[a-z_][a-z0-9_]*$/u.test(alias)) throw new Error(`notReaderRecordSql: bad alias ${JSON.stringify(alias)}`);
-  return `COALESCE(${alias}.attrs->'conversion'->>'route', '') <> '${CONVERSION_ROUTE_READER}'`;
+  return `COALESCE(${alias}.attrs->'conversion'->>'route', '') NOT IN ('${CONVERSION_ROUTE_READER}', '${CONVERSION_ROUTE_OFFICE}')`;
 }
 
 export interface ConverterUser { user_id: string; username: string; roles: string[]; permissions: string[] }
@@ -1023,7 +1030,7 @@ export function exportPathExtraction(run: Pick<ConverterRun, "extraction_summary
 
 const SOURCE_PAGE_ANCHOR = /^[ \t]*<!--[ \t]*source-page:[ \t]*(\d+)[ \t]*-->[ \t]*$/gmu;
 const FAST_PAGE_ANCHOR = /^[ \t]*<!--[ \t]*стр\.[ \t]*(\d+)(?:[ \t]*·[^>\n]*)?[ \t]*-->[ \t]*$/gmu;
-// The heading a converter gives a slide: the Russian word of the reference converter or the English one.
+// The heading a converter gives a slide: the Russian or the English word.
 const SLIDE_HEADING = /^## (?:Слайд|Slide) (\d+)(?=[.\s(]|$)/u;
 const PAGE_ANCHOR_LINE = /^[ \t]*<!--\s*page:\s*(\d+)\s*-->[ \t]*$/u;
 const IMAGE_LINK = /!\[((?:\\.|[^\]\\\n])*)\]\(images\/[^)\s]*\)/gu;

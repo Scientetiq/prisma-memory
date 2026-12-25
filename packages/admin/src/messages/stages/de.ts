@@ -9,7 +9,7 @@ export const STAGES_TEXT: Messages<typeof en.STAGES_TEXT> = {
     tooSlowAdvice: "Das Modell kann auf diesen Eintrag nicht rechtzeitig antworten. Klicken Sie auf „Erneut versuchen“, um es noch einmal zu probieren; wenn es wieder fehlschlägt, wenden Sie sich an die Administration.",
     waitingAdvice: "Sie müssen nichts tun: Die Verarbeitung wird automatisch wiederholt, sobald das Modell verfügbar ist.",
     conversionRetryAdvice: "Sie können auf „Jetzt verarbeiten“ klicken, um das Dokument erneut umzuwandeln (höchstens 10-mal pro Stunde). Wenn es wieder fehlschlägt, geht die Administration der Ursache nach.",
-    conversionFinalAdvice: "Diese Datei kann nicht erneut verarbeitet werden: Ein weiterer Versuch führt zum selben Ergebnis.",
+    conversionFinalAdvice: "Automatische Wiederholungen wurden eingestellt.",
     busyAdvice: "Meist dauert es einige Minuten; Sie müssen nichts tun.",
     waitingLine: (busy: number, slow: number, first: string | null, retry: string | null): string => {
       const n = busy + slow;
@@ -38,9 +38,9 @@ export const STAGES_TEXT: Messages<typeof en.STAGES_TEXT> = {
     incomplete: (done: number, total: number): string => `unvollständig (${formatCount(done)} von ${formatCount(total)})`,
     retry: "Erneut versuchen",
     processNow: "Jetzt verarbeiten",
-    conversionFinalWithReason: "Diese Datei kann nicht erneut verarbeitet werden: Ein weiterer Versuch führt zum selben Ergebnis. Den Grund finden Sie auf der Eintragsseite.",
+    conversionFinalWithReason: "Automatische Wiederholungen wurden eingestellt. Den Grund finden Sie auf der Eintragsseite.",
     adviceWithReason: (why: string, advice: string): string => `${why} ${advice}`,
-    finalAdvice: "Die Verarbeitung ist endgültig fehlgeschlagen: Ein weiterer Versuch führt zum selben Ergebnis. Wenden Sie sich an die Administration, damit sie die Datei oder die Dokumentverarbeitung prüft.",
+    finalAdvice: "Die Verarbeitung ist fehlgeschlagen, automatische Wiederholungen wurden eingestellt. Wenden Sie sich an die Administration, damit sie die Datei oder die Dokumentverarbeitung prüft.",
     failedAdvice: "Klicken Sie auf „Erneut versuchen“, um fehlgeschlagene Schritte zu wiederholen. Besteht der Fehler weiter, wenden Sie sich an die Administration.",
     nightAdvice: "Die vollständige Verarbeitung läuft nachts. Brauchen Sie sie früher? Klicken Sie auf „Jetzt verarbeiten“ (höchstens 10-mal pro Stunde).",
     slowAdvice: "Die Verarbeitung dauert länger als üblich. Klicken Sie auf „Jetzt verarbeiten“, um den Eintrag an den Anfang der Warteschlange zu setzen (höchstens 10-mal pro Stunde).",

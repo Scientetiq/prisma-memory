@@ -158,6 +158,13 @@ export const failedFinal = (stages: readonly StageLike[] | null | undefined, o: 
   return s.state === "failed" && s.terminal && s.tooSlow !== true;
 };
 
+/**
+ * The stage `converted` has gone on since a failure was written into the document's mark: it waits, runs, is done, or a
+ * further attempt is set. The mark's reason and advice are then out of date. The gateway has the same rule (read.ts, conversionResumed).
+ */
+export const conversionResumed = (s: Pick<StageLike, "status" | "terminal" | "retry_at"> | null | undefined): boolean =>
+  s?.status === "failed" ? !s.terminal && Boolean(s.retry_at) : Boolean(s) && s!.status !== "skipped";
+
 export const conversionFailed = (s: Pick<StagesSummary, "state" | "failed">): boolean =>
   s.state === "failed" && s.failed.length > 0 && s.failed.every((x) => x === "converted");
 

@@ -79,6 +79,7 @@ export function correctionDecidedLine(v: Pick<CorrectionView, "status" | "decide
 
 export { DECISION_DONE } from "../messages/corrections";
 import { DECISION_DONE } from "../messages/corrections";
+import { nf } from "./nf";
 export type CorrectionDecision = keyof typeof DECISION_DONE;
 
 export function bulkEmptyText(skipped: Array<{ reason: string; count: number }> | undefined): string {
@@ -176,7 +177,7 @@ export function parseActors(s: string): string[] {
 }
 
 export function sameName(a: string, b: string): boolean {
-  const norm = (x: string) => x.normalize("NFKC").toLowerCase().replaceAll("ё", "е").replace(/\p{M}+/gu, "").replace(/[^\p{L}\p{N}_]+/gu, " ").trim();
+  const norm = (x: string) => nf(x, "NFKC").toLowerCase().replaceAll("ё", "е").replace(/\p{M}+/gu, "").replace(/[^\p{L}\p{N}_]+/gu, " ").trim();
   return norm(a) === norm(b);
 }
 

@@ -466,10 +466,16 @@ export function callexecAnchorsCurrent(h: HeartbeatFact | undefined, applied: nu
   return typeof serial === "number" && (applied === null || serial >= applied);
 }
 
-export function reconcileClean(r: Record<string, unknown> | null): boolean {
+/**
+ * The latest reconciliation keeps nothing closed. Records missing outside do not refuse the export alone: only the export
+ * can send them, and with it off no later run counts them again (a restored database whose copy had the export off).
+ * An unfinished revocation (`revoke: pending`) does not refuse either: with the export off no run would finish it, and the
+ * exporter sends its first watermark only after a clean run over the new full sync (edge-sync/src/lib/sweep.ts).
+ */
+export function reconcileClean(r: Record<string, unknown> | null, flag?: ExternalFlag): boolean {
   if (!r) return true;
   const n = (k: string) => (typeof r[k] === "number" ? (r[k] as number) : 0);
-  return !r.error_code && n("extra") === 0 && n("missing") === 0 && n("canary") === 0 && r.revoke !== "failed";
+  return !r.error_code && n("extra") === 0 && (flag === "edge.export_enabled" || n("missing") === 0) && n("canary") === 0 && r.revoke !== "failed";
 }
 
 /**
@@ -490,7 +496,7 @@ export function externalGate(get: Getter, facts: GateFacts, flag: ExternalFlag, 
     out.push({ flag, reason: "anchors_unknown", title: tr(SM.exporterHasNotConfirmedTheCurrent) });
   const side = edgeSideAnchorsUnconfirmed(facts.heartbeats, facts.edgeAnchorsSerial);
   if (side.length) out.push({ flag, reason: "anchors_unknown", title: tr(SM.edgeAndBridgeHaveNotConfirmed, { side: side.join(", ") }) });
-  if (!reconcileClean(facts.reconcile)) out.push({ flag, reason: "reconcile_dirty", title: tr(SM.theLatestEdgeReconciliationDidNot) });
+  if (!reconcileClean(facts.reconcile, flag)) out.push({ flag, reason: "reconcile_dirty", title: tr(SM.theLatestEdgeReconciliationDidNot) });
   for (const c of settingConditionsOf(flag, mode, facts.passwordSource ?? passwordSourceNoted())) if (conditionKind(c, mode) === "needed" && !c.ok(get)) out.push({ flag, reason: `setting_${c.id}`, title: c.failTitle?.(get) ?? c.title, keys: c.keys });
   if (flag !== "edge.export_enabled") {
     if (mode !== "basic" && !facts.alertMailOk) out.push({ flag, reason: "alert_mail_stale", title: tr(SM.noHighAlertEMailWas) });

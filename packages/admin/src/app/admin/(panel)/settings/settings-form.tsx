@@ -14,6 +14,8 @@ export interface SettingView {
   policyClass?: "operational" | "anchored" | "policy" | "immutable";
   pinned?: boolean; dbDiffers?: boolean;
   weakenNeedsApproval?: boolean;
+  /** A sentence under the description, with a link to the place on this page that it speaks of. */
+  note?: { text: string; href: string; label: string };
 }
 
 export function PolicyBadges({ i }: { i: Pick<SettingView, "policyClass" | "pinned" | "dbDiffers" | "weakenNeedsApproval"> }) {
@@ -88,8 +90,8 @@ function Fields({ category, items: all, pending, serverErrors, title, onClear, c
         const error = errors[i.key] ?? (touched[i.key] ? undefined : serverErrors[i.key]);
         const changed = kind === "secret" ? secretInput(text) !== null || Boolean(clears[i.key]) : text !== initial[i.key];
         const asJson = kind === "json" || (i.value === null && modes[i.key] === "json");
-        const errId = error ? `${id}-err` : undefined;
-        const described = [descId, errId].filter(Boolean).join(" ") || undefined;
+        const errId = error ? `${id}-err` : undefined, noteId = i.note ? `${id}-note` : undefined;
+        const described = [descId, noteId, errId].filter(Boolean).join(" ") || undefined;
         const options = i.options && kind === "string" && !asJson
           ? (i.options.some((o) => o.value === text) || text === "" ? i.options : [...i.options, { value: text, title: text }]) : null;
         return (
@@ -97,6 +99,9 @@ function Fields({ category, items: all, pending, serverErrors, title, onClear, c
             <div>
               <label className="setting-label" htmlFor={id}>{label}</label>
               {i.description ? <div className="setting-desc" id={descId}>{i.description}</div> : null}
+              {i.note ? (
+                <div className="setting-desc" id={noteId}>{i.note.text} <a href={i.note.href}>{i.note.label}</a></div>
+              ) : null}
               <div className="setting-meta badges">
                 <code className="code setting-key" title={FORM_TEXT.keyTitle}>{i.key}</code>
                 {i.required ? <Badge tone="warn" title={FORM_TEXT.requiredTitle}>{FORM_TEXT.required}</Badge> : null}

@@ -3,18 +3,20 @@ import { CONVERSION_ERROR_TITLES } from "../labels/en";
 const RETRY = "Click “Retry” on the record or retry all failed stages.";
 const DEV = "If retrying does not help, pass the code to the developers.";
 export const STAGE_ERROR_INFO: Record<string, StageErrorInfo> = {
-    converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Retrying will fail again. Ask the author to save the file in another format and upload it again." },
+    // one code for many reasons (an empty table, a damaged file, a lost original, a converter that gave up): each record keeps its own
+    converter_rejected: { title: "the document was not processed", advice: "The reason differs from record to record. Click “show these records” and hover over a reason to read it in full." },
     converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Possible causes: the size of the file, the number of its pages, the amount of its text, the amount of data after decompression, the size of the result, or insufficient memory. Splitting the file can help. If this document went to an external converter, its administrator can check its size limit." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Retrying will fail again. Ask the author to save the file as PDF or DOCX." },
-    converter_no_text: { title: "no text found in the file — it appears to be a scan", advice: "Retrying will fail again. Upload a version of the scan with recognised text." },
+    converter_no_text: { title: "no text found in the file", advice: "Upload a file that contains text; for a scan, a version with recognised text." },
+    office_index_bound: { title: "search preparation stopped: the passages of the document exceed the limit on their number or total length", advice: `The document can be read, but search may not find its text. ${DEV}` },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Check the converter key in “Settings”, then retry." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `The converter was busy or the file is large. ${RETRY}` },
     converter_network: { title: "the converter is unreachable over the network", advice: `Check that the converter is running, then retry. ${RETRY}` },
     converter_http: { title: "the conversion ended with an error", advice: `${RETRY} ${DEV}` },
-    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Ask the author to upload the file again." },
+    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Ask the author to upload the file again under another file name." },
     converter_assurance_conflict: { title: "the converter did not provide an export for this run", advice: `${RETRY} If the error persists, pass the code to the developers: the fast path did not return text either.` },
     converter_wait: { title: "waiting for the document converter", advice: "No action is needed: attempts are not consumed, and processing will resume automatically when the converter accepts the document." },
-    open_check: { title: "the text did not pass the check for a shared space", advice: "Retrying will fail again. Upload the document to a closed team space." },
+    open_check: { title: "the document did not pass the check for data open to agents", advice: "Retrying will fail again. See the record page for the reason." },
     open_check_fallback_failed: { title: "move to closed access after the check failed", advice: "Retry the move under “Data class moves” below — processing will continue automatically with closed access." },
     model_busy: { title: "the model was busy", advice: "No action is needed: the stage will retry automatically when the model is available." },
     model_slow: { title: "the model did not respond in time", advice: "No action is needed: the stage will retry automatically." },

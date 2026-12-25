@@ -12,6 +12,7 @@ export default overlay<typeof UPLOAD_REFUSAL>()({
   macros_as_pdf: "zum Beispiel als PDF",
   encrypted: "Die Datei scheint passwortgeschützt zu sein. Entfernen Sie das Passwort und laden Sie die Datei erneut hoch.",
   xls: "Ältere Excel-Tabellen (.xls) werden nicht angenommen. Speichern Sie die Tabelle als {format} und laden Sie sie erneut hoch.",
+  xlsx: "Excel-Arbeitsmappen (.xlsx) werden nicht angenommen. Speichern Sie das Blatt als CSV und laden Sie es erneut hoch.",
   mismatch_pdf: "Der Dateiname endet auf .{ext}, aber der Inhalt ist keine PDF-Datei. Prüfen Sie die Datei und laden Sie sie erneut hoch.",
   mismatch_word: "Der Dateiname endet auf .{ext}, aber der Inhalt ist kein Word-Dokument. Prüfen Sie die Datei und laden Sie sie erneut hoch.",
   mismatch_powerpoint: "Der Dateiname endet auf .{ext}, aber der Inhalt ist keine PowerPoint-Präsentation. Prüfen Sie die Datei und laden Sie sie erneut hoch.",

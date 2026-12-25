@@ -795,8 +795,8 @@
       "hint": "Der Verbindungspool des inneren Dienstes hat von einer ruhenden Verbindung einen Fehler erhalten; die nächsten Abfragen öffnen eine neue (kind – die Datenbank)"
     },
     "listen_failed": {
-      "title": "Das Abonnement der Exportwarteschlangen ist abgebrochen",
-      "hint": "LISTEN edge_outbox_* hält nicht: Der Exporter arbeitet im Polling (Widerruf – einmal pro Sekunde), und das Abonnement wird alle 5 s wiederhergestellt (kind – die Datenbank)"
+      "title": "Der Exporter konnte sein LISTEN-Abonnement nicht einrichten",
+      "hint": "Der Versuch, das LISTEN-Abonnement einzurichten, ist fehlgeschlagen. Nach dem Start fragt der Exporter die Warteschlangen auch im Polling ab. Das normale Polling-Intervall für den Widerruf beträgt eine Sekunde. Der Timer für die Wiederverbindung läuft alle fünf Sekunden ab, auch während des Starts. Läuft er während eines Versuchs ab, kann das einen einzigen sofortigen neuen Versuch auslösen, falls dieser Versuch scheitert. Nach dem Stopp des Listeners beginnt kein neuer Versuch. Eine Ersatzverbindung wartet auf die Bestätigung, dass die vorherige Verbindung geschlossen ist. Das Feld kind gibt die Datenbank an."
     },
     "anchors_accepted": {
       "title": "Der Prozess hat die Anker angenommen",
@@ -1072,7 +1072,7 @@
     },
     "team_link_paused": {
       "title": "Team-Anmeldelink pausiert",
-      "hint": "Abgelehnte Anmeldungen über einen Team-Link überschritten edge.team_link_failures_per_hour (scope hour) oder edge.team_link_failures_per_day (scope day): Möglicherweise errät jemand mit dem Link Passwörter. Neue Anmeldungen über den Link werden bis until (edge.team_link_pause_min) abgelehnt; darüber hergestellte Verbindungen arbeiten weiter. Ein Administrator kann die Pause im Panel aufheben (auftauen) oder den Link neu ausstellen"
+      "hint": "Abgelehnte Anmeldungen über einen Team-Link überschritten die geltende Schwelle pro Stunde (scope hour) oder pro Tag (scope day) (edge.team_link_failures_per_hour, edge.team_link_failures_per_day; 0 dort heißt: aus der Zahl der Personen mit Zugriff von außen berechnet): Möglicherweise errät jemand mit dem Link Passwörter. Neue Anmeldungen über den Link werden bis until (edge.team_link_pause_min) abgelehnt; darüber hergestellte Verbindungen arbeiten weiter. Ein Administrator kann die Pause im Panel aufheben (auftauen) oder den Link neu ausstellen"
     },
     "ad_counter": {
       "title": "Wenig Spielraum bis zur AD-Sperre",

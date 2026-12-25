@@ -9,7 +9,7 @@
 // an event without a positive integer id is not written or confirmed. A retry after a failed ack does not double: ids
 // written but not confirmed are kept until a successful ack (after a restart one batch may repeat).
 import { safeLogFields, type EdgeLogItem } from "@memory/wire/common";
-import { detectRunMode, registerInstanceLocale, registerInstanceProduct } from "@memory/shared";
+import { detectRunMode, poolMax, registerInstanceLocale, registerInstanceProduct } from "@memory/shared";
 import type pg from "pg";
 import { auditReplyInvalid, REPLY_INVALID_ALERT_EVERY_MS, type Bridge, type ReplyInvalidWrite } from "./lib/bridge-client.ts";
 import { boot, isMainModule, stopSignal, type BootDeps } from "./lib/boot.ts";
@@ -194,9 +194,9 @@ export async function main(deps: MainDeps = {}): Promise<number> {
   const b = boot(PROCESS, ROLE, deps);
   if (!b.ok) return b.exitCode;
   const { log, config, password } = b.boot;
-  const pool = (database: "memory_control" | "memory_audit"): pg.Pool =>
-    makePool({ host: config.pg.host, port: config.pg.port, database, user: ROLE, password, max: 2, application: PROCESS }, log);
-  const control = pool("memory_control"), audit = pool("memory_audit");
+  const pool = (name: "control" | "audit"): pg.Pool =>
+    makePool({ host: config.pg.host, port: config.pg.port, database: `memory_${name}`, user: ROLE, password, max: poolMax("intake", name), application: PROCESS }, log);
+  const control = pool("control"), audit = pool("audit");
   // the notice e-mails of the connections (edge-connections.ts) are written in the installation language, and their
   // subjects carry the name of the system; both follow each read of the settings
   registerInstanceLocale(innerLocaleSettings);

@@ -21,7 +21,7 @@ export default overlay<typeof LLMG>()({
   nightJobsHaveBeenWaitingMore: "des tâches de nuit attendent depuis plus de {span} à cause de la limite nocturne du modèle. Le reste sera traité les nuits suivantes. En attente du modèle : {forModel}",
   setByAnAdministrator: "défini par l’équipe d’administration",
   aCheckIsRunning: "une vérification est en cours",
-  theModelIsReservedForDeveloper: "le modèle est réservé aux vérifications de test de l’équipe de développement",
+  theModelIsReservedForDeveloper: "le modèle est réservé aux vérifications de test",
   pausedUntil: "en pause jusqu’à {hhmm} : {why}",
   modelDisabledUsingCannedResponses: "modèle désactivé : réponses prédéfinies utilisées",
   theModelRequiresATestLease: "le modèle exige une autorisation de test : elle expire à {hhmm}",

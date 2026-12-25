@@ -198,7 +198,7 @@ export function relayHandler(deps: RelayDeps): (req: IncomingMessage, res: Serve
         deps.log("warn", "relay_cn_denied", { call, cn });
         throw new RelayError(403, "relay_cn_denied", "call not allowed for this certificate");
       }
-      if (!entry.handler) throw new RelayError(404, "not_implemented", `the call body comes with stage ${entry.op.stage}`);
+      if (!entry.handler) throw new RelayError(404, "not_implemented", "this version does not serve the call");
       const publication = PUBLICATION_OPS.has(entry.route.operationId);
       if (publication) {
         if (deps.schema.state === "mismatch") throw new RelayError(409, "schema_mismatch", "the edge schema version differs from the bridge's");

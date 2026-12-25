@@ -7,7 +7,7 @@
 //   off            — switched off (provider none) or not configured: no AI for that role, full-text search covers it;
 //   ok             — configured, allowed by the data policy and (for the legacy gateway) served by it;
 //   unreachable    — the legacy model gateway does not answer its model list;
-//   misconfigured  — configured but not usable: a missing or refused value, a provider without an adapter yet, a model the
+//   misconfigured  — configured but not usable: a missing or refused value, a provider without an adapter, a model the
 //                    gateway does not serve;
 //   not_allowed    — the pair "base URL + model" is in neither models.allow_closed nor models.allow_open: every call is
 //                    refused, the stage waits;
@@ -17,7 +17,7 @@
 // and no AI at all is ok; true (an installation of an earlier version, set by its seed) — exactly what stopped the
 // service before this check stops it (fail_closed): a model key that was required and has no value (the gateway address and
 // key, the chat and embeddings model of the legacy gateway) and a model the gateway does not serve. Everything else that is
-// misconfigured — a value the address parser refuses, an own connection filled in half, a provider without an adapter yet —
+// misconfigured — a value the address parser refuses, an own connection filled in half, a provider without an adapter —
 // was degraded or did not exist before, and is degraded in both modes. Unreachable, not allowed and
 // unpinned are degraded in both modes too: temporary or a decision of the data policy, not a broken configuration (an
 // unpinned legacy address under anchors was fail_closed before, as an unset required key; no model call is allowed in
@@ -224,7 +224,7 @@ export function modelsHealth(settings: ModelsHealthSettings, o: { probe?: Legacy
   };
 }
 
-/** The `models` entry of health (the contract's check shape: ok, detail, level only; the roles go into the text for now). */
+/** The `models` entry of health (the contract's check shape: ok, detail, level only). */
 export function modelsCheck(m: ModelsHealth): { ok: boolean; level?: "warn"; detail: string } {
   return { ok: m.ok, ...(m.level ? { level: m.level } : {}), detail: m.detail };
 }

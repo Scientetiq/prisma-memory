@@ -15,6 +15,7 @@ import { refusedKind, type RefusedAddressKind } from "./models/address.ts";
 import { oidcAddressKind } from "./oidc.ts";
 import type { Settings } from "./settings.ts";
 import { SP_LDAP } from "./messages/setting-problems-ldap.ts";
+import { cmp } from "./nf.ts";
 
 export type LdapTlsMode = "ldaps" | "starttls" | "none";
 export const LDAP_TLS_MODES: readonly LdapTlsMode[] = ["ldaps", "starttls", "none"];
@@ -706,7 +707,7 @@ export async function directorySearch(cfg: LdapConfig, tokens: string[], o: { li
         if (!login) continue;
         hits.push({ display_name: textValue(pick(e, a.name), 200) ?? login, login, department: textValue(pick(e, a.department), 200), title: textValue(pick(e, a.title), 200) });
       }
-      hits.sort((x, y) => x.display_name.localeCompare(y.display_name, currentLocale()));
+      hits.sort((x, y) => cmp(x.display_name, y.display_name, currentLocale()));
       return { items: hits.slice(0, o.limit), truncated: hits.length > o.limit, server: `${svc.target.address}:${svc.target.port}` };
     } finally { await closeClient(svc.client); }
   });
@@ -955,7 +956,7 @@ export async function directoryGroupSearch(cfg: LdapConfig, tokens: string[], o:
       const r = await svc.client.search(base, { scope: "sub", filter: groupSearchFilter(tokens), sizeLimit: o.limit + 1, timeLimit: cfg.timeout_sec, derefAliases: "never", attributes: ["cn"] })
         .catch((e: unknown) => { throw e instanceof NoSuchObjectError ? new LdapFailure("ldap_base_dn_invalid", `group branch ${base}: ${clientText(e)}`) : searchFailure(e); });
       const items = (r.searchEntries as Array<Record<string, unknown> & { dn: string }>).map((e) => ({ dn: e.dn, name: textValue(pick(e, "cn"), 256) ?? firstRdnValue(e.dn) }));
-      items.sort((x, y) => x.name.localeCompare(y.name, currentLocale()));
+      items.sort((x, y) => cmp(x.name, y.name, currentLocale()));
       return { items: items.slice(0, o.limit), truncated: items.length > o.limit };
     } finally { await closeClient(svc.client); }
   });

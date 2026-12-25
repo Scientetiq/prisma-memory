@@ -49,7 +49,7 @@ export const CONVERTER_BLOCK_TEXT: Messages<typeof en.CONVERTER_BLOCK_TEXT> = {
   title: "Convertisseur de documents",
   state: "état du convertisseur",
   holdNew: "Suspendre les nouveaux documents",
-  holdNewConfirm: "Suspendre l’envoi des nouveaux documents au convertisseur ? Les documents déjà envoyés seront traités jusqu’au bout.",
+  holdNewConfirm: "Suspendre l’envoi des nouveaux documents au convertisseur ? Les documents déjà envoyés seront traités jusqu’au bout. La lecture intégrée des fichiers PDF et CSV sera suspendue elle aussi.",
   holdAll: "Tout suspendre",
   holdAllConfirm: "Suspendre toute la conversion des documents ? Les documents attendront que vous sélectionniez « Reprendre ».",
   resume: "Reprendre",
@@ -57,7 +57,7 @@ export const CONVERTER_BLOCK_TEXT: Messages<typeof en.CONVERTER_BLOCK_TEXT> = {
   probing: "Vérification…",
   accountChangedHint: "Cochez cette case uniquement si le compte de la mémoire sur le convertisseur a été changé volontairement. Les documents envoyés par l’ancien compte seront envoyés de nouveau.",
   accountChanged: " compte changé volontairement",
-  lead: "Un convertisseur configuré de manière adaptée peut traiter les fichiers qu’il prend en charge, dont les scans et les fichiers bureautiques, ainsi que les fichiers PDF importés pendant qu’il est connecté ; sans lui, la mémoire lit elle-même la couche texte des fichiers PDF. Le convertisseur est partagé par tout le monde et traite les documents dans l’ordre. Lorsqu’il est occupé ou indisponible, les documents attendent et reprennent automatiquement, sans consommer de tentatives. Une suspension met aussi en attente la lecture intégrée des fichiers PDF.",
+  lead: "Un convertisseur configuré de manière adaptée peut traiter les fichiers qu’il prend en charge, dont les scans et les fichiers bureautiques, ainsi que les fichiers PDF importés pendant qu’il est connecté ; sans lui, la mémoire lit elle-même la couche texte des fichiers PDF et les tableaux des fichiers CSV. Le convertisseur est partagé par tout le monde et traite les documents dans l’ordre. Lorsqu’il est occupé ou indisponible, les documents attendent et reprennent automatiquement, sans consommer de tentatives. La suspension décidée par l’équipe d’administration met aussi en attente la lecture intégrée des fichiers PDF et CSV.",
   confirmNewAccount: "Pour renvoyer les documents avec le nouveau compte, sélectionnez « compte changé volontairement » puis « Vérifier la connexion ».",
   recent: "Conversions récentes ({value1})",
   record: "Fiche",
@@ -374,6 +374,7 @@ export const UI_TEXT: Messages<typeof en.UI_TEXT> = {
   loadFailed: "Chargement impossible : {value1}.",
   externalUnavailable: "La connexion depuis l’extérieur n’est pas configurée sur ce serveur : prévenez l’administrateur de la mémoire.",
   externalUnavailableAdmin: "La connexion depuis l’extérieur n’est pas configurée sur ce serveur : la passerelle ne peut pas lire les ancres de confiance signées du périmètre externe (pas d’adresse MCP). Vérifiez le lien avec le serveur externe (setup edge-link) et la ligne edge_document_unavailable du journal de la passerelle.",
+  confirmationNotShown: "Rien n’a été fait\u00a0: la confirmation de cette action n’a pas pu s’afficher. Elle a besoin des scripts du navigateur. Autorisez les scripts pour ce site, rechargez la page et réessayez.",
 };
 
 export const VIEW_AS_TEXT: Messages<typeof en.VIEW_AS_TEXT> = {

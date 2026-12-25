@@ -11,6 +11,7 @@ import { withSettingsTx } from "./login-policy.ts";
 import { withAuditRead } from "./report-search-quality.ts";
 import { tr } from "@memory/i18n/context";
 import { CONV } from "./messages/converter-admin.ts";
+import { cmp } from "@memory/shared";
 
 type AdminAudit = (c: Context<any>, op: string, details?: Record<string, unknown>) => Promise<void>;
 type Cls = "open" | "closed";
@@ -176,7 +177,7 @@ export async function converterRecent(app: Pick<App, "db">, limit = 20): Promise
       reruns: Number(x.reruns ?? 0), new_runs: Number(x.new_runs ?? 0),
     });
   }
-  return all.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id)).slice(0, limit);
+  return all.sort((a, b) => cmp(b.updated_at, a.updated_at) || cmp(a.id, b.id)).slice(0, limit);
 }
 
 export const ORPHAN_RUNS_DAYS = 365;

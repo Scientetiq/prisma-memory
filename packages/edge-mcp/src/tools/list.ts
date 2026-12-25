@@ -13,6 +13,7 @@ import { mayOfferWrites } from "./me.ts";
 import { expandAlias, readableSpaces, resolveSpace, slugsOf, visibleSql } from "../data/spaces.ts";
 import { orgReviewOf, TOKENS_SQL } from "../data/records.ts";
 import { binder, isUuid, parsePath, RECORD_TYPES, recordPath, type Bind } from "../util.ts";
+import { cmp } from "@memory/mcp-core";
 
 export interface ListArgs { path?: string; limit?: number; cursor?: string; filters?: { archived?: boolean } }
 
@@ -106,7 +107,7 @@ export async function list(ctx: EdgeMcpContext, c: Caller, a: ListArgs): Promise
       { path: "/entities", kind: "folder", title: "Projects" },
     ];
   } else if (p.kind === "spaces") {
-    entries = [...spaces.values()].sort((x, y) => x.slug.localeCompare(y.slug))
+    entries = [...spaces.values()].sort((x, y) => cmp(x.slug, y.slug))
       .map((s) => ({ path: `/spaces/${s.slug}`, kind: "folder" as const, title: s.name, summary_line: s.description }));
   } else if (p.kind === "folder") {
     if (p.name !== "entities") throw notFound();

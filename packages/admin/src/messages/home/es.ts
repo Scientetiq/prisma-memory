@@ -9,6 +9,7 @@ export const text: Messages<typeof en.text> = {
   andMoreAreConnected: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `Conexiones activas: ${value0} y ${value1} más`,
   text: "texto",
   images: "imágenes",
+  csvTables: "tablas CSV",
   upToMb: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} · hasta ${value1} MB`,
   materialsLead: (t: { name: string; personal: boolean; defaultClass: "open" | "closed"; org?: boolean } | null, show: string): string => {
     const head = "Sube documentos y escribe notas";

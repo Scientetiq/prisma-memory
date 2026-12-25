@@ -38,4 +38,30 @@ export const models: Messages<typeof en.models> = {
   latency: (ms: number): string => `${ms} ms`,
   budget: "Estado del presupuesto", unknown: "Desconocido", enforced: "Se aplica el presupuesto", notEnforced: "No se aplica el presupuesto",
   exhausted: "Límite agotado", warning: "Cerca del límite", spentDay: "Gastado hoy (USD)", spentMonth: "Gastado este mes (USD)",
+  vectors: {
+    title: "Vectores obsoletos",
+    hint: "Un vector con fuente es obsoleto cuando su fuente guardada difiere de la fuente actual de la conexión. La fuente incluye el tipo de API, la dirección, el modelo, el espacio de vectores y la generación de vectores. Un vector sin fuente es obsoleto salvo que esté adoptado para la fuente actual y no se le aplique ninguna solicitud registrada de recálculo. La búsqueda semántica no usa un vector obsoleto del modelo que la búsqueda usa ahora. Si es de un candidato, el modelo que debe sustituirlo, la búsqueda no se ve afectada: sigue con el modelo actual hasta el cambio de modelo. Una ejecución del nuevo cálculo de vectores solo selecciona un vector obsoleto para recalcularlo con una solicitud registrada que ha leído. Recalcular un vector usa el modelo de búsqueda semántica y puede costar dinero.",
+    none: "No figura ninguna fuente. Pueden quedar vectores obsoletos en fragmentos apartados o en clases que la conexión no puede ver. Además, el ajuste retrieval.reembed.adoption_seen puede ocultar los avisos sobre vectores adoptados.",
+    stale: (id: string, count: string, at: string | null): string =>
+      `${id}: vectores obsoletos — ${count} (`
+      + (at === null ? "registrado, momento desconocido" : `registro del ${at} UTC`) + "; no es un recuento actual)",
+    adopted: (id: string, count: string): string => `${id}: los vectores guardados antes de una actualización se dieron por creados con la conexión que el worker vio en la adopción; su número en ese momento — ${count}. Si la fuente pudo haber cambiado entre el cálculo y la adopción, solicita el recálculo.`,
+    unknownNumber: "número desconocido",
+    button: "Recalcular vectores obsoletos",
+    confirmQuestion: "¿Recalcular los vectores obsoletos?",
+    confirmChange: "La solicitud abarca toda la instalación, no solo lo que figura en este bloque: todos los vectores obsoletos que se pueden recalcular. Incluye los vectores que el worker adoptó después de una actualización, también cuando un administrador ya los marcó como vistos. Recalcular vectores llama al modelo de búsqueda semántica; estas llamadas pueden costar dinero. El worker puede recalcular por partes los vectores que cumplen las condiciones. El intervalo del barrido es de 30 minutos de forma predeterminada. Un rechazo por el presupuesto de los modelos puede pausar el trabajo sin un aviso de parada. El recuento final excluye los registros ocultos o eliminados, las versiones antiguas, las clases que la conexión no puede ver y los fragmentos apartados. El ajuste puede seguir activado después de que termine el trabajo o desactivarse mientras aún hay vectores obsoletos. Mientras siga activado, un cambio de fuente puede provocar más llamadas de pago sin que se vuelva a guardar.",
+    confirmVerb: "Recalcular",
+    requested: "Hay un recálculo solicitado. El ajuste por sí solo no muestra si el worker ha registrado la solicitud para cada modelo ni cuánto trabajo queda.",
+    progress: (id: string, done: string, chunks: string, at: string): string =>
+      `${id}: fragmentos que el worker contó como listos — ${done} de ${chunks} `
+      + `(guardado el ${at} UTC; no es un recuento actual)`,
+    stopped: "El cálculo de vectores está detenido. El motivo figura en la línea de estado de salud «regeneración de representaciones para la búsqueda semántica».",
+    saved: "Recálculo solicitado", already: "Ya hay un recálculo solicitado", nothing: "No se solicitó nada: este bloque no muestra ahora vectores obsoletos ni vectores guardados antes de una actualización.",
+    notConfirmed: (code: string): string => `No está confirmado que se haya solicitado el recálculo: no llegó una respuesta clara al guardar (código ${code}). Cuando este bloque se vuelva a cargar, mostrará si hay un recálculo solicitado.`,
+    settingMissing: (setting: string): string => `No se solicitó nada: el ajuste «${setting}» no se encontró entre los ajustes de la instalación.`,
+    settingOtherKind: (setting: string, page: string, section: string): string => `No se solicitó nada: el ajuste «${setting}» contiene un valor que no es un objeto JSON. En la página «${page}», sección «${section}», vacía su campo y guarda; después introduce su valor como JSON y guárdalo. El valor predeterminado está en docs/models.md. Luego solicita aquí de nuevo el recálculo.`,
+    settingEmpty: (setting: string, page: string, section: string): string => `No se solicitó nada: el ajuste «${setting}» está vacío. Vuelve a definirlo en la página «${page}», sección «${section}»: introduce su valor como JSON y guárdalo. El valor predeterminado está en docs/models.md. Después, solicita aquí de nuevo el recálculo.`,
+    settingNotEditable: (setting: string): string => `No se solicitó nada: el ajuste «${setting}» contiene un valor que no es un objeto JSON, y la página de configuración no puede sustituir este valor. El valor predeterminado está en docs/models.md.`,
+    openSetting: "Abrir el ajuste",
+  },
 };

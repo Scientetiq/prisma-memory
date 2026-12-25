@@ -10,12 +10,13 @@ import { UPLOAD_REFUSAL } from "./messages/upload-refusals.ts";
 
 const KIND_GROUPS: ReadonlyArray<[ConverterFormatKind, string]> = [["pdf", "PDF"], ["word", "Word"], ["powerpoint", "PowerPoint"], ["excel", "Excel"]];
 
+/** The accepted formats by kind. CSV alone of the spreadsheets is named "CSV": beside "Excel" it would promise a workbook. */
 export function acceptedFormatsLine(formats: readonly ConverterFormat[]): string {
   const parts: string[] = [];
   for (const [kind, title] of KIND_GROUPS) {
     const of = CONVERTER_FORMATS.filter((f) => formats.includes(f) && CONVERTER_FORMAT_KIND[f] === kind);
     if (!of.length) continue;
-    parts.push(kind === "pdf" ? title : `${title} (${of.map((f) => f.toUpperCase()).join(", ")})`);
+    parts.push(kind === "pdf" ? title : of.length === 1 && of[0] === "csv" ? "CSV" : `${title} (${of.map((f) => f.toUpperCase()).join(", ")})`);
   }
   const last = tr(UPLOAD_REFUSAL.formats_text);
   return parts.length ? tr(UPLOAD_REFUSAL.formats_list, { list: parts.join(", "), last }) : last;
@@ -26,7 +27,12 @@ const MISMATCH = {
   excel: UPLOAD_REFUSAL.mismatch_excel, csv: UPLOAD_REFUSAL.mismatch_csv,
 } as const;
 
-export function sniffRefusalText(r: Extract<SniffResult, { ok: false }> | { refusal: "unsupported" }, formats: readonly ConverterFormat[]): string {
+/**
+ * `format` — the recognised format of a file that is refused because the format is not accepted now: a workbook .xlsx where
+ * CSV is accepted gets the advice to save the sheet as CSV.
+ */
+export function sniffRefusalText(r: Extract<SniffResult, { ok: false }> | { refusal: "unsupported"; format?: ConverterFormat },
+                                 formats: readonly ConverterFormat[]): string {
   const accepted = (): string => tr(UPLOAD_REFUSAL.accepted_formats, { formats: acceptedFormatsLine(formats) });
   switch (r.refusal) {
     case "macros": {
@@ -44,6 +50,8 @@ export function sniffRefusalText(r: Extract<SniffResult, { ok: false }> | { refu
     }
     case "zip_bomb": return tr(UPLOAD_REFUSAL.zip_bomb);
     case "damaged": return tr(UPLOAD_REFUSAL.damaged);
-    default: return tr(UPLOAD_REFUSAL.unsupported, { accepted: accepted() });
+    default:
+      if ("format" in r && r.format === "xlsx" && formats.includes("csv")) return tr(UPLOAD_REFUSAL.xlsx);
+      return tr(UPLOAD_REFUSAL.unsupported, { accepted: accepted() });
   }
 }

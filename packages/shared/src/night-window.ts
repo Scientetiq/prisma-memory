@@ -3,7 +3,7 @@ import { instanceTz } from "./zoned-time.ts";
 interface SettingsLike { get<T>(path: string, fallback: T): T }
 
 export interface NightWindow { weekdays: string; weekends: string; tz: string; mode?: "window" | "off" }
-/** A complete window (functions read w.tz directly); the stored setting has no tz since — see nightWindowOf. */
+/** A complete window (functions read w.tz directly). The seeded setting has no tz: nightWindowOf gives it the instance zone. */
 export const DEFAULT_WINDOW: NightWindow = { weekdays: "21:00-06:00", weekends: "20:00-09:00", tz: "UTC" };
 
 /**

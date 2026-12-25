@@ -253,6 +253,19 @@ async function inTrash(db: pg.Pool, recordId: string): Promise<boolean> {
 }
 
 /**
+ * A stage of a record in the trash waits for its restore: pending, the attempt of the pass returned, the claim dropped.
+ * With `token` only under that claim and while the stage is running (a stage that was given back keeps the token);
+ * false — the stage is not this pass's any more.
+ */
+export async function parkInTrash(c: Pick<pg.Pool, "query"> | Pick<pg.PoolClient, "query">, recordId: string, stage: Stage, token?: string): Promise<boolean> {
+  const r = await c.query(
+    `UPDATE record_stages SET status = 'pending', attempts = GREATEST(attempts - 1, 0), last_error = ${token ? "$4" : "$3"}, claim_token = NULL, updated_at = now()
+     WHERE record_id = $1 AND stage = $2 AND ${token ? "claim_token = $3 AND status = 'running'" : "status IN ('pending','running','failed')"}`,
+    [recordId, stage, ...(token ? [token] : []), IN_TRASH_TEXT]);
+  return (r.rowCount ?? 0) > 0;
+}
+
+/**
  * Log line fields of a converter error without its text: HTTP code, length of `detail` and the first 12 hex
  * of its sha256.
  */
@@ -364,8 +377,7 @@ export async function runStage(ctx: Ctx, job: StageJob, work: (claim: StageClaim
     }
     // a record in the trash: the stage is not "skipped for good" but waits for a restore; the claim attempt returns
     if (status === "skipped" && await inTrash(db, job.record_id)) {
-      await db.query(`UPDATE record_stages SET status = 'pending', attempts = GREATEST(attempts - 1, 0), last_error = $4, claim_token = NULL, updated_at = now() WHERE ${fence}`,
-                     [job.record_id, job.stage, token, IN_TRASH_TEXT]);
+      await parkInTrash(db, job.record_id, job.stage, token);
       log.info("stage_in_trash", { stage: job.stage, record_id: job.record_id, lane: job.lane });
       return null;
     }

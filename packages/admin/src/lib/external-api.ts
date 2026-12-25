@@ -1,7 +1,7 @@
 // Typed client of the panel's calls on one colleague's external access (administrator listener).
 import "server-only";
 import { gw, tryGw } from "./api";
-import { personPath, PERSON_ALLOW_AGAIN_STEP, type ExternalStatusView } from "./external-access";
+import { personLinkRevokePath, personPath, PERSON_ALLOW_AGAIN_STEP, type ExternalStatusView } from "./external-access";
 
 /** Answer of a switch-off or of "allow again": whether the call changed the state; or an approval request. */
 export type PersonAccessAnswer = { disabled?: boolean; enabled?: boolean } | null;
@@ -9,6 +9,12 @@ export type PersonAccessAnswer = { disabled?: boolean; enabled?: boolean } | nul
 export const disablePerson = (id: string): Promise<PersonAccessAnswer> => gw<PersonAccessAnswer>(personPath(id, "disable"), { method: "POST", body: {} });
 /** Undoes an administrator's switch-off. Needs a personal administrator session (403 human_session_required otherwise). */
 export const allowPersonAgain = (id: string): Promise<PersonAccessAnswer> => gw<PersonAccessAnswer>(personPath(id, PERSON_ALLOW_AGAIN_STEP), { method: "POST", body: {} });
+
+/** Answer of the revocation of a personal link: how many connections made through it were disconnected. */
+export type PersonLinkRevokeAnswer = { revoked?: boolean; revoked_connections?: number } | null;
+/** Revokes a colleague's live personal link with everything made through it. Needs a personal administrator session (403
+ *  human_session_required otherwise); 404 — there is no live link (any more). */
+export const revokePersonLink = (id: string): Promise<PersonLinkRevokeAnswer> => gw<PersonLinkRevokeAnswer>(personLinkRevokePath(id), { method: "POST", body: {} });
 
 /** The panel's status of sign-in from outside, read once inside one branch of an action's answer (never from the form);
  *  null when it cannot be read — the caller then answers as in an installation with a directory. */

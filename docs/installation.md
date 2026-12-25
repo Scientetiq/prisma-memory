@@ -209,11 +209,13 @@ a second installation on the same server are described in `deploy/compose/README
 [A second install on one server](../deploy/compose/README.md#a-second-install-on-one-server).
 
 A running installation starts again when Docker starts; a stopped one stays stopped. With the
-[external server](external-server.md) set up, its link services and the external part's own processes come back after a
-restart of Docker or a reboot through their boot commands (`deploy/compose/setup edge-link boot`, the external part's
-`setup boot`), which start only what Docker left stopped while the core runs. To have them run at every start of
-Docker, install the boot unit once as root; `setup` and `setup edge-link up` print the command with the values of the
-installation, for example:
+[external server](external-server.md) set up, its link services and the external part's own processes have boot
+commands for the time after a restart of Docker or a reboot (`deploy/compose/setup edge-link boot`, the external part's
+`setup boot`). The internal command waits for `db` and `gateway`. The external command waits for `edge-pg` and the
+front. Each tries to start eligible existing containers. The internal command can also attempt the address repair
+described in [the external-server guide](external-server.md#when-the-relay-does-not-run-after-a-restart). To have them
+run at every start of Docker, install the boot unit once as root; `setup` and `setup edge-link up` print the command
+with the values of the installation, for example:
 
 ```bash
 sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-inner /home/user/prisma-memory/deploy/compose
@@ -263,13 +265,18 @@ on why it matters and one button that opens the page where it is done.
 | Group | Steps |
 | --- | --- |
 | Required | create the administrator (done by the first sign-in); connect the models; set up employee sign-in (the company directory, single sign-on or accounts made by hand); add people and link your own account to your person |
-| Recommended on the first day | set the address of memory (`access.workplace_url`); turn on mail; add a second step to the panel sign-in; connect a document converter (optional: without one the memory reads the text layer of PDF files itself, and recognising scans and reading office files need a converter; none is publicly available in this release, see [Document formats](./configuration.md#document-formats)) |
-| When everything is ready | look at the workplace as an employee; **Finish setup** |
+| Recommended on the first day | set the address of memory (`access.workplace_url`); turn on mail; add a second step to the panel sign-in; connect a document converter (optional: without one the memory reads the text layer of PDF files and the tables of CSV files itself, and recognising scans and reading Word, PowerPoint and Excel files need a converter; none is publicly available in this release, see [Document formats](./configuration.md#document-formats)) |
+| When everything is ready | on a new installation, first the keyword search languages (below this table; not a step of the panel's list); look at the workplace as an employee; **Finish setup** |
 
 Work from top to bottom: the green button marks the first required step that is not done. A done step keeps its row,
 ticked. The counter shows the required steps only. **Finish setup** closes setup mode, with the same confirmation as on
 the **Security mode** page; on the home page it is available once the required steps are done. Without a separate
 admin plane there is no setup mode, and the list has nine steps.
+
+On a new installation, before the first documents, notes and meetings, those of **View as** included, save the list of
+keyword search languages in Settings, tab Search, and reload the page until the block **Keyword search language** shows
+it as applied in both databases. If it still does not after a few minutes, start the change in the block; when it
+refuses, it gives the reason. See [Keyword search languages](./configuration.md#keyword-search-languages).
 
 The step that looks at the workplace as an employee opens the panel page **View as** (titled **Preview**). It creates
 two fictional people with fixed logins, `demo.head@corp.test` and `demo.employee@corp.test`, in a demo department,
@@ -296,8 +303,8 @@ Some settings of the directory are protected settings: on a new installation set
 
 ## Models
 
-**What it provides.** A chat model writes the summaries and extracts the events of each record. An embedding
-model adds search by meaning. An installation without models stores records and searches them by keyword.
+**What it provides.** A chat model writes the summary of a meeting, extracts its events and describes a document.
+An embedding model adds search by meaning. An installation without models stores records and searches them by keyword.
 
 **Which data goes where:**
 
@@ -590,6 +597,10 @@ where its private address counts as internal.
 
 ## Upgrade and backup
 
+With the [external server](external-server.md) set up, stop it first, on its own host:
+`docker compose -p prisma-edge stop`. People can already work while the upgrade can still roll back on its own, and what
+they change then must not reach it. [Its own upgrade](external-server.md#upgrading) starts it again.
+
 An installation runs the version of the repository it was installed from. To move it to a newer release, get the new
 tree in the **same folder** and run `setup upgrade` there, as the user who installed it:
 
@@ -598,9 +609,14 @@ git fetch --tags && git checkout <tag>
 deploy/compose/setup upgrade
 ```
 
+After an upgrade that rolled back by itself, do not start the external server. Follow
+[When the upgrade went back by itself](external-server.md#when-the-upgrade-went-back-by-itself), whether you try the
+upgrade again or stay on the installed version.
+
 Pass the options of the installation again, for example `--home` and `--instance` for a second installation on the
 server, and `--offline KIT` with a kit made from the new tree. `setup upgrade` asks one question that names both
-versions; `--yes` answers it, and without a terminal `--yes` is required. In this order, it:
+versions; `--yes` answers it, and without a terminal `--yes` is required. With `--yes` nothing waits for the external
+server to be stopped: stop it before you run the command. In this order, `setup upgrade`:
 
 1. runs the checks of `setup` and refuses (exit 3, nothing changed) when there is no installation here, when the tree
    has no version (an unpacked archive without a `VERSION` file), when the tree is the installed version (`nothing to
@@ -622,15 +638,26 @@ versions; `--yes` answers it, and without a terminal `--yes` is required. In thi
 The installation is down from step 3 until the new version reports healthy: the time to copy the database and to start.
 The build runs before, while the installation still serves.
 
+Restart agent sessions that were open during an upgrade: a session that keeps the older tool list can reject an answer
+of the new version.
+
 If anything fails after the copy, `setup upgrade` rolls back on its own and exits 1: it stops every service, moves the
 upgraded database into the saved folder as `pg.failed`, puts the copy back as `data/pg`, puts the saved `.env` back and
 starts the installed version with its own images, without a build. The tree stays at the new version: fix the cause
 and run `setup upgrade` again, or check out the installed commit before you run `setup`. An interrupted upgrade
 (Ctrl-C) rolls back the same way. Run the upgrade in a session that survives a dropped connection, for example `tmux`
-or `screen`: a run that is cut off hard cannot roll back on its own, and the next `setup upgrade` then names the
-unfinished upgrade.
+or `screen`: a run that is cut off hard cannot roll back on its own.
 
-To go back after a finished upgrade, or after an upgrade that was stopped hard, run:
+After an upgrade that was cut off hard, first look for the file `<home>/upgrade/current`. If it is there, go back as
+described below. If it is not there, do not roll back: `--rollback` could take the copy of an earlier upgrade. Run
+`setup upgrade` again instead; if it says `nothing to upgrade`, the installation already has the new version. With a
+site folder, then run `deploy/compose/setup`: it starts the site services and runs the hook `post-install`, but not a
+missed `post-upgrade` hook.
+
+To go back after a finished upgrade, or after one that was cut off hard and left the file `<home>/upgrade/current`, run
+the command below. Its question names both versions and the time of the copy: answer no if they are not those of this
+upgrade. With the link to the [external server](external-server.md) set up, do not run it from here: follow
+[Rolling back](external-server.md#rolling-back) instead, which contains this command and what comes before and after it.
 
 ```bash
 deploy/compose/setup upgrade --rollback
@@ -642,10 +669,6 @@ Afterwards the installation runs the earlier version, but the folder keeps the n
 refuses, because the tree and the installation differ: check out the commit that the rollback names (`to run setup
 again, check out <commit> in this folder`) before you run `setup` of the earlier version again, or run
 `setup upgrade` from the newer tree to upgrade again.
-With the [external server](external-server.md) link set up, the rollback refuses until
-`deploy/compose/setup edge-link sign-anchors --without-calls` has run; going back to 0.1.x, which has no link, stops
-the link first ([rolling back](external-server.md#rolling-back)). After a rollback to a version that has the link,
-run `deploy/compose/setup edge-link up`: the rollback leaves the link services on the newer version's images.
 
 `setup upgrade` never deletes anything. The saved folder holds a full copy of the database, and with it every secret
 stored in the database: keep it private, and remove it yourself once the new version has proved itself.

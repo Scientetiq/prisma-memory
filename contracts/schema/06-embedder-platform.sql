@@ -1,12 +1,12 @@
 -- ============================================================================
--- Schema · L3 · embedders. Applied on every deploy by a superuser: to memory_control with -v target=control, to
+-- Schema · embedders. Applied on every deploy by a superuser: to memory_control with -v target=control, to
 -- memory_open and memory_closed with -v target=records. Idempotent.
 -- Run: psql -d <database> -v target=control|records -f 06-embedder-platform.sql
 -- The schema registers no embedding model and never changes which one is active: a fresh install has no
 -- embedder and searches by keyword until a model is configured; an install upgraded from an earlier version keeps its
 -- registry rows and vectors untouched; its vector indexes are rebuilt once in the per-embedder expression form.
--- Each feature adds its own marked block (-- [E:<name>] … -- [/E:<name>]) inside the branch it needs and never
--- reorders the blocks of others.
+-- A block marked -- [E:<name>] … -- [/E:<name>] holds the statements of one feature in the branch of its database
+-- (control or records); the blocks are applied in the order in which they stand.
 -- ============================================================================
 \if :{?target}
 \else
@@ -321,15 +321,25 @@ SELECT :'target' = 'control' AS is_control \gset
   -- An index with the same expression under any name counts; a new one is
   -- records_title_fts_<config>_idx. Run-time DDL of the worker goes only through this helper (no DDL right on records):
   -- the name is checked by its rule and must be a configuration of this database; nothing else reaches the SQL text.
+  -- The comparison takes the expression as PostgreSQL prints it and, inside it, the configuration as its own type
+  -- prints it (a name PostgreSQL always quotes, such as the key word select, stands in double quotes), with the
+  -- quoting of every identifier off and names resolved in the function's own search path, whatever the calling
+  -- session sets.
   CREATE OR REPLACE FUNCTION memory_fts_title_index_ensure(p_config text)
   RETURNS text LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path = pg_catalog, public, pg_temp SET lock_timeout = '5s' AS $fn$
+  SET search_path = pg_catalog, public, pg_temp SET lock_timeout = '5s' SET quote_all_identifiers = off AS $fn$
   DECLARE
     v_name text;
     v_have text;
+    v_expr text;
     v_pass int;
   BEGIN
-    IF p_config IS NULL OR p_config !~ '^[a-z_]{1,40}$' OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_ts_config t WHERE t.cfgname = p_config AND pg_catalog.pg_ts_config_is_visible(t.oid)) THEN
+    IF p_config IS NULL OR p_config !~ '^[a-z_]{1,40}$' THEN
+      RAISE EXCEPTION 'title index: unknown text search configuration' USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+    SELECT format('to_tsvector(%L::regconfig, title)', t.oid::regconfig) INTO v_expr
+      FROM pg_catalog.pg_ts_config t WHERE t.cfgname = p_config AND pg_catalog.pg_ts_config_is_visible(t.oid);
+    IF NOT FOUND THEN
       RAISE EXCEPTION 'title index: unknown text search configuration' USING ERRCODE = 'invalid_parameter_value';
     END IF;
     v_name := 'records_title_fts_' || p_config || '_idx';
@@ -337,7 +347,7 @@ SELECT :'target' = 'control' AS is_control \gset
       SELECT c.relname INTO v_have
         FROM pg_index x JOIN pg_class c ON c.oid = x.indexrelid JOIN pg_am a ON a.oid = c.relam
        WHERE x.indrelid = 'public.records'::regclass AND a.amname = 'gin' AND x.indisvalid
-         AND pg_get_expr(x.indexprs, x.indrelid) = format('to_tsvector(%L::regconfig, title)', p_config)
+         AND pg_get_expr(x.indexprs, x.indrelid) = v_expr
          AND pg_get_expr(x.indpred, x.indrelid) = '(title IS NOT NULL)'
        ORDER BY c.relname LIMIT 1;
       IF v_have IS NOT NULL THEN
@@ -364,7 +374,7 @@ SELECT :'target' = 'control' AS is_control \gset
   -- Without a config row nothing is dropped.
   CREATE OR REPLACE FUNCTION memory_fts_title_index_prune()
   RETURNS text[] LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path = pg_catalog, public, pg_temp SET lock_timeout = '5s' AS $fn$
+  SET search_path = pg_catalog, public, pg_temp SET lock_timeout = '5s' SET quote_all_identifiers = off AS $fn$
   DECLARE
     v_keep    text[];
     v_name    text;
@@ -377,7 +387,10 @@ SELECT :'target' = 'control' AS is_control \gset
     FOR v_name IN
       SELECT c.relname FROM pg_index x JOIN pg_class c ON c.oid = x.indexrelid
        WHERE x.indrelid = 'public.records'::regclass AND c.relname ~ '^records_title_fts_[a-z_]{1,40}_idx$'
-         AND pg_get_expr(x.indexprs, x.indrelid) = format('to_tsvector(%L::regconfig, title)', substring(c.relname FROM '^records_title_fts_([a-z_]{1,40})_idx$'))
+         AND pg_get_expr(x.indexprs, x.indrelid) = (
+               SELECT format('to_tsvector(%L::regconfig, title)', t.oid::regconfig) FROM pg_catalog.pg_ts_config t
+                WHERE t.cfgname = substring(c.relname FROM '^records_title_fts_([a-z_]{1,40})_idx$')
+                  AND pg_catalog.pg_ts_config_is_visible(t.oid))
          AND NOT (substring(c.relname FROM '^records_title_fts_([a-z_]{1,40})_idx$') = ANY (v_keep))
        ORDER BY c.relname
     LOOP
@@ -389,6 +402,49 @@ SELECT :'target' = 'control' AS is_control \gset
   $fn$;
   REVOKE ALL ON FUNCTION memory_fts_title_index_prune() FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION memory_fts_title_index_prune() TO memory_worker;
+
+  -- Drop the title index of one configuration that neither list of the row names: only records_title_fts_<config>_idx
+  -- with that configuration's expression. False for a name that fails the rule of ensure, without a row, for a name in
+  -- either list, and when no such index is there. The caller makes each call a statement by itself. It is created with
+  -- its rights in one statement, so an interrupted apply never leaves it callable by PUBLIC.
+  DO $fts_drop$
+  BEGIN
+    EXECUTE $fn$
+  CREATE OR REPLACE FUNCTION memory_fts_title_index_drop(p_config text)
+  RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = pg_catalog, public, pg_temp SET lock_timeout = '1s' SET quote_all_identifiers = off AS $body$
+  DECLARE
+    v_configs text[];
+    v_pending text[];
+    v_name    text;
+  BEGIN
+    IF p_config IS NULL OR p_config !~ '^[a-z_]{1,40}$'
+       OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_ts_config t
+                       WHERE t.cfgname = p_config AND pg_catalog.pg_ts_config_is_visible(t.oid)) THEN
+      RETURN false;
+    END IF;
+    SELECT rc.fts_configs, rc.fts_pending INTO v_configs, v_pending FROM public.retrieval_config rc LIMIT 1;
+    IF NOT FOUND OR p_config = ANY (v_configs) OR p_config = ANY (coalesce(v_pending, '{}')) THEN
+      RETURN false;
+    END IF;
+    v_name := 'records_title_fts_' || p_config || '_idx';
+    IF NOT EXISTS (SELECT 1 FROM pg_index x JOIN pg_class c ON c.oid = x.indexrelid
+                    WHERE x.indrelid = 'public.records'::regclass AND c.relname = v_name
+                      AND pg_get_expr(x.indexprs, x.indrelid) = (
+                            SELECT format('to_tsvector(%L::regconfig, title)', t.oid::regconfig)
+                              FROM pg_catalog.pg_ts_config t
+                             WHERE t.cfgname = p_config AND pg_catalog.pg_ts_config_is_visible(t.oid))) THEN
+      RETURN false;
+    END IF;
+    EXECUTE format('DROP INDEX public.%I', v_name);
+    RETURN true;
+  END
+  $body$
+  $fn$;
+    REVOKE ALL ON FUNCTION memory_fts_title_index_drop(text) FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION memory_fts_title_index_drop(text) TO memory_worker;
+  END
+  $fts_drop$;
 
   -- every deploy: each applied configuration (and that of a rebuild in progress) has its title index
   DO $m32t$

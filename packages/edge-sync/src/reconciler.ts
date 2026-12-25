@@ -51,7 +51,7 @@ import {
   type RevokeItem,
   type Tree,
 } from "@memory/wire/common";
-import { detectRunMode } from "@memory/shared";
+import { detectRunMode, poolMax } from "@memory/shared";
 import type pg from "pg";
 import { auditReplyInvalid, inventoryAll, type Bridge } from "./lib/bridge-client.ts";
 import { sweepClean } from "./lib/sweep.ts";
@@ -723,13 +723,13 @@ export async function main(deps: MainDeps = {}): Promise<number> {
   if (!b.ok) return b.exitCode;
   const { log, config, password, rest } = b.boot;
   const pools: pg.Pool[] = [];
-  const pool = (database: "memory_control" | "memory_open" | "memory_audit"): pg.Pool => {
-    const p = makePool({ host: config.pg.host, port: config.pg.port, database, user: ROLE, password, max: 3, application: PROCESS }, log);
+  const pool = (name: "control" | "open" | "audit"): pg.Pool => {
+    const p = makePool({ host: config.pg.host, port: config.pg.port, database: `memory_${name}`, user: ROLE, password, max: poolMax("reconciler", name), application: PROCESS }, log);
     pools.push(p);
     return p;
   };
-  const control = pool("memory_control");
-  const open = pool("memory_open"), audit = pool("memory_audit");
+  const control = pool("control");
+  const open = pool("open"), audit = pool("audit");
   // 502 edge_reply_invalid of the bridge, also as a log event: the worker raises the alarm with mail
   b.boot.onReplyInvalid(auditReplyInvalid(audit, async () => (await readInnerSettings(control)).instanceId));
   const r = new Reconciler({ store: new PgReconcileStore(control, open, audit), bridge: b.boot.makeBridge,

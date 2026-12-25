@@ -4,7 +4,9 @@ Use this guide to bring documents, meetings, notes and entity names into **Prism
 It covers the built-in connectors of this release, the automation templates, a person's own sources, the meeting
 accounts a person connects (Zoom and Google Meet), a meeting transcription service, and writing a connector with the
 SDK.
-See also: [configuration](./configuration.md), [meeting upload](../contracts/skills/prisma-memory/references/meetings.md#upload), and [connector development](../CONTRIBUTING.md#connectors-and-integrations).
+See also: [configuration](./configuration.md),
+[meeting upload](../contracts/skills/prisma-memory/references/meetings.md#upload), and
+[connector development](../CONTRIBUTING.md#connectors-and-integrations).
 
 ## The essentials in one minute
 
@@ -92,7 +94,26 @@ HTTP response alone does not prove delivery. The state route is
 
 - Credentials belong in the encrypted connector secret store, separate from ordinary configuration.
 - Staged files and transcripts go to the closed bucket, including while delivery is held.
-- Outbound requests (the `mcp_source` lookup) use the manifest host policy and the core egress client.
+- An `mcp_source` connector receives names from records. When the chat model names a company, a deal, a document or
+  another entity in a meeting or a document, the entity is of a kind the connector is set up to look up, and the
+  worker's copy of the entity registry has no entity of the same kind whose name or alias matches that name, the worker
+  sends the name to the connector's search tool: one line of at most 200 characters and the number of hits wanted,
+  nothing else of the record. It does so for open and for closed records alike. Names are compared after the worker's
+  normalization, which sets aside letter case, straight and double quotation marks and, in many cases, a legal form
+  such as LLC or GmbH; some short forms, such as AG, are set aside only in their usual capitals, so `Example ag` does
+  not match a registry entry `Example AG` and can be sent. The worker trusts its copy for a minute after it last
+  checked it against the registry and keeps it for a whole run of a record's entities stage, so an entity added
+  meanwhile can still be looked up. Names the model marks as a person or a project are matched inside the
+  installation and are not sent.
+- The setting `processing.entity_linking` governs these requests. The worker tries to read its settings again every
+  minute and checks `external_lookup` before each name; a change takes effect once such a reading has succeeded. Set
+  to `false`, it stops the names not yet sent. A name whose lookup has begun goes to the matching connectors one after
+  another, with up to 20 seconds for each request, and can still reach the next ones; a connector that fails ends the
+  lookup of that name, and the connectors after it are not asked. `max_lookups_per_record`, 10 by default, caps the
+  names looked up in one run of a record's entities stage; one name can go to more than one connector, and a run that
+  is retried counts from zero again. The connector's own test sends only the fixed query `connection test`.
+- Requests of an `mcp_source` lookup use the manifest host policy and the core egress client; they go only to that
+  connector's configured URL.
 - Logs and audit events contain identifiers, codes and counters; they exclude content and credentials.
 
 Held and failed staged bodies expire after seven days and then need redelivery from the source.
@@ -527,6 +548,10 @@ address counts as internal, on an installation with `--profile internal-http` (s
 [Where the routes answer](#the-essentials-in-one-minute)).
 
 ## Write your own connector
+
+There are two ways to build a source of your own. A separate program that sends signed items to a `webhook`
+connector needs no change of the product. This section describes the other way, a connector kind compiled into the
+product's build.
 
 Connectors are written against the SDK in `packages/connectors/src/sdk/`: the types, the manifest, configuration and
 item checks, the errors, the log events, the webhook signatures and the conformance kit. The SDK is published under

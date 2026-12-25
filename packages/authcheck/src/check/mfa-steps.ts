@@ -278,6 +278,8 @@ export async function takeTicket(core: Core, db: Queryable, t: HeldTicket, perso
 
 /** The refusal reason of the running code step, for counting on a team link (links.ts). */
 const codeRefusal = new AsyncLocalStorage<{ reason: string | null }>();
+/** The method's refusals under the names links.ts counts on a team link. */
+const CODE_REASON: Record<string, string> = { bad: "code_bad", locked: "code_locked" };
 
 function codeRefuse(core: Core, reason: string, f: Record<string, unknown> = {}): Answer {
   core.log.info("code_refused", { reason, ...f });
@@ -372,7 +374,7 @@ async function codeStepInner(core: Core, req: LoginRequestPayload, link: Request
       }
       if (!r.ok || verdict !== "ok") {
         await failEvent(c);
-        return codeRefuse(core, r.ok ? "verdict" : r.reason, { person_id: person.id, acct });
+        return codeRefuse(core, r.ok ? "verdict" : CODE_REASON[r.reason] ?? r.reason, { person_id: person.id, acct });
       }
       const at = core.now();
       const ticket = (core.random ?? randomBytes)(32).toString("base64url");

@@ -11,7 +11,7 @@ export const text = {
   tomorrowAt: (value0: string | number | null | undefined): string => `tomorrow at ${value0}`,
   at2: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} at ${value1}`,
   theOrganiserCanSelectRetryOn: (value0: string | number | null | undefined): string => `${value0} — the organiser can select “Retry” on the meeting page`,
-  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} — retrying will not help; contact your administrator`,
+  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} — automatic retries have stopped; contact your administrator`,
   theModelIsBusyNowWe: (value0: string | number | null | undefined): string => `the model is busy now; we will try again ${value0}. You do not need to do anything`,
   theModelWasBusyTryingAgain: "the model was busy; trying again, usually within a few minutes",
   theSummaryWillBeReadyAfter: "the summary will be ready after night processing",

@@ -9,6 +9,7 @@ export const text: Messages<typeof en.text> = {
   andMoreAreConnected: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} et ${value1} autres sont connectés`,
   text: "texte",
   images: "images",
+  csvTables: "tableaux CSV",
   upToMb: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} · ${value1} Mo maximum`,
   materialsLead: (t: { name: string; personal: boolean; defaultClass: "open" | "closed"; org?: boolean } | null, show: string): string => { const head = "Importez des documents et écrivez des notes"; if (!t) return `${head}.`; if (t.personal) return t.defaultClass === "closed" ? `${head}. Les nouvelles fiches ne sont visibles que de vous ; vous pouvez montrer une fiche aux agents IA sur sa page : « ${show} ».` : `${head}. Vous et vos agents IA voyez les nouvelles fiches.`; const who = t.org ? "tout le personnel de l’entreprise" : `les membres de « ${t.name} »`; return t.defaultClass === "closed" ? `${head} : ${who} peuvent les voir, mais pas les agents IA.` : `${head} : ${who} et leurs agents IA peuvent les voir.`; },
 };

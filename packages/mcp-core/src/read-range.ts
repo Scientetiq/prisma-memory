@@ -4,6 +4,7 @@
 import { approxTokens, takeTokens } from "./budget.ts";
 import { invalid, MemoryError, notFound } from "./errors.ts";
 import type { McpTexts } from "./texts/index.ts";
+import { nf } from "./nf.ts";
 
 /**
  * Transcript time mark — the same expression as TIME_MARK in @memory/shared (transcript-format.ts):
@@ -33,7 +34,7 @@ export const PAGE = /^\s*<!--\s*page:\s*(\d+)\s*-->\s*$/;
 const TS = TIME_MARK;
 // anchor — from the title normalized to NFC: in an NFD text the mark U+0306/U+0308 is no letter and would split the
 // anchor; the same rule is in the workplace (admin/src/lib/markdown.ts), so anchors of NFD records match
-const anchorOf = (title: string): string => title.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "section";
+const anchorOf = (title: string): string => nf(title, "NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "section";
 const WS = /\s/, LINE_BREAK = /[\n\r\u2028\u2029]/;
 /**
  * Text lines: line splitting accepts LF, CRLF and CR. New records are stored with LF; a record may have only CR.
@@ -111,7 +112,7 @@ export function buildToc(text: string, type: string): TocEntry[] {
 }
 
 /** Links of a section path to compare: " > " splits; case, extra spaces, Unicode form (NFC/NFD) do not matter. */
-const links = (s: string): string[] => s.normalize("NFC").split(">").map((x) => x.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean);
+const links = (s: string): string[] => nf(s, "NFC").split(">").map((x) => x.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean);
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** How many same-named sections an error names; the agent finds the rest in toc. */
@@ -179,7 +180,7 @@ function selectRange(text: string, type: string, r: Range, texts: McpTexts): Sel
     // a section is cut by line numbers from the same pass that builds the contents: headings inside ``` do not move the anchors
     const toc = tocLines(text, type);
     // an anchor copied in NFD is the same anchor (anchors are in NFC)
-    const anchor = r.anchor?.normalize("NFC");
+    const anchor = r.anchor == null ? undefined : nf(r.anchor, "NFC");
     const start = anchor ? toc.find((e) => e.anchor === anchor) : findSection(toc, r.section ?? "", texts);
     if (!start) throw notFound();
     out.range = { anchor: start.anchor };

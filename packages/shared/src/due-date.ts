@@ -1,6 +1,6 @@
 // Due dates written in words, resolved to a day YYYY-MM-DD in the memory's time zone.
 // One phrase set per language code: English below, Russian in ru-date.ts, and the tables of due-words.ts (German,
-// Spanish, French). A language without a phrase set reads English phrases.
+// Spanish, French). Given a language without a phrase set, resolveDueDate reads English phrases.
 //
 // Which phrase set reads a due phrase, first that has a phrase set (dueLanguageFor):
 //   1. the language of the record the phrase belongs to, when the caller knows it (the ISO 639-1 language the pipeline
@@ -30,7 +30,7 @@ export interface DueDateOptions {
   role: RuDateRole;
   /** Memory time zone; empty or not an IANA zone falls back to fallbackTz(). */
   tz?: string;
-  /** Language code of the phrase set (DUE_LANGUAGES); any other value reads English phrases. Defaults to English. */
+  /** A language value with a phrase set ("de", "de-AT"); any other value reads English phrases. Defaults to English. */
   language?: string;
 }
 
@@ -54,7 +54,7 @@ export function dueLanguageCode(value: unknown): string | null {
   return code !== undefined && Object.hasOwn(RESOLVERS, code) ? code : null;
 }
 
-/** Language of due phrases without a record language: processing.output_language, else locale.language, else English. */
+/** No record language: the first of processing.output_language and locale.language with a phrase set, else English. */
 export function dueLanguageOf(settings: SettingsLike): string {
   return dueLanguageCode(settings.get<unknown>(DUE_LANGUAGE_SETTING, null))
     ?? dueLanguageCode(settings.get<unknown>(DUE_INSTANCE_LANGUAGE_SETTING, DEFAULT_LOCALE))

@@ -12,7 +12,7 @@ export default overlay<typeof REBUILD_STOP>()({
   id_not_index_rule: "Embedder-ID {id} entspricht nicht der Regel für Vektorindizes",
   index_missing: "Vektorindex von {id} fehlt in {cls}: Wenden Sie das Schema an",
   index_not_made: "der Vektorindex von {id} kann in {cls}{code} nicht erstellt werden: Wenden Sie das Schema an oder prüfen Sie den Embedder",
-  stalled: "mehr als {max} Textabschnitte werden vom Modell für semantische Suche von {id} abgelehnt",
+  stalled: "mehr als {max} Textabschnitte mit abgelehnter Eingabe (über alle Modelle gezählt); zuletzt vom Modell für semantische Suche von {id}",
   other_embedder: "die Fassade antwortete für einen anderen Embedder als {id}",
   legacy_model_moved: "{id} enthält Vektoren von {was}, aber seine Verbindung nennt jetzt {now}: Tragen Sie {was} wieder in retrieval.embeddings_model ein",
   lock_waits: "ein Stapel wartete in {runs} Durchläufen nacheinander länger als 5 s auf eine Sperre",
@@ -26,4 +26,26 @@ export default overlay<typeof REBUILD_STOP>()({
   fts_unknown_config: "unbekannte Konfiguration der Textsuche: {configs}",
   fts_needs_rebuild: "die Datenbank enthält Textabschnitte: Die Änderung der Sprache erfordert einen Neuaufbau des Volltextindex",
   fts_held: "nicht angewendet: Die Eintragsdatenbank der Klasse {cls} kann die Änderung noch nicht übernehmen; beide Eintragsdatenbanken wechseln ihre Sprache gemeinsam",
+  fts_passage_limit: "ein Textabschnitt in der Eintragsdatenbank der Klasse {cls} ließ sich in fünf Versuchen nicht "
+    + "innerhalb von {sec} s neu schreiben. Prüfen Sie Last und Datenträger der Datenbank; der Worker versucht es "
+    + "etwa einmal pro Minute erneut",
+  fts_lock_waits: "andere Arbeit belegt die Eintragsdatenbank der Klasse {cls}; der Worker versucht es etwa einmal "
+    + "pro Minute erneut",
+  fts_vector_unstable: "ein Textabschnitt in der Eintragsdatenbank der Klasse {cls} weicht nach dem Neuschreiben "
+    + "weiter von seinem neuen Stichwortindex ab; der Worker versucht es etwa einmal pro Minute erneut",
+  fts_preference_damaged: "die mit dem Wechsel gespeicherte Kopie von search.fts_configs ist nicht lesbar, daher "
+    + "kann der Wechsel nicht enden; stellen Sie die Installation aus einer Sicherung wieder her",
+  fts_cancel_count_damaged: "die gespeicherte Zahl der abgebrochenen Aufbauten des Titelindex {config} in der "
+    + "Eintragsdatenbank der Klasse {cls} ist nicht lesbar, daher kann der Wechsel nicht weitergehen; stellen Sie die "
+    + "Installation aus einer Sicherung wieder her",
+  fts_lists_conflict: "die für die Eintragsdatenbank der Klasse {cls} gespeicherten Sprachlisten passen nicht zum "
+    + "laufenden Sprachwechsel",
+  fts_lists_invalid: "eine für die Eintragsdatenbank der Klasse {cls} gespeicherte Sprachliste ist ungültig oder "
+    + "nennt eine Sprache, die die Datenbank nicht kennt",
+  fts_step_mismatch: "die Eintragsdatenbank der Klasse {cls} steht nicht an dem Schritt, den der Sprachwechsel "
+    + "festgehalten hat",
+  fts_progress_mismatch: "an der Stelle des Fortschritts des laufenden Wechsels steht der eines früheren, daher kann "
+    + "der Wechsel nicht weitergehen; stellen Sie die Installation aus einer Sicherung wieder her",
+  fts_row_missing: "die Einstellungszeile der Eintragsdatenbank der Klasse {cls} fehlt; siehe „A missing settings "
+    + "row“ in docs/configuration.md",
 });

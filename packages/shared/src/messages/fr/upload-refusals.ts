@@ -12,6 +12,7 @@ export default overlay<typeof UPLOAD_REFUSAL>()({
   macros_as_pdf: "par exemple au format PDF",
   encrypted: "Le fichier semble protégé par un mot de passe. Retirez le mot de passe, puis envoyez-le de nouveau.",
   xls: "Les anciens classeurs Excel (.xls) ne sont pas acceptés. Enregistrez le classeur au format {format}, puis envoyez-le de nouveau.",
+  xlsx: "Les classeurs Excel (.xlsx) ne sont pas acceptés. Enregistrez la feuille au format CSV, puis envoyez-la de nouveau.",
   mismatch_pdf: "Le nom du fichier se termine par .{ext}, mais son contenu n’est pas un PDF. Vérifiez le fichier, puis envoyez-le de nouveau.",
   mismatch_word: "Le nom du fichier se termine par .{ext}, mais son contenu n’est pas un document Word. Vérifiez le fichier, puis envoyez-le de nouveau.",
   mismatch_powerpoint: "Le nom du fichier se termine par .{ext}, mais son contenu n’est pas une présentation PowerPoint. Vérifiez le fichier, puis envoyez-le de nouveau.",

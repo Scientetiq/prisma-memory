@@ -8,6 +8,7 @@
 import { addDays, showcaseSql, testLoginSql, zonedMidnight } from "@memory/shared";
 import type { App } from "./context.ts";
 import { agentOutcomePeople, rolloutWeek } from "./report-search-quality.ts";
+import { cmp } from "@memory/shared";
 
 export interface RolloutCount { spaces: number; notes: number; new_week: number }
 export interface SpaceNotesRow { slug: string; name: string; kind: "personal" | "team" | "project" | "org"; archived: boolean; members: number; notes: number; new_week: number }
@@ -31,7 +32,7 @@ export function groupNotes(rows: SpaceNotesRow[], minGroup: number) {
     if (bucket) { bucket.spaces += 1; bucket.notes += r.notes; bucket.new_week += r.new_week; continue; }
     items.push({ slug: r.slug, name: r.name, kind: r.kind as "team" | "project" | "org", archived: r.archived, notes: r.notes, new_week: r.new_week });
   }
-  items.sort((a, b) => b.notes - a.notes || b.new_week - a.new_week || a.slug.localeCompare(b.slug));
+  items.sort((a, b) => b.notes - a.notes || b.new_week - a.new_week || cmp(a.slug, b.slug));
   return { personal, small, items: items.slice(0, ITEMS_MAX) };
 }
 

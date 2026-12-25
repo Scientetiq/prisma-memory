@@ -86,9 +86,9 @@ export default overlay<typeof M>()({
   password_failures_per_day:
     "Número máximo diario de contraseñas incorrectas desde fuera por cuenta (1–20). Si se alcanza el límite, se suspende el inicio de sesión externo de la cuenta hasta el final del día",
   team_link_failures_per_hour:
-    "Inicios de sesión rechazados a través de un enlace de equipo por hora — como máximo (3–1000); por encima, el enlace se pausa para inicios de sesión nuevos y se avisa a los administradores",
+    "Inicios de sesión rechazados a través de un enlace de equipo por hora — como máximo. 0 — calculado según el número de personas con acceso desde fuera: uno por cada cinco personas, al menos 20, como máximo 1000. 3–1000 — este número. Por encima, el enlace se pausa para inicios de sesión nuevos y se avisa a los administradores",
   team_link_failures_per_day:
-    "Inicios de sesión rechazados a través de un enlace de equipo al día — como máximo (3–10000); por encima, el enlace se pausa para inicios de sesión nuevos y se avisa a los administradores",
+    "Inicios de sesión rechazados a través de un enlace de equipo al día — como máximo. 0 — calculado según el número de personas con acceso desde fuera: el triple del número calculado para una hora, al menos 60, como máximo 3000. 3–10000 — este número. Por encima, el enlace se pausa para inicios de sesión nuevos y se avisa a los administradores",
   team_link_pause_min:
     "Duración de una pausa automática de un enlace de equipo, en minutos (5–1440): se rechazan los inicios de sesión nuevos a través de él, las conexiones ya hechas siguen funcionando; la administración puede levantarla antes",
   personal_links:

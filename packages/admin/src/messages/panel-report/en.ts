@@ -152,7 +152,7 @@ export const reportText = {
   wrong: "Wrong",
   notForEveryone: "Not for everyone",
   openCheck: "Open check",
-  recordsRefusedAsOpenInTheSelected: "Records refused as open in the selected period: remember, upload, move, Show to agents, converted PDF text, and worker visibility changes. Agent writes to personal spaces saved as closed instead of refused are listed separately. The audit log supplies only kinds, rules, spaces and people; no record content is shown here.",
+  recordsRefusedAsOpenInTheSelected: "Records refused as open in the selected period: remember, upload, move, Show to agents, the check after text extraction, and worker visibility changes. Agent writes to personal spaces saved as closed instead of refused are listed separately. The audit log supplies only kinds, rules, spaces and people; no record content is shown here.",
   kinds: " — {value1}; kinds: {value2}.",
   savedAsClosedByTheOpenCheck: "Saved as closed by the open check (personal records and workspace uploads to teams and projects) in {value1} h: {value2}{value3}",
   openedOnAPersonSInstructionIn: "Opened on a person's instruction in {value1} h: through an agent — {value2}, in the workspace despite a finding — {value3}; moves refused on recheck — {value4}.",

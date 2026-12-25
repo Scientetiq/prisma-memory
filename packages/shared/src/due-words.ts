@@ -24,6 +24,7 @@
 // (due) or ahead (as_of); a named month without a year that is wholly past is no due date. Anything else is null.
 import { anchorDay, RU_DATE_MAX_TEXT, type RuDateRole } from "./ru-date.ts";
 import { fallbackTz, tzValid } from "./zoned-time.ts";
+import { nf } from "./nf.ts";
 
 /** A period a phrase names: `this` and `next` take the edge by role; `…End` is always the last day. */
 export type DuePeriod =
@@ -95,7 +96,7 @@ const yearOf = (s: string | undefined): number | null => (s ? (s.length === 2 ? 
 const escRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /** Accents dropped (NFD, combining marks removed, NFC again). */
-export const dropAccents = (s: string): string => s.normalize("NFD").replace(/\p{M}+/gu, "").normalize("NFC");
+export const dropAccents = (s: string): string => nf(nf(s, "NFD").replace(/\p{M}+/gu, ""), "NFC");
 /** German umlauts as two letters (ä→ae, ö→oe, ü→ue, ß→ss), other accents dropped. */
 export const germanFold = (s: string): string => dropAccents(s.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss"));
 /** German umlauts as the plain vowel (ä→a), ß→ss. */
@@ -103,7 +104,7 @@ export const germanPlainFold = (s: string): string => dropAccents(s.replace(/ß/
 
 /** Text in the comparable form: NFC, lower case, unified spaces, dashes and apostrophes, punctuation as spaces. */
 function prepare(text: string, fold: (s: string) => string): string {
-  const s = fold(text.normalize("NFC").toLowerCase())
+  const s = fold(nf(text, "NFC").toLowerCase())
     .replace(/[\u00a0\u2000-\u200b\u202f\u3000\t\r\n]/g, " ")
     .replace(/[\u2010-\u2015\u2212]/g, "-")
     .replace(/[\u2018\u2019\u02bc`\u00b4]/g, "'")

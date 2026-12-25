@@ -1,4 +1,4 @@
-// edge-mcp refusal texts: codes and words from contracts/edge/error-codes.json (section 1b, via tools.gen.ts).
+// edge-mcp refusal texts: codes and words from contracts/edge/error-codes.json (sections 1b, 1d, 1e, 1f and 4, via tools.gen.ts).
 // A policy refusal is a tool result with isError and the text "<code>: <text>" (the gateway format, @memory/mcp-core
 // toolErrorText); 401 only for token problems. An unknown, revoked, unpublished or foreign record is
 // the same not_found of the gateway (@memory/mcp-core notFound): the text does not depend on whether the record exists.

@@ -29,6 +29,7 @@ import { uploadDefaultText } from "./upload-default.messages.ts";
 import { BULK_OPEN_TYPES, bulkOpenCandidates, bulkOpenState, type BulkOpenType } from "./bulk-open.ts";
 import { bulkOpenText } from "./bulk-open.messages.ts";
 import { openPreview, planTool, type OpenPreview } from "./plans.ts";
+import { cmp } from "@memory/shared";
 
 export const AGENT_VIEW_PATH = "/api/v1/me/agent-view";
 export const UPLOAD_DEFAULT_PATH = "/api/v1/me/upload-default";
@@ -96,7 +97,7 @@ export async function agentView(app: App, caller: Caller): Promise<AgentView> {
     hiddenTotal += r.n; hiddenMeetings += r.m;
   }
   const listed = all.filter((s) => !s.archived_at || (hiddenBySpace.get(s.id) ?? 0) > 0)
-    .sort((a, b) => Number(!!a.archived_at) - Number(!!b.archived_at) || a.slug.localeCompare(b.slug));
+    .sort((a, b) => Number(!!a.archived_at) - Number(!!b.archived_at) || cmp(a.slug, b.slug));
   return {
     visible: open === null ? null : total,
     hidden_mine: hidden === null ? null : hiddenTotal,

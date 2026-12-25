@@ -307,9 +307,10 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const stages = status?.ok ? summarizeStages(live) : first;
   const queue = status?.ok ? status.data.queue : null;
   const offer = processNowOffer(live, { queue });
-  const advice = stagesAdvice(stages, offer, conversionFailedWhy(m.conversion));
+  const facts = { pdf: m.original?.mime === "application/pdf", stage: live?.find((s) => s.stage === "converted") };
+  const advice = stagesAdvice(stages, offer, conversionFailedWhy(m.conversion, facts));
   const withheld = m.original && !m.original.url ? originalWithheld(m.class, m.conversion) : null;
-  const conversion = conversionLine(m.conversion, Boolean(withheld));
+  const conversion = conversionLine(m.conversion, Boolean(withheld), facts);
   const showAnyway = param(sp0, "show") === "anyway";
   const panelWanted = showAnyway && isOwner && m.class === "closed" && !session.preview && !m.parent_id;
   const previewRes = panelWanted ? await meGw<OpenPreview>(session.key, `/api/v1/records/${m.id}/open/preview`, { method: "POST", body: {} }) : null;
@@ -418,8 +419,15 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
   const versions = versionsRes?.ok ? versionsRes.data.items : null;
   const versionPending = ownPending(versions, m.id);
   const versionPendingOf = versionPending ? versions?.find((x) => x.id !== m.id && x.is_current && !x.pending)?.id ?? null : null;
+  // a waiting version has the number after its head: without the history (a failed request, the view as another person) a
+  // failed document of version 2 or later is taken for one. Being current says nothing here: a waiting version is current too
+  const versionFacts = { ...facts, version: versionPending !== null || (versions === null && (m.version ?? 1) > 1) };
+  const failureAdvice = stagesAdvice(stages, offer, conversionFailedWhy(m.conversion, versionFacts));
+  const conversionText = conversionLine(m.conversion, Boolean(withheld), versionFacts);
+  // the gateway takes no new version of a document whose own conversion is not done (doc-versions.ts)
+  const notConverted = Boolean(m.conversion && m.conversion.status !== "done");
   const versionUpload = versionable && canUploadVersion({ type: m.type, parentId: m.parent_id ?? null, sourceKind: m.source_kind ?? null, isCurrent: m.is_current,
-    mayAct: canAct && (isOwner || (spaceRole === "owner" && here?.kind !== "org" && here?.kind !== "personal")), preview: Boolean(session.preview), archived, moving: false, pending: Boolean(versionPending) });
+    mayAct: canAct && (isOwner || (spaceRole === "owner" && here?.kind !== "org" && here?.kind !== "personal")), preview: Boolean(session.preview), archived, moving: false, pending: Boolean(versionPending) || notConverted });
   const about = publicProfileOf(aboutRes);
   const basedOn = basedOnOf(basisRes?.ok ? basisRes.data : null, data.derivation);
   const parentRow = parentRes?.ok ? parentRes.data.items.find((x) => x.id === m.parent_id) ?? null : null;
@@ -557,7 +565,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
               {range ? <> <Link href={`/records/${m.id}${isMeeting ? "#transcript" : ""}`} prefetch={false}>{rich(M.fromTheStart, null)}</Link></> : null}
             </Notice>
           ) : null}
-          {stages.state === "failed" ? <Notice tone={stages.terminal ? "danger" : "warn"}><strong>{stages.label}.</strong> {advice}</Notice> : null}
+          {stages.state === "failed" ? <Notice tone={stages.terminal ? "danger" : "warn"}><strong>{stages.label}.</strong> {failureAdvice}</Notice> : null}
           {m.type === "event" && fixes?.event_fields?.due && dueLooksPast(fixes.event_fields.due, meetingParent?.occurred_at ?? m.occurred_at)
             ? <Notice tone="warn">{dueCheckNotice(fixes.event_fields.due)}</Notice> : null}
           {isMeeting ? (
@@ -620,7 +628,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
               <div className="kv"><span>{rich(M.owner, null)}</span><span>{ownerName(m.owner, { me: me.person, readers, meetingOwner: people?.ok ? people.data.owner : null })}{!isOwner && spaceRole ? <span className="muted">{M.roleSuffix(spaceRole)}</span> : null}</span></div>
               <div className="kv"><span>{rich(M.origin, null)}</span><span>{originText(m, parent)}{parent && !meetingParent ? <> · <Link href={`/records/${parent.id}`} prefetch={false}>{parent.title?.trim() || M.sourceRecord}</Link></> : null}</span></div>
               {summaryLine ? <div className="kv"><span>{rich(M.summary, null)}</span><span>{summaryLine}</span></div> : null}
-              <div className="kv"><span>{rich(M.processing, null)}</span><span><ProcessingState stages={live} advice={advice} />{stages.terminal ? <span className="muted small">{rich(M.retryingWillReceiveTheSameRefusal, null)}</span> : null}</span></div>
+              <div className="kv"><span>{rich(M.processing, null)}</span><span><ProcessingState stages={live} advice={failureAdvice} />{stages.terminal ? <span className="muted small">{rich(M.retryingWillReceiveTheSameRefusal, null)}</span> : null}</span></div>
               {m.access?.restricted_by_source ? <div className="kv"><span>{rich(M.access, null)}</span><span>{rich(M.limitedByTheSystemTheRecord, null)}</span></div> : null}
               {m.extended_write ? <div className="kv"><span>{rich(M.recorded, null)}</span><span title={EXTENDED_OPEN_PLAIN.badgeHint}>{EXTENDED_OPEN_PLAIN.badge}</span></div> : null}
             </div>
@@ -639,7 +647,7 @@ export default async function RecordPage({ params, searchParams }: { params: Pro
                 <Link href={selectionSearch(cardOf.name).href} prefetch={false} className="btn sm">{rich(M.findWithSearch, { tag0: () => <Icon name="search" /> })}</Link>
               </div>
             ) : null}
-            <ItDetails m={m} conversion={conversion} />
+            <ItDetails m={m} conversion={conversionText} />
           </Section>
 
           {org ? <OrgReviewBlock id={m.id} v={org} whereName={orgWhere} done={param(sp, "org")} preview={Boolean(session.preview)} card={card} old={m.is_current === false} />

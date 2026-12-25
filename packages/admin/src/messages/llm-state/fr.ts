@@ -7,7 +7,7 @@ export const llmState: Messages<typeof en.llmState> = {
   slow: (when: string) => `Le modèle répond trop lentement. Prochaine tentative ${when}`,
   busy: (when: string, streak: number) => `Le modèle est occupé. Prochaine tentative ${when}${streak ? ` (a répondu « occupé » ${streak} fois de suite)` : ""}`,
   paused: (at: string, why: string) => `Les requêtes au modèle sont suspendues jusqu’à ${at} : ${why}`,
-  reserved: (at: string) => `Le modèle est réservé aux vérifications de test des développeurs. Il sera libéré d’ici ${at}`,
+  reserved: (at: string) => `Le modèle est réservé aux vérifications de test. La réservation actuelle est valable jusqu’à ${at}`,
   stub: "Le modèle est désactivé : des réponses de test sont utilisées à la place",
   lease: (at: string) => `Le modèle n’est disponible que par la file de test : autorisation jusqu’à ${at}`,
   noLease: "Le modèle n’est disponible que par la file de test : aucune autorisation pour le moment",
@@ -31,4 +31,4 @@ export const llmState: Messages<typeof en.llmState> = {
 
 export const WHAT: Messages<typeof en.WHAT> = { summary: "compte rendu de réunion", events: "décisions et tâches de la réunion", described: "description du document" };
 
-export const HOLD_WHY: Messages<typeof en.HOLD_WHY> = { test: "une vérification est en cours", admin: "défini par l’équipe d’administration", floor: "le modèle est réservé aux vérifications de test des développeurs" };
+export const HOLD_WHY: Messages<typeof en.HOLD_WHY> = { test: "une vérification est en cours", admin: "défini par l’équipe d’administration", floor: "le modèle est réservé aux vérifications de test" };

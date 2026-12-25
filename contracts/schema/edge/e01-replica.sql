@@ -1,11 +1,11 @@
 -- ============================================================================
 -- Prisma Memory · external server · edge-pg (memory_edge), schema public: the copy of what is published
--- Order of application: the files of contracts/schema/edge in name order (e00 → e01 → e02). Only the bridge (edge_writer) and the functions write the copy.
+-- Order of application: the files of contracts/schema/edge in name order (e00 → e01 → e02 → e03). Only the bridge (edge_writer) and the functions write the copy.
 -- The base part creates edge_meta, edge_connections and edge_tokens whole; the other copy tables come from the copy part, changes from the later
 -- parts (the sign-in part changes only the body of edge_call_gate and adds columns).
--- Section rules: a stage writes only into its own section; one section creates a table, the others use ADD COLUMN
--- IF NOT EXISTS; GRANTs, foreign keys, views and SQL functions refer only backwards in file order; the values of
--- CHECK … IN (…) are set only by the helper memory_check_extend from the registry contracts/schema/enums.json.
+-- The sections -- [P0] … -- [5] are headed by the labels of the stages; some are empty. A table is created in one section
+-- and extended elsewhere by ADD COLUMN IF NOT EXISTS; GRANTs, foreign keys, views and SQL functions refer only backwards
+-- in file order; the helper memory_check_extend sets the values of CHECK … IN (…) (registry contracts/schema/enums.json).
 -- ============================================================================
 
 -- [P0]
@@ -13,7 +13,8 @@
 -- ---------------------------------------------------------------- edge_meta: one status row of the edge
 -- settings — the process setting keys WITHOUT the category prefix (login_enabled, original_link_ttl_sec) and the derived mfa,
 -- mfa_style, login_paused_until; the allowed set is contracts/edge/edge-meta.schema.json (from the policy).
--- the section of every stage raises schema_version (UPDATE … greatest); the bridge writes expected_schema_version.
+-- This file raises schema_version (UPDATE … greatest) and never lowers it; the bridge writes
+-- expected_schema_version.
 CREATE TABLE IF NOT EXISTS edge_meta (
     id                      boolean PRIMARY KEY DEFAULT true CHECK (id),
     schema_version          int NOT NULL DEFAULT 0,

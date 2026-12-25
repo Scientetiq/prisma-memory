@@ -78,8 +78,8 @@ export const LLMG = defineMessages("gateway.llm-gate-admin", {
     ru: "идёт проверка",
   },
   theModelIsReservedForDeveloper: {
-    en: "the model is reserved for developer test checks",
-    ru: "модель отдана тестовым проверкам разработчика",
+    en: "the model is reserved for test checks",
+    ru: "модель отдана тестовым проверкам",
   },
   pausedUntil: {
     en: "paused until {hhmm}: {why}",

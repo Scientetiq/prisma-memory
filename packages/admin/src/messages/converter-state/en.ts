@@ -40,7 +40,7 @@ export const converterState = {
   noOrphans: "The log could not be read: unused converter copies are unavailable",
   reruns: (n: number) => `recognition retries: ${n}`,
   newRuns: (n: number) => `new runs: ${n}`,
-  terminal: (state: string) => `${state} — retrying will produce the same rejection`,
+  terminal: (state: string) => `${state} — automatic retries have stopped`,
   other: "other",
   missingRoles: (roles: string) => `Memory’s account lacks converter permissions: ${roles}`,
   woken: (n: number) => `Waiting documents will continue now: ${n}`,

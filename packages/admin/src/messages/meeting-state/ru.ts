@@ -13,7 +13,7 @@ export const text: Messages<typeof en.text> = {
   tomorrowAt: (value0: string | number | null | undefined): string => `завтра в ${value0}`,
   at2: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} в ${value1}`,
   theOrganiserCanSelectRetryOn: (value0: string | number | null | undefined): string => `${value0} — организатор может нажать «Повторить» на странице встречи`,
-  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} — повтор не поможет, обратитесь к администратору`,
+  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} — автоматические повторы остановлены, обратитесь к администратору`,
   theModelIsBusyNowWe: (value0: string | number | null | undefined): string => `модель сейчас занята, попробуем снова ${value0}; ничего делать не нужно`,
   theModelWasBusyTryingAgain: "модель была занята, пробуем снова; обычно несколько минут",
   theSummaryWillBeReadyAfter: "резюме будет после ночной обработки",

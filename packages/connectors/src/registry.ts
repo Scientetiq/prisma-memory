@@ -13,7 +13,7 @@ import { BUILTIN_PACKS } from "./packs/index.ts";
 import { connectorShapeProblems, validateManifest, validatePartialConfig } from "./sdk/manifest.ts";
 import type { Connector, Pack, Preset, Problem } from "./sdk/types.ts";
 
-/** Built-in kinds; each connector task appends its kind here. */
+/** The built-in kinds of connectors. */
 export const BUILTIN_CONNECTORS: readonly Connector[] = [webhookConnector as Connector, mcpSourceConnector as Connector, zoomConnector as Connector, googleMeetConnector as Connector];
 
 /** Optional packs of this build: the list of packs/index.ts. This build has none. */

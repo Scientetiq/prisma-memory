@@ -8,7 +8,7 @@ export default overlay<typeof EDGE_OPEN>()({
   anchorsUnknown:
     "Die Dienste haben die geltenden Vertrauensanker noch nicht bestätigt: Das erledigt sich wenige Minuten nach einem Start von selbst; warten Sie und führen Sie den Befehl erneut aus. Bleibt es so, prüfen Sie, ob die Anker auf beiden Servern installiert sind",
   reconcileDirty:
-    "Der letzte Abgleich des externen Servers mit dem internen hat Abweichungen gefunden: Öffnen Sie im Admin-Bereich die Seite des Zugriffs von außen, sehen Sie nach, was abweicht, und beheben Sie es",
+    "Der letzte Abgleich des externen Servers mit dem internen ist nicht sauber abgeschlossen. Die Seite „Edge-Export“ im Admin-Bereich zeigt überzählige und fehlende Einträge sowie einen gefundenen Canary; zeigt sie nichts davon, konnte der Abgleich selbst nicht bis zum Ende durchgeführt werden: Prüfen Sie, ob der externe Server und die Dienste der Verbindung zu ihm laufen",
   settingLdapChannel:
     "Die Verbindung zum Unternehmensverzeichnis ist nicht so verschlüsselt, wie dieser Sicherheitsmodus es zulässt: Richten Sie im Admin-Bereich eine verschlüsselte Verbindung zum Verzeichnis ein",
   settingLockoutThreshold:

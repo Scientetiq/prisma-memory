@@ -16,7 +16,7 @@ An installation keeps all of its state in two places:
   is set up. It holds the choices of the link; the link's keys are in the home directory.
 
 On one server, the external server has a home of its own, `prisma-memory-edge` next to the home of the installation
-by default (`/var/lib/prisma-memory-edge` as root): a second folder to copy, in the same way.
+by default (`/var/lib/prisma-memory-edge` as root). Leave it out of the copy: a restore does not use it.
 
 The images are not part of a copy: `setup` builds them again from the same copy of the repository.
 
@@ -50,11 +50,12 @@ Stop the installation. As `<user>`, from the root of the repository:
 docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml --env-file deploy/compose/.env stop
 ```
 
-For an installation made with `--demo`, put `--profile demo` before `stop`.
+For an installation made with `--demo`, put `--profile demo` before `stop`; with `--admin-port`, put
+`--profile admin-port` there.
 
 Copy the home and `.env` as root. The archive records the owners and the modes of the files; `umask 077` makes a new
 archive readable by root only, so give it a name that no file has yet. With the link of the external server set up,
-add `prisma-memory/deploy/compose/.env.edge-link` to the list (and on one server `prisma-memory-edge`):
+add `prisma-memory/deploy/compose/.env.edge-link` to the list:
 
 ```bash
 umask 077
@@ -73,6 +74,10 @@ from the kit again, starts the stack and checks the storage isolation again. The
 and encrypt it there. On a test server with a home of about 100 MB, the stop took 31 seconds, the copy less than a
 second and the start 31 seconds.
 
+With the link set up, also copy `<home>/secrets/edge-link` to your encrypted backup after every `init`, `one-server`,
+`one-server-upgrade`, `sign-anchors`, `rotate` and `retire`. It is the only record of which agent clients and keys were
+withdrawn.
+
 ## Bring a copy back
 
 The copy comes back to the same paths, with the same user and the same copy of the repository at the installed version.
@@ -86,16 +91,21 @@ If `.env` records the commit `unknown`, `setup` did not read the tree as a Git c
 unpacked from an archive or `git` was not installed. For an archive, unpack the original archive to the same path and
 keep it with the copy.
 
-Remove the containers of the installation if it exists. For an installation made with `--demo`, add
-`--profile demo` before `down`. As `<user>`, from the root of the repository:
+With the link to the [external server](./external-server.md) set up, follow
+[After restoring the internal database](./external-server.md#after-restoring-the-internal-database): its step 1 comes
+before the commands below, its step 2 among them, and the rest after `setup`. On one server, unpack the copy with
+`--exclude=prisma-memory-edge`: a surviving external server keeps its home, and a lost one is set up anew.
+
+Remove the containers of the installation if it exists. For an installation made with `--demo`, add `--profile demo`
+before `down`; with `--admin-port`, add `--profile admin-port`. As `<user>`, from the root of the repository:
 
 ```bash
 docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml --env-file deploy/compose/.env down
 ```
 
 This removes the containers and the networks of the installation. Its data stays in the home directory. Then, as
-root, move the present home and `.env` aside, and `deploy/compose/.env.edge-link` too when the copy holds it. Keep
-them until the restored installation works:
+root, move the present home and `.env` aside, and `deploy/compose/.env.edge-link` too when the copy holds it or is older
+than the link. Keep them until the restored installation works:
 
 ```bash
 mv /home/<user>/prisma-memory-home /home/<user>/prisma-memory-home.old
@@ -108,6 +118,9 @@ Unpack the copy as root. As root and with `-p`, `tar` restores the recorded owne
 tar -C /home/<user> -xpf /root/prisma-memory-backup.tar
 ```
 
+With the link to the external server set up, choose the case for the key folder now, before `setup`: step 2 of
+[After restoring the internal database](./external-server.md#after-restoring-the-internal-database).
+
 Start the installation. From the root of the repository, run `setup` as the original installing account with the
 options of the installation:
 
@@ -116,7 +129,8 @@ deploy/compose/setup
 ```
 
 **How to check.** `setup` ends with exit code 0 and prints its summary. `deploy/bin/memory-admin health` reports
-`ok`, and a search finds a record that was stored before the copy was made.
+`ok` (`degraded` while the kill switch of the external server's steps is set), and a search finds a record that was
+stored before the copy was made.
 
 ## If something goes wrong
 

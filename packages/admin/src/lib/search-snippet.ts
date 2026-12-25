@@ -1,6 +1,7 @@
 import { searchSnippet as M } from "../messages/search-snippet";
 import { fmtTime } from "./markdown";
 import type { Hit } from "./types";
+import { nf } from "./nf";
 
 export const SNIPPET_CHARS = 320;
 export const SNIPPET_TOKENS = 160;
@@ -98,7 +99,7 @@ export function queryTerms(q: string): QueryTerm[] {
   const add = (raw: string) => {
     const w = raw.replace(/^-+|-+$/g, "");
     const digits = /\p{N}/u.test(w);
-    if (w.length < (digits ? 2 : 4) || STOP.has(w.normalize("NFC"))) return;
+    if (w.length < (digits ? 2 : 4) || STOP.has(nf(w, "NFC"))) return;
     const stem = digits ? w : w.slice(0, Math.max(4, w.length - 2));
     if (!out.has(stem)) out.set(stem, { word: w, stem });
   };

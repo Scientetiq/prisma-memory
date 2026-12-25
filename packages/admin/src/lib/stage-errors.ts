@@ -6,6 +6,7 @@ export {
 };
 import { conversionFailedReason, CONVERSION_ERROR_TITLES } from "./labels";
 import type { Conversion } from "./types";
+import type { StageLike } from "./stages";
 import { storedText } from "./stored-text";
 import { VERSIONS_TEXT } from "./versions.messages";
 
@@ -24,9 +25,9 @@ export function stageErrorTitle(raw: string): { title: string | null; code: stri
   return { title: code ? STAGE_ERROR_INFO[code]?.title ?? null : null, code };
 }
 
-export function failedStageReason(stage: { stage: string; status: string; last_error?: string | null }, conversion?: Partial<Conversion> | null): string {
+export function failedStageReason(stage: StageLike, conversion?: Partial<Conversion> | null, version?: boolean): string {
   if (stage.stage !== "converted" || stage.status !== "failed") return storedText(stage.last_error);
-  return conversionFailedReason(conversion) ?? stageErrorTitle(stage.last_error ?? "").title ?? text_MESSAGES.failed;
+  return conversionFailedReason(conversion, { version, stage }) ?? stageErrorTitle(stage.last_error ?? "").title ?? text_MESSAGES.failed;
 }
 
 export function reasonHref(r: { stage: string; code: string; terminal: boolean }): string {

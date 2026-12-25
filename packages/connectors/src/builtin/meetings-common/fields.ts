@@ -2,6 +2,7 @@
 // here is a pure function of its arguments; the kinds read the provider's answers, this file says what of them can be
 // used and in which form.
 import { createHash } from "node:crypto";
+import { nf } from "../../sdk/nf.ts";
 
 /** Characters of an id (a meeting's, a transcript file's) that can be used. */
 export const ID_MAX = 200;
@@ -66,7 +67,7 @@ function firstMarks(run: string): string {
  * segments folds it in each line.
  */
 export function clean(s: string): string {
-  return s.replace(LONE_SURROGATE, "\ufffd").replace(LONG_MARKS, firstMarks).normalize("NFC").replace(BREAKS, " ").replace(/ {2,}/g, " ").trim();
+  return nf(s.replace(LONE_SURROGATE, "\ufffd").replace(LONG_MARKS, firstMarks), "NFC").replace(BREAKS, " ").replace(/ {2,}/g, " ").trim();
 }
 
 /**

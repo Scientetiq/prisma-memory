@@ -155,7 +155,7 @@ export const reportText: Messages<typeof en.reportText> = {
   wrong: "Inexact",
   notForEveryone: "Pas pour tout le monde",
   openCheck: "Contrôle avant ouverture",
-  recordsRefusedAsOpenInTheSelected: "Fiches refusées comme ouvertes sur la période choisie : mémorisation, import, déplacement, « Montrer aux agents », texte de PDF converti et changements de visibilité par le worker. Les écritures d’agents dans des espaces personnels enregistrées comme fermées au lieu d’être refusées sont listées à part. Le journal d’audit ne fournit que les types, les règles, les espaces et les personnes ; aucun contenu de fiche n’est affiché ici.",
+  recordsRefusedAsOpenInTheSelected: "Fiches refusées comme ouvertes sur la période choisie : mémorisation, import, déplacement, « Montrer aux agents », contrôle après extraction du texte et changements de visibilité par le worker. Les écritures d’agents dans des espaces personnels enregistrées comme fermées au lieu d’être refusées sont listées à part. Le journal d’audit ne fournit que les types, les règles, les espaces et les personnes ; aucun contenu de fiche n’est affiché ici.",
   kinds: " : {value1} ; types : {value2}.",
   savedAsClosedByTheOpenCheck: "Enregistrées comme fermées par le contrôle avant ouverture (fiches personnelles et imports du portail vers les équipes et les projets) en {value1} h : {value2}{value3}",
   openedOnAPersonSInstructionIn: "Ouvertes sur instruction d’une personne en {value1} h : via un agent : {value2} ; dans le portail malgré une détection : {value3} ; déplacements refusés à la revérification : {value4}.",

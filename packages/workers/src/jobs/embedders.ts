@@ -240,9 +240,11 @@ export { vectorSourceKey, type VectorSourceState } from "@memory/shared";
 
 /**
  * Which stored vectors of a row are of `source`: those that carry it, and those without one (stored before
- * vector sources) only while they were adopted for it (nullVectorsCount — once, at the first sight, never while
- * `recompute_stale` is on). No state yet — the worker has not followed the row: a vector without a source counts for
- * nothing (`followed` false; the backfill then does not fill the row, so nothing is recomputed before the decision).
+ * vector sources) while an adoption for `source` stands and no recorded request to recompute applies to it
+ * (nullVectorsCount: `adopted` is `source` and `recompute_for` is not). The saved setting
+ * `retrieval.reembed.recompute_stale` decides nothing here; the request the worker records from it does. No state
+ * yet — the worker has not followed the row: a vector without a source counts for nothing (`followed` false; the
+ * backfill then does not fill the row, so nothing is recomputed before the decision).
  * `recompute` — the backfill may recompute the row's stale vectors (staleRecomputeAllowed).
  */
 export type VectorView = { source: string; legacy: boolean; followed: boolean; recompute: boolean };
@@ -333,14 +335,15 @@ export async function raiseVectorGeneration(ctx: Pick<Ctx, "db" | "instanceId" |
  * - The first sight writes the state. Vectors without a source (older ones) are ADOPTED as this connection's
  *   once and loudly — audit `admin` op `embedder_vectors_adopted` with the count, health line until acknowledged — only
  *   when the row has no labelled vector and generation 0; otherwise (a lost state row while labelled vectors exist, a
- *   raised generation) they are stale. It also remembers the model a legacy row is
- *   served with. A count that failed records nothing.
+ *   raised generation) they are stale, and, when there is one, the look records the rebuilding moment and writes the
+ *   event `embedder_source_changed`, though it had no earlier source to compare with. It also remembers the model a
+ *   legacy row is served with. A count that failed records nothing.
  * - A change — another address, model, space or generation — is audited (`admin` op `embedder_source_changed` with the
  *   number of vectors not of the new source) and kept for health; the stored vectors of the old source are no longer
  *   reused or searched.
  * - Event first, then state (two databases, no common transaction): a state without its event cannot happen; a crash
  *   between them, or two workers at once, can write the event twice — harmless.
- * The ids whose source changed.
+ * The ids that got a rebuilding moment at a first look or at a change of the source.
  */
 export async function followVectorSources(ctx: Pick<Ctx, "db" | "settings" | "instanceId" | "platform">): Promise<string[]> {
   const changed: string[] = [];
@@ -469,8 +472,8 @@ async function leverRow(ctx: Pick<Ctx, "db" | "instanceId">): Promise<{ at: stri
 /**
  * The operator's word from the one-shot lever — the vectors of the row that are stale NOW (adopted ones
  * included) are to be recomputed: `recompute_for` = the row's source, `word_at` = the moment of the setting. With
- * something to recompute the row is "being rebuilt" (`changed_at`, `stale`): the search note and health say so.
- * Audit `admin` op `embedder_recompute_requested` with the count.
+ * something to recompute, or a count that failed, the row gets a rebuilding moment (`changed_at`, `stale`): the search
+ * note and the health line show its stale vectors. Audit `admin` op `embedder_recompute_requested` with the count.
  */
 async function withWord(ctx: Pick<Ctx, "db" | "instanceId" | "settings">, id: string, st: VectorSourceState, word: string): Promise<VectorSourceState> {
   const worded: VectorSourceState = { ...st, recompute_for: st.print, word_at: word };

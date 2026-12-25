@@ -54,6 +54,7 @@ import { canonicalJson, PIN_FAIL_CLOSED, pinFailClosedValue, pinKindFor, pinMatc
 import { ADVANCED_LAYER, EXTERNAL_GATE_WOULD_BREAK, modeOf, SECURITY_MODE_SETTING, securityModeFloor, setSecurityModeDbFloor, stricterMode, type SecurityMode } from "./security-mode.ts";
 import { tr } from "@memory/i18n/context";
 import { SP_SETTINGS } from "./messages/setting-problems-settings.ts";
+import { cmp } from "./nf.ts";
 
 export type Category = SettingsCategory;
 export interface SettingRow { category: Category; key: string; value: unknown; secret: boolean; required: boolean; description: string | null; isSet: boolean; defaultValue: unknown; undecryptable: boolean }
@@ -425,7 +426,7 @@ export class Settings {
       const type = jsonType(r.defaultValue ?? r.value);
       return { ...r, value: r.secret ? (r.isSet ? SECRET_MASK : null) : r.value, type: type === "null" ? (UNSET_TYPES[`${r.category}.${r.key}`] ?? type) : type,
                ...(pin ? { pinned: pin.kind !== "none", db_differs: pin.dbDiffers } : {}) };
-    }).sort((a, b) => (a.category + a.key).localeCompare(b.category + b.key));
+    }).sort((a, b) => cmp(a.category + a.key, b.category + b.key));
   }
 
   async set(category: Category, key: string, value: unknown, updatedBy: string | null): Promise<boolean> {

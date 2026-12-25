@@ -8,7 +8,7 @@ export const llmState: Messages<typeof en.llmState> = {
   slow: (when: string) => `El modelo tarda demasiado en responder. Próximo intento ${when}`,
   busy: (when: string, streak: number) => `El modelo está ocupado. Próximo intento ${when}${streak ? ` (ha devuelto «busy» ${streak} ${pluralOf("es", streak, { one: "vez seguida", other: "veces seguidas" })})` : ""}`,
   paused: (at: string, why: string) => `Las peticiones al modelo están en pausa hasta ${at} (${why})`,
-  reserved: (at: string) => `El modelo está reservado para las pruebas del equipo de desarrollo. Fin de la reserva: ${at} como máximo`,
+  reserved: (at: string) => `El modelo está reservado para comprobaciones de prueba. La reserva actual es válida hasta ${at}`,
   stub: "El modelo está desactivado. Se usan respuestas de prueba",
   lease: (at: string) => `El modelo solo está disponible a través de la cola de pruebas. Permiso hasta ${at}`,
   noLease: "El modelo solo está disponible a través de la cola de pruebas. Por ahora no hay permiso",
@@ -32,4 +32,4 @@ export const llmState: Messages<typeof en.llmState> = {
 
 export const WHAT: Messages<typeof en.WHAT> = { summary: "resumen de la reunión", events: "decisiones y tareas de la reunión", described: "descripción del documento" } as Record<string, string>;
 
-export const HOLD_WHY: Messages<typeof en.HOLD_WHY> = { test: "hay una comprobación en curso", admin: "pausa establecida por la administración", floor: "el modelo está reservado para las pruebas del equipo de desarrollo" } as Record<string, string>;
+export const HOLD_WHY: Messages<typeof en.HOLD_WHY> = { test: "hay una comprobación en curso", admin: "pausa establecida por la administración", floor: "el modelo está reservado para comprobaciones de prueba" } as Record<string, string>;

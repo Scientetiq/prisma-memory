@@ -4,10 +4,12 @@ import type * as en from "./en";
 export const STORED_TEXT: Messages<typeof en.STORED_TEXT> = {
   // Conversion refusals (workers convert.ts, doc-version-finish.ts), stored as “<code>: <text>” in the stage’s last error
   original_closed: "Pour traiter de nouveau le fichier, masquez d’abord la fiche aux agents",
-  open_check_personal: "le document a été refusé car son texte n’a pas été vérifié ou n’a pas passé la vérification. Importez-le de nouveau",
-  open_check_shared: "le texte du document n’a pas passé le contrôle avant ouverture. Importez le document dans un espace d’équipe fermé",
+  open_check_personal: "le document a été refusé car il n’a pas été vérifié ou n’a pas passé la vérification. Importez-le de nouveau",
+  open_check_shared: "le document n’a pas passé le contrôle avant ouverture. Importez le document dans un espace d’équipe fermé",
   unchecked_personal_later: "{unchecked} : le document a été refusé car son texte n’a pas été vérifié. Le fichier d’origine a été supprimé. Importez-le de nouveau plus tard",
   unchecked_personal_soon: "{unchecked} : le document a été refusé car son texte n’a pas été vérifié. Le fichier d’origine a été supprimé. Importez-le de nouveau dans quelques minutes",
+  unchecked_personal_kept_later: "{unchecked}\u00a0: le document a été refusé car son texte n’a pas été vérifié. Importez-le de nouveau plus tard",
+  unchecked_personal_kept_soon: "{unchecked}\u00a0: le document a été refusé car son texte n’a pas été vérifié. Importez-le de nouveau dans quelques minutes",
   unchecked_busy: "{unchecked} : le document n’a pu être vérifié à aucune tentative et a été refusé par l’espace partagé. Importez-le de nouveau plus tard ou dans un espace d’équipe fermé",
   unchecked_shared: "{unchecked} : ce document ne peut pas être accepté dans un espace partagé. Importez-le dans un espace d’équipe fermé",
   findings_shared: "{findings} ; importez le document dans un espace d’équipe fermé",
@@ -18,11 +20,11 @@ export const STORED_TEXT: Messages<typeof en.STORED_TEXT> = {
   file_moved: "le fichier d’origine est déjà dans le stockage fermé. « Réessayer » dans « Changements de classe de données » reprend la conversion",
   file_removed: "le fichier d’origine a été supprimé (le stockage fermé l’a refusé). « Réessayer » dans « Changements de classe de données » reprend la conversion",
   file_missing: "le fichier d’origine est introuvable. « Réessayer » dans « Changements de classe de données » reprend la conversion",
-  version_refused: "{why} : il n’a pas été ajouté et il n’est visible que de vous. Importez-le de nouveau ou supprimez-le",
+  version_refused: "{why} : il n’a pas été ajouté. Importez-le de nouveau ou supprimez-le",
   version_head_gone: "Le document a été supprimé pendant le traitement de ce fichier comme sa nouvelle version",
   version_head_moved: "Le document a été déplacé, ou masqué ou montré aux agents, pendant le traitement de ce fichier comme sa nouvelle version",
   version_head_changed: "Le propriétaire ou le public du document a changé pendant le traitement de ce fichier comme sa nouvelle version",
-  version_head_newer: "Une version plus récente du document a été ajoutée après l’échec du traitement de ce fichier",
+  version_head_newer: "Une version plus récente du document a été ajoutée avant le traitement de ce fichier",
   version_conversion_failed: "Ce fichier n’a pas pu être converti",
   version_open_check: "Ce fichier n’a pas passé la vérification des secrets",
   // Class move errors (workers maintenance.ts), stored in class_moves.error

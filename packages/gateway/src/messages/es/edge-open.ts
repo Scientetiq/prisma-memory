@@ -8,7 +8,7 @@ export default overlay<typeof EDGE_OPEN>()({
   anchorsUnknown:
     "Los servicios aún no han confirmado los anclajes de confianza vigentes: esto se resuelve solo pocos minutos después de un arranque, así que espere y vuelva a ejecutar el comando; si sigue igual, compruebe que los anclajes están instalados en ambos servidores",
   reconcileDirty:
-    "La última comparación del servidor externo con el interno encontró diferencias: abra la página de acceso desde fuera del panel de administración, vea qué difiere y resuélvalo",
+    "La última comparación del servidor externo con el interno no terminó limpia. La página «Exportación al perímetro externo» del panel de administración muestra los registros de más, los que faltan y un canary encontrado; si no muestra nada de esto, la propia comparación no se pudo llevar hasta el final: compruebe que el servidor externo y los servicios de conexión con él están en marcha",
   settingLdapChannel:
     "La conexión con el directorio de la empresa no está cifrada como permite este modo de seguridad: configure una conexión cifrada con el directorio en el panel de administración",
   settingLockoutThreshold:

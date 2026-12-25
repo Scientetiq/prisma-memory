@@ -1,6 +1,6 @@
 // Document versions. A new version of an uploaded document is requested
-// explicitly — `replaces = <record id>` on POST /api/v1/ingest/documents (multipart field or JSON property) and, after the
-// contract change, on memory_upload. The version reuses the chain machinery of agent notes (version-chain.ts,
+// explicitly — `replaces = <record id>` on POST /api/v1/ingest/documents (multipart field or JSON property); the
+// MCP tool memory_upload has no such argument. The version reuses the chain machinery of agent notes (version-chain.ts,
 // see there): it is written next to the current head, in the head's space and class database, and the head stops being
 // current in the same transaction (supersedeInTx). Delete, restore, close, open, space move and purge then act on the whole
 // chain without any further code.
@@ -24,7 +24,8 @@
 //   and the worker replaces the head in the transaction that completes `converted` (workers/src/jobs/doc-version-finish.ts).
 //   A failed conversion or a refused open check leaves the old version current. Not in "Company knowledge": a pending
 //   record there would enter the curators' review as a separate write.
-import { archivedDenied, binder, CHAIN_HEAD, CHAIN_MEMBERS, CONVERTER_FAST_PROFILE, decodeVariants, legacyScanCharsetsOf, DOC_CHAIN_KINDS, legacyCharsetOf, inProgress, instanceTz, invalid, isChainType, jsonTextVariants, log,
+import { createHash } from "node:crypto";
+import { archivedDenied, binder, CHAIN_HEAD, CHAIN_MEMBERS, CONVERSION_ROUTE_OFFICE, CONVERTER_FAST_PROFILE, decodeVariants, legacyScanCharsetsOf, DOC_CHAIN_KINDS, legacyCharsetOf, inProgress, instanceTz, invalid, isChainType, jsonTextVariants, log,
          MARK_VERSION_RETRIED_SQL, MemoryError, newId,
          notFound, pendingConversionMark, recordPath, recordText, textCharset, tx, versionPendingOf, visibleSql, type ConverterFormat, type DataClass, type VersionPending, logText } from "@memory/shared";
 import type pg from "pg";
@@ -63,13 +64,13 @@ export interface VersionArgs {
 }
 
 /**
- * Version facts that REST returns next to upload()'s result (the MCP output schema of memory_upload has no such fields yet).
+ * Version facts that REST returns next to upload()'s result (the MCP output schema of memory_upload has no such fields).
  * `pending` — a converted version waiting for the worker: REST answers `version_pending: true`.
  */
 export interface ChainFacts { version: number; supersedes_id: string | null; pending?: true }
 
 /**
- * Version facts of a row that upload() answers with ("the same file"): REST returns them, memory_upload does not yet. A row
+ * Version facts of a row that upload() answers with ("the same file"): REST returns them, memory_upload does not. A row
  * that is a converted version still being processed is marked pending — the same file uploaded again is that record.
  */
 export const chainFacts = (r: { version?: number | null; supersedes_id?: string | null; attrs?: unknown }): ChainFacts =>
@@ -176,7 +177,7 @@ async function headEntities(app: App, db: Pick<pg.Pool, "query">, headId: string
 const RETRY = Symbol("version_retry");
 
 /**
- * POST /api/v1/ingest/documents with `replaces` (and memory_upload once the contract has the argument): a new version of a
+ * POST /api/v1/ingest/documents with `replaces` (memory_upload has no such argument): a new version of a
  * text document. upload() calls this right after the size, disk and format checks, before its own space and "same file"
  * logic — an upload without `replaces` never reaches this module.
  */
@@ -253,6 +254,7 @@ async function writeVersion(app: App, caller: Caller, a: VersionArgs, p: Version
   // a converted format: no text yet — a record of its own until the worker supersedes the head (`version_pending`); the
   // placements move then, into the spaces checked now
   const pendingMark: Pick<VersionPending, "of" | "places"> | null = converting ? { of: t.rec.id, places: kept.map((pl) => pl.space_id) } : null;
+  const conversion = pendingConversionMark({ profile: CONVERTER_FAST_PROFILE, format: p.format, converterConfigured: p.converterConfigured });
   const draft: NewRecord = {
     id: recordId, type: "document", space: t.space, classOverride: cls, title: a.title?.trim() || (headTitleIsName ? a.filename : t.rec.title) || a.filename, text,
     method: "source_document", origin: "human", sourceKind: t.rec.source_kind as NewRecord["sourceKind"], sourceRef: a.sourceRef ?? t.rec.source_ref ?? a.filename,
@@ -260,8 +262,10 @@ async function writeVersion(app: App, caller: Caller, a: VersionArgs, p: Version
     domains: a.domains !== undefined ? checkDomains(app, a.domains) : [...(t.rec.domain_tags ?? [])], entities, ownerId: t.rec.owner_id,
     ...(audience ? { audiencePeople: audience } : {}),
     attrs: pendingMark
-      ? { filename: a.filename, conversion: pendingConversionMark({ profile: CONVERTER_FAST_PROFILE, format: p.format, converterConfigured: p.converterConfigured }),
-          uploaded_by: me.id, version_pending: pendingMark }
+      ? { filename: a.filename, conversion, uploaded_by: me.id, version_pending: pendingMark,
+          // an office document of a built-in reader: the charset and the digest of the bytes, as for a new record (write.ts)
+          ...(conversion.route === CONVERSION_ROUTE_OFFICE
+            ? { original_charset: textCharset(a.bytes, legacy), source_sha256: createHash("sha256").update(a.bytes).digest("hex") } : {}) }
       : { filename: a.filename, original_charset: textCharset(a.bytes, legacy), uploaded_by: me.id },
     openCheckExtra: [...otherReadings, ...jsonReadings].map((value) => ({ field: "text" as const, value })),
     ...(converting ? { needsConversion: true, ...(p.format ? { convertFormat: p.format } : {}) } : {}),
@@ -414,7 +418,7 @@ export async function markVersionRetried(db: Pick<pg.Pool, "query">, id: string)
  * for them (`with=version`): `version` of an uploaded root document with earlier versions, and `version_pending` —
  * `processing` while the worker has not finished a converted new version, `failed` when it did not replace the current
  * one. Nothing for any other record: a corrected note, a re-sent meeting or a part of a document answer without them
- * (RecordStatus of the contract has no such fields yet).
+ * (RecordStatus of the contract does not describe the two fields).
  */
 export const versionStatusFields = (rec: { type: string; parent_id: string | null; source_kind: string; version: number; attrs: unknown }): { version?: number; version_pending?: VersionPending["state"] } => {
   if (rec.type !== "document" || rec.parent_id !== null || !(DOC_CHAIN_KINDS as readonly string[]).includes(rec.source_kind)) return {};

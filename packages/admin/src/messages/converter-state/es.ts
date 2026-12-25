@@ -43,7 +43,7 @@ export const converterState: Messages<typeof en.converterState> = {
   noOrphans: "No se pudo leer el registro de actividad. No hay información sobre las copias que ya no se usan en el conversor",
   reruns: (n: number) => `reintentos de reconocimiento: ${n}`,
   newRuns: (n: number) => `nuevas ejecuciones: ${n}`,
-  terminal: (state: string) => `${state}. Un nuevo intento dará el mismo rechazo`,
+  terminal: (state: string) => `${state}. Los reintentos automáticos se han detenido`,
   other: "otros",
   missingRoles: (roles: string) => `A la cuenta de la memoria le faltan permisos en el conversor: ${roles}`,
   woken: (n: number) => `Documentos en espera cuyo procesamiento se reanudará ahora: ${n}`,

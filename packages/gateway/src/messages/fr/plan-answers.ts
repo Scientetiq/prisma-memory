@@ -18,5 +18,5 @@ export default overlay<typeof PLAN_ANSWER>()({
   no_meeting_events: "Aucun événement de réunion avec cette personne chargée ne peut être corrigé par vous. Rien n’a changé.",
   applied: "Éléments appliqués : {done} ; ignorés : {skipped} ; exclus : {excluded} ; restants : {remaining}.{trash}",
   applied_trash: " Corbeille : {url}",
-  assignee_effect: "Personne chargée « {was} » → « {now} »",
+  assignee_effect: "Nom « {was} » → « {now} »",
 });

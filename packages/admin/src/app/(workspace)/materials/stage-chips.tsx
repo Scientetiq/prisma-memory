@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { ActionForm, type FormAction } from "@/components/action-form";
 import { Icon } from "@/components/icons";
 import { recordState } from "@/lib/home";
+import { conversionFailedWhy } from "@/lib/labels";
 import { failedStageReason } from "@/lib/stage-errors";
 import type { Conversion } from "@/lib/types";
 import { converterWaitLine, isConverterWait, processNowLabel, processNowOffer, STAGE_STATUS_TITLES, stageTitle, stagesAdvice, stillProcessing, summarizeStages, type QueueLike,
@@ -20,9 +21,11 @@ export type QueuesMap = Record<string, QueueLike | null>;
 export type ConversionsMap = Record<string, Partial<Conversion> | null>;
 /** "Make it a meeting": the rows that read like the record of a meeting (status `with=meeting`). */
 export type OffersMap = Record<string, "transcript" | "minutes" | null>;
-interface Live { stages: StagesMap; queues: QueuesMap; conversions: ConversionsMap; offers: OffersMap; now: number | null; error: string | null }
+/** The rows that are a new version still waiting (`version_pending`). */
+export type VersionsMap = Record<string, true>;
+interface Live { stages: StagesMap; queues: QueuesMap; conversions: ConversionsMap; offers: OffersMap; versions: VersionsMap; now: number | null; error: string | null }
 
-const Ctx = createContext<Live>({ stages: {}, queues: {}, conversions: {}, offers: {}, now: null, error: null });
+const Ctx = createContext<Live>({ stages: {}, queues: {}, conversions: {}, offers: {}, versions: {}, now: null, error: null });
 
 const unfinished = (map: StagesMap): string[] => Object.entries(map).filter(([, s]) => stillProcessing(summarizeStages(s))).map(([id]) => id);
 
@@ -52,12 +55,16 @@ export function mergeOffers(prev: OffersMap, items: ReadonlyArray<{ id: string; 
 }
 
 /** `meeting` — the poll asks the gateway for the "Make it a meeting" offer of the rows too (`with=meeting`). */
-export function StagesLive({ initial, queues: initialQueues = {}, conversions: initialConversions = {}, offers: initialOffers = {}, meeting = false, now: serverNow = null, children }:
-                           { initial: StagesMap; queues?: QueuesMap; conversions?: ConversionsMap; offers?: OffersMap; meeting?: boolean; now?: number | null; children: ReactNode }) {
+export function StagesLive({ initial, queues: initialQueues = {}, conversions: initialConversions = {}, offers: initialOffers = {}, versions: initialVersions = {}, meeting = false,
+                              now: serverNow = null, children }:
+                           { initial: StagesMap; queues?: QueuesMap; conversions?: ConversionsMap; offers?: OffersMap; versions?: VersionsMap; meeting?: boolean; now?: number | null;
+                             children: ReactNode }) {
   const [stages, setStages] = useState<StagesMap>(initial);
   const [queues, setQueues] = useState<QueuesMap>(initialQueues);
   const [conversions, setConversions] = useState<ConversionsMap>(initialConversions);
   const [offers, setOffers] = useState<OffersMap>(initialOffers);
+  // the poll does not ask for the version facts: the marks change with the page alone
+  const [versions, setVersions] = useState<VersionsMap>(initialVersions);
   const [now, setNow] = useState<number | null>(serverNow);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -69,6 +76,7 @@ export function StagesLive({ initial, queues: initialQueues = {}, conversions: i
     setQueues((prev) => ({ ...prev, ...initialQueues }));
     setConversions((prev) => ({ ...prev, ...initialConversions }));
     setOffers((prev) => ({ ...prev, ...initialOffers }));
+    setVersions(initialVersions);
     setNow(serverNow);
     setTick(0);
   }
@@ -106,7 +114,7 @@ export function StagesLive({ initial, queues: initialQueues = {}, conversions: i
     return () => { alive = false; clearTimeout(timer); };
   }, [stages, tick, delay, meeting]);
 
-  return <Ctx.Provider value={{ stages, queues, conversions, offers, now, error }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ stages, queues, conversions, offers, versions, now, error }}>{children}</Ctx.Provider>;
 }
 
 /** "Looks like a meeting record": the mark of a row the owner may save as a meeting; it leads to the document's page. */
@@ -139,9 +147,9 @@ export function StageChips({ id }: { id: string }) {
   if (!own || !st) return <span className="st muted" title={live.error ?? undefined}>{live.error ? M.statusUnknown : "—"}</span>;
   const s = summarizeStages(own, now);
   const why = (x: StageLike): string => (isConverterWait(x) ? converterWaitLine(x.last_error ?? "", now !== undefined ? new Date(now) : undefined)
-    : failedStageReason(x, live.conversions[id]));
+    : failedStageReason(x, live.conversions[id], live.versions[id]));
   const title = own.map((x) => `${stageTitle(x.stage)}: ${STAGE_STATUS_TITLES[x.status] ?? x.status}${x.last_error ? ` — ${why(x)}` : ""}`).join("\n");
-  const advice = stagesAdvice(s, offerOf(live, id));
+  const advice = stagesAdvice(s, offerOf(live, id), conversionFailedWhy(live.conversions[id], { version: live.versions[id], stage: own.find((x) => x.stage === "converted") }));
   const say = s.state === "failed" && s.terminal && !s.tooSlow;
   return (
     <span className="stages-row">

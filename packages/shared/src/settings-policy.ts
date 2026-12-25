@@ -82,6 +82,13 @@ export function enumOrder(rule: string): string[] | null {
   return m ? m[1]!.split(",").map((s) => s.trim()).filter(Boolean) : null;
 }
 
+/** The floor of the rule num_increase_counted:<floor> (a number where 0 means "counted from the number of people"); null
+ *  for another rule or a malformed one. */
+export function countedFloor(rule: string): number | null {
+  const m = /^num_increase_counted:([0-9]{1,9})$/.exec(rule);
+  return m ? Number(m[1]) : null;
+}
+
 export function isWeakening(rule: string | null, before: unknown, after: unknown): boolean {
   if (rule === null || same(before, after)) return false;
   switch (rule) {
@@ -97,6 +104,14 @@ export function isWeakening(rule: string | null, before: unknown, after: unknown
       return (rule === "list_add" ? after : before).some((x) => !from.has(canonicalJson(x)));
     }
     default: {
+      const floor = countedFloor(rule);
+      if (floor !== null) {
+        if (typeof before !== "number" || typeof after !== "number") return true;
+        // the count in place of a number may give more than the number; a number in place of the count is weaker only
+        // above the floor the count never goes below
+        if (after === 0) return true;
+        return before === 0 ? after > floor : after > before;
+      }
       const order = enumOrder(rule);
       if (!order) return true;
       const i = order.indexOf(String(before)), j = order.indexOf(String(after));

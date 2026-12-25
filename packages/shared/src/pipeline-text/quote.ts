@@ -1,13 +1,14 @@
 import type { Segment } from "./transcript.ts";
 import { SequenceMatcher, codePoints } from "./difflib.ts";
 import { PY_WORD_CLASS, PY_WS_CLASS, casefold, pyLen, pyPrefix, pySplit, pyStrip } from "./pytext.ts";
+import { nf } from "../nf.ts";
 
 const NON_ALNUM = new RegExp(`[^${PY_WORD_CLASS}]+`, "gu");
 const WS_RUN = new RegExp(`[${PY_WS_CLASS}]+`, "g");
 const MARKS = /\p{M}+/gu;
 
 export function normalize(text: string | null | undefined): string {
-  let t = casefold((text || "").normalize("NFKC")).replaceAll("\u0451", "\u0435");
+  let t = casefold(nf(text || "", "NFKC")).replaceAll("\u0451", "\u0435");
   t = t.replace(MARKS, "");
   t = t.replace(NON_ALNUM, " ");
   return pyStrip(t.replace(WS_RUN, " "));

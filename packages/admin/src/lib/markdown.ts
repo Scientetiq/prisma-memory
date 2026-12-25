@@ -1,9 +1,11 @@
 import { text as M } from "../messages/markdown";
 import { dueLooksPast, DUE_CHECK_COPY } from "./due-check";
+import { nf } from "./nf";
+import { framePatterns } from "./record-frame";
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-export const anchorOf = (title: string): string => title.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "section";
+export const anchorOf = (title: string): string => nf(title, "NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "") || "section";
 
 const PAGE = /^\s*<!--\s*page:\s*(\d+)\s*-->\s*$/;
 const WS = /\s/, LINE_BREAK = /[\n\r\u2028\u2029]/;
@@ -168,12 +170,9 @@ const UNTIMED_MARK = /[ \t]*\[(?:\d{1,2}:)?\d{1,3}:\d{2}\](?:\(#t-\d{1,6}\))?(?:
 const UNTIMED_QUOTE = /[ \t]*\((?:\d{1,2}:)?\d{1,3}:\d{2}\)[ \t]*$/;
 const untimedLine = (l: string): string => /^\s*>/.test(l) ? l.replace(UNTIMED_QUOTE, "") : l.replace(UNTIMED_MARK, "");
 
-const ACTIONS_SECTION = "actions and agreements";
 const TASK = /^\[([ xX])\][ \t]+/;
 const SETEXT = /^ {0,3}(?:=+|-+)[ \t]*$/;
 const FENCE_OPEN = /^\s*(```|~~~)/;
-/** The due date of a line of the summary actions section: "…, due date: X [05:00](#t-300)" (workers pipeline/render.ts). */
-const ACTION_DUE = /, due date: (.+?)(?:\s+\[[^\]]*\](?:\([^)]*\))?)?\s*$/u;
 
 /**
  * The text of a document read by the built-in PDF reader, shown literally: the part is split at line feeds; a page anchor
@@ -211,6 +210,7 @@ export function renderMarkdown(src: string, type = "document", o: RenderOptions 
     return id;
   };
   const dueMark = '<span class="chip amber due-check" title="' + esc(DUE_CHECK_COPY.dueCheckHint) + '">' + DUE_CHECK_COPY.dueCheck + "</span>";
+  const frame = framePatterns();
 
   const flushPara = () => { if (para.length) { out.push(`<p>${para.map(inl).join(" ")}</p>`); para = []; } };
   const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map((x) => `<li>${x}</li>`).join("")}</${list.tag}>`); list = null; } };
@@ -285,7 +285,9 @@ export function renderMarkdown(src: string, type = "document", o: RenderOptions 
       const tag: "ul" | "ol" = lm.ordered ? "ol" : "ul";
       if (list && list.tag !== tag) flushList();
       if (!list) list = { tag, items: [] };
-      const due = type === "summary" && o.occurredAt && section === ACTIONS_SECTION && lm.text.length <= 2000 ? ACTION_DUE.exec(lm.text)?.[1] : null;
+      // Under an actions heading, the due label of that heading's language alone.
+      const dueOf = type === "summary" && o.occurredAt && lm.text.length <= 2000 ? frame.actionDue.get(section) : null;
+      const due = dueOf?.exec(lm.text)?.[1];
       const task = TASK.exec(lm.text);
       const item = task ? `${task[1] === " " ? "☐" : "☑"} ${inl(lm.text.slice(task[0].length))}` : inl(lm.text);
       list.items.push(item + (due && dueLooksPast(due, o.occurredAt) ? ` ${dueMark}` : "")); i++; continue;

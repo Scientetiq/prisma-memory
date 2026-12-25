@@ -35,7 +35,7 @@ export function edgeMcpFetch(ctx: EdgeMcpContext, handler: Pick<McpHttpHandler, 
     if (isSkillPath(path)) return skillResponse(ctx.skill, h.req, path);
     if (path.startsWith(ORIGINALS_PREFIX)) return serveOriginal(ctx, h.req, h.client, h.via, path);
     if (path.startsWith(UPLOADS_PREFIX)) return ctx.calls ? ctx.calls.upload(h.req, h.client, h.via) : ctx.refusals.notFound("route");
-    // a route of the table without a handler here does not exist in this build yet
+    // a route of the table without a handler here is not served by this process
     return ctx.refusals.notFound("route");
   };
 }

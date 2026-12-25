@@ -10,7 +10,7 @@ export const STAGES_TEXT: Messages<typeof en.STAGES_TEXT> = {
     tooSlowAdvice: "El modelo no puede responder a tiempo para este registro. Pulsa «Reintentar». Si vuelve a fallar, consulta con la administración.",
     waitingAdvice: "El procesamiento se reanudará automáticamente cuando el modelo esté disponible. No hace falta hacer nada.",
     conversionRetryAdvice: "Puedes pulsar «Procesar ahora» para volver a convertir el documento (hasta 10 veces por hora). Si vuelve a fallar, la administración investigará el problema.",
-    conversionFinalAdvice: "Este archivo no se puede volver a procesar: el resultado será el mismo si lo intentas de nuevo.",
+    conversionFinalAdvice: "Los reintentos automáticos se han detenido.",
     busyAdvice: "Suele tardar unos minutos. No hace falta hacer nada.",
     waitingLine: (busy: number, slow: number, first: string | null, retry: string | null): string => {
       const n = busy + slow;
@@ -38,9 +38,9 @@ export const STAGES_TEXT: Messages<typeof en.STAGES_TEXT> = {
     incomplete: (done: number, total: number): string => `incompleto (${formatCount(done)} de ${formatCount(total)})`,
     retry: "Reintentar",
     processNow: "Procesar ahora",
-    conversionFinalWithReason: "Este archivo no se puede volver a procesar: el resultado será el mismo si lo intentas de nuevo. Consulta el motivo en la página del registro.",
+    conversionFinalWithReason: "Los reintentos automáticos se han detenido. Consulta el motivo en la página del registro.",
     adviceWithReason: (why: string, advice: string): string => `${why} ${advice}`,
-    finalAdvice: "El error de procesamiento es definitivo: el resultado será el mismo si lo intentas de nuevo. Consulta con la administración para que revise el archivo o el procesamiento de documentos.",
+    finalAdvice: "El procesamiento ha fallado y los reintentos automáticos se han detenido. Consulta con la administración para que revise el archivo o el procesamiento de documentos.",
     failedAdvice: "Pulsa «Reintentar» para volver a ejecutar las etapas con error. Si el error persiste, consulta con la administración.",
     nightAdvice: "El procesamiento completo se hará por la noche. ¿Lo necesitas antes? Pulsa «Procesar ahora» (hasta 10 veces por hora).",
     slowAdvice: "El procesamiento tarda más de lo habitual. Pulsa «Procesar ahora» para pasar el registro al principio de la cola (hasta 10 veces por hora).",

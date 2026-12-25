@@ -47,8 +47,8 @@
 // meeting material (a meeting event, a detached decision, a meeting retelling, a copy of such a copy) gets attrs.meeting_origin:
 // "Make available to agents" does not show it, just as the source.
 import type { Hono } from "hono";
-import { archivedDenied, CONVERSION_ROUTE_READER, custodyCurrentSql, custodyPolicy, estimateTokens, handedKey, handedParts, inCustodyScope, invalid, log, meetingOriginOf, meetingOriginOfSources, meetingSharedSql, MemoryError,
-         notFound, recordPath, showcaseSql, testLoginSql, type ClassScope, type CustodyBasis, type CustodyPolicy, type DataClass, type EntityKind, logText } from "@memory/shared";
+import { archivedDenied, CONVERSION_ROUTE_OFFICE, CONVERSION_ROUTE_READER, custodyCurrentSql, custodyPolicy, estimateTokens, handedKey, handedParts, inCustodyScope, invalid, log, meetingOriginOf, meetingOriginOfSources, meetingSharedSql, MemoryError,
+         notFound, recordPath, showcaseSql, testLoginSql, type ClassScope, type ConversionRoute, type CustodyBasis, type CustodyPolicy, type DataClass, type EntityKind, logText } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
 import { readableSpaces, resolveSpace } from "./access.ts";
 import { auditRead } from "./audit.ts";
@@ -348,10 +348,11 @@ interface CustodyRow {
 
 /**
  * The route of a record's text for the answers that carry text: `pdf_text` when the stored mark names the built-in PDF
- * reader; `null` for a document of the external converter, any other stored value and a record that is not a document.
+ * reader, `office_text` when it names the built-in office reader; `null` for a document of the external converter, any
+ * other stored value and a record that is not a document.
  */
-const routeOf = (rec: CustodyRow): { route: typeof CONVERSION_ROUTE_READER | null } =>
-  ({ route: rec.route === CONVERSION_ROUTE_READER ? CONVERSION_ROUTE_READER : null });
+const routeOf = (rec: CustodyRow): { route: ConversionRoute | null } =>
+  ({ route: rec.route === CONVERSION_ROUTE_READER || rec.route === CONVERSION_ROUTE_OFFICE ? rec.route : null });
 
 /**
  * A record of personal P: a row of that space (top or derived — a meeting summary opens from "What came of it"), current, not

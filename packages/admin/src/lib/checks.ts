@@ -61,6 +61,7 @@ export const CHECK_LINKS: Record<string, PlaceLink> = derived(() => ({
   class_consistency: { href: "/admin/unprocessed?tab=moves#moves", label: CHECK_LINKS_MESSAGES["class_consistency"].label },
   external_channel: { href: "/admin/settings?cat=access", label: CHECK_LINKS_MESSAGES["external_channel"].label },
   alert_channel: { href: "/admin/alerts", label: CHECK_LINKS_MESSAGES["alert_channel"].label },
+  fts_index: { href: "/admin/settings?cat=search#search-language", label: CHECK_LINKS_MESSAGES["fts_index"].label },
 }));
 
 /**

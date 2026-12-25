@@ -49,7 +49,7 @@ export const CONVERTER_BLOCK_TEXT: Messages<typeof en.CONVERTER_BLOCK_TEXT> = {
   title: "Conversor de documentos",
   state: "estado del conversor",
   holdNew: "Pausar nuevos documentos",
-  holdNewConfirm: "¿Pausar el envío de nuevos documentos al conversor? Se terminarán de procesar los documentos que ya se han enviado.",
+  holdNewConfirm: "¿Pausar el envío de nuevos documentos al conversor? Se terminarán de procesar los documentos que ya se han enviado. La lectura integrada de los archivos PDF y CSV también se pausará.",
   holdAll: "Pausar todo",
   holdAllConfirm: "¿Pausar toda la conversión de documentos? Los documentos quedarán en espera hasta que selecciones «Reanudar».",
   resume: "Reanudar",
@@ -57,7 +57,7 @@ export const CONVERTER_BLOCK_TEXT: Messages<typeof en.CONVERTER_BLOCK_TEXT> = {
   probing: "Comprobando…",
   accountChangedHint: "Marca esta casilla solo si el cambio de la cuenta de la memoria en el conversor fue intencional. Se volverán a enviar los documentos que se enviaron con la cuenta anterior.",
   accountChanged: " Cambio de cuenta intencional",
-  lead: "Un conversor configurado de forma adecuada puede procesar los archivos que admite, entre ellos escaneos y archivos de ofimática, y los archivos PDF subidos mientras está conectado. Sin él, la memoria lee por sí misma la capa de texto de los archivos PDF. El conversor es de uso compartido y procesa los documentos por orden. Si está ocupado o no está disponible, los documentos quedan en espera. El procesamiento se reanuda automáticamente sin contar como un intento. Una pausa también detiene la lectura integrada de los archivos PDF.",
+  lead: "Un conversor configurado de forma adecuada puede procesar los archivos que admite, entre ellos escaneos y archivos de ofimática, y los archivos PDF subidos mientras está conectado. Sin él, la memoria lee por sí misma la capa de texto de los archivos PDF y las tablas de los archivos CSV. El conversor es de uso compartido y procesa los documentos por orden. Si está ocupado o no está disponible, los documentos quedan en espera. El procesamiento se reanuda automáticamente sin contar como un intento. La pausa que activa la administración también detiene la lectura integrada de los archivos PDF y CSV.",
   confirmNewAccount: "Para reenviar los documentos con la nueva cuenta, marca «Cambio de cuenta intencional» y selecciona «Comprobar conexión».",
   recent: "Conversiones recientes ({value1})",
   record: "Registro",
@@ -374,6 +374,7 @@ export const UI_TEXT: Messages<typeof en.UI_TEXT> = {
   loadFailed: "No se pudo cargar: {value1}.",
   externalUnavailable: "El inicio de sesión desde fuera no está configurado en este servidor. Avisa a la administración de la memoria.",
   externalUnavailableAdmin: "El inicio de sesión desde fuera no está configurado en este servidor: la puerta de enlace no puede leer las anclas de confianza firmadas del perímetro externo (no hay dirección MCP). Revisa el enlace con el servidor externo (setup edge-link) y la línea edge_document_unavailable del registro de la puerta de enlace.",
+  confirmationNotShown: "No se hizo nada: no se pudo mostrar la confirmación de esta acción. Necesita que el navegador ejecute scripts. Permite los scripts en este sitio, recarga la página e inténtalo de nuevo.",
 };
 
 export const VIEW_AS_TEXT: Messages<typeof en.VIEW_AS_TEXT> = {

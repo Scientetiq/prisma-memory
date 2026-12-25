@@ -2,7 +2,7 @@
 // the worker: a `kick` job with a lane. The schema and queues (policy stately: one job per state and singletonKey) are made by
 // the worker; the gateway only sends and counts the place in the queue — a repeated kick of one record and lane is not doubled.
 import { PgBoss } from "pg-boss";
-import { log, passwordFor, pgTls, type DataClass, type Env, logText } from "@memory/shared";
+import { log, passwordFor, pgTls, poolMax, type DataClass, type Env, logText } from "@memory/shared";
 
 export type Lane = "now" | "night" | "index";
 /** Queues of stages with a model (worker, llm-dispatch.ts): their jobs are taken by their own dispatcher under the model slot. */
@@ -29,7 +29,7 @@ export class JobQueue {
   async start(): Promise<void> {
     this.boss = new PgBoss({
       host: this.env.pgHost, port: this.env.pgPort, database: "memory_control", user: "memory_gateway",
-      password: passwordFor(this.env, "memory_gateway"), schema: "pgboss", migrate: false, supervise: false, schedule: false, max: 3,
+      password: passwordFor(this.env, "memory_gateway"), schema: "pgboss", migrate: false, supervise: false, schedule: false, max: poolMax("gateway", "queue"),
       ssl: this.env.pgTls ?? pgTls(),
     });
     this.boss.on("error", (e: Error) => log.warn("queue_error", { error: logText(e, "message") }));
@@ -53,10 +53,10 @@ export class JobQueue {
    * "Recount now"; dismissed_retention — keepers and meetings of departed people after a dismissal, a return and a manual keeper
    * assignment; audit_ship_reconcile — "Reconcile now" of shipping the journal outside; open_recheck — the open recheck
    * after saving settings and the "Open check" buttons; alert_digest — "Build the digest now" of the "Alerts" panel,
-   * the worker creates the queue, registerAlertDetectors).
+   * the worker creates the queue, registerAlertDetectors; fts_rebuild — a change of the search language was started).
    */
   async wake(queue: "profiles_sync" | "reconcile" | "mail" | "project_tags" | "org_review" | "search_outcomes" | "dismissed_retention" | "audit_ship_reconcile"
-             | "open_recheck" | "alert_digest",
+             | "open_recheck" | "alert_digest" | "fts_rebuild",
              data: { part?: string; settle_sec?: number; since?: string; current_week?: boolean } = {}): Promise<boolean> {
     if (!this.boss) return false;
     // the job part (org_review: return | digest | all) — in the key: "return only" does not collapse with the mail.

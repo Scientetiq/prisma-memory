@@ -2,6 +2,7 @@ import { text as M } from "../messages/due-check";
 import { derived } from "../i18n/runtime";
 import { zonedParts } from "../i18n/format";
 import { currentLocale, instanceTz } from "../i18n/runtime";
+import { nf } from "./nf";
 
 // Month names written in words: English ones always; Russian, German, Spanish and French ones only when the language
 // is that language (one table per language code in MONTH_WORDS).
@@ -13,7 +14,7 @@ const RU_MONTHS = ["январ", "феврал", "март", "апрел", "ма
 const RU_MONTH_WORD = /(\d{1,2})(?:-?го)?\s+(января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+(\d{4}))?/iu;
 /** A day followed by a month name of one language: the pattern (groups: day, month word, year) and its month names. */
 interface MonthWords { re: RegExp; months: string[][] }
-const foldMonth = (w: string): string => w.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const foldMonth = (w: string): string => nf(w.toLowerCase(), "NFD").replace(/[\u0300-\u036f]/g, "");
 const monthWords = (head: string, tail: string, months: string[][]): MonthWords => {
   const names = months.flat().sort((x, y) => y.length - x.length).join("|");
   return { re: new RegExp(`${head}(${names})(?![\\p{L}])\\.?${tail}`, "iu"), months };
@@ -60,7 +61,7 @@ function firstDate(text: string, language: string): { y: number | null; m: numbe
   }
   const code = language.toLowerCase().split(/[-_]/)[0]!;
   const table = Object.hasOwn(MONTH_WORDS, code) ? MONTH_WORDS[code] : undefined;
-  const named = table ? table.re.exec(text.normalize("NFC")) : null;
+  const named = table ? table.re.exec(nf(text, "NFC")) : null;
   if (table && named) {
     const m = monthOf(table, named[2]!);
     if (m > 0) found.push({ at: named.index, y: named[3] ? Number(named[3]) : null, m, d: Number(named[1]) });

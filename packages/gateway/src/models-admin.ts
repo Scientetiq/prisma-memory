@@ -1,14 +1,15 @@
-// Internal API shapes, not yet in the OpenAPI contract. Persistence stays on the guarded settings API.
+// The routes /admin/models of the contract (contracts/openapi-ingest.yaml). Persistence stays on the guarded settings API.
 import type { Context, Hono } from "hono";
 import pg from "pg";
 import { LlmGate, resolveConnection, buildConnection, connectionKeys, dataPolicy, CHAT_PRESETS, RERANK_PRESETS,
   connectionChatCapabilities, connectionRerankCapabilities, activeEmbeddingsConnection, connectionConfigurationProblems, EMBEDDING_PROVIDERS, suggestPolicy,
-  PlatformError, type ConnectionState, type ModelConnection, type ModelRole } from "@memory/shared";
+  PlatformError, log, type ConnectionState, type ModelConnection, type ModelRole } from "@memory/shared";
 import * as modelProbe from "../../shared/src/models/probe.ts";
 import { failedModelProbe, type ModelProbeSlotRunner, type ModelProbeResult } from "../../shared/src/models/probe.ts";
 import { parseBaseUrl, hostLocality, type ModelLookup } from "../../shared/src/models/address.ts";
 import type { EmbedderProfile } from "../../shared/src/models/embeddings/profile.ts";
 import type { App } from "./context.ts";
+import { staleVectorsView } from "./health-embedding.ts";
 
 type AdminAudit = (c: Context<any>, op: string, details?: Record<string, unknown>) => Promise<void>;
 type ProbeInput = { role: ModelRole; provider?: string; base_url?: string; api_key?: string | null; model?: string; params?: Record<string, unknown> };
@@ -42,16 +43,68 @@ function probeInput(body: unknown): ProbeInput | null {
   return body as ProbeInput;
 }
 
-/** No worker-role credential is loaded in the gateway: the existing control pool's own role holds the shared slot. */
+/** Whether a chat-model test of this process holds the model slot's dedicated connection or is still closing it. One
+ * at a time per process: that connection is the gateway's only one to the core's PostgreSQL besides its pools. */
+let chatTestRunning = false;
+/** How long the runner waits for a lock connection to confirm its close before it destroys the socket. */
+const SLOT_CLOSE_MS = 3_000;
+
+/** A lock connection of the runner and whether it has confirmed its close: its end event, or an end() that resolved. */
+type SlotConnection = { client: pg.Client; confirmed: boolean; closed: Promise<void>; confirm: () => void };
+
+/** No worker-role credential is loaded in the gateway: the existing control pool's own role holds the shared slot.
+ * The guarantee starts where a chat-model test asks for the model slot, after its address and model-list checks: a
+ * test that asks while another one holds this lock opens no connection and ends as skipped. Within one runner a new
+ * connection is opened only after the previous one has closed; otherwise the test ends as skipped. The lock is
+ * released only after each connection the runner opened has confirmed its close (its end event, or an end() that
+ * resolved); a connection not closed within three seconds is destroyed first. That holds whatever the outcome: a
+ * model error, a failed lock connection, the slot wait running out, or the route answering before the runner ends. */
 export function slotRunner(app: App): ModelProbeSlotRunner {
   return async (fn, waitMaxMs) => {
-    const gate = new LlmGate({ instanceId: app.instanceId, settings: app.settings,
-      connect: (applicationName) => new pg.Client(slotClientConfig(app.db.control, applicationName)),
-      requireFloor: process.env.MEMORY_LLM_REQUIRE_FLOOR === "1", stub: false, purpose: "model_probe", bypassBreaker: true });
-    const call = modelCall(fn);
-    try { return await gate.run({ purpose: "model_probe", stage: "model_probe" }, call.fn, { waitMaxMs }); } catch (e) { throw slotFailure(e, call); }
-    finally { await gate.close(); }
+    if (chatTestRunning) throw new PlatformError("gate", "another model connection test is running in this process");
+    chatTestRunning = true;
+    const opened: SlotConnection[] = [];
+    try {
+      const gate = new LlmGate({ instanceId: app.instanceId, settings: app.settings,
+        connect: (applicationName) => {
+          if (opened.some((o) => !o.confirmed))
+            throw new PlatformError("gate", "the previous lock connection of this test is still closing");
+          const client = new pg.Client(slotClientConfig(app.db.control, applicationName));
+          let resolve: () => void = () => undefined;
+          const entry: SlotConnection = { client, confirmed: false, closed: new Promise<void>((r) => { resolve = r; }),
+            confirm: () => { entry.confirmed = true; resolve(); } };
+          client.on("end", entry.confirm);
+          opened.push(entry);
+          return client;
+        },
+        requireFloor: process.env.MEMORY_LLM_REQUIRE_FLOOR === "1", stub: false, purpose: "model_probe", bypassBreaker: true });
+      const call = modelCall(fn);
+      try { return await gate.run({ purpose: "model_probe", stage: "model_probe" }, call.fn, { waitMaxMs }); } catch (e) { throw slotFailure(e, call); }
+      // Its synchronous part stops the ping and forgets the client; the close itself is confirmed below.
+      finally { void gate.close().catch(() => undefined); }
+    } finally {
+      await closeConfirmed(opened);
+      chatTestRunning = false;
+    }
   };
+}
+
+/** Ends the lock connections that have not confirmed their close and waits for the confirmations. An end() that rejects
+ * or throws confirms nothing; a connection still open after SLOT_CLOSE_MS has its socket destroyed; after requesting
+ * the destruction the wait for the confirmation goes on, with no second timer. */
+async function closeConfirmed(opened: readonly SlotConnection[]): Promise<void> {
+  const open = opened.filter((o) => !o.confirmed);
+  if (!open.length) return;
+  // An end() that throws counts as one that rejected: it confirms nothing, and the wait below goes on.
+  for (const o of open) void (async () => { await o.client.end(); o.confirm(); })().catch(() => undefined);
+  const confirmed = Promise.all(open.map((o) => o.closed));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => { timer = setTimeout(() => resolve("late"), SLOT_CLOSE_MS); });
+  try {
+    if (await Promise.race([confirmed.then(() => "closed" as const), late]) === "late")
+      for (const o of open) if (!o.confirmed) o.client.connection.stream.destroy();
+  } finally { clearTimeout(timer); }
+  await confirmed;
 }
 
 /** Strict projection: raw params, headers, provider replies and credentials never enter the view. */
@@ -264,6 +317,16 @@ export function registerModelsAdmin(r: Hono<any>, app: App, adminAudit: AdminAud
       return ctx.json({ from, to, group, rows, budget: app.platform.budgetState() });
     } catch {
       return ctx.json(error("internal", "Model usage is not available.", "usage_unavailable"), 503);
+    }
+  });
+  r.get("/models/vectors", async (ctx) => {
+    try {
+      await app.settings.load(true);
+      return ctx.json(await staleVectorsView(app));
+    } catch (e) {
+      // the name and the code only: the text of an error may carry a stored value
+      log.warn("stale_vectors_unreadable", { error: (e as Error | null)?.name ?? null, code: (e as { code?: unknown } | null)?.code ?? null });
+      return ctx.json(error("internal", "The state of the stored vectors is not available.", "vectors_unavailable"), 503);
     }
   });
 }

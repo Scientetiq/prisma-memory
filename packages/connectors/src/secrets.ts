@@ -32,8 +32,8 @@ export class ConnectorSecretError extends Error {
   /** The secret's name when it is a valid name, otherwise "invalid". */
   readonly secret: string;
   /**
-   * Why a write was refused, when the store knows a reason of its own; null otherwise. Since the store gives no
-   * reason of its own (`over_budget` of is not produced: an over-budget value is stored, its run's diagnostics close).
+   * Why a write was refused, when the store knows a reason of its own; null otherwise. The store gives
+   * none: `over_budget` is not produced (an over-budget value is stored, its run's diagnostics close).
    */
   readonly reason: SecretRefusal | null;
   constructor(code: ConnectorSecretCode, name: unknown, reason: SecretRefusal | null = null) {

@@ -55,7 +55,7 @@ const PROOF = /^[0-9A-Za-z-]{6,32}$/;
 /** Reset request action, one name in settings-policy.json, admin-routes.json and approval_consume. */
 export const RESET_ACTION = "mfa.factor_reset";
 
-/** The service factor core: method by edge.mfa_provider and the factor settings for now. */
+/** The service factor core: method by edge.mfa_provider and the current factor settings. */
 export interface FactorKit {
   registry: FactorRegistry;
   config: () => FactorConfig;
@@ -147,7 +147,7 @@ const UNAVAILABLE = { status: 503, body: { code: "factor_unavailable" } } as con
 
 // ---------------------------------------------------------------- helpers
 
-/** The method a person sets up alone (now an app with codes). A stub — unavailable. */
+/** The method a person sets up alone (an app with codes); null for a provider without a setup of its own. */
 function enrollable(p: CheckingProvider): (CheckingProvider & EnrollableProvider) | null {
   const x = p as Partial<EnrollableProvider>;
   return typeof x.enrollStart === "function" && typeof x.enrollConfirm === "function" ? (p as CheckingProvider & EnrollableProvider) : null;

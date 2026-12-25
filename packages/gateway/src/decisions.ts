@@ -1,6 +1,6 @@
 // Meeting decisions for the meeting page of the workspace: the list of decisions and agreements
-// is grouped by kind, a task has a due date, the cards of the new processing (events-v3) have people labelled as doers /
-// deciders. derived of memory_read lacks these fields, and its output is strict (additionalProperties: false): a new field
+// is grouped by kind; a card may have a due date and people, and its role says who the people are (actors_role
+// below). derived of memory_read lacks these fields, and its output is strict: a new field
 // there would break agents with a cached tools/list. Hence a separate route only for a person in the workspace
 // (requireHuman first, like the who-sees view and origin): keys, preview, acting on behalf get 403; the meeting by the read
 // right (loadReadable: foreign and missing give the same not_found as memory_read); events by the same visibility
@@ -17,7 +17,10 @@ import { requireHuman } from "./workplace.ts";
 
 export interface MeetingDecision {
   id: string; event_kind: string | null; title: string | null; due: string | null; actors: string[];
-  /** assignee: the doer or the decider (events-v3, attrs.actors_role); speaker: those who spoke (the earlier processing). */
+  /**
+   * assignee (attrs.actors_role as stored): who does the task, who decided or, for other kinds, who said it; a person
+   * who supplies corrected people sets it too. speaker (any other stored value, or none): those who spoke.
+   */
   actors_role: "assignee" | "speaker"; time_from: number | null;
 }
 export interface MeetingDecisionsView { items: MeetingDecision[] }

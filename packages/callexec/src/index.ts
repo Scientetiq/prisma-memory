@@ -10,7 +10,7 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { pgTls, PgTlsConfigError, logText } from "@memory/shared";
+import { pgTls, PgTlsConfigError, logText, poolMax } from "@memory/shared";
 import { readServiceEnv, type ServiceEnv } from "@memory/shared/service-env";
 import { callexecAnchorsPaths, loadAnchors, type AnchorsPaths } from "./anchors.ts";
 import { readCredentials } from "./credentials.ts";
@@ -74,7 +74,7 @@ export async function main(deps: MainDeps = {}): Promise<number> {
     throw e;
   }
   const pool = new pg.Pool({ host: env.pgHost, port: env.pgPort, database: deps.database ?? "memory_control", user: "memory_callexec",
-                             password: creds.pgPassword, max: 2, idleTimeoutMillis: 30_000, application_name: PROCESS, ssl });
+                             password: creds.pgPassword, max: poolMax("memory-callexec", "control"), idleTimeoutMillis: 30_000, application_name: PROCESS, ssl });
   pool.on("error", (e) => log.warn("pg_pool_error", { sqlstate: (e as { code?: string }).code ?? null }));
   let svc: Service | null = null;
   try {

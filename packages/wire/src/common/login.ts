@@ -2,6 +2,8 @@
 // normalises the form before the request) and memory-authcheck (checks it came normalised). If they differed, a person
 // typing one login in two letter cases would get two attempt budgets. Leaf: no input or output.
 
+import { nf } from "./nf.ts";
+
 /** Control and invisible characters (general categories Cc and Cf): the same set as the Keycloak sign-in (oidc.ts). */
 const HIDDEN = /[\p{Cc}\p{Cf}]/u;
 /** The final form: local part ≤ 64, domain ≤ 189, in all ≤ 254 characters, no spaces and no second "@". */
@@ -14,7 +16,7 @@ export const LOGIN_MAX = 254;
  * t + U+0308, while Unicode has a precomposed U+1E97 for that). Without the second NFC normalisation would not be
  * idempotent, and authcheck would refuse a request with a login the edge itself normalised.
  */
-const fold = (x: string): string => x.normalize("NFC").toLowerCase().normalize("NFC");
+const fold = (x: string): string => nf(nf(x, "NFC").toLowerCase(), "NFC");
 
 /**
  * Trim spaces → NFC → lower case → NFC → refuse control and invisible characters → no "@" and a domain is set:

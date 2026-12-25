@@ -1,4 +1,4 @@
-import { hasTimeMarks, instanceLocaleOf, invalid, MemoryError, noSpeakerLabel, normalizeTranscript, renderTranscript, tooLarge, TRANSCRIPT_FORMATS, type TranscriptFormat } from "@memory/shared";
+import { frameLanguage, frameTexts, hasTimeMarks, instanceLocaleOf, invalid, MemoryError, noSpeakerLabel, normalizeTranscript, renderTranscript, tooLarge, TRANSCRIPT_FORMATS, type TranscriptFormat } from "@memory/shared";
 import { WORKPLACE_REQUEST } from "../messages/workplace-requests.ts";
 import { MEETING_FROM_DOCUMENT } from "../messages/meeting-from-document.ts";
 import { tr } from "@memory/i18n/context";
@@ -90,6 +90,19 @@ export type MeetingInput = MeetingEnvelope;
  */
 export function meetingLanguage(m: Pick<MeetingEnvelope, "language">, settings: { get<T>(path: string, fallback: T): T }): string {
   return m.language ?? instanceLocaleOf(settings);
+}
+
+/**
+ * Title of a meeting: the one the request gives; when it gives none, the word for a meeting and the day it started
+ * by UTC. The word is taken in the language stored with the meeting when that names one of the interface languages,
+ * else as frameLanguage falls back (processing.output_language, locale.language, English).
+ */
+export function meetingTitle(
+  m: Pick<MeetingEnvelope, "title" | "startedAt" | "language">, settings: { get<T>(path: string, fallback: T): T },
+): string {
+  if (m.title) return m.title;
+  const texts = frameTexts(frameLanguage([meetingLanguage(m, settings)], settings));
+  return `${texts.meeting} ${m.startedAt.toISOString().slice(0, 10)}`;
 }
 
 const ORIGINAL_TYPE: Record<string, { mime: string; ext: string }> = {

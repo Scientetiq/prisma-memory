@@ -66,10 +66,12 @@ export async function reclaimLlmOrphans(ctx: Pick<Ctx, "instanceId" | "db" | "se
   const live = await liveApplicationNames(ctx.db.control, owners);
   const holder = slot.owner && !slot.released_at && live.has(slot.owner) ? slot.owner : null;
   const r = await db.query(
-    `UPDATE record_stages SET status = (CASE WHEN attempts >= $2 THEN 'failed' ELSE 'pending' END)::stage_status, claim_token = NULL, last_error = $3, updated_at = now()
-      WHERE status = 'running' AND stage = ANY($1) AND claimed_by IS NOT NULL AND updated_at < now() - interval '30 seconds'
-        AND NOT (claimed_by = $4 AND record_id::text = COALESCE($5, record_id::text) AND stage::text = COALESCE($6, stage::text))
-      RETURNING record_id, stage`,
+    `WITH free AS MATERIALIZED (
+       SELECT record_id, stage FROM record_stages
+        WHERE status = 'running' AND stage = ANY($1) AND claimed_by IS NOT NULL AND updated_at < now() - interval '30 seconds'
+          AND NOT (claimed_by = $4 AND record_id::text = COALESCE($5, record_id::text) AND stage::text = COALESCE($6, stage::text)) FOR NO KEY UPDATE SKIP LOCKED)
+     UPDATE record_stages s SET status = (CASE WHEN s.attempts >= $2 THEN 'failed' ELSE 'pending' END)::stage_status, claim_token = NULL, last_error = $3, updated_at = now()
+       FROM free f WHERE s.record_id = f.record_id AND s.stage = f.stage RETURNING s.record_id, s.stage`,
     [LLM_STAGE_LIST, limit, ORPHAN_TEXT, holder ?? "", holder ? slot.record_id ?? null : null, holder ? slot.stage ?? null : null]);
   if (r.rowCount) log.warn("llm_orphan_reclaimed", { class: cls, stages: r.rowCount, holder: Boolean(holder) });
   return r.rowCount ?? 0;
@@ -118,7 +120,8 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
         || !LLM_STAGES.has(job.stage) || row.name !== QUEUE_OF[job.stage] || job.version !== await versionFor(ctx, job.stage)) continue;
       const db = recordsDb(ctx, job.class);
       const stage = (await db.query(
-        `SELECT retry_at, updated_at, slow_retries, last_error FROM record_stages WHERE record_id = $1 AND stage = $2
+        // the two times as text too: a JS date has no microseconds, and the repair below compares with the stored values
+        `SELECT retry_at, updated_at, retry_at::text AS retry_text, updated_at::text AS updated_text, slow_retries, last_error FROM record_stages WHERE record_id = $1 AND stage = $2
            AND (status = 'pending' OR (status = 'failed' AND NOT terminal AND attempts < $3 AND COALESCE(last_error, '') NOT LIKE '${TOO_SLOW_PREFIX}%'))`,
         [job.record_id, job.stage, settings.get("processing.retries", { limit: 3 }).limit])).rows[0];
       if (!stage) continue;
@@ -129,9 +132,11 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
         const backoff = new Date(new Date(stage.updated_at).getTime() + slowDelaySec(Number(stage.slow_retries), retry) * 1000);
         if (backoff.getTime() < new Date(stage.retry_at).getTime()) {
           const fixed = await db.query(
-            `UPDATE record_stages SET retry_at = $3 WHERE record_id = $1 AND stage = $2 AND status = 'pending'
-               AND retry_at = $4 AND updated_at = $5 AND slow_retries = $6 AND last_error = $7 RETURNING retry_at`,
-            [job.record_id, job.stage, backoff, stage.retry_at, stage.updated_at, stage.slow_retries, stage.last_error]);
+            `WITH free AS MATERIALIZED (
+               SELECT record_id, stage FROM record_stages WHERE record_id = $1 AND stage = $2 AND status = 'pending'
+                  AND retry_at = $4::timestamptz AND updated_at = $5::timestamptz AND slow_retries = $6 AND last_error = $7 FOR NO KEY UPDATE SKIP LOCKED)
+             UPDATE record_stages s SET retry_at = $3 FROM free f WHERE s.record_id = f.record_id AND s.stage = f.stage RETURNING s.retry_at`,
+            [job.record_id, job.stage, backoff, stage.retry_text, stage.updated_text, stage.slow_retries, stage.last_error]);
           if (!fixed.rows[0]) continue;
           stage.retry_at = fixed.rows[0].retry_at;
         }
@@ -271,15 +276,16 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
     if (inWindow(win()) || ctx.platform.chatBlock() !== null) return;
     const retry = settings.get("processing.llm_retry", { now_patience_min: 120 });
     const moved = (await recordsDb(ctx, cls).query(
-      `UPDATE records r SET attrs = (r.attrs - 'process_now_at') || jsonb_build_object('deferred_reason', 'model_busy', 'deferred_to_night_at', now())
-        WHERE r.attrs ? 'process_now_at' AND r.is_current AND r.deleted_at IS NULL
+      `WITH free AS MATERIALIZED (
+         SELECT r.id FROM records r WHERE r.attrs ? 'process_now_at' AND r.is_current AND r.deleted_at IS NULL
           AND COALESCE(CASE WHEN r.attrs->>'process_now_at' ~ '^\\d{4}-\\d{2}-\\d{2}' THEN (r.attrs->>'process_now_at')::timestamptz END,
                        (SELECT min(s.first_busy_at) FROM record_stages s WHERE s.record_id = r.id), now()) < now() - make_interval(mins => $1)
           AND EXISTS (SELECT 1 FROM record_stages s WHERE s.record_id = r.id AND s.stage = ANY($2) AND s.status = 'pending'
                         AND ($3::boolean OR s.busy_retries > 0 OR s.slow_retries > 0))
           AND NOT EXISTS (SELECT 1 FROM record_stages p WHERE p.record_id = r.id AND p.stage = ANY($2) AND p.status = 'pending'
-                            AND COALESCE(p.last_error, '') LIKE ANY($4::text[]))
-      RETURNING r.id`, [Number(retry.now_patience_min ?? 120), LLM_STAGE_LIST, breakerOpen, WAITS_FOR_PERMISSION])).rows.map((x) => x.id as string);
+                            AND COALESCE(p.last_error, '') LIKE ANY($4::text[])) FOR NO KEY UPDATE OF r SKIP LOCKED)
+       UPDATE records r SET attrs = (r.attrs - 'process_now_at') || jsonb_build_object('deferred_reason', 'model_busy', 'deferred_to_night_at', now())
+         FROM free f WHERE r.id = f.id RETURNING r.id`, [Number(retry.now_patience_min ?? 120), LLM_STAGE_LIST, breakerOpen, WAITS_FOR_PERMISSION])).rows.map((x) => x.id as string);
     if (!moved.length) return;
     const jobs = (await ctx.db.control.query(
       "SELECT id, name FROM pgboss.job WHERE name = ANY($1) AND state IN ('created','retry') AND data->>'record_id' = ANY($2::text[])", [LLM_QUEUES, moved])).rows;
@@ -307,6 +313,9 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
    * priority of an explicit request (NOW_PRIORITY), waiting or active; a job below it (a night one, or 5 of a document of the
    * day lane by default) may still be raised.
    * The next stage after a job is queued by afterStage — nothing skipped. Order — by retry term or stage age.
+   * The five statements of a scan with `free` (orphans, the retry term of a night job, stuck stages, stages of versions that
+   * are not current, patience) take free rows only (SKIP LOCKED): a held row is looked at again by a later scan while it
+   * still qualifies.
    */
   async function scan(): Promise<void> {
     await settings.load();
@@ -329,12 +338,17 @@ export function makeScheduler(ctx: Ctx, win: () => NightWindow): Scheduler {
       // a stuck stage: the attempt was counted at the claim; with the limit used up — failed, no endless pending. Stages with
       // a model claimed by the gate (claimed_by) go to reclaimLlmOrphans: the database shows their holder
       await rdb.query(
-        `UPDATE record_stages SET status = (CASE WHEN attempts >= $2 THEN 'failed' ELSE 'pending' END)::stage_status, last_error = 'stuck_running: stage did not finish in time', updated_at = now()
-         WHERE status = 'running' AND updated_at < now() - make_interval(hours => $1) AND (NOT (stage = ANY($3)) OR claimed_by IS NULL)`, [r.stuck_running_hours, r.limit, LLM_STAGE_LIST]);
+        `WITH free AS MATERIALIZED (
+           SELECT record_id, stage FROM record_stages
+            WHERE status = 'running' AND updated_at < now() - make_interval(hours => $1) AND (NOT (stage = ANY($3)) OR claimed_by IS NULL) FOR NO KEY UPDATE SKIP LOCKED)
+         UPDATE record_stages s SET status = (CASE WHEN s.attempts >= $2 THEN 'failed' ELSE 'pending' END)::stage_status, last_error = 'stuck_running: stage did not finish in time', updated_at = now()
+           FROM free f WHERE s.record_id = f.record_id AND s.stage = f.stage`, [r.stuck_running_hours, r.limit, LLM_STAGE_LIST]);
       // non-current versions (superseded) are not in records_live and will never be planned: their unfinished stages — skipped
       const stale = await rdb.query(
-        `UPDATE record_stages s SET status = 'skipped', last_error = $1, updated_at = now()
-         FROM records r WHERE r.id = s.record_id AND NOT r.is_current AND s.status IN ('pending','failed')`, [SUPERSEDED_STAGE_NOTE]);
+        `WITH free AS MATERIALIZED (
+           SELECT s.record_id, s.stage FROM record_stages s JOIN records r ON r.id = s.record_id
+            WHERE NOT r.is_current AND s.status IN ('pending','failed') FOR NO KEY UPDATE OF s SKIP LOCKED)
+         UPDATE record_stages s SET status = 'skipped', last_error = $1, updated_at = now() FROM free f WHERE s.record_id = f.record_id AND s.stage = f.stage`, [SUPERSEDED_STAGE_NOTE]);
       if (stale.rowCount) log.info("superseded_stages_skipped", { class: cls, stages: stale.rowCount });
       await patience(cls, Boolean(breaker?.open)).catch((e) => log.warn("llm_patience_failed", { class: cls, error: logText(e, "message").slice(0, 120) }));
       // terminal — a refusal a retry will not fix: such a stage is not planned whatever the attempt count;

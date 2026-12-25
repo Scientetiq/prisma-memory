@@ -21,7 +21,7 @@
 //     take is the kind a call spends before the call, textTokens adds ceil(characters / 4) of the kind
 //     text_tokens after the answer, bytes is the kind of bytes (C2); null means the call spends no quota;
 //   - the MCP server name, title and version from contracts/mcp-tools.json (server).
-// Texts are English, the canonical contract as is: the edge has no setting locale.mcp_language yet. The overlay
+// Texts are English, the canonical contract as is: the edge does not receive the setting locale.mcp_language. The overlay
 // contracts/locales/ru/mcp-tools.json is read and checked (a stale overlay is an error here) but not applied, so on an
 // installation with `locale.mcp_language = ru` the edge serves English tool titles and descriptions while the gateway
 // serves those of the `ru` overlay. The server title is the same on both: the overlay does not translate it.

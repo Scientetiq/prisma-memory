@@ -1,7 +1,7 @@
 // Gateway calls of document versions in the workspace, with the person's session key. The history is the REST
 // route GET /api/v1/records/{id}/versions. A new version goes to REST POST /api/v1/ingest/documents as
 // multipart/form-data with the field `replaces`, not to memory_upload: the strict input schema of the MCP tool does not
-// know the argument; once the contract adds it, the upload route may switch to the tool.
+// know the argument.
 import "server-only";
 import { call, GatewayError, toGatewayError } from "./gateway";
 import { meGw, type MeResult } from "./me-api";

@@ -270,6 +270,25 @@ export function disabledClients(app: App): Set<string> {
   return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 }
 
+/** The thresholds of the pause of a team link in force, as the sign-in check applies them (login_link_team_limits);
+ *  people — the colleagues with access from outside counted, null when neither number is counted. */
+export interface TeamLinkLimits { per_hour: number; per_day: number; pause_min: number; people: number | null;
+                                  per_hour_counted: boolean; per_day_counted: boolean }
+
+/** The thresholds in force for the list of team links; undefined (and one warning) when they cannot be read. */
+export async function teamLinkLimits(app: App): Promise<TeamLinkLimits | undefined> {
+  try {
+    const r = (await app.db.control.query<{ per_hour: number; per_day: number; pause_min: number; people: number | null; hour_counted: boolean; day_counted: boolean }>(
+      "SELECT per_hour, per_day, pause_min, people, hour_counted, day_counted FROM login_link_team_limits($1)", [app.instanceId])).rows[0];
+    if (!r) throw new Error("no row");
+    return { per_hour: r.per_hour, per_day: r.per_day, pause_min: r.pause_min, people: r.people,
+             per_hour_counted: r.hour_counted, per_day_counted: r.day_counted };
+  } catch (e) {
+    log.warn("team_link_limits_failed", { error: (logText(e, "message") ?? "").slice(0, 160) });
+    return undefined;
+  }
+}
+
 /** The client kinds of the anchors without the disabled clients; a kind with none left is not offered. */
 export function offeredKinds(kinds: readonly ClientKindEntry[], disabled: ReadonlySet<string>): ClientKindEntry[] {
   return kinds.flatMap((k) => {
@@ -314,7 +333,8 @@ export function registerTeamLinksAdmin(r: Hono<any>, app: App, adminAudit: Admin
     const items = rows.rows.map((x) => (x.staff_visible ? { ...teamView(x), address_available: opens.get(x.id) === true } : teamView(x)));
     // the kinds whose address the product makes only under a required second factor (default-links.ts): the panel's line
     const waiting = await defaultLinksWaiting(app).catch(() => []);
-    return c.json({ items, client_kinds: offeredKinds(anchors.clientKinds, disabledClients(app)), waiting });
+    const limits = await teamLinkLimits(app);
+    return c.json({ items, client_kinds: offeredKinds(anchors.clientKinds, disabledClients(app)), waiting, ...(limits ? { limits } : {}) });
   });
 
   r.post("/external/team-links", async (c) => {

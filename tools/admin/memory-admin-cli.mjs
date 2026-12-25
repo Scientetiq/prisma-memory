@@ -153,6 +153,7 @@ export function call(socket, method, path, body, headers = {}) {
     const data = body === undefined ? null : Buffer.from(JSON.stringify(body));
     const req = request({ socketPath: socket, method, path, headers: { ...headers, ...(data ? { "content-type": "application/json", "content-length": data.length } : {}) } }, (res) => {
       const chunks = [];
+      res.on("error", reject); // an answer that breaks off behind its headers
       res.on("data", (c) => chunks.push(c));
       res.on("end", () => {
         const text = Buffer.concat(chunks).toString("utf8");
@@ -250,6 +251,113 @@ export function edgeOnLines(body, { check = false } = {}) {
   return lines;
 }
 
+/** A list of text search configurations as one word group; "" — none. */
+const configList = (v) => (Array.isArray(v) ? v : []).map(plainLine).filter(Boolean).join(" + ");
+/**
+ * The lines of GET /cli/search-language (memory-admin search-language status), in this order, each only when it
+ * applies: "state:", "last progress entry:", "open:" and "closed:" (the applied list; the pending one, its step and
+ * the estimate of the pass), "preference:", "request:", "stopped:", "defect:", "last result:". With
+ * `steps_known: false` the answer has no databases, and its preference may be older than the request beside it: these
+ * lines are left out. An answer without a `state` is incomplete: the command prints that alone, exit 1.
+ */
+export function searchLanguageLines(body) {
+  const b = body && typeof body === "object" ? body : {};
+  const phase = b.phase ? `, ${plainLine(b.phase)}` : "";
+  const lines = [`state: ${plainLine(b.state)}${phase}${b.steps_known === false ? " (changing; read it again)" : ""}`];
+  if (b.progress_at) lines.push(`last progress entry: ${plainLine(b.progress_at)}`);
+  for (const cls of ["open", "closed"]) {
+    const d = b.databases?.[cls];
+    if (!d) continue;
+    const known = Number.isInteger(d.done) && Number.isInteger(d.total);
+    const pending = configList(d.pending);
+    const step = [pending, plainLine(d.step), known ? `about ${d.done} of ${d.total} passages` : ""].filter(Boolean);
+    lines.push(`${cls}: ${configList(d.applied) || "none"}${pending ? ` -> ${step.join(", ")}` : ""}`);
+  }
+  const p = b.preference;
+  if (p && b.steps_known !== false) {
+    const from = p.source === "setting" ? "from the setting" : `from the language ${plainLine(b.language)}`;
+    const not = p.applied === false ? "; not applied" : "";
+    lines.push(`preference: ${configList(p.stored) || "none"}; wanted: ${configList(p.wanted)} (${from})${not}`);
+  }
+  const r = b.request;
+  if (r) {
+    const before = r.before ? `${configList(r.before.open)} / ${configList(r.before.closed)}` : "not known";
+    lines.push(`request: ${plainLine(r.id)}, to ${configList(r.target)}, `
+      + `accepted: ${plainLine(r.accepted_at) || "time not known"}, used before: ${before}`);
+  }
+  if (b.stop) lines.push(`stopped: ${plainLine(b.stop.text)}`);
+  if (b.defect) lines.push(`defect: ${plainLine(b.defect.text)}`);
+  if (b.last) {
+    const what = b.last.outcome === "switched" ? `switched to ${configList(b.last.target)}` : "not changed";
+    lines.push(`last result: ${what}${b.last.done_at ? ` on ${plainLine(b.last.done_at)}` : ""}`);
+  }
+  return lines;
+}
+
+/** The words of `search-language set`: 1 to 3 names and at most one --check; null — a wrong call. */
+function searchLanguageSetArgs(rest) {
+  const configs = rest.filter((x) => x !== "--check");
+  if (configs.length < 1 || configs.length > 3 || configs.some((x) => x.startsWith("--"))) return null;
+  return rest.length - configs.length > 1 ? null : { configs, check: rest.length > configs.length };
+}
+
+const named = (v) => Array.isArray(v) && v.length > 0;
+/** What an answer to `search-language set` lacks of what its result needs, by name; none — it is whole. */
+function searchLanguageLacks(b, check) {
+  const needed = {
+    running: b.recovering === true && !b.request ? {}
+      : { "request.id": b.request?.id, "request.target": named(b.request?.target) },
+    nothing_to_rebuild: { target: named(b.target) },
+    rebuild_needed: {
+      target: named(b.target), "estimate.bytes": Number.isFinite(b.estimate?.bytes),
+      "space.ok": typeof b.space?.ok === "boolean",
+      "space.text": typeof b.space?.text === "string" && b.space.text,
+      ...(check ? {} : { started: b.started === true, request_id: b.request_id }),
+    },
+  };
+  const known = typeof b.result === "string" && Object.hasOwn(needed, b.result);
+  const fields = known ? needed[b.result] : { result: false };
+  return Object.keys(fields).filter((name) => !fields[name]);
+}
+
+/**
+ * The lines of a 200 answer of POST /cli/search-language (memory-admin search-language set), each only when it
+ * applies, and its exit code: 0 — started, nothing to rebuild, or a rebuild to the list asked for is open; with
+ * --check also a needed rebuild that has the free space. An answer that lacks what its result needs gives one line
+ * that names it, and exit code 1.
+ */
+export function searchLanguageSetResult(body, { configs, check }) {
+  const b = body && typeof body === "object" ? body : {};
+  const lacks = searchLanguageLacks(b, check);
+  if (lacks.length) {
+    const made = check ? "" : "; the change may have been made, see memory-admin search-language status";
+    return { lines: [`incomplete answer: no ${lacks.join(", ")}${made}`], code: 1 };
+  }
+  const target = configList(b.target);
+  const lines = [];
+  let code = 0;
+  if (b.result === "running") {
+    const r = b.request;
+    if (r) lines.push(`a rebuild to ${configList(r.target)} is open (request ${plainLine(r.id)})`);
+    else lines.push("an interrupted rebuild is being picked up; look again in a minute");
+    if (!r || JSON.stringify(r.target) !== JSON.stringify(configs)) code = 1;
+  } else if (b.result === "nothing_to_rebuild") lines.push(`nothing to rebuild: both databases already use ${target}`);
+  else {
+    const { passages, bytes, seconds } = b.estimate;
+    lines.push(`rebuild needed: about ${passages ?? "an unknown number of"} passages, `
+      + `about ${(bytes / 1024 ** 3).toFixed(1)} GiB more, `
+      + (Number.isFinite(seconds) ? `about ${Math.max(1, Math.ceil(seconds / 60))} min` : "time not known"));
+    lines.push(`free space: ${plainLine(b.space.text)}`);
+    if (check && !b.space.ok) code = 1;
+  }
+  if (b.preference_saved === true) lines.push("search.fts_configs saved");
+  if (b.started === true) lines.push(`accepted: a rebuild to ${target} (request ${plainLine(b.request_id)})`);
+  if (b.woken === false)
+    lines.push("the wake of the worker was not confirmed; it finds the request when it next looks for work");
+  if (check) lines.push("check only: nothing was changed");
+  return { lines, code };
+}
+
 const optAll = (rest, name) => rest.flatMap((x, i) => (x === name && rest[i + 1] !== undefined ? [rest[i + 1]] : []));
 
 const USAGE = `usage: memory-admin <command>
@@ -270,6 +378,11 @@ const USAGE = `usage: memory-admin <command>
   setup-mode status
   setup-mode close [--rotate-system-key]   (opening it is done only by an administrator in a personal session, in the admin panel;
                      --rotate-system-key replaces the system key in the same step and returns the new one as JSON on standard output; terminal output is refused)
+  search-language status   (the language of the keyword search: what each database applies, a change under way or why it
+                     stopped, the last result; changes nothing)
+  search-language set <config> [<config> [<config>]] [--check]   (changes it to these text search configurations of
+                     PostgreSQL, basic mode: saves search.fts_configs and starts a rebuild when one is needed; --check
+                     only says what would happen)
   recover keys
   recover set <name>[=JSON]… [--confirm-clear]   (without =JSON the value is asked without echo; null for a required setting needs --confirm-clear)
   recover grant --login <login> --role memory_admin|security_auditor --basis <number of the request or decision>
@@ -439,15 +552,45 @@ export async function main(argv, io = {}) {
     err.write(`${SETUP_MODE_OPEN_REFUSAL}\n`);
     return 2;
   }
+  else if (cmd === "search-language" && sub === "status" && !rest.length)
+    [method, path] = ["GET", "/cli/search-language"];
+  else if (cmd === "search-language" && sub === "set") {
+    const args = searchLanguageSetArgs(rest);
+    if (!args) return usage();
+    [method, path] = ["POST", "/cli/search-language"];
+    body = { configs: args.configs, ...(args.check ? { check: true } : {}) };
+  }
   else return usage();
 
   let res;
   try { res = await call(socket, method, path, body, headers); }
-  catch (e) { err.write(`command-line socket not reachable (${socket}): ${e.code ?? e.message}\n`); return 3; }
+  catch (e) {
+    const why = `(${socket}): ${e.code ?? e.message}`;
+    const start = cmd === "search-language" && sub === "set" && !body.check;
+    // a start was sent unless the socket could not be opened at all
+    err.write(start && !["ENOENT", "ECONNREFUSED", "EACCES"].includes(e.code)
+      ? `no answer from the command-line socket ${why}; the change may have been made, see `
+        + "memory-admin search-language status\n"
+      : `command-line socket not reachable ${why}\n`);
+    return 3;
+  }
   // edge on: plain lines, not JSON; 0 only when the export and sign-in are both on (with --check: would be)
   if (cmd === "edge" && sub === "on" && res.status === 200) {
     out.write(`${edgeOnLines(res.body, { check: rest.includes("--check") }).join("\n")}\n`);
     return res.body?.state?.export === true && res.body?.state?.sign_in === true ? 0 : 1;
+  }
+  if (cmd === "search-language" && sub === "set" && res.status === 200) {
+    const { lines, code } = searchLanguageSetResult(res.body, searchLanguageSetArgs(rest));
+    out.write(`${lines.join("\n")}\n`);
+    return code;
+  }
+  if (cmd === "search-language" && res.status === 200) {
+    if (typeof res.body?.state !== "string" || !res.body.state) {
+      out.write("incomplete answer: no state\n");
+      return 1;
+    }
+    out.write(`${searchLanguageLines(res.body).join("\n")}\n`);
+    return 0;
   }
   if (res.status >= 200 && res.status < 300) {
     const text = `${JSON.stringify(res.body, null, 2)}\n`;

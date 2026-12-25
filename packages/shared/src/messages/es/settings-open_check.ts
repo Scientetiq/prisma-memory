@@ -3,7 +3,7 @@ import type { M } from "../settings-open_check.ts";
 
 export default overlay<typeof M>()({
   enabled:
-    "Comprobación previa a la apertura en cada escritura en la clase abierta (guardar en la memoria, subir, mover, abrir o guardar el texto de un PDF tras pasarlo por el conversor). Busca datos personales, números de contrato, contraseñas, tokens, claves y clientes de la lista de NDA. Solo comprueba precios e importes si la administración activó la regla de importes. Si un registro resulta sospechoso, se rechaza con open_check y se indica que se puede guardar en el espacio cerrado del equipo. Los registros cerrados no se comprueban",
+    "Comprobación previa a la apertura en cada escritura en la clase abierta (guardar en la memoria, subir, mover, abrir o extraer el texto de un documento). Busca datos personales, números de contrato, contraseñas, tokens, claves y clientes de la lista de NDA. Solo comprueba precios e importes si la administración activó la regla de importes. Al guardar un registro con alguna detección, se guarda cerrado o se rechaza. Los registros cerrados no se comprueban",
   disabled_rules:
     "Reglas incorporadas que se han desactivado, por nombre (phone, email_near_name, passport, inn, snils, card, amount, contract_number, password, memory_key, gitlab_token, api_key_sk, service_token, private_key, aws_key, jwt, bearer_token, token_assignment, cloud_key, high_entropy_secret, bank_account, national_id, phone_intl, date_of_birth). La lista de reglas y sus motivos está en la página «Comprobación previa a la apertura». amount está desactivada de forma predeterminada, por lo que no se comprueban precios ni importes. Para activarla, pulsar «Activar» en la fila amount",
   extra_rules:

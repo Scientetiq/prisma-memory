@@ -285,10 +285,12 @@ additions (`deploy/compose/README.md`, `docs/site-folder.md`).
 
 ## Upgrade, backup, restore
 
-Not done by this skill. The handover names the commands (`references/finish.md`, section 6): on one server
-`deploy/compose/setup upgrade`, then `deploy/compose/setup edge-link one-server-upgrade`; on two servers the steps
-of `docs/external-server.md`, "Upgrading". Backups: `docs/installation.md` ("Upgrade and backup") and
-`docs/backup.md`. The connection this skill set up can serve for them later, with the person present.
+Not done by this skill. With the external part installed, **it is stopped first**, on the server where it runs
+(`docker compose -p prisma-edge stop`), before an upgrade, a rollback or a restore: otherwise what was closed after the
+copy of the database was made can go outside again. Then the documents lead: `docs/external-server.md`, "Upgrading",
+"Rolling back" and "After restoring the internal database"; `docs/installation.md`, "Upgrade and backup"; and
+`docs/backup.md`. The handover names the commands of an upgrade (`references/finish.md`, section 6). The connection
+this skill set up can serve for them later, with the person present.
 
 ## Trying it on the person's own laptop
 

@@ -169,9 +169,9 @@ export const LABELS_TEXT = {
     searchSliceOther: "other",
     unknown: "unknown",
     conversionTextPartial: "the extracted text may be incomplete or unverified — check the original",
-    conversionOpenPartial: "the document could not be checked in full: this file cannot be accepted into a shared space — upload it to a closed team space",
     conversionOpenPartialKept: "the document could not be checked in full, so the file itself is unavailable; the extracted text is on this page",
-    conversionTextNotFound: "no readable text was obtained from the file — the record cannot be found by words in the document: upload a PDF with text you can select and copy. If its pages are pictures, reading it needs a document converter that can recognise text",
+    conversionTextNotFoundPdf: "no readable text was obtained from the file — the record cannot be found by words in the document: upload a PDF with text you can select and copy. If its pages are pictures, reading it needs a document converter that can recognise text",
+    conversionTextNotFound: "no readable text was obtained from the file — the record cannot be found by words in the document: upload a file that has text",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head}: ${why}` : head,
     originalPartial: "The file itself is unavailable: the document could not be checked in full. The extracted text is on this page.",
@@ -305,8 +305,8 @@ export const CONVERSION_ERROR_TITLES: Record<string, string> = {
     converter_auth: "the converter rejected the credentials — contact your administrator",
     converter_timeout: "the converter did not respond in time",
     converter_rejected: "the converter refused to process the file",
-    converter_no_text: "no text found in the file — it appears to contain scans or photos of pages; upload a PDF with text you can select and copy. If its pages are pictures, reading it needs a document converter that can recognise text",
-    converter_run_gone: "the conversion run was lost — upload the file again",
+    converter_no_text: "no text found in the file — upload a file that has text",
+    converter_run_gone: "the conversion run was lost — upload the file again under another file name: it becomes a new document, and this record stays",
     converter_http: "conversion failed with an error — an administrator can retry",
     converter_network: "the converter did not respond — an administrator can retry",
     converter_fail_retryable: "the converter could not process the file — you can click “Process now”",
@@ -317,16 +317,39 @@ export const CONVERSION_ERROR_TITLES: Record<string, string> = {
     converter_copies_limit: "the converter repeatedly lost the upload — an administrator can retry",
     converter_doc_error: "the converter is not returning this document’s result — an administrator will investigate",
     converter_encrypted: "the file is password-protected — remove the password and upload it again",
-    converter_malformed: "the file is damaged — save it again and upload it",
-    converter_gave_up: "the converter could not process the document",
+    converter_malformed: "the file is damaged — correct it and upload the corrected file",
+    converter_gave_up: "the document could not be processed",
     converter_unexpected: "processing failed — an administrator will investigate",
     converter_patience: "the converter did not respond for a long time — an administrator can retry",
     converter_assurance_conflict: "the converter did not provide text for this run — an administrator will investigate",
-    original_changed: "the file in storage has changed — upload it again",
-    original_missing: "the original was not saved — upload it again",
-    open_check: "the document text did not pass the check for a shared space — upload it to a closed team space",
+    original_changed: "the file in storage has changed — upload the file again under another file name: it becomes a new document, and this record stays",
+    original_missing: "this record holds no file — upload the file again under another file name: it becomes a new document, and this record stays",
+    open_check: "the document did not pass the check for data open to agents",
+    // open_check with what the stage's stored sentence says of it (lib/labels.ts); these three are not codes of a stage
+    open_check_later: "the check for data open to agents could not be made — upload the document again later",
+    open_check_partial: "the document could not be checked in full — upload it to a closed space whose members may read it",
+    open_check_finding: "the document did not pass the check for data open to agents — upload it to a closed space whose members may read it",
     open_check_fallback_failed: "the move to closed access after a finding failed repeatedly — the document is hidden and no one can download the file (the original is retained in a team or project); “Retry” under “Data class moves” will move it to closed access, where conversion will continue automatically",
     version_refused: "the new version was not added to the document",
+};
+
+/** The same code for a file known to be a PDF: only such a file is said to be a scan. */
+export const CONVERSION_PDF_TITLES: Record<string, string> = {
+    converter_no_text: "no text found in the file — it appears to contain scans or photos of pages; upload a PDF with text you can select and copy. If its pages are pictures, reading it needs a document converter that can recognise text",
+};
+
+/** The same codes for a table read by the built-in office reader (route `office_text`); a code that is not here has the title above. */
+export const CONVERSION_OFFICE_TITLES: Record<string, string> = {
+    converter_too_large: "the table is too large to be read in full. The prepared text may take about 1 MB, and every value in it carries the name of its column, so a file of a few hundred kilobytes can already reach that. A CSV may also hold at most 4 MB, 100,000 rows, 256 columns and 65,536 characters in a cell (some, such as many emoji, count as more than one). Split the file into parts or shorten the long cells, and upload it again",
+    converter_no_text: "no text found in the file: the table is empty — upload a corrected file with text in its cells",
+};
+
+/** A lost and a changed original, a lost run, and a check for agents that was not made, of a new version that waits: it is sent again as a version. */
+export const CONVERSION_VERSION_TITLES: Record<string, string> = {
+    original_changed: "the file in storage has changed — upload the file again as a new version of the document",
+    original_missing: "this record holds no file — upload the file again as a new version of the document",
+    converter_run_gone: "the conversion run was lost — upload the file again as a new version of the document",
+    open_check_later: "the check for data open to agents could not be made — upload the file again later as a new version of the document",
 };
 
 export const AGENT_FILE_WHY_TEXT: Readonly<Record<string, string>> = {
@@ -427,7 +450,7 @@ export const MOVE_VIA_TITLES: Record<string, string> = {
 export const MOVE_CONFIRMATION_TITLES: Record<string, string> = { agent_relayed: "person’s instruction through an agent", human_workplace: "person in the workspace" };
 
 export const OPEN_CHECK_VIA_TITLES: Record<string, string> = {
-    remember: "remember", upload: "upload", promote: "move", open: "show to agents", convert: "PDF after conversion", move: "data class move", derive: "generated by the model",
+    remember: "remember", upload: "upload", promote: "move", open: "show to agents", convert: "check after text extraction", move: "data class move", derive: "generated by the model",
     space: "space name",
     open_word: "open on a person’s instruction",
     link: "record link",

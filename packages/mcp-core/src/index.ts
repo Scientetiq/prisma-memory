@@ -14,7 +14,10 @@ export { invalid, MemoryError, notFound, type ErrorBody, type ErrorCode } from "
 export { toolErrorText, type ToolErrorBody } from "./error-text.ts";
 export { SNIPPET_WINDOWS, snippetOf, snippetWindowOf, snippetWords, type SnippetOptions, type SnippetWindow } from "./snippet.ts";
 export { HIT_SECTION_MAX, HIT_SECTION_RANGE_MAX, hitLocatorText, savedTail, hitSummaryLine, searchText, type HitLocator, type SearchHitView, type SearchView } from "./search-text.ts";
-export { FTS_CONFIGS_MAX, ftsConfigList, ftsConfigName, ftsSql, ftsTermsSql, ftsTitleSql, RANK_NORM, type FtsSqlOptions } from "./search-sql.ts";
+export {
+  FTS_CONFIGS_MAX, FTS_QUERY_CONFIGS_MAX, ftsConfigList, ftsConfigName, ftsSql, ftsTermsSql, ftsTitleSql, ftsVectorSql,
+  RANK_NORM, type FtsMaxOption, type FtsSqlOptions,
+} from "./search-sql.ts";
 export {
   AHEAD_TOC_MAX, buildToc, continuationView, findSection, headingOf, lineTime, PAGE, readPart, SECTION_CANDIDATES_MAX, sliceRange, TIME_MARK, tocLines, uniqueAnchor,
   type Range, type ReadBudget, type ReadPart, type TocEntry, type TocLine,
@@ -30,3 +33,4 @@ export { decodeKeyset, encodeKeyset, isUuidParam } from "./paging-cursor.ts";
 export {
   entityKeyParts, entityRefOf, EXT_KINDS, RESERVED_EXT_SYSTEMS, type EntityKeyParts, type EntityRow, type ExtKind,
 } from "./entity-key.ts";
+export { cmp } from "./nf.ts";

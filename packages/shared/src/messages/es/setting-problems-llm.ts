@@ -3,7 +3,7 @@ import type { SP_LLM } from "../setting-problems-llm.ts";
 
 export default overlay<typeof SP_LLM>()({
   noMoreThanOneRequestTo:
-    "no más de una petición al modelo a la vez; los demás valores no se guardan",
+    "no más de una petición al modelo a la vez; no se guarda un valor con otro número u otro campo",
   expectedASetOfValues: "se esperaba un conjunto de valores",
   theSettingContainsUnexpectedFieldsRemove:
     "el ajuste contiene campos no esperados. Quítalos",

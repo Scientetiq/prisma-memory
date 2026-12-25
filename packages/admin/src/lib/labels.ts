@@ -8,6 +8,7 @@ import {
   SPACE_ROLE_TITLES, SPACE_ROLE_YOU, SPACE_ROLE_HINTS, VIA_TITLES,
   EVENT_KIND_TITLES, ORIGIN_RECORD_TITLES, SOURCE_KIND_TITLES, SEARCH_MODE_TITLES,
   SEARCH_MODE_HINTS, CONVERSION_STATUS_TITLES, CONVERSION_ERROR_TITLES, AGENT_FILE_WHY_TEXT,
+  CONVERSION_PDF_TITLES, CONVERSION_OFFICE_TITLES, CONVERSION_VERSION_TITLES,
   QUEUE_LANE_TITLES, QUEUE_LANE_HINTS, KEY_STATUS_TITLES, SOURCE_TITLES,
   RELATION_TITLES, SPACE_STATUS_TITLES, PEOPLE_STATUS_TITLES, LEFTOVERS_SCOPE_TITLES,
   LEFTOVERS_SKIPPED_TITLES, LEFTOVERS_KEPT_TITLES, TEST_PURGE_MODE_TITLES, TEST_PURGE_STOP_TITLES,
@@ -28,6 +29,7 @@ export {
   SPACE_ROLE_TITLES, SPACE_ROLE_YOU, SPACE_ROLE_HINTS, VIA_TITLES,
   EVENT_KIND_TITLES, ORIGIN_RECORD_TITLES, SOURCE_KIND_TITLES, SEARCH_MODE_TITLES,
   SEARCH_MODE_HINTS, CONVERSION_STATUS_TITLES, CONVERSION_ERROR_TITLES, QUEUE_LANE_TITLES,
+  CONVERSION_PDF_TITLES, CONVERSION_OFFICE_TITLES, CONVERSION_VERSION_TITLES,
   QUEUE_LANE_HINTS, KEY_STATUS_TITLES, SOURCE_TITLES, RELATION_TITLES,
   SPACE_STATUS_TITLES, PEOPLE_STATUS_TITLES, LEFTOVERS_SCOPE_TITLES, LEFTOVERS_SKIPPED_TITLES,
   LEFTOVERS_KEPT_TITLES, TEST_PURGE_MODE_TITLES, TEST_PURGE_STOP_TITLES, TEST_PURGE_BACKLOG_TITLES,
@@ -44,7 +46,9 @@ export function provenanceTitle(v: string | null | undefined): string | null {
   const t: unknown = (PROVENANCE_TITLES as Record<string, unknown>)[v];
   return typeof t === "string" ? t : v;
 }
+import { STORED_TEXT } from "../messages/stored-texts/en";
 import { mimePlain } from "./mime-plain";
+import { conversionResumed, type StageLike } from "./stages";
 import type { ClaimedKind, ClaimedSource, ClientKind, Conversion, LeftoverCount, MemoryEffect, Person, PersonalClassReason } from "./types";
 import { VERSIONS_TEXT } from "./versions.messages";
 
@@ -97,23 +101,43 @@ export const AUDIT_EVENT_TYPES = ["read", "search", "list", "write", "promote", 
 
 
 
-export const conversionLine = (c: Partial<Conversion> | null | undefined, withheld = false): string | null => {
-  if (!c?.status) return null;
+/** What is known beside the mark: a new version that waits, an original that is a PDF, the stage `converted` as it is now. */
+export interface ConversionFacts { version?: boolean; pdf?: boolean; stage?: StageLike | null }
+
+/** What the stored sentence of a refusal by the open check says of it (workers, convert.ts), read by its first words. */
+const openCheckOutcome = (c: Partial<Conversion>, lastError: string | null | undefined): string => {
+  const says = (...keys: Array<keyof typeof STORED_TEXT>) => keys.some((k) => (lastError ?? "").startsWith(`open_check: ${STORED_TEXT[k].split("{", 1)[0]}`));
+  if (says("appears", "never_rule")) return "open_check_finding";
+  if (says("oc_unchecked_empty_text")) return "converter_no_text";
+  if (says("oc_unchecked_timeout", "oc_unchecked_busy", "oc_unchecked_check_failed", "oc_unchecked_original_unavailable")) return "open_check_later";
+  return c.extraction_state === "partial" || says("oc_unchecked_partial_text", "oc_unchecked_original_too_large") ? "open_check_partial" : "open_check";
+};
+
+/** Why a conversion failed. A new version that waits: a lost or a changed original is sent again as a version, and no other space is named. */
+const conversionErrorTitle = (c: Partial<Conversion>, f: ConversionFacts): string | null => {
+  if (!c.error_kind) return null;
+  const found = c.error_kind === "open_check" ? openCheckOutcome(c, f.stage?.last_error) : c.error_kind;
+  const kind = f.version && (found === "open_check_finding" || found === "open_check_partial") ? "open_check" : found;
+  return (f.version ? CONVERSION_VERSION_TITLES[kind] : undefined)
+    ?? (c.route === "office_text" ? CONVERSION_OFFICE_TITLES[kind] : undefined)
+    ?? (isPdf(c, f) ? CONVERSION_PDF_TITLES[kind] : undefined)
+    ?? CONVERSION_ERROR_TITLES[kind] ?? null;
+};
+const isPdf = (c: Partial<Conversion>, f: ConversionFacts): boolean => f.pdf === true || c.route === "pdf_text";
+export const conversionLine = (c: Partial<Conversion> | null | undefined, withheld = false, f: ConversionFacts = {}): string | null => {
+  if (!c?.status || (c.status === "failed" && conversionResumed(f.stage))) return null;
   const head = CONVERSION_STATUS_TITLES[c.status] ?? c.status;
-  const why = c.error_kind === "open_check" && c.extraction_state === "partial" ? LABELS_TEXT.conversionOpenPartial
-    : c.error_kind ? CONVERSION_ERROR_TITLES[c.error_kind] ?? c.error_kind
-    : c.status === "done" && c.extraction_state === "unavailable" ? LABELS_TEXT.conversionTextNotFound
+  const why = c.error_kind ? conversionErrorTitle(c, f) ?? c.error_kind
+    : c.status === "done" && c.extraction_state === "unavailable" ? (isPdf(c, f) ? LABELS_TEXT.conversionTextNotFoundPdf : LABELS_TEXT.conversionTextNotFound)
     : c.status === "done" && c.extraction_state === "partial" ? (withheld ? LABELS_TEXT.conversionOpenPartialKept : LABELS_TEXT.conversionTextPartial) : "";
   return LABELS_TEXT.conversionLine(head, why);
 };
-export const conversionFailedWhy = (c: Partial<Conversion> | null | undefined): string | null => {
-  const why = conversionFailedReason(c);
+export const conversionFailedWhy = (c: Partial<Conversion> | null | undefined, f: ConversionFacts = {}): string | null => {
+  const why = conversionFailedReason(c, f);
   return why ? LABELS_TEXT.failedWhy(why) : null;
 };
-export const conversionFailedReason = (c: Partial<Conversion> | null | undefined): string | null => {
-  if (c?.status !== "failed" || !c.error_kind) return null;
-  return (c.error_kind === "open_check" && c.extraction_state === "partial" ? LABELS_TEXT.conversionOpenPartial : CONVERSION_ERROR_TITLES[c.error_kind]) ?? null;
-};
+export const conversionFailedReason = (c: Partial<Conversion> | null | undefined, f: ConversionFacts = {}): string | null =>
+  c?.status === "failed" && !conversionResumed(f.stage) ? conversionErrorTitle(c, f) : null;
 
 export const originalWithheld = (cls: string | null | undefined, c: Partial<Conversion> | null | undefined): string | null => {
   if (cls !== "open" || c?.status !== "done") return null;
@@ -220,8 +244,8 @@ export const SEARCH_SLICE_DIMS: ReadonlyArray<{ dim: "channel" | "mode" | "key_k
 const CONVERSION_ADVICE_CODES = ["converter_auth", "converter_no_text", "converter_http", "converter_network",
   "converter_fail_retryable", "converter_cancelled", "converter_stuck", "converter_deadline", "converter_result_missing",
   "converter_copies_limit", "converter_doc_error", "converter_encrypted", "converter_malformed", "converter_unexpected",
-  "converter_patience", "converter_assurance_conflict", "original_changed", "original_missing", "open_check"];
-export function conversionHasAdvice(why: string): boolean {
-  return CONVERSION_ADVICE_CODES.some((error_kind) => why === conversionFailedWhy({ status: "failed", error_kind }))
-    || why === conversionFailedWhy({ status: "failed", error_kind: "open_check", extraction_state: "partial" });
-}
+  "converter_patience", "converter_assurance_conflict", "converter_run_gone", "original_changed", "original_missing", "open_check_later", "open_check_partial", "open_check_finding"];
+/** Every title of the other three dictionaries holds an advice. */
+export const conversionHasAdvice = (why: string): boolean =>
+  [...CONVERSION_ADVICE_CODES.map((k) => CONVERSION_ERROR_TITLES[k]!), ...[CONVERSION_PDF_TITLES, CONVERSION_OFFICE_TITLES, CONVERSION_VERSION_TITLES].flatMap((t) => Object.values(t))]
+    .some((t) => why === LABELS_TEXT.failedWhy(t));

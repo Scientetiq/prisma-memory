@@ -91,8 +91,8 @@ export type WatchdogDecision =
 /**
  * Watchdog: what to do with the current run by status and age. All terms run from `run_started_at` of the CURRENT run
  * (a run change resets them, runChange): a child run after `/retry` gets a full term, not the rest of the first one.
- * Any status but ACCEPTED clears the suspicion (record back to K). `suspect` — only when health is OK (decided by
- * the caller: bad health — no suspicion, it waits for the switch).
+ * A suspected record takes no place in the queue window; a `wait` under an interim status other than ACCEPTED clears the
+ * suspicion. `suspect` — only when health is OK (the caller decides: with bad health it waits for the switch).
  */
 export function watchdogDecision(o: { status: string; runStartedAt: string | null; suspectSince: string | null; reruns: number; now: Date; limits: WatchdogLimits }): WatchdogDecision {
   const started = o.runStartedAt ? Date.parse(o.runStartedAt) : NaN;

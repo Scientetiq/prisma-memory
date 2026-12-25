@@ -155,7 +155,7 @@ export const LAUNCH: Messages<typeof en.LAUNCH> = {
     },
     converter: {
       title: "Conectar un conversor de documentos", action: "Conectar",
-      todo: "Sin conversor, la memoria lee por sí misma la capa de texto de los archivos PDF y no reconoce las páginas que son imágenes. Para reconocer escaneos y leer archivos de ofimática hace falta un servicio de conversión de documentos del tipo que admite esta versión, y ese servicio no está disponible públicamente en esta versión.",
+      todo: "Sin conversor, la memoria lee por sí misma la capa de texto de los archivos PDF y las tablas de los archivos CSV y no reconoce las páginas que son imágenes. Para reconocer escaneos y leer archivos de Word, PowerPoint y Excel hace falta un servicio de conversión de documentos del tipo que admite esta versión, y ese servicio no está disponible públicamente en esta versión.",
       done: "Hay un conversor de documentos conectado: procesa los archivos PDF subidos mientras está conectado y los archivos de ofimática que haya habilitado la administración.",
     },
     preview: {

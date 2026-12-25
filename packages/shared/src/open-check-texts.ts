@@ -85,6 +85,18 @@ export function jsonTextVariants(s: string | null | undefined, mime?: string | n
   return [...new Set(out)].filter((v) => v.trim() && v !== s);
 }
 
+/** The readings of a text original for the open check, in order: each reading, then its JSON forms. */
+export function originalReadings(body: Uint8Array, o: { stored: unknown; mime: unknown; recorded: unknown;
+  legacy: LegacyCharset; scan: readonly string[] }): Array<{ value: string; json: boolean }> {
+  const out: Array<{ value: string; json: boolean }> = [];
+  for (const t of decodeVariants(body, o.legacy, [String(o.recorded ?? ""), ...o.scan])) {
+    // a reading that is the stored text is checked as the text already
+    if (recordText(t) !== o.stored) out.push({ value: t, json: false });
+    for (const v of jsonTextVariants(t, String(o.mime ?? ""))) out.push({ value: v, json: true });
+  }
+  return out;
+}
+
 const TEXT_ORIGINAL = /^(text\/|application\/(json|x-subrip|x-ndjson)\b)/i;
 const TEXT_ORIGINAL_SQL = "^(text/|application/(json|x-subrip|x-ndjson))";
 export const TEXT_ORIGINAL_MAX = 25 * 1_048_576;
@@ -173,8 +185,8 @@ export async function openTreeTexts(src: TreeTextSources, id: string, opts: { li
     if (typeof value !== "string" || !value.trim() || seen.has(`${field}\0${value}`)) return;
     seen.add(`${field}\0${value}`); texts.push({ field, value });
   };
-  const addJson = (field: string, value: unknown, mime?: string | null) => {
-    for (const v of jsonTextVariants(value as string, mime)) if (!texts.some((t) => t.value === v)) add(field, v);
+  const addJson = (field: string, value: unknown) => {
+    for (const v of jsonTextVariants(value as string)) if (!texts.some((t) => t.value === v)) add(field, v);
   };
   // Why a document row cannot be checked: the head's reason first, then an older version's, then an original's (below)
   const docUnchecked = (r: { conversion?: string | null; extraction?: string | null; text?: string | null }, textOnly: boolean): OpenCheckUnchecked | null =>
@@ -202,11 +214,10 @@ export async function openTreeTexts(src: TreeTextSources, id: string, opts: { li
       if (Number(r.original_bytes ?? 0) > TEXT_ORIGINAL_MAX) { unchecked ??= "original_too_large"; continue; }
       const body = await src.original(r.original_key).catch(() => undefined);
       if (body === undefined) { unchecked ??= "original_unavailable"; continue; }
-      const legacy = src.legacyCharset ?? DEFAULT_LEGACY_CHARSET;
-      for (const t of body ? decodeVariants(body, legacy, [String(r.original_charset ?? ""), ...(src.scanCharsets ?? LEGACY_SCAN_CHARSETS)]) : []) {
-        if (recordText(t) !== r.text) add(r.id === id ? "original" : "derived", t);
-        addJson(r.id === id ? "original" : "derived", t, r.original_mime);
-      }
+      const readings = body ? originalReadings(body, { stored: r.text, mime: r.original_mime, recorded: r.original_charset,
+        legacy: src.legacyCharset ?? DEFAULT_LEGACY_CHARSET, scan: src.scanCharsets ?? LEGACY_SCAN_CHARSETS }) : [];
+      for (const { value, json } of readings)
+        if (!json || !texts.some((t) => t.value === value)) add(r.id === id ? "original" : "derived", value);
     }
   }
   // an older version has no checked text: "text only" cannot relax it, the hint must not offer

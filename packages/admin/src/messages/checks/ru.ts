@@ -1,6 +1,7 @@
 import type { Messages } from "../../i18n/core";
 import type * as en from "./en";
-export const CHECK_LINKS: Messages<typeof en.CHECK_LINKS> = {settings: {label: "Настройки"}, origin_allowlist: {label: "Настройки"}, t1_gate: {label: "Настройки"}, platform: {label: "Настройки"}, models: {label: "Настройки"}, embedder: {label: "Настройки"}, storage: {label: "Настройки"}, test_hooks: {label: "Настройки"}, ldap: {label: "Вход и LDAP"}, oidc: {label: "Единый вход"}, smtp: {label: "Почта"}, oauth: {label: "Настройки"}, group_sync: {label: "привязки групп в отчёте"}, open_check: {label: "Проверка открытого"}, llm: {label: "Обработка"}, converter: {label: "Обработка"}, edge_export: {label: "Экспорт на ребро"}, class_consistency: {label: "переносы класса"}, external_channel: {label: "Настройки"}, alert_channel: {label: "Оповещения"}};
+export const CHECK_LINKS: Messages<typeof en.CHECK_LINKS> = {settings: {label: "Настройки"}, origin_allowlist: {label: "Настройки"}, t1_gate: {label: "Настройки"}, platform: {label: "Настройки"}, models: {label: "Настройки"}, embedder: {label: "Настройки"}, storage: {label: "Настройки"}, test_hooks: {label: "Настройки"}, ldap: {label: "Вход и LDAP"}, oidc: {label: "Единый вход"}, smtp: {label: "Почта"}, oauth: {label: "Настройки"}, group_sync: {label: "привязки групп в отчёте"}, open_check: {label: "Проверка открытого"}, llm: {label: "Обработка"}, converter: {label: "Обработка"}, edge_export: {label: "Экспорт на ребро"}, class_consistency: {label: "переносы класса"}, external_channel: {label: "Настройки"}, alert_channel: {label: "Оповещения"},
+  fts_index: {label: "Язык поиска по словам"}};
 
 export const CHECK_EFFECTS: Messages<typeof en.CHECK_EFFECTS> = {
     platform: "стадии обработки, которым нужна модель, ждут повтора",

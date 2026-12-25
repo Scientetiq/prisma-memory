@@ -12,7 +12,8 @@
 // for exactly the export of open records, sign-in from outside and writing with it. Without a directory, in basic and with
 // the password for agents, it confirms and ends a personal administrator (/cli/personal-admin/*) and resets a person's
 // second factor for the sign-in from outside (/cli/outside-factor/reset) by the same consumed request the panel uses. The CLI reports the SSH source (header X-Memory-Ssh-From):
-// a trace, not a boundary.
+// a trace, not a boundary. It reads the state of the search language and, in basic, starts its change
+// (/cli/search-language), as the panel does.
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createHash } from "node:crypto";
@@ -21,6 +22,8 @@ import { ANCHOR_SIGNERS_FILE, AnchorsError, anchorsDir, checkAnchors, dirAnchorF
 import type { App } from "../context.ts";
 import { audit, auditInTx, type AuditEvent } from "../audit.ts";
 import { healthState } from "../health.ts";
+import { answerFtsStart } from "../search-language.ts";
+import { ftsRebuildStatus } from "../search-language-status.ts";
 import { AnchorsDraftError, anchorsDraft, draftResponse, type AnchorsDraftOptions } from "./anchors-routes.ts";
 import { cancelOpenApprovals, CLI_ACTOR } from "./approvals.ts";
 import { breakglassState, closeBreakglass, openBreakglass, sshFromOf } from "./breakglass.ts";
@@ -291,6 +294,12 @@ export function cliApp(app: App, topology: () => Pick<ListenerTopology, "adminSe
     const issued = await systemKeyIssued(c, true, key, id, out.revoked, out.keptIssue);
     return c.json({ closed: out.closed, ...(await setupModeState(app)), ...issued });
   });
+
+  // the state of the search language: the answer of the panel's route, in English like the program's other output
+  r.get("/cli/search-language", async (c) => c.json(await withLocale("en", () => ftsRebuildStatus(app))));
+  // a start in basic only; `check: true` says what it would do, in either mode
+  r.post("/cli/search-language", (c) =>
+    withLocale("en", () => answerFtsStart(app, c, { kind: "cli", sshFrom: sshFrom(c) })));
 
   // recovery on the server: protected settings and administrator roles without a personal session
   r.get("/cli/recover/keys", (c) => c.json(recoveryHelp()));

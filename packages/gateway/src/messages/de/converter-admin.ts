@@ -4,7 +4,7 @@ import type { CONV } from "../converter-admin.ts";
 
 export default overlay<typeof CONV>()({
   theConverterIsNotConfiguredIn:
-    "Es ist kein Konverter verbunden: Den Text von PDF-Dateien liest das Gedächtnis selbst. Für die Erkennung von Scans und das Lesen von Office-Dateien braucht es einen Dokumentkonverter der Art, die diese Version unterstützt; ein solcher Dienst ist in dieser Version nicht öffentlich verfügbar. Wenn Sie einen haben, tragen Sie unter „Einstellungen“ im Abschnitt „Integrationen“ seine Adresse, das Konto und das Passwort ein.",
+    "Es ist kein Konverter verbunden: Den Text von PDF- und CSV-Dateien liest das Gedächtnis selbst. Für die Erkennung von Scans und das Lesen von Word-, PowerPoint- und Excel-Dateien braucht es einen Dokumentkonverter der Art, die diese Version unterstützt; ein solcher Dienst ist in dieser Version nicht öffentlich verfügbar. Wenn Sie einen haben, tragen Sie unter „Einstellungen“ im Abschnitt „Integrationen“ seine Adresse, das Konto und das Passwort ein.",
   theConverterAccountChangedTheNew:
     "Das Konto beim Konverter hat sich geändert. Das neue Konto sieht die Dokumente nicht, die das alte gesendet hat, deshalb werden keine neuen Kopien angelegt. Wurde die Änderung absichtlich vorgenommen, wählen Sie „Konto absichtlich geändert“ und dann „Verbindung prüfen“, um die Dokumente erneut zu senden.",
   theConverterIsNotConfiguredEnter:
@@ -20,25 +20,25 @@ export default overlay<typeof CONV>()({
   theConverterHasNotRespondedDocuments:
     "Der Konverter hat nicht geantwortet{value}. Die Dokumente warten und werden automatisch fortgesetzt{value2}.",
   anAdministratorPausedAllConversionSelect:
-    "Die Administration hat die gesamte Konvertierung angehalten, auch das eingebaute Lesen von PDF-Dateien. Wählen Sie „Fortsetzen“, um weiterzumachen.",
+    "Die Administration hat die gesamte Konvertierung angehalten, auch das eingebaute Lesen von PDF- und CSV-Dateien. Wählen Sie „Fortsetzen“, um weiterzumachen.",
   anAdministratorPausedNewDocumentsDocuments:
-    "Die Administration hat neue Dokumente angehalten. Dokumente, die bereits an den Konverter gesendet wurden, werden abgeschlossen; das eingebaute Lesen von PDF-Dateien ist ebenfalls angehalten. Wählen Sie „Fortsetzen“, um die Pause aufzuheben.",
+    "Die Administration hat neue Dokumente angehalten. Dokumente, die bereits an den Konverter gesendet wurden, werden abgeschlossen; das eingebaute Lesen von PDF- und CSV-Dateien ist ebenfalls angehalten. Wählen Sie „Fortsetzen“, um die Pause aufzuheben.",
   anAdministratorPausedNewDocumentsNoConverter:
-    "Die Administration hat neue Dokumente angehalten; das eingebaute Lesen von PDF-Dateien ist ebenfalls angehalten. Wählen Sie „Fortsetzen“, um die Pause aufzuheben.",
+    "Die Administration hat neue Dokumente angehalten; das eingebaute Lesen von PDF- und CSV-Dateien ist ebenfalls angehalten. Wählen Sie „Fortsetzen“, um die Pause aufzuheben.",
   newDocumentsArePausedBecauseThe:
-    "Neue Dokumente sind angehalten, weil der Konverter mehrmals hintereinander unerwartete Antworten geliefert hat. Möglicherweise wurde er aktualisiert. Dokumente, die bereits gesendet wurden, werden abgeschlossen. Prüfen Sie den Konverter und wählen Sie „Fortsetzen“.",
+    "Neue Dokumente werden nicht an den Konverter gesendet, weil er mehrmals hintereinander unerwartete Antworten geliefert hat. Möglicherweise wurde er aktualisiert. Dokumente, die bereits gesendet wurden, werden abgeschlossen. Prüfen Sie den Konverter und wählen Sie „Fortsetzen“.",
   newDocumentsArePausedBecauseThe2:
-    "Neue Dokumente sind angehalten, weil der Konverter seit mehr als 3 Stunden kein Ergebnis geliefert hat. Wählen Sie „Fortsetzen“, um die Pause für 3 Stunden aufzuheben.",
+    "Neue Dokumente werden nicht an den Konverter gesendet, weil er seit mehr als 3 Stunden kein Ergebnis geliefert hat. Wählen Sie „Fortsetzen“, um sie für 3 Stunden wieder zu senden.",
   runningAgainTheConverterIsResponding:
     "Läuft wieder. Der Konverter antwortet und erhält die Dokumente nacheinander, bis das erste fertig ist.",
-  theDocumentConverterIsNotConfigured: "kein Konverter verbunden; den Text von PDF-Dateien liest das Gedächtnis selbst; für die Erkennung von Scans und das Lesen von Office-Dateien ist ein Konverter nötig",
+  theDocumentConverterIsNotConfigured: "kein Konverter verbunden; den Text von PDF- und CSV-Dateien liest das Gedächtnis selbst; für die Erkennung von Scans und das Lesen von Word-, PowerPoint- und Excel-Dateien ist ein Konverter nötig",
   theConverterAccountChangedAndNeeds:
     "das Konto beim Konverter hat sich geändert und muss von der Administration bestätigt werden („Verarbeitung“, „Verbindung prüfen“){waitTail}",
   theConverterDeniedAccessToThe2:
     "der Konverter hat dem Konto des Gedächtnisses den Zugriff verweigert. Prüfen Sie die Einstellungen und wählen Sie „Verbindung prüfen“{waitTail}",
   theConverterLockedTheMemoryS: "der Konverter hat das Konto des Gedächtnisses gesperrt{value}{waitTail}",
   newDocumentsAreOnHoldBecause:
-    "neue Dokumente sind angehalten, weil der Konverter eine unerwartete Antwort geliefert hat. Prüfen Sie ihn und wählen Sie „Fortsetzen“{waitTail}",
+    "neue Dokumente werden nicht an den Konverter gesendet, weil er eine unerwartete Antwort geliefert hat. Prüfen Sie ihn und wählen Sie „Fortsetzen“{waitTail}",
   theConverterHasBeenUnresponsiveFor:
     "der Konverter antwortet seit mehr als {GATE_ALERT_AFTER_HOURS} Stunden nicht (seit {hhmm}){waitTail}",
   aDocumentHasBeenWaitingFor: "ein Dokument wartet seit mehr als einem Tag auf den Konverter{waitTail}",
@@ -49,8 +49,8 @@ export default overlay<typeof CONV>()({
   theConverterHasReturnedNoResults: "der Konverter hat seit mehr als {value} Stunden kein Ergebnis geliefert{waitTail}",
   documentsAcceptedByTheConverterBut:
     "Dokumente, die der Konverter angenommen hat, aber zu lange nicht startet: {suspect}{waitTail}",
-  anAdministratorPausedConversion: "die Administration hat die Konvertierung angehalten, auch das eingebaute Lesen von PDF-Dateien",
-  anAdministratorPausedNewDocuments: "die Administration hat neue Dokumente und das eingebaute Lesen von PDF-Dateien angehalten",
+  anAdministratorPausedConversion: "die Administration hat die Konvertierung angehalten, auch das eingebaute Lesen von PDF- und CSV-Dateien",
+  anAdministratorPausedNewDocuments: "die Administration hat neue Dokumente und das eingebaute Lesen von PDF- und CSV-Dateien angehalten",
   runningWaiting: "läuft; wartend: {waiting}",
   theRequestBodyIsNotJson: "Der Anfragetext ist kein JSON",
   theRequestBodyMustBeA: "Der Anfragetext muss ein JSON-Objekt sein",

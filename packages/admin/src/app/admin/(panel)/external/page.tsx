@@ -9,14 +9,14 @@ import { CursorPager } from "@/components/pager";
 import { Badge, Empty, LoadError, Notice, Section, TableWrap } from "@/components/ui";
 import { guardAuditorPage } from "@/lib/admin-guard";
 import { tryGw, type Result } from "@/lib/api";
-import { agentsView, authcheckStateText, CONFIRM_CONFIRM, EXTERNAL_ACCESS_MESSAGES, firstAdminCommand, idleOff, PERSONAL_ADMIN_END_CONFIRM, personalAdminsView, personalPanel, personOff, sweepOff, confirmationState, disabledByText, disabledText, EXTERNAL_TABS, externalPause, LIFT_CONFIRM, PAUSE_CONFIRM, PERSON_ADMIT_CONFIRM, PERSON_ALLOW_CONFIRM, PERSON_OFF_CONFIRM, undoneBy, type AgentsView, type PersonalAdminsView, type ExternalConfirmation, type ExternalPerson, type ExternalStatusView } from "@/lib/external-access";
+import { agentsView, authcheckStateText, CONFIRM_CONFIRM, EXTERNAL_ACCESS_MESSAGES, firstAdminCommand, idleOff, PERSONAL_ADMIN_END_CONFIRM, personalAdminsView, personalPanel, personOff, sweepOff, confirmationState, disabledByText, disabledText, EXTERNAL_TABS, externalPause, LIFT_CONFIRM, PAUSE_CONFIRM, PERSON_ADMIT_CONFIRM, PERSON_ALLOW_CONFIRM, PERSON_LINK_REVOKE_CONFIRM, PERSON_OFF_CONFIRM, undoneBy, type AgentsView, type PersonalAdminsView, type ExternalConfirmation, type ExternalPerson, type ExternalStatusView } from "@/lib/external-access";
 import { personalAdminSession } from "@/lib/links";
 import { listTeamLinks } from "@/lib/links-api";
 import { readSession } from "@/lib/session";
 import { pickTab } from "@/lib/admin-tabs";
 import { param, type SearchParams } from "@/lib/paging";
 import { settingHref } from "@/lib/setting-labels";
-import { admitPersonAction, allowPersonAgainAction, confirmPersonalAdminAction, confirmRequestAction, disablePersonAction, endPersonalAdminAction, liftPauseAction, pauseAction } from "./actions";
+import { admitPersonAction, allowPersonAgainAction, confirmPersonalAdminAction, confirmRequestAction, disablePersonAction, endPersonalAdminAction, liftPauseAction, pauseAction, revokePersonLinkAction } from "./actions";
 import { CallsTab } from "./calls-tab";
 import { TeamLinksTab } from "./team-links";
 import { PANEL_EXTERNAL_MESSAGES, STATES } from "@/messages/panel-external";
@@ -119,6 +119,7 @@ function PeopleTab({ res, state, cursor, personal, agents, self }: {
                         {/* without a directory a row the idle rule switched off is admitted again by the same call as a new one */}
                         {agents && idleOff(p) ? <AdmitAction p={p} personal={personal} self={self} idleDays={agents.idleDays} /> : null}
                       </>) : agents && !p.disabled_at ? <AdmitAction p={p} personal={personal} self={self} idleDays={agents.idleDays} /> : <PersonOffActions p={p} personal={personal} />}
+                      {p.personal_link ? <RevokeLinkAction p={p} connections={p.personal_link.connections_active} personal={personal} /> : null}
                     </td>
                   </tr>
                 ))}
@@ -271,6 +272,17 @@ function PersonOffActions({ p, personal }: { p: ExternalPerson; personal: boolea
   if (!personal) return <span className="muted">{PANEL_EXTERNAL_MESSAGES.allowAgainPersonalOnly}</span>;
   return (
     <ActionForm action={allowPersonAgainAction} submitLabel={EXTERNAL_ACCESS_MESSAGES.allowAgain} pendingLabel="…" compact confirm={PERSON_ALLOW_CONFIRM(p.display_name)}>
+      <input type="hidden" name="person_id" value={p.person_id} />
+    </ActionForm>
+  );
+}
+
+/** Only on the row of a colleague with a live personal link, whether their access is on or off (switching access off leaves
+ *  the link alive): a personal administrator revokes it with every connection made through it. */
+function RevokeLinkAction({ p, connections, personal }: { p: ExternalPerson; connections: number; personal: boolean }) {
+  if (!personal) return <div className="cell-sub muted">{PANEL_EXTERNAL_MESSAGES.personalLinkRevokePersonalOnly}</div>;
+  return (
+    <ActionForm action={revokePersonLinkAction} submitLabel={PANEL_EXTERNAL_MESSAGES.personalLinkRevoke} pendingLabel="…" compact danger confirm={PERSON_LINK_REVOKE_CONFIRM(p.display_name, connections)}>
       <input type="hidden" name="person_id" value={p.person_id} />
     </ActionForm>
   );

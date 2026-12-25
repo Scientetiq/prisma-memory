@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type pg from "pg";
 import { archivedDenied, binder, carryOrgReview, CHAIN_HEAD, CHAIN_TREE, defaultDerivation, estimateTokens, findQuoteInThread, fingerprintOf, gateAllows, insertLinkRetrying, invalid, isSpaceGuideRow, log, MemoryError, neverOpenFindings, newId, notFound,
          DERIVED_LOST_CLASS_CHANGE, meetingOrigin, openCheckFallback, openCheckReasons, pipelineText, QuoteCheckTimeout, rateLimited, recordPath, SCOPE_SYSTEM, setLinkStatus, setLinkStatusOn, syncDeletionMarks, tx,
+         frameTextsOf,
          visibleSql, CORRECTED_STAGE_NOTE, type DataClass, type LinkActor, type LinkRelation, type LinkStatus, type OpenCheckFallback, type OpenCheckFinding, type OpenCheckText, type QuoteFound } from "@memory/shared";
 import { enterOrg, isHumanSession, isOrgCurator } from "./org-review.ts";
 import type { App, Caller } from "./context.ts";
@@ -151,7 +152,7 @@ export interface MergedEvent { title: string; statement: string; due: string | n
 export function mergeEventFields(target: { title: string | null; event_kind: string | null; summary_line: string | null; attrs: Record<string, any>; locator: Record<string, any> | null; text: string | null },
                                  fields: CorrectFields | null, quote: string | null, match: QuoteFound | null): MergedEvent {
   const f = fields ?? {}, at = target.attrs ?? {};
-  const title = f.title ?? target.title ?? "Event";
+  const title = f.title ?? target.title ?? "Event"; // the writers always give a title; English for a row without one
   const kept = typeof at.statement === "string" && at.statement.trim() ? at.statement.trim() : null;
   const statement = f.statement ?? kept ?? parseStatement(target.text) ?? target.summary_line ?? "";
   const due = f.due === null ? null : f.due ?? (typeof at.due === "string" && at.due ? at.due : null);
@@ -161,7 +162,7 @@ export function mergeEventFields(target: { title: string | null; event_kind: str
   const actorsRole = f.actors !== undefined ? "assignee" : typeof at.actors_role === "string" ? at.actors_role : null;
   const text = pipelineText.renderEvent({ kind: target.event_kind ?? "fact", title, statement, quote: q, timeFrom,
     rationale: typeof at.rationale === "string" ? at.rationale : null, alternatives: Array.isArray(at.alternatives) ? at.alternatives : null, due, actors,
-    actorsRole });
+    actorsRole }, frameTextsOf(at.frame_language));
   const { confidence: _c, certainty: _ce, match: _m, extended_write: _xw, ...rest } = at;
   return { title, statement, due, actors, quote: q, timeFrom, text, attrs: { ...rest, quote: q, statement, actors, due, ...(actorsRole ? { actors_role: actorsRole } : {}) } };
 }

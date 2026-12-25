@@ -24,5 +24,5 @@ export default overlay<typeof PLAN_ANSWER>()({
   applied:
     "Aplicado: {done}; omitidos: {skipped}; excluidos: {excluded}; pendientes: {remaining}.{trash}",
   applied_trash: " Papelera: {url}",
-  assignee_effect: "Persona responsable «{was}» → «{now}»",
+  assignee_effect: "Nombre «{was}» → «{now}»",
 });

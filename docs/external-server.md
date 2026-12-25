@@ -188,14 +188,16 @@ administrator in the panel, opens it later.
 ### What is still closed and why
 
 The export of the open records opens once the external part runs and its services have reported to the internal server
-(their run mode, the anchors they hold, a clean reconciliation). In the directory variant, sign-in from outside also
-needs a connected company directory (Active Directory) with its protections: the directory channel the security mode allows, the lockout
-threshold and window, the PDC emulator, administrators kept out, the groups whose members may sign in
-(**edge.login_groups**) and single sign-on for administrators; and the service that checks passwords must have reported
-that it is ready. In the agents variant none of the directory's conditions apply; the service that checks passwords
-must have reported that it is ready. In the advanced mode the automatic pause on password spraying is a condition too.
-Writing from outside opens with sign-in (see
-[Writing from outside](#writing-from-outside)).
+(their run mode, the anchors they hold). The last comparison, if there was one, must have run without an error and found
+nothing extra and no canary, and its revocation must not have failed.
+
+In the directory variant, sign-in from outside also needs a connected company directory (Active Directory) with its
+protections: the directory channel the security mode allows, the lockout threshold and window, the PDC emulator,
+administrators kept out, the groups whose members may sign in (**edge.login_groups**) and single sign-on for
+administrators; and the service that checks passwords must have reported that it is ready. In the agents variant none
+of the directory's conditions apply; the service that checks passwords must have reported that it is ready. In the
+advanced mode the automatic pause on password spraying is a condition too. Writing from outside opens with sign-in
+(see [Writing from outside](#writing-from-outside)).
 
 Some protections are **advice** in the basic mode: the product recommends them, and an administrator may decide
 against them. They are the automatic pause on password spraying (**edge.spray_auto_pause**), daily quotas that refuse
@@ -247,19 +249,36 @@ them on: `setup edge-link open` on the internal server (above; `one-server` runs
 only, and an administrator in a personal session in the panel. The system key cannot switch them on, also while setup
 mode is open ([Unattended setup](unattended-setup.md#what-always-needs-a-person)).
 
+An export switched off after a comparison that failed, found extra records or could not revoke them stays refused
+(`reconcile_dirty`): no comparison runs while it is off. Remove the cause, then set the kill switch by hand, as in step
+3 [after a restore](#after-restoring-the-internal-database) but with `SELECT edge_kill('manual');`; the answer is then
+`manual`, or the reason of a switch that was set already. Comparisons run under it. Once the page **Edge export** shows
+one made after the switch that found no extra records, clear the automatic shutdown there, then turn the export on.
+Missing records do not matter here: the export sends them. If clearing is refused, the page names what is still
+missing. While the kill switch stands, agents outside get no answers and sign-in from outside is paused. Clearing it
+lifts the pause; answers and sign-in come back when the export is on again and its first comparison has ended clean.
+
 `setup edge-link status` prints the fingerprints, the anchors serial and the last kit number; `setup edge-link down`
 stops the link services and leaves the core running; they stay stopped, also after a restart of Docker, until
-`setup edge-link up`. After a restart of Docker or a reboot, `setup edge-link boot` starts the link services that
-Docker left stopped, once the core runs; the boot unit runs it at every start of Docker (install it once as root:
-`deploy/host/prepare-host.sh --only boot`, the command `setup edge-link up` prints;
+`setup edge-link up`. After a restart of Docker or a reboot, `setup edge-link boot` is the command for the link
+services. Once boot has seen the core running, it requests starts for eligible services its snapshots show as present
+and not running. On two servers it requests `link-egress` first, then the relay, then the remaining services. The relay
+goes before its neighbours because it has a fixed address in the internal network `relay-api`, and Docker gives the
+other link services of that network theirs out of the same subnet. When the start command for the relay fails, boot
+makes at most one attempt in that run to free the relay's address (the repair,
+[below](#when-the-relay-does-not-run-after-a-restart)). When a start command fails, boot prints the last lines of
+Docker's output and ends with 1, unless the failed start was the relay's and the attempt succeeded. A failure of
+another service still counts. `journalctl -u prisma-memory-boot.service` shows the boot unit's runs; the boot unit runs
+it at every start of Docker (install it once as root: `deploy/host/prepare-host.sh --only boot`, the command
+`setup edge-link up` prints;
 [`deploy/host/README.md`](../deploy/host/README.md#after-a-restart-of-docker-or-a-reboot-block-boot)). The external
 part has the same command, `compose-edge/setup boot`, named by the same unit (`--boot-edge`).
 
-`setup upgrade` brings an enabled link back by itself: it builds the link images of the new version when they are
-missing and runs what `up` does; after `setup edge-link down` it
-builds them and leaves the link services stopped until `setup edge-link up`. If that step fails the core upgrade
-stays done and `setup upgrade` prints a warning: run `setup edge-link up`. An offline upgrade (`--offline KIT`) cannot
-build the link images: build them first, with network access, by `setup edge-link images` on the new tree.
+During an upgrade with a link configured, the link step checks the installation and builds missing link images. While
+the `down` mark is present it skips the start step. Otherwise it runs the same start procedure as `up`, including the
+conditional repair. An ordinary failure of the link step gives a warning and the core upgrade continues. The offline
+kit does not contain the link images. Have the link images of the new version available locally before an offline
+upgrade. If either is missing, the link step attempts a build, which can require network access.
 
 `setup upgrade --rollback` brings back the core only. The link services (authcheck, exporter, intake, reconciler,
 memory-callexec, memory-relay, and link-egress on two hosts) are not part of the rollback. With an external server,
@@ -329,8 +348,8 @@ itself, as Codex and Cursor do, is answered this `client_id` when its redirect a
 checked against the anchors schema of the services (redirect rules included) before anything is signed. `sign-anchors` signs the anchors again with two signers, with the serial raised by one and new key terms;
 the clients are recorded in `secrets/edge-link/link.json`, the replaced anchors are kept under
 `secrets/edge-link/etc/anchors-history/serial-N/`, and the running link services restart. Then make a new kit and
-install it on the external server. `sign-anchors` without `--clients` only renews the signature and the terms (the
-X25519 and signing key terms in the anchors run one year).
+install it on the external server. `sign-anchors` without `--clients` renews the signature and the terms (the X25519
+and signing key terms in the anchors run one year) and, on a link made before calls from outside, signs their keys in.
 
 **Cursor and VS Code.** The workplace page **Connect an agent** can show both (the sentence for the agent and, under
 **Set it up by hand**, the entry for the program's settings file), but a new installation signs no client for them:
@@ -347,7 +366,7 @@ is refused (exit 3, `edge-keys: refused: the second-factor floor is never lowere
 nothing is signed. Without the option the floor is kept. The last line of the command names the floor in force:
 
 ```text
-edge-link: anchors: signed again. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server
+edge-link: anchors: signed again. Next: deploy/compose/setup edge-link kit --out DIR, then on the external server ...
 edge-link: second-factor floor in force: required
 ```
 
@@ -427,12 +446,17 @@ The order that works:
     "redirects": [{"scheme": "https", "host": "chatgpt.com", "port": 443, "path": "/connector_platform_oauth_redirect"}]}
    ```
 
-2. **Before a link is shown to every employee, size the pause to the company.** The three settings
-   `edge.team_link_failures_per_hour`, `edge.team_link_failures_per_day` and `edge.team_link_pause_min` decide when a
-   team link pauses new sign-ins and for how long. Their defaults (20 refused sign-ins an hour, 60 a day, a pause of
-   60 minutes) suit one connector used by a few people; one company link per kind is shared by every employee, so
-   with the defaults a handful of mistyped passwords on a busy morning pauses sign-in through it for everybody. Set
-   them to the size of the company first.
+2. **By default the pause of a link follows the number of people with access.** A team link pauses new sign-ins for
+   `edge.team_link_pause_min` minutes (60 by default) after too many refused sign-ins through it in an hour or a day.
+   By default both numbers are counted from the colleagues with external access: an hour allows one for every five of
+   them, rounded up, at least 20 and at most 1000, and a day three times that — 20 and 60 for 5 or 50 people, 60 and
+   180 for 300, 200 and 600 for 1000. A number from 3 in `edge.team_link_failures_per_hour` or
+   `edge.team_link_failures_per_day` replaces the count for that setting; 0 brings the count back. The tab
+   **Company links** shows the numbers in force, when they can be read, and where each comes from. A larger number lets
+   more refused sign-ins through one link before it pauses, whoever makes them: with 300 people 180 a day and with 1000
+   people 600, where it was 60. They share one counter of the link with colleagues' honest mistakes and wrong codes,
+   and nothing shares them out over the accounts; the limits of each account and of one address, the spray rule and
+   the second factor stay as they are. See `contracts/edge/links.md`, section 8.
 3. **The panel.** An administrator issues the link in **Company links**: the agent (a client kind of the anchors), a
    name (the form starts with the name of the system, `locale.product_name`, and the administrator may type
    another), optionally the vendor's source networks, and "Who uses this address" — one of the two forms below. A
@@ -471,9 +495,10 @@ from the page **Connect an agent** and connects again.
 of the installation, off by default: setting `edge.personal_links`. Turning it on adds a way in, so while sign-in from
 outside is on it needs the administrator's confirmation. While it is off nobody can issue or reissue a personal link
 and the workplace says nothing about them; links issued earlier keep working until they end by their own rules or an
-administrator revokes them. The panel has no button for that: an administrator revokes a person's live personal
-link, with everything made through it, only through the administrator API, `POST /api/v1/admin/external/people/:id/link/revoke`
-(`:id` — the person's id; it needs a personal administrator session; `contracts/edge/links.md`, section 13).
+administrator revokes them. An administrator revokes a person's live personal link, with everything made through it, in
+the panel: page **External access**, tab **Colleagues**, action **Revoke personal link** in the person's row (a personal
+administrator session). The same step over the API is `POST /api/v1/admin/external/people/:id/link/revoke`, in a
+personal administrator session too (`:id` — the person's id; `contracts/edge/links.md`, section 13).
 
 **What the gateway reads for the links.** The workplace page **Connect an agent** and the panel's **Company links** take the
 external address and the programs from the signed anchors, which the gateway reads and verifies itself (it only
@@ -577,8 +602,8 @@ save. Allowing an action needs the Readiness confirmation; removing one applies 
 Start narrow. A first set that covers most use: **Save notes and events in open spaces** (`note`), **Upload text and
 Markdown files** (`text_file`), **Correct their own records** (`correct_own`) and **Propose corrections to other
 people's records** (`suggest_correction`). Add deletions and hiding (`delete_own`, `close_own`), documents (`document`:
-PDF, and office files when a converter is connected; the text of a document is processed after the upload and may be
-unavailable, see [document formats](configuration.md#document-formats)),
+PDF, CSV without a converter, and the formats enabled for a converter when one is connected; the text of a document is
+processed after the upload and may be unavailable, see [document formats](configuration.md#document-formats)),
 projects (`project_create`), bulk changes (`bulk`) and meetings (`meeting`) when people ask for them. With
 `project_create`, **Name colleagues of a new project** (`project_members`) lets an agent name up to 20 colleagues of a
 project it creates for the person: a person with an account joins at once, a person of the company directory is
@@ -604,8 +629,16 @@ What people see:
 - A record written from outside shows "written from outside by {program}" on its page in the workplace, and the
   journal marks the call with `origin: edge`; the record reaches the external copy within seconds, like any open
   record.
-- A record the open-data check finds something in is not refused: it is saved closed in the author's personal space,
-  and the agent is told so in plain words, with the link.
+- A new record the open-data check finds something in is not refused: it is saved closed in the author's personal
+  space, and the agent is told so in plain words, with the link if **access.workplace_url** is set. The text of a PDF,
+  CSV or office file is checked separately from the upload, and the agent is not told the outcome: after a finding
+  there the memory tries to move the document closed to the same place. If the move fails, the record stays hidden; if
+  none can be made, the document is refused, without an entry in **Data class moves**. The agent only sees that it still
+  cannot read the document later; its author looks for it in the workplace, and if it is not there, an administrator
+  looks in **Data class moves**. Refused instead (`open_check`), with nothing saved or changed, are a note for a shared
+  space that names the records it was made from (`derived_from`), a correction or a proposal of one (except a new text
+  for the person's own note in their personal space, which is saved closed), the name, slug or description of a new
+  project, and a file the memory already holds when it is to appear in one more space.
 
 ### Limits and the pause
 
@@ -636,23 +669,87 @@ too). Calls the internal server has already taken finish and are answered; every
 (`c2_off`), and the write tools leave the agents' tool lists the next time they ask. Connections and their consent
 stay: when writing is switched on again, connections made with consent to write can write again.
 
-**After a restore of the internal database** from a backup or a rollback (see
-[After restoring the internal database](#after-restoring-the-internal-database)), keep writing from outside off for
-**at least 3 minutes** after the database is back (or keep memory-callexec stopped that long): the record that keeps
-a call from running twice is the restored one, and a call younger than two minutes could otherwise run again.
+**After a restore of the internal database** from a backup or a rollback, the record that keeps a call from running
+twice is the restored one, and a call younger than two minutes could otherwise run again. That is why step 1 of
+[After restoring the internal database](#after-restoring-the-internal-database) also deletes the calls that wait on the
+external server.
+
+## When the relay does not run after a restart
+
+`memory-relay` has a fixed address in the internal network `relay-api`; the other link services of that network get
+theirs from Docker out of the same subnet. After a restart of Docker or of the host, and also during
+`setup edge-link up` or `setup upgrade`, one of them can start first and be given the relay's address. Docker then
+refuses to start the relay.
+
+A possible sign is a relay container shown as `Created` or `Exited` beside running link containers. The failed start
+can report `Address already in use`. Earlier boot versions discarded the command's output. Agents connected from
+outside can get `edge_stale`, and the renewal of a sign-in from outside can be refused with `temporarily_unavailable`
+(HTTP 503).
+
+**What this release does.** When boot's start command for the relay fails, or the start step of `setup edge-link up`
+fails, the command makes at most one attempt in that run to free the relay's address (the repair). It reads first and
+goes on only if every read holds - among them: Docker lists exactly one regular container of `memory-relay` for this
+folder's Compose project and reads it as `created` or `exited`; the relay's fixed address in `relay-api` is the one the
+link file gives; Docker lists exactly one member at that address (the holder), lists it as a regular container of
+`authcheck`, `exporter`, `intake`, `reconciler` or, with calls from outside, `memory-callexec` of this folder's
+project, and reads it as running; on two servers Docker also lists exactly one regular `link-egress` container and
+reads it as running. Immediately before the stop, the repair checks the relay's state and the listed
+holder again. When the checks pass, the repair requests a stop of the holder, requests a start of the relay only if the
+stop returned 0, and requests a start of the holder in either case. If the repair reaches its final report, it prints
+the command results and the three observations. A command can fail or have no effect. Interruption can leave the holder
+stopped without a final report. A failed start of the original holder can leave it stopped even when the repair prints
+its final report. The attempt counts as done only when the three commands returned 0 and the relay's container was read
+as running, it was the sole listed holder of the address, and the original holder's container was read as running; boot
+then drops the relay's failed start from its result, and `up` runs its start step once more. `done` does not establish
+continued operation or the success of the enclosing command.
+
+Use a different Compose project name for each installation on a server. The name is `prisma-memory-` and the name of the
+installation, which `setup --instance NAME` gives
+([A second install on one server](../deploy/compose/README.md#a-second-install-on-one-server)). The four-label check
+applies to the repair's own stop and start commands. The surrounding Compose commands, including a second `up` start
+step, can select containers the repair did not inspect.
+
+**What to do** depends on what was printed. If the repair printed no line, begin with the caller's output and the
+service logs it names.
+
+- **The link was stopped on purpose** with `setup edge-link down`, by itself or as a step of
+  [After restoring the internal database](#after-restoring-the-internal-database): while the mark that `down` leaves is
+  there, neither boot nor `setup upgrade` starts the link services or makes the attempt. An explicit
+  `setup edge-link up` can start services while the mark is present. It attempts to remove the mark only after its
+  Compose start step returns 0, on the first call or on the one retry. If neither call returns 0, the mark stays even if
+  some services have started. During a restore, run `up` only at the step that section names.
+- **Look first** whenever the attempt printed a line and did not end with `done`: it names what it read - for example a
+  container that holds the address and that Docker does not list as a link service of this folder (a one-off container,
+  a container of another project or folder); more than one container or network where one is expected, or a read that
+  failed; a relay, a holder or a `link-egress` in another state than the attempt needs; Docker reported no free address
+  when the repair tried to start the original holder; a relay that is read as `exited` right after its start. Find the
+  cause in what was printed and in the logs it names.
+
+Before a retry, check the reported containers (`docker ps -a` when the observations changed or a read failed), then run
+the command again: `boot`, or `up` (`up --probe` where the probe ran).
+
+For an interrupted core upgrade, follow the upgrade and rollback instructions. Complete the external server's upgrade as
+described in [Upgrading](#upgrading).
+
+An earlier release makes no such attempt. The upgrade to this release brings it; its link step makes the same attempt
+under the same conditions ([Upgrading](#upgrading)). The external server needs no step for this conflict.
 
 ## Upgrading
 
-The external server is new in 0.3. A later upgrade moves both servers to the new version, in one window.
-**Upgrade both servers in one window.** From the moment the internal server's link services restart on the new
-version until the external server runs the kit of that version, the external server refuses every call (`edge_off`):
-agents connected from outside can neither read nor write, and nobody signs in from outside. `setup upgrade` says so
-before it asks to go on, and names the steps.
+The external server is new in 0.3. A later upgrade moves both servers to the new version, in one window. Stop the
+external server first, on its own host: `docker compose -p prisma-edge stop`. Until its own upgrade below starts it
+again, agents connected from outside can neither read nor write, and nobody signs in from outside. Why it is stopped:
+[Upgrade and backup](installation.md#upgrade-and-backup). If the upgrade of the internal server rolls back:
+[When the upgrade went back by itself](#when-the-upgrade-went-back-by-itself).
+
+Then get the new release in the clone on the internal server: `git fetch --tags && git checkout <tag>`. With the old
+release still checked out, `setup upgrade` says `nothing to upgrade`, and on one server the external server stays
+stopped.
 
 On one server, one command after `setup upgrade` does the rest:
 
 ```bash
-deploy/compose/setup upgrade                          # the core; the link services come back on the new version
+deploy/compose/setup upgrade                          # the core; then the link step
 deploy/compose/setup edge-link one-server-upgrade     # --edge-home DIR, --work-dir DIR, --clients FILE as for one-server
 ```
 
@@ -662,12 +759,13 @@ runs that kit's `compose-edge/setup upgrade` and removes the folder. When the ki
 part's state records as installed (its last install or upgrade finished), names the clone's commit and the current
 anchors serial, the anchors carry the keys of calls from outside, and no `--clients FILE` is given, it says so and
 changes nothing; with `--clients FILE` it always runs and signs the anchors with those agent clients. It opens and
-closes nothing: the external access stays as it was. If it stopped part-way, run it again.
+closes nothing: the external access stays as it was. If it stopped part-way:
+[When a link command stops part-way](#when-a-link-command-stops-part-way).
 
 On two servers:
 
 ```bash
-deploy/compose/setup upgrade                          # the core; the link services come back on the new version
+deploy/compose/setup upgrade                          # the core; then the link step
 deploy/compose/setup edge-link images
 deploy/compose/setup edge-link sign-anchors           # --clients FILE to change the agent clients, --mfa-min to raise the floor
 deploy/compose/setup edge-link kit --out /srv/edge-kit-3
@@ -675,114 +773,245 @@ deploy/compose/setup edge-link kit --out /srv/edge-kit-3
 #   /srv/edge-kit-3/compose-edge/setup upgrade --kit /srv/edge-kit-3
 ```
 
-- `setup upgrade` brings an enabled link back by itself (not after `setup edge-link down`), building the link images of
-  the new version when they are missing; an offline upgrade (`--offline KIT`) cannot build them, so run `setup edge-link images` on the new tree
-  first, with network access.
+- During an upgrade with a link configured, the link step checks the installation and builds missing link images. While
+  the `down` mark is present it skips the start step. Otherwise it runs the same start procedure as `up`, including the
+  conditional repair. An ordinary failure of the link step gives a warning and the core upgrade continues. The offline
+  kit does not contain the link images. Have the link images of the new version available locally before an offline
+  upgrade. If either is missing, the link step attempts a build, which can require network access.
 - `sign-anchors` signs the anchors again (serial + 1, new key terms) and needs two of the three private signer keys in
-  place (see [Keys](#keys)). It decides by what runs: if it stopped part-way, run it again; with nothing left to do it
-  starts nothing.
+  place (see [Keys](#keys)). It decides by what runs after the signature: where the relay runs without memory-callexec,
+  it starts memory-callexec; it restarts a running gateway whose calls socket is missing (not with `--without-calls`);
+  it restarts the running link services, the probe not among them. If it stopped part-way:
+  [When a link command stops part-way](#when-a-link-command-stops-part-way).
 - `kit` refuses images of another commit than the clone's `HEAD`, and uncommitted changes in `deploy/compose-edge`.
 - The external server runs the setup **of the new kit**, not the installed one: an installed setup of an earlier
   version does not know the files a newer kit carries and refuses the kit for them.
 - Connections made through a link keep working after the upgrade. Restart long agent sessions when the tool contract
-  changed (`contracts/MCP-CHANGELOG.md`): a client that keeps the old tool list can reject new answer fields.
+  changed (`contracts/MCP-CHANGELOG.md`): a client that keeps the old tool list can reject new fields and values.
+- The external server gives agents the tool texts and the skill of its kit: new ones reach them only after a kit is
+  built from the new version and installed.
 - An upgrade keeps the agent clients and the second-factor floor of the anchors. To offer Claude and ChatGPT as a new
   installation does, give `sign-anchors` (or `one-server-upgrade`) the clients file of
   [Claude and ChatGPT](#claude-and-chatgpt), and raise the floor with `sign-anchors --mfa-min required` where it is lower.
 
+## When a link command stops part-way
+
+A link command that stops says in its last lines what is the case; this table reads them.
+
+| The last lines | What is the case | What to do |
+| --- | --- | --- |
+| `refused: ...` (code 3) | nothing was replaced | put it right; what a second line names, else the same command |
+| `edge-link: failed: ...` and one more line | a part may be done | what the second line says |
+| `failed: DONE, but ...`, `first:`, `then:` | `DONE` is made and stays | `first:`, then `then:` |
+| `edge-keys: state: ...` above `failed:` | the key tool stopped | what stands after `Left:` |
+| `edge-link: note: ...` as the last line | no publish request is confirmed | what the note says; see below |
+
+Inside `one-server` and `one-server-upgrade` the same command is the wrapper with all its options, and a refusal there
+leaves what its earlier steps made. Wherever `up` is named it is `up --probe` where the probe ran: `down` stops the
+probe, and neither `boot` nor a restart starts it. A link stopped with `setup edge-link down` is not started to finish a
+change: its services read the new files at their next `up`. After the `down` and `up` of the note the exporter sends
+everything anew: it is done when its log has `full_sync_done` and the reconciler's has `reconcile_ok` after it (an alarm
+`reconcile_missing` can come before that).
+
 ## Rolling back
 
-`setup upgrade --rollback` on the internal server brings back the core only, and refuses, before it touches anything,
-while the link's anchors carry the keys of calls from outside; it names the command to run first,
-`setup edge-link sign-anchors --without-calls`. That command signs the anchors without those keys and stops
-memory-callexec; a kit is refused until they are signed in again.
+Keep this page open: a check-out below replaces it with an older one.
 
-**Back to 0.1.x.** 0.1.x has no external server, so only the internal server goes back. On the internal server, in
-the clone of 0.3.x:
+After an upgrade that was cut off hard, look for the file `<home>/upgrade/current` on the internal server. If it is not
+there, do not roll back: run `setup upgrade` again ([Upgrade and backup](installation.md#upgrade-and-backup)).
+
+A rollback returns the database only, not the key folder `<home>/secrets/edge-link`.
+
+### When the upgrade went back by itself
+
+If the external server still ran during the upgrade, check out the commit that the rollback named and do steps 1 and 3
+to 9 of [After restoring the internal database](#after-restoring-the-internal-database). If it was stopped before:
+
+1. Ask people what they closed, hid, deleted, switched off or reset after the new version had started, and do it again.
+   If nobody can say, the external server stays stopped. If somebody used or renewed a recovery code since then, do as
+   if the external server still ran: step 5 there removes the old codes.
+2. On the external host, run the block of [step 1](#after-restoring-the-internal-database) below. Go on only after its
+   last line, `SESSIONS ENDED`.
+3. Then choose:
+   - **Try the upgrade again:** remove the cause and follow [Upgrading](#upgrading).
+   - **Stay on the installed version:** on the internal server, check out the commit that the rollback named. If the
+     file `<home>/data/edge-link/down` is there, the link was stopped on purpose: leave it and the external server
+     stopped. Otherwise start the external server on its host:
+
+     ```bash
+     EDGE_HOME=~/prisma-memory-edge      # as root: /var/lib/prisma-memory-edge
+     "$(sed -n 's/^EDGE_KIT_DIR=//p' "$EDGE_HOME/.env")/compose-edge/setup" restart --home "$EDGE_HOME"
+     ```
+
+     and then the link on the internal server: `deploy/compose/setup edge-link up` (`--probe` if the probe ran before).
+
+### Going back by hand
+
+Do [step 1](#after-restoring-the-internal-database) below. Then, on the internal server, with two of the three signer
+keys in place ([Keys](#keys)):
 
 ```bash
-deploy/compose/setup edge-link sign-anchors --without-calls
-deploy/compose/setup edge-link down
-deploy/compose/setup upgrade --rollback                       # the database returns to its copy from before the upgrade
+deploy/compose/setup edge-link sign-anchors --without-calls && deploy/compose/setup upgrade --rollback
 ```
 
-Then check out, in the same folder, the commit of the earlier version that the rollback names. On the external host,
-stop the external server (`docker compose -p prisma-edge stop`); its copy holds open records only and is sent again
-from inside if the link is set up again later.
+If the first command finds no image `prisma-memory-inner`, run `deploy/compose/setup edge-link images`, then the line
+again. Then `git checkout` the commit that the rollback names.
 
-**The external server's own rollback.** `deploy/compose-edge/setup upgrade --rollback --kit DIR`, run with the setup
-of the installed (newer) kit, takes the external database's schema back one version with the rollback files of the
-installed version (`edge-schema down`), then installs the earlier kit as an upgrade does; if that fails, the installed
-version lays its own schema again and runs on. It is meant for a later version going back to the one before it; the earliest
-version to go back to is 0.3.1.
+- **Back to 0.1.x:** stop here and leave the external server stopped.
+- **Otherwise** go on with step 3 below. For a version before 0.3.3, install the kit in step 7 as
+  [the external part's README](../deploy/compose-edge/README.md#rolling-back) says.
 
-Whatever the direction:
-
-- **Calls in flight**: the external server's step back from this version changes no table, so calls still queued
-  there stay queued; a call the internal server had taken is lost with the rollback of its database. Agents get no answer for them, and the tool texts tell
-  them to look with a search before they repeat.
-- **Records written since the upgrade** are gone: the internal database returns to its copy. Those that reached the
-  external copy are taken out of it by the reconciler, which raises `reconcile_extra` for them. Follow
-  [After restoring the internal database](#after-restoring-the-internal-database) before the export runs again.
-- Until both servers run one version again, the external server answers `edge_off`.
+Records written since the upgrade are gone; the reconciler removes them from the external copy (`reconcile_extra`).
 
 ## After restoring the internal database
 
-A copy of the internal database is older than the external copy. Whatever was closed, hidden or deleted after the
-copy was made looks open again in the restored database, and the exporter would send it out again. The settings come
-from the copy too: export and sign-in from outside are switched as they were when the copy was made. Follow these
-steps whenever the internal database comes back from a backup ([backup and restore](backup.md)) or from
-`setup upgrade --rollback`. Note the time the copy was made, in ISO 8601 with a time zone (for a rollback, the UTC
-time in the name of the folder `upgrade/<UTC time>-from-<version>`).
+A restored database shows as open what was closed, hidden or deleted after the copy was made. Follow these steps
+whenever the internal database comes back from a [backup](backup.md) or from `setup upgrade --rollback`. With one
+server, "the external host" is that server.
 
-The SQL steps run as the database superuser in the control database. From the root of the clone:
+**If a step fails, or if nobody can say what was closed or withdrawn after the copy, stop there and leave the external
+server stopped.** The steps end every earlier session and keep withdrawn programs and keys out; for people, spaces,
+links, settings and records they rest on your list and on what people say.
+
+Two cases have a section of their own: [the external server is lost](#if-the-external-server-is-lost) and
+[the key folder of today is lost](#if-the-key-folder-of-today-is-lost). If one lost server held both parts, both apply.
+
+Note the time of the copy, in the form `2026-12-24T10:30:01Z`. For a rollback, the name of the folder
+`upgrade/20261224T103001Z-from-<version>` gives it. If the database went back more than once, use the earliest time.
+
+The commands are for `bash`, in the root of the clone. The SQL steps use this:
 
 ```bash
 psql_control() { docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml \
-  --env-file deploy/compose/.env exec -T -u postgres db psql -X -d memory_control "$@"; }
+  --env-file deploy/compose/.env exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -d memory_control "$@"; }
 ```
 
-1. **Before the restore**, turn the export off: panel page **Edge export** (`/admin/edge-export`), **Turn off
-   export**. Then stop the link services: `deploy/compose/setup edge-link down`. `setup`, run by the restore, starts
-   the core only; do not run `setup edge-link up` yet.
-2. **Restore** the database ([backup and restore](backup.md)), or roll back.
-3. **Set the kill switch in the restored database**, before any link service runs. It keeps the export off whatever
-   the restored settings say, and only a person clears it (step 8):
+1. **Stop the link and the external server, and end every session.** First, on the internal server, note whether the
+   link runs, with or without `--probe`, and stop it: `deploy/compose/setup edge-link down`. If the command refuses
+   because the database or the key folder is lost, go on.
+
+   Then paste the whole block on the external host:
+
+   ```bash
+   ( set -e
+     edge() { docker compose -p prisma-edge "$@"; }
+     edge stop
+     edge start edge-pg
+     n=0
+     until edge exec -T -u postgres edge-pg psql -X -v ON_ERROR_STOP=1 -d memory_edge -c "
+         UPDATE edge_connections SET state = 'revoked', revoked_at = now(), revoked_reason = 'restore'
+          WHERE state = 'active';
+         DELETE FROM edge_tokens; DELETE FROM login.sessions; DELETE FROM login.codes; DELETE FROM login.tx;
+         DELETE FROM calls.queue;" </dev/null
+     do
+       n=$((n + 1)); [ "$n" -lt 30 ]; sleep 2
+     done
+     edge stop
+     echo "SESSIONS ENDED" )
+   ```
+
+   Errors while the database starts are normal. **If the last line is not `SESSIONS ENDED`, do not go on, whatever the
+   lines above it say:** find the cause and paste the block again.
+
+   Last, ask people to stop working in the memory until the restore is done. The audit log goes back too: open the panel
+   page **Audit log** (`/admin/audit`), set **From** to the day before the copy, and write down, outside this server,
+   what was closed, deleted, removed, switched off or changed since. Members removed from a space by an administrator
+   appear only as a number.
+2. **Bring the database back and keep the keys of today.** After a [rollback](#rolling-back) this is done.
+
+   For a backup, follow [Bring a copy back](backup.md#bring-a-copy-back). **After the unpack, before `setup`**, choose:
+   - **The backup has no key folder,** as it is older than the link: `deploy/compose/.env.edge-link` stays moved aside
+     (there is no link). Run `deploy/compose/setup` without the `down` below, and do only steps 4 and 6. The external
+     server stays stopped until the link is set up anew, [as the first time](#steps-on-the-internal-server), on an
+     [emptied](#if-the-external-server-is-lost) host, with `--clients` and a file as in point 1
+     [here](#if-the-key-folder-of-today-is-lost): otherwise withdrawn programs come back.
+   - **The home moved aside still holds its key folder:** put that in the place of the older one, as root:
+
+     ```bash
+     mv /home/<user>/prisma-memory-home/secrets/edge-link /home/<user>/prisma-memory-home.old/edge-link.of-the-copy \
+       && cp -a /home/<user>/prisma-memory-home.old/secrets/edge-link /home/<user>/prisma-memory-home/secrets/edge-link
+     ```
+
+   - **That home, or its key folder, is lost:** put there a copy of the key folder that you know was made after the
+     last command that [Keys](#keys) names under "Backup". Without one, leave the folder of the backup and note it for
+     step 7.
+
+   Then run `deploy/compose/setup`, and `deploy/compose/setup edge-link down` again: a restore can start the link.
+3. **Set the kill switch in the restored database.** It holds the export and every sign-in from outside until step 8:
 
    ```bash
    psql_control -c "SELECT edge_kill('restore');"
-   psql_control -c "SELECT killed_at IS NOT NULL AS killed, killed_reason FROM edge_export_status;"   # t, restore
+   psql_control -c "SELECT killed_reason, EXISTS (SELECT 1 FROM auth_pause WHERE reason = 'kill'
+     AND lifted_at IS NULL) AS paused FROM edge_export_status;"
    ```
 
+   Go on only after the reason given, here `restore`, and `t`.
 4. **Close what the copy reopened**, in the panel, as an administrator in a personal session:
-   - turn **edge.export_enabled** off if the copy brought it on, and turn sign-in from outside (**edge.login_enabled**)
-     off; open it again only after step 8;
    - compare the second-factor mode **edge.mfa_mode** with the mode that was in force. If the copy brought a weaker
-     one, set **edge.mfa_required_grace_days** to `0` first, then the mode: the grace counts from the latest change
-     to `required`, so the earlier number of days would give connections without a factor a new grace;
-   - switch off again the outside access of every person whose access was switched off after the copy;
-   - reset again the second factor of every person whose factor was reset or replaced after the copy.
-
-5. **End every session and connection from outside** issued before the restore; people sign in again:
+     one, set **edge.mfa_required_grace_days** to `0` first, then the mode;
+   - switch off again the outside access that was switched off after the copy;
+   - note for step 7 whose second factor was reset or replaced after it;
+   - leave **edge.export_enabled** as the copy brought it.
+5. **Check that the second factors can be read, then confirm the sign-in check.** Compare two lists:
 
    ```bash
-   psql_control -c "SELECT count(*) AS people, sum(n) AS connections
-     FROM (SELECT edge_revoke_person(e.person_id, 'restore') AS n FROM external_access e) x;"
+   psql_control -c "SELECT key_version, string_agg(login, ' ') FILTER (WHERE disabled_at IS NULL) AS people
+     FROM mfa_factors f JOIN people p ON p.id = f.person_id GROUP BY key_version ORDER BY key_version;"
+   ls <home>/secrets/edge-link/svc/authcheck/ | grep '^mfa-key-'
    ```
 
-6. **Confirm the sign-in check**, last, with the second-factor mode now in force (`off`, `optional` or `required`).
-   It refuses when the mode differs, removes the unused recovery codes issued before the kill switch, and marks the
-   check done; people make new recovery codes in the workplace. Every new `edge_kill('restore')` removes the mark.
+   Every number N of the first list needs a file `mfa-key-N` in the second. A missing one was retired after the copy;
+   move it back, do not copy it:
+
+   ```bash
+   mv <home>/secrets/edge-link/retired/svc/authcheck/mfa-key-N <home>/secrets/edge-link/svc/authcheck/
+   ```
+
+   When the restore is done, `reseal` and `retire` again ([Rotation](#rotation)); 0.4.6 and earlier have no `reseal`:
+   there, after the next upgrade. If the file is in neither folder, or was retired as leaked, note the people listed
+   beside N for step 7; a reset keeps the old row, so without the file `reseal` always ends with an error.
+
+   Then confirm the second-factor mode now in force (`off`, `optional` or `required`; the command refuses another one).
+   It removes the unused recovery codes from before the kill switch; people make new ones. Every new
+   `edge_kill('restore')` removes the confirmation.
 
    ```bash
    psql_control -c "SELECT * FROM edge_restore_auth_confirm('required');"
    ```
 
-7. **Start the link services and hold what was withdrawn after the copy.** `deploy/compose/setup edge-link up`. The
-   exporter sees the kill switch and publishes nothing, and the reconciler raises `export_killed` with the reason
-   `restore`, as expected. Then run the reconciler once with the time of the copy. It reads the external server's
-   tombstones and puts every record withdrawn after the copy on hold (`restore_tomb`): such a record is not sent out
-   again until a person releases it, even though it is open again inside.
+6. **Narrow again by hand what was narrowed after the copy**, from the list of step 1:
+   - archive the spaces again; remove the members, groups and roles; switch off the people and services; revoke the
+     keys, renew the passwords, block or reissue the company and personal links; change the settings;
+   - for records closed, hidden, deleted or corrected, ask their authors or the owners of their spaces to do it again.
+
+   Then check people, spaces, members and settings for more.
+
+   If the link was stopped on purpose before step 1, stop here until you want it.
+7. **Start the external server with a new kit, then the link.** This needs two of the three signer keys in place. With
+   the key folder of the backup, first do [If the key folder of today is lost](#if-the-key-folder-of-today-is-lost). On
+   a new or emptied host, run `deploy/compose/setup edge-link images` first.
+
+   **One server** (`--edge-home DIR` in the second command if its home is not the default one):
+
+   ```bash
+   deploy/compose/setup edge-link sign-anchors && deploy/compose/setup edge-link one-server-upgrade
+   ```
+
+   **Two servers** (`--home DIR` in the last command if the home is not the default one):
+
+   ```bash
+   deploy/compose/setup edge-link sign-anchors && deploy/compose/setup edge-link kit --out <new folder>
+   # on the external host, once the folder belongs (chown -R) to the account that runs this:
+   #   <new folder>/compose-edge/setup upgrade --kit <new folder>
+   ```
+
+   **Go on only when the line `setup: done: the external server …` was printed.** Otherwise run
+   `docker compose -p prisma-edge stop` on the external host at once: setup can have started the earlier kit again.
+   Remove the cause and repeat from `sign-anchors`.
+
+   Then, on the internal server, run `deploy/compose/setup edge-link up` (`--probe` if the probe ran before), and the
+   reconciler once with the time of the copy. It puts on hold (`restore_tomb`) every record whose withdrawal after the
+   copy the external server knows; it forgets withdrawals after 30 days, and then only your list knows them.
 
    ```bash
    docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml \
@@ -792,25 +1021,162 @@ psql_control() { docker compose --project-directory deploy/compose -f deploy/com
      --config /run/credentials/edge-sync.json restore-rebase --since <time of the copy>
    ```
 
-   The command is written for two hosts, where `deploy/compose/.env.edge-link` says `EDGE_LINK_MODE=address`; on one
-   host it says `EDGE_LINK_MODE=network`, and the link file is `deploy/compose/compose.edge-link-network.yaml` instead.
-   With a site folder, add `-f deploy/compose/site/core-network.yaml` and `-f deploy/compose/site/core-ca.yaml` after
-   `compose.yaml` where `MEMORY_HOME/site/core-compose` says `network=1` and `ca=1`. In the agents variant
-   (`EDGE_PASSWORD_SOURCE=agents` in the link file), add `-f deploy/compose/compose.edge-link-agents.yaml` after the
-   link file. The answer is one line,
-   `{"tombstones": N, "holds": M}`; any other outcome means the step did not happen: find the cause and run it again.
-8. **Clear the kill switch and turn the export on**, as an administrator in a personal session: on the **Edge export**
-   page, clear the automatic shutdown with a reason (`POST /api/v1/admin/edge/unkill`), then turn
-   **edge.export_enabled** on. Clearing is refused with `unkill_not_ready` until step 6 is done
-   (`restore_auth_unchecked`) and a reconciliation after the kill switch came out clean. The exporter then sends the
-   copy in full and the reconciler checks it.
+   On one host (`EDGE_LINK_MODE=network` in `deploy/compose/.env.edge-link`) put `compose.edge-link-network.yaml` in
+   place of `compose.edge-link-address.yaml`. With a site folder, add `-f deploy/compose/site/core-network.yaml` and
+   `-f deploy/compose/site/core-ca.yaml` after `compose.yaml` where `MEMORY_HOME/site/core-compose` says `network=1` and
+   `ca=1`. In the agents variant (`EDGE_PASSWORD_SOURCE=agents` in `.env.edge-link`), add
+   `-f deploy/compose/compose.edge-link-agents.yaml` as the last file. The answer is one line,
+   `{"tombstones": N, "holds": M}`; without it, run the command again.
 
-Afterwards, records on hold show why in their card; release one only when you know why it is open again. The
-reconciliation is clean when no `reconcile_extra` alert remains.
+   Last, reset in the panel the second factors noted in steps 4 and 5.
+8. **Clear the kill switch.** If the export is to stay off, stop here. Otherwise, as an administrator in a personal
+   session, on the page **Edge export**, clear the automatic shutdown with a reason. It is refused until step 5 is done
+   (`restore_auth_unchecked`; the panel says step 4) and a reconciliation after the kill switch found nothing extra. If
+   no canaries exist (`canary_none`), press **Recreate canaries** there; when the page shows `Canaries in place: 6`, run
+   `deploy/compose/setup edge-link canaries`, and after the next reconciliation clear again. If the copy brought
+   **edge.export_enabled** off, turn it on now; 0.4.6 and earlier refuse this (`reconcile_dirty`) while the page counts
+   missing records: there it waits for an upgrade.
+9. Once the export runs again, go through [Search language of the copy](#search-language-of-the-copy).
 
-The external server forgets its tombstones after 30 days. For a copy older than that, step 7 cannot find what was
-withdrawn earlier than 30 days ago; this release has no published tool for that gap, so keep the export off until you
-have closed again, by hand, what was narrowed in those days.
+With the export on, ask the database:
+
+```bash
+psql_control -c "SELECT killed_at, last_full_sync_at, watermark_sent_at, jsonb_pretty(reconcile_result),
+  to_timestamp((reconcile_result->>'full_sync_at')::numeric / 1000) = last_full_sync_at AS of_this_export
+  FROM edge_export_status;"
+```
+
+All is well when `killed_at` is empty, `last_full_sync_at` is later than step 8, `watermark_sent_at` is seconds old,
+`of_this_export` is `t`, and the result has no `error_code`, 0 for `extra`, `missing` and `canary`, and `none` or
+`done` for `revoke`. Release a record on hold only when you know why it is open again.
+
+### If the external server is lost
+
+Use this too when the block of step 1 cannot be brought to `SESSIONS ENDED`. Keep a lost machine off the network for
+good; if somebody else may hold it, also replace its keys ([Rotation](#rotation)). No command of this release replaces
+`k_link`, `k_dev` and the TLS keys of the kit.
+
+Leave out the block of step 1 and, in step 7, the reconciler's command. In place of the new kit of step 7:
+
+1. If anything of the old external server is still on the host, remove it:
+
+   ```bash
+   EDGE_HOME=~/prisma-memory-edge      # as root: /var/lib/prisma-memory-edge
+   docker compose -p prisma-edge down --volumes \
+     && left="$(docker volume ls -q --filter label=com.docker.compose.project=prisma-edge)" && test -z "$left" \
+     && { test ! -e "$EDGE_HOME" || mv "$EDGE_HOME" "$EDGE_HOME.old-$(date +%s)"; } && echo EMPTIED
+   ```
+
+   Go on only after `EMPTIED`. The old home, moved aside, holds the certificate and its key (`front-tls/`); delete it
+   at the end.
+2. On the internal server run `deploy/compose/setup edge-link sign-anchors`. Its last line names the second-factor
+   floor.
+3. Set the server up closed.
+   - **One server**, set up with `one-server`: `deploy/compose/setup edge-link one-server` with the options of the first
+     time, `--closed` and `--mfa-min` with that floor, and without `--clients`.
+   - **Two servers, or one server set up with `init`:** `deploy/compose/setup edge-link kit --out <new folder>`, then
+     `compose-edge/setup install` of that kit on a host with the same address and link network as before
+     ([Install](../deploy/compose-edge/README.md#install)). Do not run `edge-link open`.
+
+Then start the link and reset the second factors as in step 7, and go on with step 8.
+
+### If the key folder of today is lost
+
+The key folder of the backup can bring back an agent client, a lower floor or a key that was withdrawn since. Before
+the commands of step 7:
+
+1. Write a clients file with only the programs that may connect today; [Claude and ChatGPT](#claude-and-chatgpt) shows
+   its form. Leave out every program you are not sure of. If nobody can vouch for any, the external server stays
+   stopped.
+2. Find the second-factor floor that was in force. If the external host is still there, its installed kit names it:
+   `mfa_mode_min` in `etc/anchors/trust-anchors.json` of the folder `EDGE_KIT_DIR` (in the `.env` of its home); a floor
+   raised after that kit went in counts instead. If nobody can say, take `required`; a floor cannot be lowered later. If
+   it was `off`, leave `--mfa-min` out below.
+3. With two signer keys in place, put your home, the path of the file and the floor into this block and paste it whole:
+
+   ```bash
+   ( set -e
+     K=<home>/secrets/edge-link
+     deploy/compose/setup edge-link sign-anchors --clients /path/to/clients.json --mfa-min <floor>
+     for F in svc/authcheck/authcheck-x25519 svc/callexec/callexec-x25519 edge/edge-auth/edge-auth-sign \
+              edge/edge-auth/k_rt edge/calls/edge-mcp-sign; do
+       KEY=${F##*/}
+       set -- $(ls "$K/$F"-* | sed 's/.*-//' | sort -n)
+       while [ $# -gt 1 ]; do deploy/compose/setup edge-link retire "$KEY-$1"; shift; done
+       deploy/compose/setup edge-link rotate "$KEY"
+       deploy/compose/setup edge-link retire "$KEY-$1"
+     done
+     echo "KEYS REPLACED" )
+   ```
+
+   Install no kit yet, whatever the commands say, and leave out the waits of [Rotation](#rotation). Go on only after
+   `KEYS REPLACED`; after an error do what the message says and paste the block again.
+4. If the external server still exists, repeat `deploy/compose/setup edge-link sign-anchors` until the anchors serial of
+   `deploy/compose/setup edge-link status` is **higher** than `Anchors serial (installed kit)` of
+   `compose-edge/setup status` on the external host.
+
+If a factor key (`mfa-key`, `mfa-recovery-key`) was retired after the backup, rotate it once the restore is done.
+
+## Search language of the copy
+
+The external server searches its copy of the open records in a language of its own. The internal server sends the list
+it applies to the open records with the settings; the answer names the version of the settings stored there now, not
+whether the list was applied. A copy of at most 10000 passages that knows every name of the list can switch inside the
+settings call that carries it. A larger copy, or one that lacks a name, keeps its list. A copy that answers searches
+does so in the list it applies.
+
+The settings arrive only while the export is on; the page **Edge export** of the internal server shows whether it is.
+If it is off, stop here.
+
+Act in a quiet hour, while no change of the search language is open. The block **Keyword search language** shows an
+open one; an internal server of a version without this block, such as 0.4.6 after a rollback, runs no such change.
+
+1. On the internal server, read the list it applies to the open records: the health check `fts_index` names it.
+2. On the external server, open the external database as its owner,
+
+   ```bash
+   docker compose -p prisma-edge exec -u postgres edge-pg psql -X -d memory_edge
+   ```
+
+   and read the list received and the list applied:
+
+   ```sql
+   SELECT settings->'fts_configs' AS received, fts_configs AS applied FROM edge_meta WHERE id;
+   ```
+
+   When both are the list of step 1, the same names in the same order, the work is done. Go on to step 3 only when
+   `received` is that list. When it is empty or another one, wait a few minutes and read both again, and the list of
+   step 1 too: it can have changed. If `received` still differs from it, stop and look at the health check `fts_index`
+   of the internal server and at the log of its service `exporter`.
+3. Every name of `received` has to be in the answer of this query, which lists the names of the two schemas a forced
+   call looks in. While one is missing, a forced call changes nothing and repeating it does not help: the way out is
+   to change the internal server to a list whose names both servers have. An internal server without the block
+   **Keyword search language** cannot change the list of a database that has passages: stop until it runs a version
+   that has the block.
+
+   ```sql
+   SELECT cfgname FROM pg_ts_config WHERE cfgnamespace IN ('pg_catalog'::regnamespace, 'public'::regnamespace);
+   ```
+
+4. Apply the list received, whatever the number of passages, in one transaction:
+
+   ```sql
+   BEGIN;
+   SET LOCAL statement_timeout = 0;
+   SET LOCAL lock_timeout = '1min';
+   SELECT 1 FROM edge_meta WHERE id FOR UPDATE;
+   SELECT edge_fts_apply(settings->'fts_configs', true) FROM edge_meta WHERE id;
+   COMMIT;
+   ```
+
+   The second `SELECT` answers `true` when it switched the list and `false` when it changed nothing. A `WARNING` above
+   the answer can name the reason; settings without a list give none.
+5. Read the two lists again as in step 2: the work is done when both are the list of step 1. Otherwise remove the cause
+   first, where a `WARNING` or an error names one (after `lock timeout`, the session that holds the lock), and only then
+   begin again at step 1.
+
+While the transaction runs, publications wait and no freshness marker is stored; whether calls from outside are
+answered as stale depends on the age the copy had and on the length of the transaction.
 
 ## Keys
 
@@ -818,7 +1184,8 @@ have closed again, by hand, what was narrowed in those days.
 read-only root and only `MEMORY_HOME/secrets/edge-link` writable. It never prints a secret, never replaces an existing
 file and refuses a damaged or mismatched one. Running it again changes nothing. Files are made only by the first run,
 before the anchors exist: from then on a missing key, secret, certificate or signer is a refusal that names the file,
-never a new file (restore it from backup). Only `rotate` makes a key later, on request.
+never a new file (restore it from backup). Only `rotate`, and the first `sign-anchors` that brings in the keys of calls
+from outside, make a key later.
 
 `init` of a new link asks the memory's database which variant it is, so the memory must be running. Check the external
 part's name (`--edge-name`) before the first `up`. Copy the key folder `MEMORY_HOME/secrets/edge-link` to a safe place
@@ -843,8 +1210,11 @@ installation without a directory is refused.
 `up` and `kit` need only the public keys. Every command that signs the anchors (`sign-anchors`, `rotate` and `retire`
 of an anchored key) needs two of the three private signer keys in place while it runs, and otherwise refuses, naming
 the missing files; bring one back for that command, then move it out again. A missing `.pub` file is a refusal too,
-never a new signer. Keep a backup of the whole `secrets/edge-link` folder in your
-secrets backup.
+never a new signer.
+
+**Backup.** After every `init`, `one-server`, `one-server-upgrade`, `sign-anchors`, `rotate` and `retire`, copy
+`<home>/secrets/edge-link` to your encrypted backup. It is the only record of which agent clients and keys were
+withdrawn.
 
 ## Security notes
 
@@ -885,7 +1255,9 @@ secrets backup.
 - **The calls socket.** memory-callexec reaches the gateway only through the unix socket in `MEMORY_HOME/run/calls`
   (`0700`, mounted read-only into the executor), and the gateway accepts there only the executor's token, whose
   verifier is a hard link in `secrets/gateway`. The gateway reads the verifier and opens the socket when it starts:
-  `sign-anchors` and `up` restart a running gateway whose socket `MEMORY_HOME/run/calls/calls.sock` is missing.
+  `sign-anchors` and `up` restart a running gateway whose socket `MEMORY_HOME/run/calls/calls.sock` is missing. `up`
+  does so only when the anchors carry the keys of calls from outside. If the list of running services cannot be read:
+  [When a link command stops part-way](#when-a-link-command-stops-part-way).
 - **The kit is a secret and is not encrypted.** It holds the external server's TLS keys, its sign-in signing key, its
   token keys and the SCRAM verifiers of the relay roles. Write it to a folder only the installing user can read (the
   helper makes it `0700`, files read-only), carry it on an encrypted medium or over SSH, install it, then delete every
@@ -905,33 +1277,43 @@ signs every generation of the four anchored keys:
 | `authcheck-x25519-N` | `svc/authcheck` | yes (`authcheck_keys`, two at most) | authcheck opens the sealed sign-in checks |
 | `edge-auth-sign-N` | `edge/edge-auth` (kit) | yes (`edge_auth_sign_keys`, two at most) | edge-auth signs the sign-in checks |
 | `k_rt-N` | `edge/edge-auth` (kit) | no | edge-auth derives refresh tokens |
-| `mfa-key-N`, `mfa-recovery-key-N` | `svc/authcheck` | no | authcheck seals second factors and recovery codes |
+| `mfa-key-N` | `svc/authcheck` | no | authcheck seals second factors with it |
+| `mfa-recovery-key-N` | `svc/authcheck` | no | authcheck keys the stored hashes of recovery codes with it |
 | `callexec-x25519-N` | `svc/callexec` | yes (`call_keys`, two at most) | the external server seals calls to it; memory-callexec opens them |
 | `edge-mcp-sign-N` | `edge/calls` (kit) | yes (`edge_mcp_sign_keys`, two at most) | edge-mcp signs every call |
 
-A rotation is two steps, each followed by a new kit:
+A rotation is two steps. Each is followed by a new kit, except for `mfa-key` and `mfa-recovery-key`: they are in no
+kit, and the external server never holds them.
 
 1. `deploy/compose/setup edge-link rotate KEY` adds `KEY-(N+1)` beside the old one (mode `0400`). For the four anchored
    keys it signs the anchors with both generations at once (serial + 1, two signers needed). The running link services
-   restart. Then `setup edge-link kit --out DIR` and `setup upgrade --kit DIR` on the external server.
+   restart. Then a new kit and its setup on the external server, as the last line of the command names them; none for
+   the two factor keys, and `sign-anchors` first while the anchors lack the keys of calls from outside.
    - For `callexec-x25519`: the external server seals new calls to the newest generation once it runs the new kit;
      calls sealed to the old one before still open. Retire the old generation an hour after the new kit runs.
    - For `edge-mcp-sign`: memory-callexec accepts every generation the anchors list; `edge-mcp` signs with the newest
      once it runs the new kit.
-   - For `mfa-key` and `mfa-recovery-key`: re-seal the stored factors with the new key while the old one is still in
-     place: `packages/authcheck/src/cli/rekey.ts` (`--dry-run` first, then `--apply`, as the authcheck service).
-     Recovery codes made with the old recovery key keep needing it until
-     they are used or replaced.
-2. When the new kit runs and nothing needs the old generation any more (for `k_rt`, after the longest connection term
-   has passed; for the factor keys, after the re-seal), `deploy/compose/setup edge-link retire KEY-N` moves it out of
-   its service folder into `secrets/edge-link/retired/` (kept, never deleted; no service and no kit reads that folder).
-   For an anchored key the anchors are signed again without it. Then a new kit.
+   - For `mfa-key`: `deploy/compose/setup edge-link reseal` restarts authcheck where it runs, so that it has read the
+     new generation, and then seals the stored second factors with it, in the context of the authcheck service. It can
+     be repeated, and on a stopped link it needs only the database. Then step 2.
+   - For `mfa-recovery-key`: nothing is re-sealed. New sets of recovery codes use the new generation; a code made with
+     the old one needs it until the code is used or its owner makes a new set. Then step 2, which counts them.
+2. When nothing needs the old generation any more (every key but the two factor keys: once the new kit runs;
+   `callexec-x25519` an hour after that; `k_rt` also only after the longest connection term has passed),
+   `deploy/compose/setup edge-link retire KEY-N` moves it out of its service folder into `secrets/edge-link/retired/`
+   (kept, never deleted; no service on this server and no kit reads that folder). For a factor key it first restarts
+   authcheck where it runs, then counts in the database what still needs that generation, stored second factors or
+   unused recovery codes, and refuses while the count is not 0. For an anchored key the anchors are signed again
+   without it. The running link services restart. Then a new kit, except for the two factor keys.
+
+If one of these commands stopped part-way:
+[When a link command stops part-way](#when-a-link-command-stops-part-way).
 
 The newest generation is never retired, an anchored key never has more than two generations (rotate refuses a third
 until the oldest is retired), and `sign-anchors` or `init` after a rotation keep exactly the generations that are in
-the folders. A lower or reused serial is refused by every service (`anchors_rollback`, `anchors_serial_reused`); a kit
-with a lower number is refused by the external installer. Certificates (CAs three years, the others 825 days) and the
-signers themselves are not rotated by the tool in this release.
+the folders. A lower serial is refused by every service (`anchors_rollback`), and so is the same serial with another
+document (`anchors_serial_reused`); a kit with a lower number is refused by the external installer. Certificates (CAs
+three years, the others 825 days) and the signers themselves are not rotated by the tool in this release.
 
 ## The probe and its synthetic sign-in
 
@@ -992,3 +1374,30 @@ with those programs. A truly offline external host and a real DMZ are unverified
 - `setup edge-link open` and `setup edge-link one-server-upgrade` were checked with stub commands only: the wait
   against real services after a start, the canary list after a real first switch-on, and the upgrade on a real host
   (as root and as a user of the docker group) were not part of this release's tests.
+- Setting the kill switch does not immediately prevent every publication. The exporter checks the switch when it reads
+  the export state and settings. The normal wait after a successful enabling pass is five seconds. An `edge_kill`
+  notification can wake the next check sooner. A notification can be missed while the control subscription is
+  unavailable or still being established. Restoring the subscription does not itself refresh the export state.
+
+  Until the exporter acts on the switch, it can send enabled marks and publications. An enabled mark already in
+  progress can still be sent before the disabled mark. A publication pass already in progress can send publications
+  even after the disabled mark has been sent. Failed state or settings reads can prolong the exposure. The disabled
+  mark can arrive later than in 0.4.5, and shutdown can leave it unsent. A later successful startup can send it if
+  export was previously enabled and the bridge is configured.
+
+  The control subscription can return later than in 0.4.5, because a replacement waits until the earlier attempt has
+  ended and its connection has closed. An `edge_kill` notification can be missed meanwhile, and an enabled mark or a
+  publication that 0.4.5 would not have sent can then follow: after an ordinary close, after a lost connection, and
+  after a close that itself failed. The replacement can also bring a publication notification before the exporter has
+  read the switch. These orders were seen only in the simulations described below.
+
+  In controlled-clock simulations where both versions sent a disabled mark, the largest additional delay observed over
+  0.4.5 was 4.995 seconds with readable settings and 126.71 seconds with failing settings reads. Some shutdown schedules
+  ended without a disabled mark. The simulations used stand-ins for the database driver, store and bridge, with at most
+  one kill and at most one shutdown signal per schedule. They did not use PostgreSQL. These observations establish
+  neither a delivery bound nor an estimate of occurrence probability.
+- When the retirements of two anchored keys both stopped after their files were moved (an earlier release can
+  leave this), `setup edge-link retire` refuses each because of the other: "NAME-N is signed in the anchors and lies in
+  retired/FOLDER: finish its retirement first". Move one of the two files (do not copy it) from
+  `secrets/edge-link/retired/FOLDER/` back to `secrets/edge-link/FOLDER/`, for example `svc/callexec`, retire the other
+  key, then retire the first again.

@@ -795,8 +795,8 @@
       "hint": "Le pool de connexions du service interne a reçu une erreur d’une connexion inactive ; les requêtes suivantes en ouvriront une nouvelle (kind : la base de données)"
     },
     "listen_failed": {
-      "title": "L’abonnement aux files d’export a été coupé",
-      "hint": "LISTEN edge_outbox_* ne tient pas : l’exportateur travaille par interrogation (révocation : une fois par seconde), et l’abonnement est rétabli toutes les 5 s (kind : la base de données)"
+      "title": "L’exportateur n’a pas pu établir son abonnement LISTEN",
+      "hint": "La tentative d’abonnement LISTEN a échoué. Après le démarrage, l’exportateur interroge aussi les files à intervalles réguliers. L’intervalle normal d’interrogation pour la révocation est d’une seconde. Le minuteur de reconnexion se déclenche toutes les cinq secondes, y compris pendant le démarrage. S’il se déclenche pendant une tentative et que celle-ci échoue, il peut provoquer une seule nouvelle tentative immédiate. Aucune nouvelle tentative ne commence après l’arrêt de l’écoute. Une connexion de remplacement attend la confirmation que la connexion précédente est fermée. Le champ kind identifie la base de données."
     },
     "anchors_accepted": {
       "title": "Le processus a accepté les ancres",
@@ -1072,7 +1072,7 @@
     },
     "team_link_paused": {
       "title": "Lien de connexion d’équipe suspendu",
-      "hint": "Les connexions refusées via un lien d’équipe ont dépassé edge.team_link_failures_per_hour (scope hour) ou edge.team_link_failures_per_day (scope day) : quelqu’un qui détient le lien devine peut-être des mots de passe. Les nouvelles connexions par ce lien sont refusées jusqu’à until (edge.team_link_pause_min) ; les connexions établies par lui continuent. Un administrateur peut lever la suspension (dégeler) ou réémettre le lien dans le panneau"
+      "hint": "Les connexions refusées via un lien d’équipe ont dépassé le seuil en vigueur par heure (scope hour) ou par jour (scope day) (edge.team_link_failures_per_hour, edge.team_link_failures_per_day ; 0 y signifie calculé d’après le nombre de personnes ayant l’accès de l’extérieur) : quelqu’un qui détient le lien devine peut-être des mots de passe. Les nouvelles connexions par ce lien sont refusées jusqu’à until (edge.team_link_pause_min) ; les connexions établies par lui continuent. Un administrateur peut lever la suspension (dégeler) ou réémettre le lien dans le panneau"
     },
     "ad_counter": {
       "title": "Peu de marge avant le verrouillage AD",

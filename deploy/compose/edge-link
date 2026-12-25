@@ -22,6 +22,8 @@
 #   setup edge-link up [--probe]           the database logins of the link roles, the canary list, then authcheck,
 #                                          exporter, intake, reconciler, memory-relay (and link-egress on two hosts),
 #                                          and memory-callexec once the anchors carry the keys of calls from outside;
+#                                          (After a failed start step, `up` can attempt one repair. It repeats the
+#                                          start step once only if the repair succeeds.)
 #                                          the relay address into the settings; --probe also starts the probe, which
 #                                          looks at the external server from outside through its public address
 #   setup edge-link canaries               the relay's canary list from the database (run it after export is first
@@ -29,29 +31,54 @@
 #   setup edge-link sign-anchors [--clients FILE] [--mfa-min required|optional] [--without-calls]
 #                                          sign the anchors again (serial + 1, new key terms); with --clients the agent
 #                                          clients change; --mfa-min raises the second-factor floor (a lower one is
-#                                          refused and nothing is signed; without it the floor is kept; the last line
-#                                          names the floor in force); on a link made before calls from outside, the first run
-#                                          makes the keys of that lane and signs them in (then starts memory-callexec
-#                                          and restarts the gateway once); --without-calls signs the anchors without
-#                                          that lane (only before a rollback to a version without it); then make a new
-#                                          kit for the external server
+#                                          refused and nothing is signed; without it the floor is kept; a line of the
+#                                          run names the floor in force); on a link made before calls from outside, the
+#                                          first run makes the keys of that lane and signs them in (then, where the
+#                                          relay runs, starts memory-callexec, and restarts a running gateway whose
+#                                          calls socket is missing, or starts it alone when the restart fails, also
+#                                          while the link is stopped); --without-calls signs without that lane (before a
+#                                          rollback to a version without it); then a new kit for the external server
+#                                          (after --without-calls none: the next step is the rollback's down)
 #   setup edge-link rotate KEY             add the next generation of KEY (authcheck-x25519, edge-auth-sign, k_rt,
 #                                          mfa-key, mfa-recovery-key, callexec-x25519, edge-mcp-sign) beside the old
-#                                          ones; the anchored four are signed into the anchors at once; then a new kit
+#                                          ones; the anchored four are signed into the anchors at once (a newest
+#                                          generation the anchors lack is signed in and no other is made); then a new
+#                                          kit (none for mfa-key and mfa-recovery-key)
+#   setup edge-link reseal                 after rotate mfa-key: restart authcheck where it runs, so that it has read
+#                                          the new generation, then seal the stored second factors with it, in the
+#                                          context of the authcheck service. It can be repeated; on a stopped link it
+#                                          needs only the database
 #   setup edge-link retire KEY-N           move an old generation out of its service folder (kept under
-#                                          secrets/edge-link/retired/, never the newest); then make a new kit
+#                                          secrets/edge-link/retired/, never the newest); then a new kit (none for
+#                                          mfa-key and mfa-recovery-key). For these two it first restarts authcheck
+#                                          where it runs, then counts in the database what still needs that generation,
+#                                          and refuses while that is not 0
 #   setup edge-link kit --out DIR          the kit for the external server (format prisma-edge-kit/1) from local
 #                                          images only: no build, no pull, no network; refused while the anchors lack
 #                                          the keys of calls from outside (run sign-anchors first)
 #   setup edge-link status                 fingerprints, anchors serial, last kit number, the link services
 #   setup edge-link down                   stop the link services (the core keeps running); they stay stopped, also
 #                                          after a restart of Docker and through setup upgrade, until the next up
-#   setup edge-link boot                   start the link services that stopped with Docker (they restart only after a
-#                                          failure, not after a clean stop of Docker or a reboot): no build, no key, no
+#   setup edge-link boot                   Once boot has seen the core running, it requests starts for eligible
+#                                          services its snapshots show as present and not running. On two servers it
+#                                          requests `link-egress` first, then the relay, then the remaining services.
+#                                          When the relay's start command fails, at most one attempt to free its
+#                                          address (the repair), made only when its checks find a link container that
+#                                          holds it (the holder), docs/external-server.md. When the checks pass, the
+#                                          repair requests a stop of the holder, requests a start of the relay only if
+#                                          the stop returned 0, and requests a start of the holder in either case. If
+#                                          the repair reaches its final report, it prints the command results and the
+#                                          three observations. A command can fail or have no effect. Interruption can
+#                                          leave the holder stopped without a final report. No build, no key, no
 #                                          setting; nothing after down, nothing without a link, nothing while the core
-#                                          does not run (it waits for the core up to 180 s). Quiet when all run;
-#                                          exit 1 when one did not start. prisma-memory-boot.service runs it after
-#                                          every start of Docker (deploy/host/prepare-host.sh --only boot)
+#                                          does not run (it waits for the core up to 180 s). It never starts the
+#                                          probe: for one that is down it names `up --probe`. Quiet when all run and no
+#                                          probe is down. After the pass, boot returns 1 if it reached a service absent
+#                                          from the container snapshot, or if any start command failed, disregarding
+#                                          only the failed relay start for which the repair returned 0. Otherwise it
+#                                          returns 0.
+#                                          prisma-memory-boot.service runs it after every start of Docker
+#                                          (deploy/host/prepare-host.sh --only boot)
 #   setup edge-link resume                 run by `setup upgrade` when the link is set up: build the link images of
 #                                          the new version when missing, then what `up` does (after down: nothing more)
 #   setup edge-link one-server --edge-name NAME --front-cert FILE --front-key FILE --publish ADDR [--port N]
@@ -77,7 +104,8 @@
 #                                          the current anchors serial, and the anchors carry the keys of calls, and
 #                                          no --clients is given): nothing changes. It opens and closes nothing. Refused
 #                                          on two servers and when no external part is installed in the home; a run
-#                                          that stopped half-way is repeated with the same command
+#                                          that stopped part-way: its last lines, and docs/external-server.md, "When a
+#                                          link command stops part-way"
 #   setup edge-link open [--check] [--wait SECONDS]
 #                                          open the external access through the gateway's own command
 #                                          (deploy/bin/memory-admin edge on): the export of the open records, sign-in
@@ -102,11 +130,11 @@
 # edge-link never reads the site folder: setup judges it and records, each time it starts the core, which site
 # additions it used (MEMORY_HOME/site/core-compose). `resume` takes that record only with the random value of the run
 # of setup upgrade that wrote it (EDGE_LINK_SITE_RUN, or none when setup recorded nothing); any other value is refused.
-# Exit code: 0 done; 1 failed in the middle (run it again: nothing made is made again); 2 wrong call; 3 refused,
-# nothing changed. one-server: 3 means nothing changed for every check it makes before its first step (all its inputs,
-# the certificate and key, the commit, the tools, the external part's home and port); what only a later step can judge
-# (the content of --clients, a subnet of the link that a Docker network uses) refuses with 3 after earlier steps, and
-# the network, images, keys and services made by then stay: fix the cause and run the same command again.
+# Exit code: 0 done; 1 failed in the middle (the last lines say what is the case and what to do); 2 wrong call;
+# 3 refused, nothing replaced. one-server: 3 means nothing changed for every check it makes before its first step (all
+# its inputs, the certificate and key, the commit, the tools, the external part's home and port); what only a later step
+# can judge (the content of --clients, a subnet of the link that a Docker network uses) refuses with 3 after earlier
+# steps, and the network, images, keys and services made by then stay: fix the cause and run the same command again.
 # open has codes of its own (above): they state what is open, not what the run changed.
 set -eu
 umask 077
@@ -114,9 +142,23 @@ LC_ALL=C
 export LC_ALL
 
 say() { printf 'edge-link: %s\n' "$*"; }
-refuse() { printf 'edge-link: refused: %s\n' "$*" >&2; exit 3; }
-fail() { printf 'edge-link: failed: %s\n' "$*" >&2; printf 'edge-link: run the same command again to continue; nothing that exists is made again.\n' >&2; exit 1; }
+# the exit after a line that a function or a subshell printed: SAID set in a subshell is lost
+said() { SAID=1; exit "$1"; }
+refuse() {
+  SAID=1
+  printf 'edge-link: refused: %s\n' "$*" >&2
+  [ "$ADVISE" = 0 ] || printf 'edge-link: %s.\n' "$GO_ON" >&2
+  exit 3
+}
+fail() { fail_lines "$*"; exit 1; }
+fail_lines() {
+  SAID=1
+  if [ -n "$DONE" ]; then unfinished "$*"; return 0; fi
+  printf 'edge-link: failed: %s\n' "$*" >&2
+  printf 'edge-link: %s.\n' "$GO_ON" >&2
+}
 usage() {
+  SAID=1
   [ -z "${1:-}" ] || printf 'edge-link: %s\n' "$1" >&2
   # the header from its third line up to the line before "# Keys:"
   awk 'NR >= 3 && /^# Keys:/ { exit } NR >= 3' "$SELF" | sed 's/^# \{0,1\}//' >&2
@@ -129,40 +171,86 @@ REPO="$(cd -- "$D/../.." && pwd -P)"
 ENVF="$D/.env"
 LINKF="$D/.env.edge-link"
 STAGE=""; LOCKED=0
+# 1 once this run has printed what its end means; an end by set -e has not, and gets the lines of fail (cleanup)
+SAID=0
+# relay_repair: 1 once it ran (it runs at most once), and the service of the container it tried to stop
+rr_ran=0; rr_service=""
 # set by need_install: MEMORY_HOME/data/edge-link/down, written by down, removed by up
 DOWN_MARK=""
-# 1 inside one-server only: init and kit leave out the next steps they name when run on their own
+# 1 inside one-server and one-server-upgrade: init, sign-anchors and kit leave out the next steps they name when run on
+# their own, and after a failure the command to repeat is the wrapper's (unfinished)
 ONE_RUN=0
+# What fail tells to do while DONE is empty. resume names other commands, because the one that ran it, setup upgrade,
+# goes on and ends; one-server-upgrade says what its repeat does once it has signed; after the key tool key_stopped.
+GO_ON="run the same command again to continue; nothing that exists is made again"
+# 1 in resume alone: a refusal prints GO_ON too, since the one that ran it goes on and nobody repeats resume by hand
+ADVISE=0
+# What this run has changed so that the same command would not finish it: a signature, a rotation, a retirement. While
+# it is set, fail names the first safe command instead, then THEN, the next step of a run that ends (unfinished).
+DONE=""; THEN=""
+# the start of the link as the advice after a failure names it
+UP_NEXT="deploy/compose/setup edge-link up (up --probe where the probe runs)"
+# the next step after a signature, a rotation or a retirement: the kit is installed by its own setup, not by the
+# installed one
+KIT_NEXT="deploy/compose/setup edge-link kit --out DIR, then on the external server the setup of that kit:"
+KIT_NEXT="$KIT_NEXT DIR/compose-edge/setup upgrade --kit DIR (with its --home DIR, if it has one)"
+BACK_NEXT="deploy/compose/setup edge-link down, the next step of the rollback"
+BACK_NEXT="$BACK_NEXT (docs/external-server.md, \"Rolling back\")"
 # one-server: the temporary kit folder this run made with mktemp -d under the work folder (KIT_PARENT), nothing else
 KIT_TMP=""; KIT_PARENT=""
+# kit: the kit folder this run made, from its mkdir until kit.seq holds its number: a run that ends before that removes
+# it, so that no kit is left without its number and the same command finds the place free
+KIT_OUT=""
+# 1 from the signature of this run that first carries the keys of calls from outside until the job that requests the one
+# full publish of the people's places ended with 0. While it is 1 the run ends with the note below, whatever its code.
+UNSENT=0
 # open: the file that keeps the gateway's standard error of one call
 OPEN_ERR=""
+kit_remove() { # DIR WORD
+  [ -d "$1" ] && [ ! -L "$1" ] || return 0
+  rm -rf -- "$1" || printf 'edge-link: warning: cannot remove the %s kit folder %s: %s\n' "$2" "$1" \
+    "it holds the keys of the external part; remove it yourself" >&2
+}
 # the temporary kit folder of this run, removed (only a direct child of KIT_PARENT named as mktemp made it); then forgotten
 kit_tmp_remove() {
   if [ -n "$KIT_TMP" ] && [ -n "$KIT_PARENT" ]; then
     case "${KIT_TMP#"$KIT_PARENT/prisma-edge-kit."}" in
       "$KIT_TMP"|""|*/*) ;;
-      *) if [ -d "$KIT_TMP" ] && [ ! -L "$KIT_TMP" ]; then rm -rf -- "$KIT_TMP" || printf 'edge-link: warning: cannot remove the temporary kit folder %s: it holds the keys of the external part; remove it yourself\n' "$KIT_TMP" >&2; fi ;;
+      *) kit_remove "$KIT_TMP" temporary ;;
     esac
   fi
   KIT_TMP=""
   return 0
 }
-cleanup() {
-  [ -z "$STAGE" ] || rm -f "$STAGE"
-  [ -z "$OPEN_ERR" ] || rm -f "$OPEN_ERR"
-  kit_tmp_remove
+unsent_note() {
+  note="this run signed in the keys of calls from outside, and the one full publish of the people's places was not"
+  note="$note confirmed. Once the external server runs the new kit: deploy/compose/setup edge-link down, then up (up"
+  note="$note --probe where the probe ran; a link stopped on purpose: its next up); the exporter then sends everything"
+  note="$note anew. Nothing is needed while the export is switched off."
+  printf 'edge-link: note: %s\n' "$note" >&2
+}
+cleanup() { # each step stands alone: under set -e one that fails would end the trap
+  c_rc=$?
+  if [ "$c_rc" != 0 ] && [ "$SAID" = 0 ]; then
+    fail_lines "the command stopped here (status $c_rc); the line above, if there is one, names the cause" || :
+  fi
+  [ -z "$STAGE" ] || rm -f "$STAGE" || :
+  [ -z "$OPEN_ERR" ] || rm -f "$OPEN_ERR" || :
+  [ -z "$KIT_OUT" ] || kit_remove "$KIT_OUT" unfinished || :
+  KIT_OUT=""
+  kit_tmp_remove || :
+  [ "$UNSENT" = 0 ] || unsent_note || :
   return 0
 }
 trap cleanup 0
 # HUP, INT, QUIT, PIPE, TERM: through exit, so the exit trap runs (dash ends on an untrapped signal without it)
-trap 'exit 1' 1 2 3 13 15
+trap 'said 1' 1 2 3 13 15
 
 # ---------------------------------------------------------------- the install this link belongs to
 env_get() { sed -n "s/^$2=//p" "$1" | tail -n 1; }
 need_install() {
   [ -f "$ENVF" ] && [ ! -L "$ENVF" ] || refuse "$ENVF is missing: install first with deploy/compose/setup"
-  H="$(env_get "$ENVF" MEMORY_HOME)"; ID="$(env_get "$ENVF" MEMORY_INSTANCE_ID)"
+  H="$(env_get "$ENVF" MEMORY_HOME)"; ID="$(env_get "$ENVF" MEMORY_INSTANCE_ID)"; KEYS_NAME="prisma-memory-keys-$ID"
   TUID="$(env_get "$ENVF" MEMORY_UID)"; TGID="$(env_get "$ENVF" MEMORY_GID)"
   V="$(env_get "$ENVF" MEMORY_VERSION)"; C="$(env_get "$ENVF" MEMORY_COMMIT)"
   # where the external part runs, as setup recorded it (empty: not chosen); edge-link never writes .env
@@ -228,15 +316,23 @@ own_dir() {
   fi
 }
 have_image() { docker image inspect --format '{{.Id}}' "$1" >/dev/null 2>&1 9>&-; }
-# the ceremony tool in the inner image: no network, read-only root, the installing uid, only the given mounts
+# the ceremony tool in the inner image: no network, read-only root, the installing uid, only the given mounts. The calls
+# that write into the key folder begin with --name KEYS_NAME: a killed helper frees the lock while its container runs on
 keys() { # [docker run options …] -- tool arguments …
-  set -- "$@"
-  opts=""
+  opts=""; k_name=""; k_rc=0
+  [ "$1" != --name ] || k_name="$2"
   while [ "$1" != -- ]; do opts="$opts $1"; shift; done; shift
   # shellcheck disable=SC2086 # opts holds only -v options this script built from validated paths without spaces
   docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --tmpfs /tmp \
     --user "$TUID:$TGID" --pids-limit 64 --memory 512m $opts "prisma-memory-inner:$V" \
-    node --import tsx tools/release/edge-keys.mjs "$@" 9>&-
+    node --import tsx tools/release/edge-keys.mjs "$@" 9>&- || k_rc=$?
+  if [ "$k_rc" = 125 ] && [ -n "$k_name" ]; then
+    say "Docker did not start the key tool (exit 125; its line is above). Where that line says that the name" \
+      "$k_name is in use, an earlier key ceremony of this installation has not ended: wait until docker ps -a shows" \
+      "no container $k_name (one that no longer runs is removed with docker rm $k_name), then do what the lines" \
+      "below say." >&2
+  fi
+  return "$k_rc"
 }
 no_space() { case "$1" in *[[:space:]]*) refuse "$2 contains white space; edge-link needs paths without it" ;; esac; }
 
@@ -334,10 +430,10 @@ db_ask() { docker compose --project-directory "$D" -f "$D/compose.yaml" --env-fi
 init_source() {
   if [ -e "$LINKF" ] || [ -L "$LINKF" ]; then
     [ -f "$LINKF" ] && [ ! -L "$LINKF" ] || refuse "$LINKF is not a regular file"
-    PSRC="$(link_source)" || exit 3
+    PSRC="$(link_source)" || said 3
     [ -z "$O_PSRC" ] || [ "$O_PSRC" = "$PSRC" ] \
       || refuse "$LINKF records the password source $PSRC: --password-source $O_PSRC is refused, a link keeps the source it was made with (another one is a new link); nothing was changed"
-    sig="$(signed_source)" || exit 3
+    sig="$(signed_source)" || said 3
     [ -z "$sig" ] || [ "$sig" = "$PSRC" ] \
       || refuse "$LINKF records the password source $PSRC, but the anchors in $K are signed for $sig: restore $LINKF as init wrote it; nothing was changed"
     return 0
@@ -354,7 +450,7 @@ init_source() {
       else line="variant: agents - there is no directory: people sign in from outside with their password for agents (shown in the workplace)"; fi ;;
   esac
   # a key folder kept from an earlier link: its anchors are signed for one source, a new link file must not say another
-  sig="$(signed_source)" || exit 3
+  sig="$(signed_source)" || said 3
   [ -z "$sig" ] || [ "$sig" = "$PSRC" ] \
     || refuse "the anchors in $K are signed for the password source $sig, but this init would make a link for $PSRC: a link keeps the source its anchors were signed with; nothing was changed"
   say "$line"
@@ -490,7 +586,8 @@ cmd_init() {
   [ "$PSRC" != agents ] || set -- "$@" --password-source agents
   say "keys: the ceremony runs in prisma-memory-inner:$V (no network); it prints only public keys and fingerprints"
   # shellcheck disable=SC2086 # CLIENT_MOUNT and PG_ARGS hold options built above from checked values without spaces
-  keys -v "$K:/keys" $CLIENT_MOUNT -- init --dir /keys --edge-name "$NAME" --link-mode "$MODE" --link-host "$LINK_HOST" --link-port "$PG_PORT" \
+  keys --name "$KEYS_NAME" -v "$K:/keys" $CLIENT_MOUNT -- init --dir /keys --edge-name "$NAME" \
+    --link-mode "$MODE" --link-host "$LINK_HOST" --link-port "$PG_PORT" \
     $PG_ARGS --relay-api-ip "$API_IP" --front "$FRONT" --mfa-min "$MFA" "$@" || {
       rc=$?; [ "$rc" = 3 ] && refuse "the key ceremony refused (the line above names the file); nothing was replaced"
       fail "the key ceremony failed (exit $rc)"; }
@@ -523,12 +620,13 @@ say_agents_facts() {
   say "to change protected settings from the panel later, confirm an administrator on this server: deploy/bin/memory-admin personal-admin confirm --login <login> (the login must be linked to a person and have the panel's own code)"
 }
 # The lane of calls from outside (contracts/edge/calls.md): its folders always (the gateway mounts run/calls on every
-# link), and once the ceremony made its files (init, or the first sign-anchors on an older link): the executor's role
-# password for the login step and the gateway's token verifier, as hard links. Prints "new" when the verifier link was
-# made by this run (the gateway reads it at start only).
+# link), and once the anchors carry it (init, or the first sign-anchors on an older link): the executor's role
+# password for the login step and the gateway's token verifier, as hard links. A signature that stopped can leave the
+# lane's folder without its files: while the anchors lack the lane, that folder is not read. Prints "new" when the
+# verifier link was made by this run (the gateway reads it at start only).
 lane_links() {
   for d in "$H/data/edge-link" "$H/data/edge-link/callexec" "$H/run/calls"; do own_dir "$d"; done
-  [ -d "$K/svc/callexec" ] || return 0
+  lane_signed || return 0
   own_dir "$K/logins"
   link_file "$K/svc/callexec/pg-memory_callexec" "$K/logins/pg-memory_callexec"
   v_new=0
@@ -585,7 +683,7 @@ need_link() {
   API_NET="$(env_get "$LINKF" EDGE_RELAY_API_SUBNET)"; API_IP="$(env_get "$LINKF" EDGE_RELAY_API_IP)"; ADDR="$(env_get "$LINKF" EDGE_LINK_ADDR)"
   PG_PORT="$(env_get "$LINKF" EDGE_LINK_PORT)"; OUT_NET="$(env_get "$LINKF" EDGE_LINK_SUBNET)"; EG_IP="$(env_get "$LINKF" EDGE_LINK_EGRESS_IP)"
   BRIDGE="$(env_get "$LINKF" EDGE_LINK_EGRESS_BRIDGE)"; AD_BRIDGE="$(env_get "$LINKF" EDGE_AUTH_DC_BRIDGE)"
-  PSRC="$(link_source)" || exit 3
+  PSRC="$(link_source)" || said 3
   check_link refuse_env
   own_subnets_ok refuse_env
   [ "$(cat "$LINKF")" = "$(link_text)" ] || refuse_env "its lines are not the ones init writes (a line missing, repeated, reordered or unknown)"
@@ -596,7 +694,7 @@ need_link() {
     [ -f "$AGENTS_F" ] || refuse "$LINKF records the password source agents, but this tree has no deploy/compose/compose.edge-link-agents.yaml"
     need="etc/anchors/trust-anchors.json etc/anchor-signers.pub svc/relay/bridge.json logins/pg-memory_authcheck"
   fi
-  sig="$(signed_source)" || exit 3
+  sig="$(signed_source)" || said 3
   [ -z "$sig" ] || [ "$sig" = "$PSRC" ] \
     || refuse "$LINKF records the password source $PSRC, but the anchors in $K are signed for $sig: restore $LINKF as init wrote it; nothing was started or changed"
   for f in $need; do
@@ -612,9 +710,14 @@ need_link() {
 # edge.search_semantic are off)
 lane_state() {
   LANE=0
-  if grep -q '"call_keys"' "$K/etc/anchors/trust-anchors.json" && [ -d "$K/svc/callexec" ]; then
-    LANE=1; LINK_SERVICES="$LINK_SERVICES memory-callexec"
-  fi
+  if lane_signed; then LANE=1; LINK_SERVICES="$LINK_SERVICES memory-callexec"; fi
+}
+lane_signed() { # a document that cannot be read is no answer: the command fails
+  l_doc="$K/etc/anchors/trust-anchors.json"; l_rc=0
+  grep -Eq '"call_keys"[[:space:]]*:' "$l_doc" || l_rc=$?
+  [ "$l_rc" -le 1 ] || fail "the anchors document $l_doc could not be read (grep ended with $l_rc; its line above" \
+    "names the cause)"
+  [ "$l_rc" = 0 ] && [ -d "$K/svc/callexec" ]
 }
 # The site additions of this installation, from what setup recorded when it last started the core (the site folder
 # itself is never read here): MEMORY_HOME/site/core-compose, three lines network=0|1, ca=0|1, run=<32 hex digits>,
@@ -683,18 +786,347 @@ no_settings_key() {
 }
 # An agents link is rendered with its own file list before anything of it starts: the overlay REPLACES authcheck's
 # networks (!override); a Compose that added them to the layer's instead would leave authcheck on auth-dc, its way out.
-# Compose renders YAML: a service two spaces in under services, its keys four, its networks six.
+# Before do_up starts an agents link, it checks that Compose rendered authcheck on db-auth and relay-api alone. A failed
+# rendering or an unrecognized network list is refused.
+# Compose renders YAML: a service two spaces in under services, its keys four, its networks six, all of them NAME: or
+# all - NAME, with settings deeper below a NAME: alone. In the block of authcheck a line less than five spaces in is a
+# key, NAME: or NAME: VALUE; nothing else ends the networks or the block. awk writes the names it reads and ? for any
+# other form, a comment and a second heading too, except a line seven or more spaces in below a NAME: alone, which
+# counts as its setting whatever it holds; it has to see the last line, which the shell adds itself, so that a
+# rendering cut short on its way is not taken for a whole one. The shell compares the list.
 agents_render() {
-  nets="$(dc config 2>/dev/null | awk '
+  bare="Docker Compose did not render the check service authcheck with $AGENTS_F ($(dc_line) config); its networks were"
+  bare="$bare not recognised and nothing was started"
+  out="$(dc config 2>/dev/null)" || refuse "$bare"
+  end="end of the rendering"
+  nets="$(printf '%s\n' "$out" "$end" | awk -v end="$end" '
+    { last = $0 }
+    a && !/^     / && !/^(  |    )?[A-Za-z0-9_.-]+:( .*)?$/ && $0 != end { names = names " ?" }
     /^[^ ]/ { s = ($0 == "services:"); a = 0; next }
-    s && /^  [^ ]/ { a = ($0 == "  authcheck:"); n = 0; if (a) seen = 1; next }
-    a && /^    [^ ]/ { n = ($0 ~ /^    networks:/); next }
-    a && n && /^      [^ ]/ { k = ($1 == "-") ? $2 : $1; sub(/:$/, "", k); gsub(/"/, "", k); print k }
-    END { if (!seen) exit 1 }')" \
-    || refuse "Docker Compose did not render the check service authcheck with $AGENTS_F ($(dc_line) config); nothing was started"
-  case " $(printf '%s\n' "$nets" | tr '\n' ' ') " in
+    s && /^  [^ ]/ { a = ($0 == "  authcheck:"); n = 0; seen += a; next }
+    a && /^    [^ ]/ {
+      n = ($0 == "    networks:"); heads += n; open = 0; form = ""
+      if (!n && /^    networks:/) names = names " ?"
+      next
+    }
+    a && n && /^      [^ ]/ {
+      k = substr($0, 7); was = form; open = 0
+      if (sub(/^- /, "", k)) form = "- NAME"
+      else {
+        form = "NAME:"
+        if (sub(/:$/, "", k)) open = 1
+        else if (!sub(/: (null|[{][}])$/, "", k)) k = "?"
+      }
+      if (was != "" && was != form) names = names " ?"
+      if (k ~ /^".*"$/) k = substr(k, 2, length(k) - 2)
+      names = names " " (k ~ /^[A-Za-z0-9_.-]+$/ ? k : "?"); next
+    }
+    a && n && !(open && /^       /) { names = names " ?" }
+    END {
+      if (last != end) exit 1
+      if (!seen) print "none"; else print names (seen == 1 && heads == 1 ? "" : " ?")
+    }')" || nets=" ?"
+  case "$nets " in
+    " db-auth relay-api "|" relay-api db-auth ") ;;
     *" auth-dc "*) refuse "this Docker Compose keeps the check service authcheck on the network auth-dc although $AGENTS_F replaces its networks, so authcheck would have a way out: update Docker Compose (2.40.3 or later, as deploy/compose/setup asks); nothing was started" ;;
+    "none ") refuse "$bare" ;;
+    *) refuse "the networks of the check service authcheck were not recognised in what Docker Compose rendered with" \
+      "$AGENTS_F ($(dc_line) config): they have to be db-auth and relay-api alone; nothing was started" ;;
   esac
+}
+# ---------------------------------------------------------------- the relay's address (docs/external-server.md)
+# The relay has a fixed address on the network relay-api. While it is stopped Docker can give that address to a
+# neighbour that starts first, and then the relay cannot start. relay_repair PREFIX (boot or up, the caller) reads
+# whose the address is (the holder). The repair makes at most one attempt per run. It requests a stop of the identified
+# holder, a start of the relay only if the stop succeeds, and a start of the holder in either case. A failed or
+# malformed preliminary read ends the attempt before the stop. A failed final read makes the attempt unsuccessful. It
+# touches only containers Docker lists under this folder's Compose project, by their full IDs; it decides nothing from
+# the text of a message.
+# Status: 0 only when its three commands returned 0 and the three facts read afterwards are good; otherwise 1.
+rr_nl='
+'
+# NAMES: the lines of TEXT (a list of Compose, already read with its status) with a space before, between and after
+# them; empty lines are left out. The shell itself reads the text: a pipe here could lose a part of it unseen.
+service_names() { # TEXT
+  NAMES=" "; left="$1$rr_nl"
+  while [ -n "$left" ]; do
+    [ -z "${left%%"$rr_nl"*}" ] || NAMES="$NAMES${left%%"$rr_nl"*} "
+    left="${left#*"$rr_nl"}"
+  done
+}
+# A pattern of 200 bytes, for the first malformed line or a differing configured address shown in a diagnostic.
+rr_q="??????????"; rr_q="$rr_q$rr_q$rr_q$rr_q$rr_q"; rr_q="$rr_q$rr_q$rr_q$rr_q"
+# the last lines of a command's output, at most 20, each after PREFIX. The empty lines at the end of the output are left
+# out (the substitution that caught it dropped them): they would push out the line that names the reason. Nothing for
+# an output without any other line
+say_last() { # PREFIX TEXT
+  [ -n "$2" ] || return 0
+  printf '%s\n' "$2" | tail -n 20 | while IFS= read -r line; do say "$1: $line"; done
+}
+rr_none() { say "$rr_prefix: repair: $1; nothing was stopped by the repair"; }
+# The check of one read: rr_rc its status, rr_out its whole output, the newlines at the end included. 0: the output has
+# its shape. 1: it has not. On success rr_val holds the records without their final newline and, for members, without
+# the extra empty terminator. On failure rr_why gives the reason and rr_end holds any final punctuation to append. On
+# success also: rr_lines is the number of lines, rr_ids the lines of a list of IDs with a space between them; for the
+# members, rr_held is the holder's ID (empty: none) and rr_whom the words for it. The shell itself reads the kept
+# output line by line: no other program and no pipe stands between an answer and its verdict.
+rr_check() { # ids|state|name|address|members SUBCOMMAND WHAT
+  rr_end=""; rr_held=""; rr_whom=""; rr_val=""; rr_ids=""; rr_tail=0
+  if [ "$rr_rc" != 0 ]; then rr_why="docker $2 for $3 returned $rr_rc"; return 1; fi
+  case "$1" in
+    ids) rr_shape="a list of full IDs" ;;
+    state) rr_shape="one pair of state words" ;;
+    name) rr_shape="the name of a network" ;;
+    address) rr_shape="one line" ;;
+    members) rr_shape="member lines and one empty line" ;;
+  esac
+  # the end first: the lines below do not show whether the last one is whole
+  case "$1:$rr_out" in
+    ids:) rr_tail=1 ;;
+    members:"$rr_nl"|members:*"$rr_nl$rr_nl") rr_tail=1; rr_out="${rr_out%"$rr_nl"}" ;;
+    members:*) ;;
+    *"$rr_nl") rr_tail=1 ;;
+  esac
+  # every line: rr_lines counts them, rr_other those outside the shape, rr_text keeps the first of those
+  rr_lines=0; rr_other=0; rr_n=0; rr_text=""; rr_rest="$rr_out"
+  while [ -n "$rr_rest" ]; do
+    case "$rr_rest" in
+      *"$rr_nl"*) rr_line="${rr_rest%%"$rr_nl"*}"; rr_rest="${rr_rest#*"$rr_nl"}" ;;
+      *) rr_line="$rr_rest"; rr_rest="" ;;
+    esac
+    rr_lines=$((rr_lines + 1)); rr_fit=0; rr_id=""
+    case "$1" in
+      ids) rr_id="$rr_line" ;;
+      state)
+        case "$rr_line" in
+          "created false"|"exited false"|"removing false"|"dead false") rr_fit=1 ;;
+          "running true"|"paused true"|"restarting true") rr_fit=1 ;;
+        esac ;;
+      name) case "$rr_line" in ""|[!A-Za-z0-9]*|*[!A-Za-z0-9_.-]*) ;; *) rr_fit=1 ;; esac ;;
+      address) rr_fit=1 ;;
+      members) # a full ID, one space, an address by the pattern of is_ipv4, a slash, the length
+        case "$rr_line" in
+          *" "*"/$rr_len")
+            rr_ip="${rr_line#* }"; rr_ip="${rr_ip%"/$rr_len"}."; rr_k=0
+            while [ -n "$rr_ip" ]; do
+              case "${rr_ip%%.*}" in
+                [0-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-5]) rr_k=$((rr_k + 1)) ;;
+                *) rr_k=9 ;;
+              esac
+              rr_ip="${rr_ip#*.}"
+            done
+            [ "$rr_k" != 4 ] || rr_id="${rr_line%% *}" ;;
+        esac ;;
+    esac
+    # a full ID: 64 characters, each of them 0-9 or a-f
+    if [ "${#rr_id}" = 64 ]; then case "$rr_id" in *[!0-9a-f]*) ;; *) rr_fit=1 ;; esac; fi
+    if [ "$rr_fit" = 0 ]; then
+      [ "$rr_other" != 0 ] || rr_text="$rr_line"
+      rr_other=$((rr_other + 1)); continue
+    fi
+    case "$1" in
+      ids) rr_ids="${rr_ids:+$rr_ids }$rr_line" ;;
+      members) case "$rr_line" in *" $rr_addr") rr_n=$((rr_n + 1)); rr_held="${rr_held:+$rr_held }$rr_id" ;; esac ;;
+    esac
+  done
+  if [ "$rr_other" != 0 ]; then
+    if [ "${#rr_text}" -gt 200 ]; then rr_rest="${rr_text#$rr_q}"; rr_text="${rr_text%"$rr_rest"}"; fi
+    [ -n "$rr_text" ] || rr_text="an empty line"
+  elif [ "$rr_tail" = 0 ]; then rr_text="its end"
+  else case "$1:$rr_lines" in ids:*|members:*|*:1) ;; *) rr_text="$rr_lines lines" ;; esac; fi
+  if [ -n "$rr_text" ]; then
+    rr_held=""; rr_why="docker $2 for $3 printed another shape than $rr_shape: $rr_text"; return 1
+  fi
+  rr_val="${rr_out%"$rr_nl"}"
+  [ "$1" = members ] || return 0
+  if [ "$rr_n" -gt 1 ]; then
+    rr_why="Network $rr_nid returned more than one member line for $rr_addr. The IDs in the order read were $rr_held"
+    rr_end="."; return 1
+  fi
+  rr_whom="no listed member"; [ "$rr_n" = 0 ] || rr_whom="container $rr_held"
+}
+# more than one container of a service: the line with their IDs
+rr_many() { # SERVICE
+  rr_text="Docker returned $rr_lines container ID lines for the $rr_labels, service $1, one-off False."
+  rr_none "$rr_text The IDs were $rr_ids"
+}
+# Every docker call of the repair stands in this function, and each one closes descriptor 9, as dc does.
+relay_repair() {
+  [ "$rr_ran" = 0 ] || return 1
+  rr_ran=1; rr_prefix="$1"
+  rr_untouched="nothing was read and nothing was stopped by the repair"
+  # Docker's client drops white space at the end of a filter's value: such a folder would select another's containers
+  case "$D" in
+    *[!\!-~])
+      say "$rr_prefix: repair: the path of the compose folder does not end in a printable ASCII character other than" \
+        "a space; the repair uses Docker's label filter only with a path that does; $rr_untouched"
+      return 1 ;;
+  esac
+  # 1 to 63 characters, the first a lower-case ASCII letter or digit, the others those, _ or -: the shell reads the
+  # name itself, for a program behind a pipe can be handed a part of it
+  case "$ID" in ''|[!a-z0-9]*|*[!a-z0-9_-]*) rr_named=0 ;; *) rr_named=1 ;; esac
+  if [ "$rr_named" = 0 ] || [ "${#ID}" -gt 63 ]; then
+    say "$rr_prefix: repair: MEMORY_INSTANCE_ID in $ENVF is not of the shape setup writes; $rr_untouched"
+    return 1
+  fi
+  rr_project="prisma-memory-$ID"; rr_labels="labels project $rr_project, folder $D"
+  rr_len="${API_NET#*/}"; rr_addr="$API_IP/$rr_len"
+
+  # 1. read: the relay, its network, its address there
+  if rr_out="$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$rr_project" \
+    --filter "label=com.docker.compose.project.working_dir=$D" \
+    --filter label=com.docker.compose.service=memory-relay \
+    --filter label=com.docker.compose.oneoff=False 9>&- && printf x)"; then
+    rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check ids ps "the list of memory-relay" || { rr_none "$rr_why"; return 1; }
+  [ "$rr_lines" != 0 ] || return 1
+  [ "$rr_lines" = 1 ] || { rr_many memory-relay; return 1; }
+  rr_rid="$rr_val"
+  if rr_out="$(docker inspect --type container --format '{{.State.Status}} {{.State.Running}}' "$rr_rid" \
+    9>&- && printf x)"; then rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check state inspect "the state of container $rr_rid" || { rr_none "$rr_why"; return 1; }
+  rr_state="$rr_val"
+  case "$rr_state" in
+    "created false"|"exited false") ;;
+    "running true") return 1 ;;
+    *) rr_none "container $rr_rid, listed for memory-relay, reads $rr_state"; return 1 ;;
+  esac
+  if rr_out="$(docker network ls -q --no-trunc --filter "label=com.docker.compose.project=$rr_project" \
+    --filter label=com.docker.compose.network=relay-api 9>&- && printf x)"; then
+    rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check ids "network ls" "the network list" || { rr_none "$rr_why"; return 1; }
+  rr_net="labels project $rr_project, network relay-api"
+  if [ "$rr_lines" = 0 ]; then rr_none "Docker lists 0 networks with the $rr_net"; return 1; fi
+  if [ "$rr_lines" != 1 ]; then
+    rr_none "Docker returned $rr_lines network ID lines for the $rr_net. The IDs were $rr_ids"
+    return 1
+  fi
+  rr_nid="$rr_val"
+  if rr_out="$(docker network inspect --format '{{.Name}}' "$rr_nid" 9>&- && printf x)"; then
+    rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check name "network inspect" "the name of network $rr_nid" || { rr_none "$rr_why"; return 1; }
+  rr_name="$rr_val"
+  # the name was checked: it holds no quote and no backslash
+  rr_format="{{with index .NetworkSettings.Networks \"$rr_name\"}}{{with .IPAMConfig}}{{.IPv4Address}}{{end}}{{end}}"
+  if rr_out="$(docker inspect --type container --format "$rr_format" "$rr_rid" 9>&- && printf x)"; then
+    rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check address inspect "the configured address of container $rr_rid" || { rr_none "$rr_why"; return 1; }
+  if [ "$rr_val" != "$API_IP" ]; then
+    if [ "${#rr_val}" -gt 200 ]; then rr_rest="${rr_val#$rr_q}"; rr_val="${rr_val%"$rr_rest"}"; fi
+    rr_read="under network name $rr_name returned ${rr_val:-an empty line}. Network $rr_nid supplied that name"
+    rr_none "The configured-address read for container $rr_rid $rr_read. The link file gives $API_IP"
+    return 1
+  fi
+
+  # who holds the address: a container of an active neighbour, and it runs
+  rr_members='{{range $id, $c := .Containers}}{{println $id $c.IPv4Address}}{{end}}'
+  if rr_out="$(docker network inspect --format "$rr_members" "$rr_nid" 9>&- && printf x)"; then
+    rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check members "network inspect" "the members of network $rr_nid" || { rr_none "$rr_why"; return 1; }
+  if [ -z "$rr_held" ]; then
+    rr_none "container $rr_rid reads $rr_state; no member of network $rr_nid was listed with $rr_addr at this read"
+    return 1
+  fi
+  rr_hid="$rr_held"; rr_holds=""; rr_near=""; rr_is="$rr_addr in network $rr_nid is held by"
+  for rr_s in $LINK_SERVICES; do
+    case "$rr_s" in memory-relay|link-egress) continue ;; esac
+    rr_near="${rr_near:+$rr_near }$rr_s"
+    if rr_out="$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$rr_project" \
+      --filter "label=com.docker.compose.project.working_dir=$D" \
+      --filter "label=com.docker.compose.service=$rr_s" \
+      --filter label=com.docker.compose.oneoff=False 9>&- && printf x)"; then
+      rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+    rr_check ids ps "the list of $rr_s" || { rr_none "$rr_why"; return 1; }
+    case "$rr_nl$rr_out" in *"$rr_nl$rr_hid$rr_nl"*) rr_holds="$rr_s"; break ;; esac
+  done
+  if [ -z "$rr_holds" ]; then
+    rr_none "$rr_is container $rr_hid; Docker lists that ID for none of $rr_near ($rr_labels, one-off False)"
+    return 1
+  fi
+  if rr_out="$(docker inspect --type container --format '{{.State.Status}} {{.State.Running}}' "$rr_hid" \
+    9>&- && printf x)"; then rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check state inspect "the state of container $rr_hid" || { rr_none "$rr_why"; return 1; }
+  if [ "$rr_val" != "running true" ]; then
+    rr_none "container $rr_hid, listed for $rr_holds, reads $rr_val"; return 1
+  fi
+
+  # two servers: the relay goes out through link-egress, which has to run
+  if [ "$MODE" = address ]; then
+    if rr_out="$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$rr_project" \
+      --filter "label=com.docker.compose.project.working_dir=$D" \
+      --filter label=com.docker.compose.service=link-egress \
+      --filter label=com.docker.compose.oneoff=False 9>&- && printf x)"; then
+      rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+    rr_check ids ps "the list of link-egress" || { rr_none "$rr_why"; return 1; }
+    if [ "$rr_lines" = 0 ]; then
+      rr_none "Docker lists no container with the $rr_labels, service link-egress, one-off False"; return 1
+    fi
+    [ "$rr_lines" = 1 ] || { rr_many link-egress; return 1; }
+    rr_gid="$rr_val"
+    if rr_out="$(docker inspect --type container --format '{{.State.Status}} {{.State.Running}}' "$rr_gid" \
+      9>&- && printf x)"; then rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+    rr_check state inspect "the state of container $rr_gid" || { rr_none "$rr_why"; return 1; }
+    if [ "$rr_val" != "running true" ]; then
+      rr_none "container $rr_gid, listed for link-egress, reads $rr_val"; return 1
+    fi
+  fi
+
+  # 2. announce: when this line cannot be written, nothing is stopped (set -e ends nothing here: the callers test)
+  say "$rr_prefix: repair: First read: container $rr_rid listed for memory-relay reads $rr_state. Container $rr_hid" \
+    "listed for $rr_holds holds $rr_addr in network $rr_nid. If the second read agrees, the repair will request a" \
+    "stop of $rr_hid, a start of $rr_rid only if the stop returns 0, and a start of $rr_hid in either case." || return 1
+
+  # 3. read again, just before the stop
+  if rr_out="$(docker inspect --type container --format '{{.State.Status}} {{.State.Running}}' "$rr_rid" \
+    9>&- && printf x)"; then rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check state inspect "the state of container $rr_rid" || { rr_none "$rr_why"; return 1; }
+  rr_differs="the second read differs from the first:"
+  if [ "$rr_val" != "$rr_state" ]; then
+    rr_none "$rr_differs container $rr_rid reads $rr_state; now container $rr_rid reads $rr_val"; return 1
+  fi
+  if rr_out="$(docker network inspect --format "$rr_members" "$rr_nid" 9>&- && printf x)"; then
+    rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  rr_check members "network inspect" "the members of network $rr_nid" || { rr_none "$rr_why"; return 1; }
+  if [ "$rr_held" != "$rr_hid" ]; then
+    rr_none "$rr_differs $rr_is container $rr_hid; now $rr_is $rr_whom"; return 1
+  fi
+
+  # 4 to 6. the three commands; nothing is printed between the stop and the start of the holder
+  rr_stop="was skipped"; rr_relay="was skipped"; rr_back="was skipped"; rr_o1=""; rr_o2=""; rr_o3=""
+  rr_f1="not read"; rr_f2="not read"; rr_f3="not read"; rr_d1=""; rr_d2=""; rr_d3=""
+  if rr_o1="$(docker stop "$rr_hid" 9>&- 2>&1)"; then rr_stop="returned 0"; else rr_stop="returned $?"; fi
+  rr_service="$rr_holds"
+  if [ "$rr_stop" = "returned 0" ]; then
+    if rr_o2="$(docker start "$rr_rid" 9>&- 2>&1)"; then rr_relay="returned 0"; else rr_relay="returned $?"; fi
+  fi
+  if rr_o3="$(docker start "$rr_hid" 9>&- 2>&1)"; then rr_back="returned 0"; else rr_back="returned $?"; fi
+
+  # 7. the three facts afterwards
+  if rr_out="$(docker inspect --type container --format '{{.State.Status}} {{.State.Running}}' "$rr_rid" \
+    9>&- && printf x)"; then rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  if rr_check state inspect "the state of container $rr_rid"; then rr_f1="$rr_val"; else rr_d1="$rr_why$rr_end"; fi
+  if rr_out="$(docker network inspect --format "$rr_members" "$rr_nid" 9>&- && printf x)"; then
+    rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  if rr_check members "network inspect" "the members of network $rr_nid"; then rr_f2="$rr_whom"
+  else rr_d2="$rr_why$rr_end"; fi
+  if rr_out="$(docker inspect --type container --format '{{.State.Status}} {{.State.Running}}' "$rr_hid" \
+    9>&- && printf x)"; then rr_out="${rr_out%x}"; rr_rc=0; else rr_rc=$?; fi
+  if rr_check state inspect "the state of container $rr_hid"; then rr_f3="$rr_val"; else rr_d3="$rr_why$rr_end"; fi
+
+  # 8. the report
+  say "$rr_prefix: repair: docker stop $rr_hid $rr_stop; docker start $rr_rid $rr_relay; docker start $rr_hid $rr_back"
+  [ "$rr_stop" = "returned 0" ] || say_last "$rr_prefix: repair: docker stop $rr_hid" "$rr_o1"
+  [ "$rr_relay" = "returned 0" ] || say_last "$rr_prefix: repair: docker start $rr_rid" "$rr_o2"
+  [ "$rr_back" = "returned 0" ] || say_last "$rr_prefix: repair: docker start $rr_hid" "$rr_o3"
+  say "$rr_prefix: repair: read afterwards: container $rr_rid reads $rr_f1; $rr_is $rr_f2;" \
+    "container $rr_hid reads $rr_f3"
+  for rr_text in "$rr_d1" "$rr_d2" "$rr_d3"; do [ -z "$rr_text" ] || say "$rr_prefix: repair: $rr_text"; done
+  if [ "$rr_stop:$rr_relay:$rr_back" = "returned 0:returned 0:returned 0" ] && [ "$rr_f1" = "running true" ] \
+    && [ "$rr_f2" = "container $rr_rid" ] && [ "$rr_f3" = "running true" ]; then
+    say "$rr_prefix: repair: done"; return 0
+  fi
+  say "$rr_prefix: repair: not done"
+  return 1
 }
 do_up() {
   no_settings_key
@@ -714,13 +1146,23 @@ do_up() {
   write_canaries
   probe=""; [ "${PROBE:-0}" = 0 ] || probe="--profile edge-probe"
   say "start: $LINK_SERVICES${probe:+ probe} (and the gateway again, for the sign-in socket)"
-  # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names, probe empty or one fixed option
-  dc $probe up -d --no-build --pull never --wait --wait-timeout 300 db s3 gateway $LINK_SERVICES ${probe:+probe} \
-    || fail "the link services did not start: $(dc_line) logs $LINK_SERVICES"
+  # the start step runs once more only after a repair that succeeded; whatever failed in it, the repair reads for itself
+  again=1
+  while :; do
+    # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names, probe empty or one fixed option
+    if dc $probe up -d --no-build --pull never --wait --wait-timeout 300 db s3 gateway $LINK_SERVICES \
+      ${probe:+probe}; then break; fi
+    if [ "$again" = 0 ] || ! relay_repair up; then
+      fail "the link services did not start: $(dc_line) logs $LINK_SERVICES"
+    fi
+    again=0
+  done
   rm -f "$DOWN_MARK" || fail "cannot remove $DOWN_MARK (written by down)"
   if [ "$LANE" = 1 ]; then
     # compose does not recreate an unchanged running gateway: one without its calls socket is restarted here
-    running="$(dc ps --services --status running 2>/dev/null | tr '\n' ' ')" || running=""
+    out="$(dc ps --services --status running)" || fail "the services were started, but which of them run could not be" \
+      "read ($(dc_line) ps): the gateway was not checked for its calls socket and the relay setting was not stored"
+    service_names "$out"; running="$NAMES"
     lane_gateway_socket
   fi
   STAGE="$(mktemp "$H/secrets/.new/edge-link-provision.XXXXXX")" || fail "cannot stage the relay setting"
@@ -791,13 +1233,17 @@ cmd_down() {
   # shellcheck disable=SC2086 # LINK_SERVICES is a fixed list of service names
   dc stop $LINK_SERVICES memory-callexec probe || fail "the link services did not stop"
   # the mark keeps boot from starting them again after a restart of Docker; up removes it
-  : >"$DOWN_MARK" && mine "$DOWN_MARK" || fail "cannot write $DOWN_MARK"
+  # a subshell: in dash a failed redirection of a special built-in would end the script itself
+  ( : >"$DOWN_MARK" && mine "$DOWN_MARK" ) || fail "the link services are stopped, but $DOWN_MARK was not written" \
+    "or not handed to the installing user: until this command succeeds, boot and setup upgrade can start them again"
   say "down: the link services are stopped and stay stopped, also after a restart of Docker and through setup upgrade, until edge-link up; the core runs on"
 }
-# boot: the link services run with restart on-failure:5 (a service that exits without its keys must not loop), so a
-# clean stop of Docker or a reboot leaves them down. boot starts the ones whose containers exist and do not run; it
-# builds, provisions and changes nothing. After down (the mark), without a link, or before the first up: nothing.
-# It brings back only what stopped because Docker restarted: the core (db, gateway) restarts with Docker by itself, so
+# boot: the link services run with restart on-failure:5 (a service that exits without its keys must not loop),
+# so after a clean stop of Docker or a reboot they can stay down. boot requests starts for the ones whose containers
+# exist and do not run, the relay before its neighbours; it builds and provisions nothing; after a failed start of the
+# relay it may request a stop of one link container, a start of the relay only if the stop succeeds, and a start of that
+# container in either case (relay_repair). After down (the mark), without a link, or before the first up: nothing.
+# It cannot tell why a service does not run: the core (db, gateway) restarts with Docker by itself, so
 # boot starts nothing while the core does not run (an install stopped by a person stays stopped). Docker may still be
 # starting the core when the boot unit runs: boot waits for it at most BOOT_WAIT seconds, then decides.
 BOOT_WAIT=180
@@ -811,14 +1257,28 @@ cmd_boot() {
     return 0
   fi
   out="$(dc ps --services --status running)" || fail "boot: cannot read which link services run ($(dc_line) ps)"
-  running=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+  service_names "$out"; running="$NAMES"
   out="$(dc ps --all --services)" || fail "boot: cannot read which link services have containers ($(dc_line) ps --all)"
-  made=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+  service_names "$out"; made="$NAMES"
   rc=0; todo=""; none=1
   for s in $LINK_SERVICES; do
     case "$made" in *" $s "*) none=0 ;; esac
-    case "$running" in *" $s "*) ;; *) todo="$todo $s" ;; esac
+    # When both are eligible, boot requests link-egress before the relay. It requests the relay before eligible
+    # neighbours to reduce the chance that one takes its address. (Each of the two goes to the front of the list, and
+    # link-egress stands after the relay in LINK_SERVICES.)
+    case "$running" in
+      *" $s "*) ;;
+      *) case "$s" in memory-relay|link-egress) todo="$s $todo" ;; *) todo="$todo $s" ;; esac ;;
+    esac
   done
+  case "$made" in
+    *" probe "*)
+      case "$running" in
+        *" probe "*) ;;
+        *) say "boot: probe: its container does not run, and boot never starts the probe:" \
+          "deploy/compose/setup edge-link up --probe starts it" ;;
+      esac ;;
+  esac
   [ -n "$todo" ] || return 0
   if [ "$none" = 1 ]; then
     say "boot: the link services were never started here; nothing started (edge-link up starts them)"
@@ -833,17 +1293,25 @@ cmd_boot() {
     fi
     sleep 5; waited=$((waited + 5))
     out="$(dc ps --services --status running)" || fail "boot: cannot read which services run ($(dc_line) ps)"
-    running=" $(printf '%s\n' "$out" | tr '\n' ' ') "
+    service_names "$out"; running="$NAMES"
   done
   for s in $todo; do
     case "$running" in *" $s "*) continue ;; esac
+    # the container the repair tried to stop was this service's: the repair has asked for its start already
+    [ "$s" != "$rr_service" ] || continue
     case "$made" in
       *" $s "*)
-        if dc start "$s" >/dev/null 2>&1; then say "boot: $s: started"
-        else say "boot: $s: did not start: $(dc_line) logs $s"; rc=1; fi ;;
-      *) say "boot: $s: has no container here: edge-link up makes it"; rc=1 ;;
+        st=0; out="$(dc start "$s" 2>&1)" || st=$?
+        if [ "$st" = 0 ]; then say "boot: $s: started"; continue; fi
+        say "boot: $s: the start command returned $st (its log: $(dc_line) logs $s)"
+        say_last "boot: $s: compose start" "$out"
+        # a repair that succeeded clears the relay's own failed start and nothing else
+        if [ "$s" != memory-relay ] || ! relay_repair boot; then rc=1; fi ;;
+      *) say "boot: $s: has no container here, and boot makes none: deploy/compose/setup edge-link up makes it" \
+        "(up --probe where the probe ran)"; rc=1 ;;
     esac
   done
+  SAID=1 # a 1 has had its lines above
   return "$rc"
 }
 # one line for up and one-server: how the link services come back after a restart of Docker or a reboot
@@ -856,7 +1324,7 @@ boot_say() {
     owner="$(stat -c %U -- "$ENVF" 2>/dev/null || stat -f %Su -- "$ENVF" 2>/dev/null)" || owner=""
     # the same filter as the two setups: a name prepare-host.sh takes as written, else USER
     printf '%s\n' "$owner" | grep -Eqx '[A-Za-z0-9_][A-Za-z0-9_.@-]{0,63}' || owner=USER
-    say "after a restart: Docker leaves the link services stopped until edge-link boot or up runs; to have that done at every start of Docker, run once as root: bash $REPO/deploy/host/prepare-host.sh --only boot --boot-user $owner --boot-inner $D"
+    say "after a restart: link services that do not run wait for edge-link boot or up; to have that done at every start of Docker, run once as root: bash $REPO/deploy/host/prepare-host.sh --only boot --boot-user $owner --boot-inner $D"
   fi
 }
 
@@ -1074,7 +1542,7 @@ cmd_open() {
   done
   need_install; lock; need_link
   rc=0; do_open "$O_CHECK" "$O_WAIT" || rc=$?
-  exit "$rc"
+  said "$rc"
 }
 
 # ---------------------------------------------------------------- anchors again
@@ -1104,47 +1572,76 @@ sign_anchors_body() {
   fi
   [ -z "$MFAMIN" ] || set -- "$@" --mfa-min "$MFAMIN"
   [ -z "$WITHOUT" ] || set -- "$@" "$WITHOUT"
-  # shellcheck disable=SC2086 # CLIENT_MOUNT holds one -v option built from a checked path without spaces
-  keys -v "$K:/keys" $CLIENT_MOUNT -- anchors --dir /keys "$@" || {
-    rc=$?; [ "$rc" = 3 ] && refuse "the anchors were not signed again (the line above names the cause); nothing was replaced"
-    fail "signing the anchors again failed (exit $rc)"; }
+  # read before the signature: a list that cannot be read ends the command while the anchors are the old ones
+  out="$(dc ps --services --status running)" \
+    || fail "which services run could not be read ($(dc_line) ps): the anchors were not signed again"
+  service_names "$out"; running="$NAMES"
   was="$LANE"
-  LINK_SERVICES="${LINK_SERVICES% memory-callexec}"; lane_state
-  running="$(dc ps --services --status running 2>/dev/null | tr '\n' ' ')" || running=""
+  # shellcheck disable=SC2086 # CLIENT_MOUNT holds one -v option built from a checked path without spaces
+  keys --name "$KEYS_NAME" -v "$K:/keys" $CLIENT_MOUNT -- anchors --dir /keys "$@" || {
+    rc=$?; [ "$rc" = 3 ] && refuse "the anchors were not signed again (the line above names the cause); nothing was replaced"
+    # the tool can have stopped after its signature took effect: was 0 and LANE 1 mean that this run signed the lane in
+    key_stopped "$rc" ": the same command again"; lane_state
+    if [ "$was" = 0 ] && [ "$LANE" = 1 ]; then UNSENT=1; fi
+    fail "signing the anchors again failed (exit $rc)"; }
+  if [ "$ONE_RUN" = 1 ]; then THEN="nothing else: the repeat makes the kit and installs it"
+  elif [ -n "$WITHOUT" ]; then THEN="nothing else: no kit before the rollback"
+  else THEN="$KIT_NEXT"; fi
+  DONE="the anchors are signed again"
+  # the tool ended with 0: it signed the lane in, unless it was told not to, and then no read is needed to know it
+  if [ "$was" = 0 ] && [ -z "$WITHOUT" ]; then UNSENT=1; fi
+  LINK_SERVICES="${LINK_SERVICES% memory-callexec}"
+  if [ -n "$WITHOUT" ]; then LANE=0; else lane_state; fi
+  # what runs now decides the steps below. If it cannot be read, the earlier list stands in for them, so that the
+  # publish, which only the run that signs the lane in requests, is still asked for where the relay stood in that list,
+  # and the command ends as unfinished
+  unread=0
+  if out="$(dc ps --services --status running)"; then service_names "$out"; running="$NAMES"; else unread=1; fi
   if [ "$LANE" = 1 ]; then
-    lane_links >/dev/null || exit $?
-    # decided by what runs, not by whether the anchors carried the lane before: a run that stopped after signing is
-    # finished by the same command again, and a run with nothing left to do starts and restarts nothing here
+    lane_links >/dev/null || said $?
+    # decided by what runs, not by whether the anchors carried the lane before: an earlier run may have stopped between
+    # its signature and these steps, and a run with nothing left to do starts and restarts nothing here
     lane_executor_up
     lane_gateway_socket
     if [ "$was" = 0 ]; then
       # this version exports each person's write places with their real value, the copy has them false: one full
-      # publish of the projection, queued once, with the first anchors that carry the lane and while the link runs (the
-      # edge takes it once it runs the new kit), so that the reconciler waits for it instead of alarming
-      # reconcile_missing for every person who may write
+      # publish of the projection, requested once, with the first anchors that carry the lane and while the link runs
+      # (the edge takes it once it runs the new kit), so that the reconciler waits for it instead of alarming
+      # reconcile_missing for every person who may write. Nobody reads the outcome: the function may insert nothing, as
+      # while the export is off, and its answer goes to /dev/null. Where the relay does not run, nothing is requested,
+      # and the run ends with the note (UNSENT)
       case " $running " in
         *" memory-relay "*)
-          say "edge copy: one full publish of the people's places is queued (the write places of this version)"
           printf '%s\n' "psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d memory_control -tAc \"SELECT edge_enqueue_publish(ARRAY['00000000-0000-0000-0000-000000000000']::uuid[], 'upgrade', 'projection')\" >/dev/null" \
-            | dc run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s || fail "the publish of the people's places was not queued (the line above names the cause)" ;;
+            | dc run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s \
+            || fail "the publish of the people's places may not have been requested (the line above names the cause)"
+          UNSENT=0
+          say "edge copy: one full publish of the people's places is requested (the write places of this version)" ;;
       esac
-      say "calls from outside: their keys are in the anchors; memory-callexec carries calls while writing from outside (edge.c2_enabled) or search by meaning from outside (edge.search_semantic, on by default) is on"
+      say "calls from outside: their keys are in the anchors; memory-callexec (started where the relay runs," \
+        "otherwise by the next up) carries calls while writing from outside (edge.c2_enabled) or search by meaning" \
+        "from outside (edge.search_semantic, on by default) is on"
     fi
   else
-    case " $running " in *" memory-callexec "*) dc stop memory-callexec >/dev/null || fail "memory-callexec did not stop" ;; esac
+    # whatever the list says, as down does: it carries the keys of calls that the anchors no longer name
+    dc stop memory-callexec >/dev/null || fail "memory-callexec did not stop"
     [ -z "$WITHOUT" ] || say "anchors: signed without the calls from outside; memory-callexec is stopped, and a kit is refused until they are signed in again"
   fi
+  [ "$unread" = 0 ] || unread_list
   restart_running
   if [ "$ONE_RUN" = 1 ]; then say "anchors: signed again"
-  else say "anchors: signed again. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server"; fi
+  elif [ -n "$WITHOUT" ]; then say "anchors: signed again. Next: $BACK_NEXT"
+  else say "anchors: signed again. Next: $KIT_NEXT"; fi
   # the floor the new anchors carry, as link.json records it (the re-sign wrote both)
   floor="$(sed -n 's/^  "mfa_min": "\(.*\)",$/\1/p' "$K/link.json" | head -n 1)"
   case "$floor" in required|optional|off) say "second-factor floor in force: $floor" ;; *) say "second-factor floor in force: see $K/link.json (mfa_min)" ;; esac
+  DONE=""
 }
 # The lane's processes, decided by what runs ($running: the services running now; sign-anchors and up, with the lane in
 # the anchors). The executor: when the relay runs and the executor does not, its login first, then the executor (when
 # the relay does not run, `up` starts both). The gateway: it opens the calls socket and reads its token verifier at
-# start only, so when it runs and MEMORY_HOME/run/calls/calls.sock is not a socket, it is restarted.
+# start only, so when it runs and MEMORY_HOME/run/calls/calls.sock is not a socket, it is restarted. A restart that
+# fails can leave it stopped, and with it the whole core: then it is started alone, whether the link runs or not.
 lane_executor_up() {
   case " $running " in *" memory-relay "*) ;; *) return 0 ;; esac
   case " $running " in *" memory-callexec "*) return 0 ;; esac
@@ -1158,12 +1655,98 @@ lane_gateway_socket() {
   case " $running " in *" gateway "*) ;; *) return 0 ;; esac
   [ ! -S "$H/run/calls/calls.sock" ] || return 0
   say "restart: the gateway, to open the calls socket"
-  dc restart gateway >/dev/null || fail "the gateway did not restart"
+  if dc restart gateway >/dev/null; then return 0; fi
+  say "restart: the gateway did not restart: starting it alone"
+  g_rc=0; gateway_alone || g_rc=$?
+  [ "$g_rc" != 2 ] || fail "the gateway was made anew and runs, but did not open its calls socket" \
+    "$H/run/calls/calls.sock within 30 seconds"
+  [ "$g_rc" = 0 ] || fail "the gateway did not restart"
+  say "restart: the gateway runs and its calls socket is there"
 }
-# the services read their keys and the anchors at start: restart the ones that run
+# The start of the gateway and of no other service: 0 once a new list holds it and its calls socket is there, 2 when it
+# runs without the socket. Compose leaves a gateway that runs as it is, so it is made anew, unless the restart that
+# failed has opened the socket.
+gateway_alone() {
+  anew=--force-recreate; [ ! -S "$H/run/calls/calls.sock" ] || anew=""
+  dc up -d --no-build --pull never $anew --wait --wait-timeout 300 --no-deps gateway || return 1
+  out="$(dc ps --services --status running)" || return 1
+  service_names "$out"
+  case "$NAMES" in *" gateway "*) ;; *) return 1 ;; esac
+  waited=0
+  until [ -S "$H/run/calls/calls.sock" ]; do
+    [ "$waited" -lt 30 ] || return 2
+    sleep 1; waited=$((waited + 1))
+  done
+}
+# the services read their keys and the anchors at start: restart the ones that run (after a change: DONE is set)
 restart_running() {
-  running="$(dc ps --services --status running 2>/dev/null | tr '\n' ' ')" || running=""
-  for s in $LINK_SERVICES; do case " $running " in *" $s "*) dc restart "$s" >/dev/null || fail "$s did not restart" ;; esac; done
+  out="$(dc ps --services --status running)" || unread_list
+  service_names "$out"; running="$NAMES"
+  for s in $LINK_SERVICES; do
+    case "$running" in *" $s "*) dc restart "$s" >/dev/null || fail "$s did not restart" ;; esac
+  done
+}
+unread_list() {
+  fail "which services run could not be read ($(dc_line) ps): no link service was restarted"
+}
+# The change is made (DONE), and WHAT after it is not. Three lines: what is done and what failed; the first safe
+# command; the next step after it (THEN). The same command again does not finish it: sign-anchors would sign once more,
+# rotate can make one more generation, or is refused where an anchored key already has two, and retire would move
+# nothing. The services read the keys and the anchors when they start: down, then up. A rollback goes on with its own
+# down. one-server-upgrade alone is repeated (ONE_RUN): it skips nothing after a signature, but restarts only what runs,
+# so up comes first where a service may be down. The mark of down alone does not tell a stopped link: an up that did not
+# finish leaves it beside services that run, so what runs is read first, unless WHAT is a link service that did not
+# start again: that is asked for only on a link that ran. A gateway that could not be started alone is started by setup,
+# which starts the core and no link service.
+unfinished() { # WHAT
+  again="the same command again with its options"
+  down_up="deploy/compose/setup edge-link down, then $UP_NEXT"
+  link=runs; ran=0
+  case "$1" in
+    "the gateway did not restart") ;;
+    "memory-callexec did not start"*|*" did not restart") ran=1 ;;
+  esac
+  if [ "$ran" = 0 ] && [ -z "${WITHOUT:-}" ] && [ -f "$DOWN_MARK" ]; then
+    if out="$(dc ps --services --status running)"; then
+      link=stopped; service_names "$out"
+      for s in $LINK_SERVICES memory-callexec probe; do case "$NAMES" in *" $s "*) link=runs ;; esac; done
+    else link=unread; fi
+  fi
+  if [ -n "${WITHOUT:-}" ]; then first="$BACK_NEXT"
+  else
+    case "$link:$ONE_RUN" in
+      stopped:1) first="$again; the link stays stopped" ;;
+      stopped:*)
+        first="nothing for the link services while the link stays stopped: it was stopped with edge-link down and reads"
+        first="$first the new files at its next up" ;;
+      unread:1) first="what runs could not be read. Where link services run: $UP_NEXT first. Then $again" ;;
+      unread:*)
+        first="what runs could not be read. Where link services run: $down_up. A link stopped with edge-link down reads"
+        first="$first the new files at its next up" ;;
+      runs:1)
+        case "$1" in
+          "memory-callexec did not start"*|*" did not restart") first="$UP_NEXT, then $again" ;;
+          *) first="$again" ;;
+        esac ;;
+      *) first="$down_up" ;;
+    esac
+    if [ "$link" != runs ] && [ "$1" = "the gateway did not restart" ]; then
+      first="which starts the core and no link service (docs/installation.md, \"Stop and start\"); then $first"
+      first="deploy/compose/setup with the options of the installation, $first"
+    fi
+  fi
+  printf 'edge-link: failed: %s, but %s\n' "$DONE" "$1" >&2
+  printf 'edge-link: first: %s\n' "$first" >&2
+  printf 'edge-link: then: %s\n' "$THEN" >&2
+}
+# After the key tool ended with CODE, neither 0 nor 3 (3: it refused before its first write). With 1 its state line says
+# what exists and what is left, where it came to print one; any other code came without it (the tool was killed, or
+# Docker did not run it). Without that line LEFT says what to do.
+key_stopped() { # CODE LEFT
+  if [ "$1" = 1 ]; then
+    GO_ON="the line edge-keys: state: of the key tool above says what exists and what is left. Without that line"
+    GO_ON="$GO_ON (exit 1)$2"
+  else GO_ON="the key tool ended without its state line (exit $1)$2"; fi
 }
 
 # ---------------------------------------------------------------- rotation (docs/external-server.md, "Rotation")
@@ -1171,24 +1754,111 @@ cmd_rotate() {
   [ $# = 1 ] || usage "rotate takes one key name: authcheck-x25519, edge-auth-sign, k_rt, mfa-key, mfa-recovery-key, callexec-x25519 or edge-mcp-sign"
   case "$1" in authcheck-x25519|edge-auth-sign|k_rt|mfa-key|mfa-recovery-key|callexec-x25519|edge-mcp-sign) ;; *) usage "rotate: unknown key $1" ;; esac
   need_install; lock; need_link
-  keys -v "$K:/keys" -- rotate --dir /keys --key "$1" || {
-    rc=$?; [ "$rc" = 3 ] && refuse "no new generation of $1 was made (the line above names the cause); nothing was replaced"
-    fail "the rotation of $1 failed (exit $rc)"; }
-  restart_running
+  # the two factor keys live in authcheck's folder, which no kit carries; only mfa-key seals something stored
   case "$1" in
-    mfa-key|mfa-recovery-key) say "rotate: $1 has a new generation; re-seal the stored factors with it (docs, \"Rotation\") before you retire the old one" ;;
-    *) say "rotate: $1 has a new generation. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server" ;;
+    mfa-key) next="deploy/compose/setup edge-link reseal, then retire the old generation; no kit" ;;
+    mfa-recovery-key) next="nothing is re-sealed: retire of the old generation is refused while an unused recovery"
+      next="$next code needs it; no kit" ;;
+    *) kit_next; next="$KIT_NOW" ;;
+  esac
+  # A tool that ended without its state line: the repeat signs in a generation of an anchored key that is not signed, or
+  # is told that the newest one is signed. The three keys that no anchors name would get one more: look there first.
+  folder=""; left=": the same command again"
+  case "$1" in k_rt) folder=edge/edge-auth ;; mfa-key|mfa-recovery-key) folder=svc/authcheck ;; esac
+  if [ -n "$folder" ]; then
+    left=". Look into $K/$folder: without a new generation of $1 there, the same command again; with one, the rotation"
+    left="$left is made. Left then, on a link that runs: deploy/compose/setup edge-link down, then $UP_NEXT; and after"
+    left="$left it: $next"
+  fi
+  keys --name "$KEYS_NAME" -v "$K:/keys" -- rotate --dir /keys --key "$1" || {
+    rc=$?
+    [ "$rc" = 3 ] && refuse "no new generation of $1 was made (the line above names the cause); nothing was replaced"
+    key_stopped "$rc" "$left"; fail "the rotation of $1 failed (exit $rc)"; }
+  THEN="$next"; DONE="$1 has a new generation"
+  restart_running
+  say "rotate: $1 has a new generation. Next: $next"
+}
+# KIT_NOW: the next step KIT_NEXT, and before it the signature that brings the lane in while the anchors lack it
+kit_next() {
+  KIT_NOW="$KIT_NEXT"
+  [ "$LANE" = 1 ] && return 0
+  KIT_NOW="which signs in the keys of calls from outside (a kit is refused without them), then $KIT_NOW"
+  KIT_NOW="first deploy/compose/setup edge-link sign-anchors, $KIT_NOW"
+}
+# authcheck reads its keys at its start only, so where it runs it is restarted: otherwise it would go on writing with
+# the old generation of a factor key. UNDONE: what the caller has not done when this fails
+authcheck_anew() { # UNDONE
+  out="$(dc ps --services --status running)" || fail "which services run could not be read: $1"
+  service_names "$out"
+  case "$NAMES" in
+    *" authcheck "*)
+      say "restart: authcheck, to read the newest generation"
+      if ! dc restart authcheck >/dev/null; then
+        # the restart can leave it stopped, and the repeat alone would take the link for a stopped one
+        GO_ON="deploy/compose/setup edge-link up (up --probe where the probe ran), then this command again"
+        fail "authcheck did not restart: $1"
+      fi ;;
+  esac
+}
+# The stored second factors sealed with the newest generation of mfa-key. The program runs in the context of the
+# authcheck service (its image, credentials and network), which is checked as up checks it, and can be repeated.
+cmd_reseal() {
+  [ $# = 0 ] || usage "reseal takes no option"
+  need_install; lock; need_link
+  no_settings_key
+  [ "$PSRC" != agents ] || agents_render
+  authcheck_anew "nothing was re-sealed"
+  dc run --rm -T --no-deps --pull never authcheck node --import tsx packages/authcheck/src/cli/rekey.ts --apply || {
+    rc=$?; fail "the re-seal did not finish (exit $rc; the lines above say why)"; }
+  say "reseal: the program ended without an error (its report is the line above). Next: deploy/compose/setup" \
+    "edge-link retire mfa-key-N for the old generation; it counts what is still sealed with it"
+}
+# Before a generation of a factor key moves: what the tool refuses is refused first, then authcheck starts anew where it
+# runs, so that nothing is written with an old generation after the count, and the database says what still needs it.
+factor_unused() { # NAME-N
+  keys -v "$K:/keys:ro" -- retire --dir /keys --file "$1" --check || {
+    rc=$?; [ "$rc" = 3 ] && refuse "$1 was not retired (the line above names the cause); nothing was moved"
+    fail "the check of $1 did not finish (exit $rc); nothing was moved"; }
+  authcheck_anew "nothing was moved"
+  case "$1" in
+    mfa-key-*) rows="mfa_factors WHERE key_version = ${1##*-}" ;;
+    *) rows="mfa_recovery_codes WHERE key_version = ${1##*-} AND used_at IS NULL" ;;
+  esac
+  ask="psql -X -q -v ON_ERROR_STOP=1 -h /var/run/postgresql -U postgres -d memory_control -tAc"
+  count="$(printf '%s\n' "$ask \"SELECT count(*) FROM $rows\"" \
+    | dc run --rm -T --no-deps --pull never --entrypoint /bin/bash migrate -s)" || count=""
+  case "$count" in
+    ''|*[!0-9]*)
+      refuse "the database did not say what still needs $1 (the line above names the cause); nothing was moved" ;;
+    0) return 0 ;;
+  esac
+  case "$1" in
+    mfa-key-*) refuse "$count stored second factors are still sealed with $1: run deploy/compose/setup edge-link" \
+      "reseal, then this command again; nothing was moved" ;;
+    *) refuse "$count unused recovery codes still need $1: each goes when it is used or when its owner makes a new" \
+      "set; nothing was moved" ;;
   esac
 }
 cmd_retire() {
   [ $# = 1 ] || usage "retire takes one key file name: NAME-N"
-  printf '%s\n' "$1" | grep -Eqx '(authcheck-x25519|edge-auth-sign|k_rt|mfa-key|mfa-recovery-key|callexec-x25519|edge-mcp-sign)-[1-9][0-9]{0,4}' || usage "retire: $1 is not a key generation NAME-N"
+  # one of the keys rotate knows, a hyphen, a number from 1 to 99999 without a leading zero; read by the shell itself
+  case "${1%-*}" in
+    authcheck-x25519|edge-auth-sign|k_rt|mfa-key|mfa-recovery-key|callexec-x25519|edge-mcp-sign) ;;
+    *) usage "retire: $1 is not a key generation NAME-N" ;;
+  esac
+  case "${1##*-}" in ''|0*|*[!0-9]*|??????*) usage "retire: $1 is not a key generation NAME-N" ;; esac
   need_install; lock; need_link
-  keys -v "$K:/keys" -- retire --dir /keys --file "$1" || {
+  case "$1" in mfa-key-*|mfa-recovery-key-*) factor_unused "$1" ;; esac
+  keys --name "$KEYS_NAME" -v "$K:/keys" -- retire --dir /keys --file "$1" || {
     rc=$?; [ "$rc" = 3 ] && refuse "$1 was not retired (the line above names the cause); nothing was moved"
-    fail "retiring $1 failed (exit $rc)"; }
+    key_stopped "$rc" ": the same command again"; fail "retiring $1 failed (exit $rc)"; }
+  case "${1%-*}" in
+    mfa-key|mfa-recovery-key) next="nothing, this key is in no kit" ;;
+    *) kit_next; next="$KIT_NOW" ;;
+  esac
+  THEN="$next"; DONE="$1 is moved to $K/retired"
   restart_running
-  say "retire: $1 is kept under $K/retired and no service reads it. Next: deploy/compose/setup edge-link kit --out DIR, then setup upgrade --kit DIR on the external server"
+  say "retire: $1 is kept under $K/retired, which no service on this server reads. Next: $next"
 }
 
 # ---------------------------------------------------------------- resume (setup upgrade)
@@ -1196,7 +1866,15 @@ cmd_resume() {
   [ $# = 0 ] || usage "resume takes no option"
   # the run value setup upgrade hands over with its lock: the record it wrote in this run, or none
   SITE_HANDOVER="${EDGE_LINK_SITE_RUN:-}"
-  need_install; lock inherited
+  # the advice of fail and of refuse: images can always be run, and up names what it still refuses. With the mark of
+  # down only the build can fail; where the mark lies is known after need_install
+  later="once setup upgrade has finished: deploy/compose/setup edge-link"
+  GO_ON="$later images, then, unless the link was stopped with edge-link down, deploy/compose/setup edge-link up (up"
+  GO_ON="$GO_ON --probe where the probe ran)"; ADVISE=1
+  need_install
+  if [ -f "$DOWN_MARK" ]; then GO_ON="$later images; the mark of edge-link down is there, so nothing more is started"
+  else GO_ON="$later images, then deploy/compose/setup edge-link up (up --probe where the probe ran)"; fi
+  lock inherited
   [ "$SITE_HANDOVER" = none ] || printf '%s\n' "$SITE_HANDOVER" | grep -Eqx '[0-9a-f]{32}' \
     || refuse "resume runs only from deploy/compose/setup upgrade (no site record of this run handed over)"
   need_link
@@ -1204,7 +1882,8 @@ cmd_resume() {
   # stopped by a person with edge-link down (the upgrade's own stop writes no mark): the images of the new version are
   # in place, and the services stay stopped
   if [ -f "$DOWN_MARK" ]; then
-    say "resume: the link services were stopped with edge-link down and stay stopped; deploy/compose/setup edge-link up starts them with this version"
+    say "resume: the mark of edge-link down is there: nothing was started; deploy/compose/setup edge-link up starts" \
+      "the link services with this version"
     return 0
   fi
   do_up
@@ -1240,7 +1919,8 @@ cmd_kit() {
   OUT="${parent%/}/$(basename -- "$OUT")"
   no_space "$OUT" "--out"
   case "$OUT/" in "$REPO/"*|"$H/"*) refuse "the kit directory must lie outside the clone and outside MEMORY_HOME" ;; esac
-  [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || refuse "$OUT exists: the kit is written into a new directory"
+  [ ! -e "$OUT" ] && [ ! -L "$OUT" ] || refuse "$OUT exists: the kit is written into a new directory (a kit run" \
+    "that was killed can have left this one: it then holds keys of the external part, and you remove it yourself)"
   IMAGES="edge-pg edge-mcp edge-auth edge-logpump edge-front"
   for i in $IMAGES; do have_image "prisma-memory-$i:$V" || refuse "the image prisma-memory-$i:$V is missing: run deploy/compose/setup edge-link images (the kit never builds or pulls)"; done
   kit_tree
@@ -1251,15 +1931,22 @@ cmd_kit() {
 
   # the number: strictly greater than the last kit's, and not below the time in seconds
   last=0
-  if [ -f "$K/kit/kit.seq" ]; then last="$(cat "$K/kit/kit.seq")"; printf '%s\n' "$last" | grep -Eqx '[1-9][0-9]{0,15}' || refuse "$K/kit/kit.seq is damaged"; fi
+  if [ -e "$K/kit/kit.seq" ] || [ -L "$K/kit/kit.seq" ]; then
+    [ -f "$K/kit/kit.seq" ] && [ ! -L "$K/kit/kit.seq" ] || refuse "$K/kit/kit.seq is not a regular file: the number" \
+      "of the last kit is kept there; no kit was made"
+    last="$(cat "$K/kit/kit.seq")"
+    printf '%s\n' "$last" | grep -Eqx '[1-9][0-9]{0,15}' || refuse "$K/kit/kit.seq is damaged"
+  fi
   now="$(date -u +%s)"; SEQ=$((last + 1)); [ "$now" -le "$SEQ" ] || SEQ="$now"
 
   mkdir -m 0700 -- "$OUT" || fail "cannot create $OUT"
+  KIT_OUT="$OUT"
   for d in images etc etc/anchors secrets secrets/edge-mcp secrets/edge-auth secrets/edge-pg; do mkdir -m 0700 -- "$OUT/$d"; done
   say "kit: $OUT (number $SEQ)"
   for i in $IMAGES; do
     say "save: prisma-memory-$i:$V"
-    docker save -o "$OUT/images/$i.tar" "prisma-memory-$i:$V" 9>&- || fail "docker save of prisma-memory-$i failed; the kit at $OUT is incomplete (no KIT.sig)"
+    docker save -o "$OUT/images/$i.tar" "prisma-memory-$i:$V" 9>&- \
+      || fail "docker save of prisma-memory-$i failed; the unfinished kit folder is removed"
   done
   # tar run by root restores the archive's modes whatever the umask (git writes folders 775 and files 664 by default):
   # close the copied tree for group and others at once, as GNU and busybox tar leave it either way
@@ -1305,9 +1992,11 @@ cmd_kit() {
   open_paths="$(cd "$OUT" && find . \( -perm -020 -o -perm -002 \) | head -n 1)" || fail "cannot read the modes of $OUT"
   [ -z "$open_paths" ] || fail "$OUT/${open_paths#./} can be written by group or others: the external server would refuse this kit"
 
-  STAGE="$(mktemp "$K/kit/.seq.XXXXXX")" || fail "cannot stage the kit number"
-  printf '%s\n' "$SEQ" >"$STAGE" && mv -f "$STAGE" "$K/kit/kit.seq" || fail "the kit is complete but its number was not recorded: do not make another kit before this is fixed"
-  STAGE=""
+  lost="the kit was whole, but its number $SEQ could not be recorded in $K/kit/kit.seq (the line above names the"
+  lost="$lost cause): the kit folder is removed"
+  STAGE="$(mktemp "$K/kit/.seq.XXXXXX")" || fail "$lost"
+  printf '%s\n' "$SEQ" >"$STAGE" && mv -f "$STAGE" "$K/kit/kit.seq" || fail "$lost"
+  STAGE=""; KIT_OUT=""
   printf '%s\n' "Kit: $OUT" "Number: $SEQ" "SHA256SUMS sha256: $(sha256sum <"$OUT/SHA256SUMS" | cut -c1-64) — compare it on the external server with the line its setup prints"
   # one-server installs the kit from its temporary folder and removes it: there is nothing to carry
   # the last step of the path by hand, named before the last line (which stays how to carry the kit)
@@ -1414,7 +2103,7 @@ own_kit_dirs() {
 }
 # before the first step: what the later steps would refuse, as far as it can be known now
 one_prechecks() {
-  edge_front_cert || exit $?
+  edge_front_cert || said $?
   kit_tools
   head_c="$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" || head_c=""
   [ -n "$head_c" ] && [ "$head_c" = "$C" ] \
@@ -1422,7 +2111,7 @@ one_prechecks() {
   kit_tree
   # installed in this home already: step 5 installs nothing
   [ ! -f "$EH/state/seq" ] || return 0
-  edge_home_ok || exit $?
+  edge_home_ok || said $?
   # no other home may hold the external part, and the front's port must be free
   others="$(docker ps -aq --filter label=com.docker.compose.project=prisma-edge)" || refuse "docker ps failed while looking for a container of prisma-edge"
   if [ -n "$others" ]; then
@@ -1435,7 +2124,7 @@ one_prechecks() {
     [ "$own" -lt "$total" ] || others=""
   fi
   [ -z "$others" ] || refuse "a container of the external part (Docker compose project prisma-edge) exists, but $EH holds no installed external part (no state/seq): it is installed already from another home; run one-server with that home as --edge-home DIR (docker ps -a --filter label=com.docker.compose.project=prisma-edge --format '{{.Label \"com.docker.compose.project.working_dir\"}}' shows the folder in use, HOME/kit/KIT/compose-edge)"
-  edge_port_free || exit $?
+  edge_port_free || said $?
 }
 cmd_one_server() {
   O_NAME=""; O_CERT=""; O_KEY=""; O_PUBLISH=""; O_PORT=443; O_MFA=""; O_CLIENTS=""; O_EHOME=""; O_WORK=""; O_CLOSED=0; O_SRC=""
@@ -1484,7 +2173,7 @@ cmd_one_server() {
   fi
   # an existing link keeps its password source: an option against it is refused before the first step
   if [ -n "$O_SRC" ] && [ -f "$LINKF" ]; then
-    have="$(link_source)" || exit 3
+    have="$(link_source)" || said 3
     [ "$have" = "$O_SRC" ] || refuse "$LINKF records the password source $have: --password-source $O_SRC is refused, a link keeps the source it was made with (another one is a new link); nothing was changed"
   fi
   one_places
@@ -1703,9 +2392,10 @@ cmd_one_server_upgrade() {
   n=0; for i in 1 2 3; do [ ! -f "$K/signers/signer-$i" ] || [ -L "$K/signers/signer-$i" ] || n=$((n + 1)); done
   [ "$n" -ge 2 ] || refuse "signing the anchors needs two of the three signer keys in $K/signers (signer-1, signer-2, signer-3); $n is in place: bring one back from offline storage while this runs; nothing was changed"
   one_images "step 1 of 4"
-  say "step 2 of 4, anchors: signed again (as deploy/compose/setup edge-link sign-anchors)"
+  say "step 2 of 4, anchors: signing them again (as deploy/compose/setup edge-link sign-anchors)"
   CLIENTS="$O_CLIENTS"; WITHOUT=""; MFAMIN=""
   sign_anchors_body
+  GO_ON="run the same command again with its options: it signs the anchors once more and makes a new kit"
   one_kit_tmp "step 3 of 4, kit" upgrade
   say "step 4 of 4, external part: setup upgrade from the new kit"
   set -- upgrade --kit "$KIT_TMP/kit"
@@ -1731,6 +2421,7 @@ case "${1:-}" in
   sign-anchors) shift; cmd_sign_anchors "$@" ;;
   resume) shift; cmd_resume "$@" ;;
   rotate) shift; cmd_rotate "$@" ;;
+  reseal) shift; cmd_reseal "$@" ;;
   retire) shift; cmd_retire "$@" ;;
   ""|-h|--help) usage ;;
   *) usage "unknown command: $1" ;;

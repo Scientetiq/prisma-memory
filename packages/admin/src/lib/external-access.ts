@@ -134,6 +134,9 @@ export interface ExternalPerson {
   inside_seen_at?: string | null;
   /** Whether the person's second factor for the sign-in from outside is set ("set" | "none"); older gateways omit it. */
   factor?: string;
+  /** The person's live personal sign-in link: its state ("active" | "frozen") and the live connections made through it;
+   *  null — none; older gateways omit it. */
+  personal_link?: { state: string; connections_active: number } | null;
 }
 /** The panel's calls on one colleague's external access. A colleague's own switch-off is undone only by the colleague in the
  *  workplace; an administrator's switch-off only by an administrator in the panel, through the "allow again" call beside
@@ -141,6 +144,9 @@ export interface ExternalPerson {
 export const ADMIN_PEOPLE_PATH = "/api/v1/admin/external/people";
 export const PERSON_ALLOW_AGAIN_STEP = "enable";
 export const personPath = (id: string, step: "disable" | typeof PERSON_ALLOW_AGAIN_STEP): string => `${ADMIN_PEOPLE_PATH}/${encodeURIComponent(id)}/${step}`;
+/** The call that revokes a colleague's live personal link with every connection made through it (a personal administrator
+ *  session). It is a step on the link, not on the colleague's access: "disable" leaves the link alive. */
+export const personLinkRevokePath = (id: string): string => `${ADMIN_PEOPLE_PATH}/${encodeURIComponent(id)}/link/revoke`;
 /** Who may undo a switch-off: the colleague (in the workplace), an administrator (in the panel: an administrator's or
  *  support's off), or nobody from a page (the sweep undoes its own; a compromise nobody). */
 export const undoneBy = (code: string | null | undefined): "self" | "admin" | null =>
@@ -286,6 +292,16 @@ export const PERSON_ALLOW_CONFIRM = (name: string) => ({
   question: EXTERNAL_ACCESS_MESSAGES.allowExternalAccessAgainFor(name),
   change: EXTERNAL_ACCESS_MESSAGES.theyCanSignInFromOutside,
   verb: EXTERNAL_ACCESS_MESSAGES.allowAgain,
+});
+/** Before a colleague's personal link is revoked: whose link, and how many connections through it that are neither
+ *  revoked nor expired (suspended while the link is blocked) end with it. The action refuses a submission without the
+ *  mark of this question. */
+export const PERSON_LINK_REVOKE_CONFIRM = (name: string, connections: number) => ({
+  question: PANEL_EXTERNAL_MESSAGES.personalLinkRevokeQuestion(name),
+  change: PANEL_EXTERNAL_MESSAGES.personalLinkRevokeChange(connections),
+  verb: PANEL_EXTERNAL_MESSAGES.personalLinkRevokeVerb,
+  danger: true,
+  mark: true,
 });
 /** A row an administrator or support switched off (by its code): only an administrator allows it again (the panel). */
 export const adminOff = (p: { disabled_at: string | null; disabled_code: string | null; disabled_by: string | null }): boolean =>

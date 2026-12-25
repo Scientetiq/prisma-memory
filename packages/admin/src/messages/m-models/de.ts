@@ -38,4 +38,30 @@ export const models: Messages<typeof en.models> = {
   latency: (ms) => `${ms} ms`,
   budget: "Budgetstatus", unknown: "Unbekannt", enforced: "Budget wird durchgesetzt", notEnforced: "Budget wird nicht durchgesetzt",
   exhausted: "Limit erschöpft", warning: "Limit fast erreicht", spentDay: "Heute ausgegeben (USD)", spentMonth: "In diesem Monat ausgegeben (USD)",
+  vectors: {
+    title: "Veraltete Vektoren",
+    hint: "Ein Vektor mit Quelle ist veraltet, wenn seine gespeicherte Quelle von der aktuellen Quelle der Verbindung abweicht. Zur Quelle gehören die Art der API, die Adresse, das Modell, der Vektorraum und die Vektorgeneration. Ein Vektor ohne Quelle ist veraltet, außer wenn er für die aktuelle Quelle übernommen ist und keine erfasste Anforderung zu seiner Neuberechnung gilt. Einen veralteten Vektor des Modells, das die Suche derzeit nutzt, verwendet die semantische Suche nicht. Bei einem Kandidaten, dem Modell, das es ablösen soll, ist die Suche nicht betroffen: Sie bleibt bis zur Umschaltung beim aktuellen Modell. Ein Lauf der Neuberechnung der Vektoren wählt einen veralteten Vektor nur unter einer erfassten Anforderung, die er gelesen hat, zur Neuberechnung aus. Die Neuberechnung eines Vektors nutzt das Modell für semantische Suche und kann Geld kosten.",
+    none: "Es ist keine Quelle aufgeführt. Veraltete Vektoren können bei zurückgestellten Textabschnitten oder in Klassen verbleiben, die die Verbindung nicht sehen darf. Außerdem kann die Einstellung retrieval.reembed.adoption_seen Hinweise auf übernommene Vektoren ausblenden.",
+    stale: (id, count, at) =>
+      `${id}: veraltete Vektoren – ${count} (`
+      + (at === null ? "erfasst, Zeitpunkt unbekannt" : `erfasst am ${at} UTC`) + "; keine aktuelle Zählung)",
+    adopted: (id, count) => `${id}: vor einem Upgrade gespeicherte Vektoren wurden als von der Verbindung erzeugt übernommen, die der Worker bei der Übernahme sah; ihre Anzahl bei der Übernahme – ${count}. Falls sich die Quelle zwischen der Berechnung und der Übernahme geändert haben kann, fordern Sie eine Neuberechnung an.`,
+    unknownNumber: "Anzahl unbekannt",
+    button: "Veraltete Vektoren neu berechnen",
+    confirmQuestion: "Veraltete Vektoren neu berechnen?",
+    confirmChange: "Die Anforderung gilt für die gesamte Installation, nicht nur für das, was dieser Block aufführt: für jeden veralteten Vektor, der neu berechnet werden kann. Vektoren, die der Worker nach einem Upgrade übernommen hat, gehören dazu, auch wenn ein Administrator sie bereits als gesehen markiert hat. Die Neuberechnung von Vektoren ruft das Modell für semantische Suche auf; diese Aufrufe können Geld kosten. Der Worker kann geeignete Vektoren in Teilen neu berechnen. Das Intervall der Durchläufe beträgt standardmäßig 30 Minuten. Eine Ablehnung wegen des Modellbudgets kann dazu führen, dass die Arbeit ohne Stopp-Hinweis pausiert. Von der Abschlusszählung ausgenommen sind ausgeblendete oder gelöschte Einträge, alte Versionen, Klassen, die die Verbindung nicht sehen darf, und zurückgestellte Textabschnitte. Die Einstellung kann nach dem Ende der Arbeit eingeschaltet bleiben oder sich ausschalten, während Vektoren noch veraltet sind. Solange sie eingeschaltet bleibt, kann ein Wechsel der Quelle zu weiteren kostenpflichtigen Aufrufen führen, ohne dass erneut gespeichert wird.",
+    confirmVerb: "Neu berechnen",
+    requested: "Eine Neuberechnung ist angefordert. Die Einstellung allein zeigt nicht, ob der Worker die Anforderung für jedes Modell erfasst hat oder wie viel Arbeit noch übrig ist.",
+    progress: (id, done, chunks, at) =>
+      `${id}: Textabschnitte, die der Worker als fertig gezählt hat – ${done} von ${chunks} `
+      + `(gespeichert am ${at} UTC; keine aktuelle Zählung)`,
+    stopped: "Die Berechnung der Vektoren ist angehalten. Der Grund steht in der Zustandszeile „Neuberechnung der semantischen Suche“.",
+    saved: "Neuberechnung angefordert", already: "Eine Neuberechnung ist bereits angefordert", nothing: "Es wurde nichts angefordert: Dieser Block listet derzeit weder veraltete Vektoren noch vor einem Upgrade gespeicherte Vektoren.",
+    notConfirmed: (code) => `Es ist nicht bestätigt, dass die Neuberechnung angefordert wurde: Auf das Speichern kam keine eindeutige Antwort (Code ${code}). Wenn dieser Block neu geladen ist, zeigt er, ob eine Neuberechnung angefordert ist.`,
+    settingMissing: (setting) => `Es wurde nichts angefordert: Die Einstellung „${setting}“ wurde unter den Einstellungen der Installation nicht gefunden.`,
+    settingOtherKind: (setting, page, section) => `Es wurde nichts angefordert: Die Einstellung „${setting}“ enthält einen Wert, der kein JSON-Objekt ist. Leeren Sie auf der Seite „${page}“, Abschnitt „${section}“, ihr Feld und speichern Sie; geben Sie dann ihren Wert als JSON ein und speichern Sie. Der Standardwert steht in docs/models.md. Fordern Sie danach die Neuberechnung hier erneut an.`,
+    settingEmpty: (setting, page, section) => `Es wurde nichts angefordert: Die Einstellung „${setting}“ ist leer. Legen Sie sie auf der Seite „${page}“, Abschnitt „${section}“, neu fest: Geben Sie ihren Wert als JSON ein und speichern Sie. Der Standardwert steht in docs/models.md. Fordern Sie danach die Neuberechnung hier erneut an.`,
+    settingNotEditable: (setting) => `Es wurde nichts angefordert: Die Einstellung „${setting}“ enthält einen Wert, der kein JSON-Objekt ist, und die Einstellungsseite kann diesen Wert nicht ersetzen. Der Standardwert steht in docs/models.md.`,
+    openSetting: "Einstellung öffnen",
+  },
 };

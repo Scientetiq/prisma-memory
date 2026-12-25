@@ -3,6 +3,10 @@ export interface OnceSecret { label: string; value: string; warning: string }
 export interface ActionResult {
   ok: boolean;
   message: string;
+  /** The look only: the box of the answer has the neutral tone, neither a success nor a refusal, whatever `ok` says.
+   *  For an answer that did nothing yet and is no refusal, such as what a change would do. A compact form, which answers
+   *  in one line of text, does not use it. */
+  neutral?: true;
   lines?: string[];
   fieldErrors?: Record<string, string>;
   steps?: Array<{ status: "ok" | "fail" | "warn" | "skip"; title: string; message: string }>;
@@ -26,6 +30,11 @@ export interface ActionResult {
   at: number;
 }
 export type ActionState = ActionResult | null;
+
+/** The mark a form sends once its confirmation dialog was shown and accepted (`mark` of ConfirmSpec). An action that must
+ *  not run without its question refuses a submission without it: a browser without scripts sends the form without the dialog. */
+export const CONFIRM_MARK = "confirmation_shown";
+export const confirmationShown = (formData: FormData): boolean => formData.get(CONFIRM_MARK) === "1";
 
 export const okState = (message: string, extra: Partial<Omit<ActionResult, "ok" | "message" | "at">> = {}): ActionResult =>
   ({ ok: true, message, ...extra, at: Date.now() });

@@ -45,6 +45,7 @@ import de_profile_open from "./de/profile-open.ts";
 import de_profile_texts from "./de/profile-texts.ts";
 import de_readiness from "./de/readiness.ts";
 import de_request_answers from "./de/request-answers.ts";
+import de_search_language from "./de/search-language.ts";
 import de_security_mode_admin from "./de/security-mode-admin.ts";
 import de_setup_mode from "./de/setup-mode.ts";
 import de_space_guide_texts from "./de/space-guide-texts.ts";
@@ -96,6 +97,7 @@ import es_profile_open from "./es/profile-open.ts";
 import es_profile_texts from "./es/profile-texts.ts";
 import es_readiness from "./es/readiness.ts";
 import es_request_answers from "./es/request-answers.ts";
+import es_search_language from "./es/search-language.ts";
 import es_security_mode_admin from "./es/security-mode-admin.ts";
 import es_setup_mode from "./es/setup-mode.ts";
 import es_space_guide_texts from "./es/space-guide-texts.ts";
@@ -147,6 +149,7 @@ import fr_profile_open from "./fr/profile-open.ts";
 import fr_profile_texts from "./fr/profile-texts.ts";
 import fr_readiness from "./fr/readiness.ts";
 import fr_request_answers from "./fr/request-answers.ts";
+import fr_search_language from "./fr/search-language.ts";
 import fr_security_mode_admin from "./fr/security-mode-admin.ts";
 import fr_setup_mode from "./fr/setup-mode.ts";
 import fr_space_guide_texts from "./fr/space-guide-texts.ts";
@@ -201,6 +204,7 @@ export const OVERLAYS: Overlays = {
   "gateway.profile-texts": { de: de_profile_texts, es: es_profile_texts, fr: fr_profile_texts },
   "gateway.readiness": { de: de_readiness, es: es_readiness, fr: fr_readiness },
   "gateway.request-answers": { de: de_request_answers, es: es_request_answers, fr: fr_request_answers },
+  "gateway.search-language": { de: de_search_language, es: es_search_language, fr: fr_search_language },
   "gateway.security-mode-admin": { de: de_security_mode_admin, es: es_security_mode_admin, fr: fr_security_mode_admin },
   "gateway.setup-mode": { de: de_setup_mode, es: es_setup_mode, fr: fr_setup_mode },
   "gateway.space-guide-texts": { de: de_space_guide_texts, es: es_space_guide_texts, fr: fr_space_guide_texts },

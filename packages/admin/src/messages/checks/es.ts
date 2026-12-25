@@ -22,7 +22,8 @@ export const CHECK_LINKS: Messages<typeof en.CHECK_LINKS> = {
   edge_export: {label: "Exportación al perímetro externo"},
   class_consistency: {label: "cambios de clase de datos"},
   external_channel: {label: "Configuración"},
-  alert_channel: {label: "Alertas"}
+  alert_channel: {label: "Alertas"},
+  fts_index: {label: "Idioma de la búsqueda por palabras clave"}
 };
 
 export const CHECK_EFFECTS: Messages<typeof en.CHECK_EFFECTS> = {

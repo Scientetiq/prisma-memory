@@ -243,8 +243,8 @@ export const H = defineMessages("gateway.health", {
     ru: "записи для поиска по смыслу готовит модель «{value}» (отдельное подключение эмбеддера {embedderId})",
   },
   semanticSearchIsDegradedOldRecords: {
-    en: "semantic search is degraded: old records were prepared with “{was}”, but the configured model is “{now}”. Restore the previous model (“Settings” → Retrieval, embeddings_model); set up a new model on another embedding service connection ({nextModelKeys}). It gets its own vectors, and search switches to it once they are ready",
-    ru: "поиск по смыслу ослаблен: старые записи подготовлены моделью «{was}», а настроена «{now}». Верните прежнюю модель («Настройки» → «Поиск», embeddings_model) или настройте новую модель на другом подключении эмбеддера ({nextModelKeys}). Она получит свои векторы, и поиск переключится на неё, когда они будут готовы",
+    en: "semantic search is degraded: old records were prepared with “{was}”, but the configured model is “{now}”. Restore the previous model (“Settings” → Retrieval, embeddings_model); set up a new model on another embedding service connection ({nextModelKeys}). Its vectors are computed separately, and search switches to it under the switch rule: by itself only if the backfill run started with retrieval.reembed.auto_switch enabled and the worker's coverage checks show no loss of coverage",
+    ru: "поиск по смыслу ослаблен: старые записи подготовлены моделью «{was}», а настроена «{now}». Верните прежнюю модель («Настройки» → «Поиск», embeddings_model) или настройте новую модель на другом подключении эмбеддера ({nextModelKeys}). Её векторы считаются отдельно, а поиск переключается на неё по правилу переключения: сам — только если проход повторного эмбеддирования начался при включённом retrieval.reembed.auto_switch и проверки покрытия воркера не показывают потери покрытия",
   },
   auditEventSWaitInThe: {
     en: "{pending} audit event(s) wait in the outbox, the oldest for {round} min — the audit log or the worker job audit_outbox_drain does not move them",
@@ -338,45 +338,53 @@ export const H = defineMessages("gateway.health", {
     en: "waiting for a class move: {waiting} chunks",
     ru: "ждут переноса класса фрагментов: {waiting}",
   },
-  vectorsOfAnOldSourceNot: {
-    en: "vectors of an old source, not recomputed: {stale} chunks",
-    ru: "векторы старого источника, не пересчитаны: фрагментов {stale}",
+  withStaleVectors: {
+    en: "with stale vectors: {stale} chunks",
+    ru: "с устаревшими векторами: фрагментов {stale}",
   },
   vectorIndexMissing: {
     en: "vector index missing",
     ru: "векторного индекса нет",
   },
   toRecomputeStaleVectors: {
-    en: "to recompute stale vectors, set retrieval.reembed.recompute_stale to true (the setting resets automatically when recomputation finishes)",
-    ru: "чтобы пересчитать устаревшие векторы, задайте retrieval.reembed.recompute_stale = true (настройка сама сбросится, когда пересчёт завершится)",
+    en: "set retrieval.reembed.recompute_stale to true to request recomputation",
+    ru: "задайте retrieval.reembed.recompute_stale = true, чтобы запросить пересчёт",
   },
   ifItWasNotSetRetrieval: {
-    en: "if it was not, set retrieval.reembed.adoption_seen to true to hide this line",
-    ru: "если этого не было, задайте retrieval.reembed.adoption_seen = true, чтобы скрыть эту строку",
+    en: "setting retrieval.reembed.adoption_seen to true hides adoption notices for all models",
+    ru: "retrieval.reembed.adoption_seen = true скрывает уведомления о принятии для всех моделей",
   },
-  sinceUtc: {
-    en: " since {replace} UTC",
-    ru: " с {replace} UTC",
+  recordedUtc: {
+    en: " (recorded {moment} UTC)",
+    ru: " (записано {moment} UTC)",
   },
-  anUnknownNumberOfVectors: {
-    en: "an unknown number of vectors",
-    ru: "неизвестное число векторов",
+  anUnknownNumberOfStaleVectors: {
+    en: "an unknown number of stale vectors",
+    ru: "неизвестное число устаревших векторов",
   },
-  theBackfillRecomputesThem: {
-    en: "the backfill recomputes them",
-    ru: "их пересчитает дозаполнение",
+  recomputationRequested: {
+    en: "recomputation requested",
+    ru: "пересчёт запрошен",
   },
-  theyAreNotRecomputedAutomatically: {
-    en: "they are not recomputed automatically: {LEVER}",
-    ru: "автоматически они не пересчитываются: {LEVER}",
+  recomputationRequestedNoProgress: {
+    en: "recomputation requested, no progress recorded",
+    ru: "пересчёт запрошен, записи о его ходе нет",
   },
-  theVectorSourceOfChangedAddress: {
-    en: "the vector source of {id} changed{at} (address, model, space or a recompute): {n} to recompute — search uses only vectors of the new source meanwhile, the other chunks are found by keyword; {value}",
-    ru: "источник векторов {id} изменился{at} (адрес, модель, пространство или пересчёт): пересчитать {n} — пока поиск использует только векторы нового источника, остальные фрагменты находятся по словам; {value}",
+  recomputationNotRequested: {
+    en: "recomputation not requested (to request it, set retrieval.reembed.recompute_stale to true)",
+    ru: "пересчёт не запрошен (чтобы запросить, задайте retrieval.reembed.recompute_stale = true)",
+  },
+  staleVectorsOfTheSearchModel: {
+    en: "search model {id}: {n}{at}, {state}",
+    ru: "модель поиска {id}: {n}{at}, {state}",
+  },
+  staleVectorsOfTheCandidate: {
+    en: "candidate {id} (not used by search): {n}{at}, {state}",
+    ru: "кандидат {id} (поиск его не использует): {n}{at}, {state}",
   },
   vectorsOfStoredBeforeThisVersion: {
-    en: "{value} vectors of {id} stored before this version were taken as made by its current embeddings connection; if that connection was changed before this upgrade without a recomputation, {LEVER}; {SEEN}",
-    ru: "{value} векторов {id}, сохранённых до этой версии, приняты за сделанные нынешним подключением эмбеддера; если подключение меняли до этого обновления без пересчёта, {LEVER}; {SEEN}",
+    en: "{value} vectors of {id} stored before this version were taken as made by the connection the worker saw at adoption; if the source may have changed between computation and adoption, {LEVER}; {SEEN}",
+    ru: "{value} векторов {id}, сохранённых до этой версии, приняты за сделанные подключением эмбеддера, которое воркер видел при принятии; если с момента вычисления векторов до их принятия источник мог измениться, {LEVER}; {SEEN}",
   },
   reEmbeddingStopped: {
     en: "re-embedding stopped — {text}",
@@ -390,13 +398,9 @@ export const H = defineMessages("gateway.health", {
     en: "re-embedding {value} → {id}{value2}; search stays on {value3} until the switch",
     ru: "переподготовка {value} → {id}{value2}; до переключения поиск остаётся на {value3}",
   },
-  keywordOnlyForPartOfThe: {
-    en: "keyword-only for part of the records: {counts}",
-    ru: "часть записей находится только по словам: {counts}",
-  },
-  fillingVectorsOf: {
-    en: "filling vectors of {id}: {counts}",
-    ru: "заполнение векторов {id}: {counts}",
+  chunksNotIncludedOrParked: {
+    en: "chunks not included or parked in the last stored counts: {counts}",
+    ru: "не включённые и отложенные фрагменты по последним сохранённым числам: {counts}",
   },
   chunksHaveOnlyItsVectors: {
     en: "{chunks} chunks have only its vectors",
@@ -410,10 +414,6 @@ export const H = defineMessages("gateway.health", {
     en: "the previous model {id} is kept past its retention: {value} and no switch confirmed leaving them keyword-only",
     ru: "прежняя модель {id} хранится дольше срока: {value}, и ни одно переключение не подтверждено, поэтому они находятся только по словам",
   },
-  theSwitchToWaitsForAn: {
-    en: "the switch to {id} waits for an administrator's confirmation: {left} chunks would stay keyword-only (not included or parked); the panel has no control for it yet",
-    ru: "переключение на {id} ждёт подтверждения администратора: фрагментов, которые остались бы только по словам (не включены или отложены): {left}; в панели для этого пока нет кнопки",
-  },
   recordWaits: {
     en: "record waits",
     ru: "запись ждёт",
@@ -425,10 +425,6 @@ export const H = defineMessages("gateway.health", {
   longForAClassMoveIndex: {
     en: "{heldLong} {value} long for a class move (index_held_long): not prepared for search until the move settles",
     ru: "{value} слишком долго окончания переноса класса (index_held_long), всего: {heldLong}; пока перенос не закончится, поиск по смыслу их не находит",
-  },
-  inputsCutToTheInputLimit: {
-    en: "{truncated} inputs cut to the input limit of {id}",
-    ru: "входных текстов, обрезанных до предела модели {id}: {truncated}",
   },
   freeSpaceNotCheckedProcessingRebuild: {
     en: "free space not checked (processing.rebuild_disk = skip)",
@@ -450,9 +446,9 @@ export const H = defineMessages("gateway.health", {
     en: "no embedding model: keyword search only",
     ru: "модели поиска по смыслу нет: только поиск по словам",
   },
-  noReEmbeddingInProgress: {
-    en: "{id}: no re-embedding in progress",
-    ru: "{id}: переподготовка не идёт",
+  noProgressRecorded: {
+    en: "{id}: no progress recorded",
+    ru: "{id}: записи о ходе работы нет",
   },
   theSchemaFilesOfThisRelease: {
     en: "the schema files of this release are not readable, the applied schema cannot be compared: {SCHEMA_UPGRADE_HINT}",
@@ -662,17 +658,17 @@ export const H = defineMessages("gateway.health", {
     en: "every key comes from its own file",
     ru: "каждый ключ берётся из своего файла",
   },
-  vectorCount: {
-    en: plural({ one: "{count} vector", other: "{count} vectors" }),
-    ru: plural({ one: "{count} вектор", few: "{count} вектора", many: "{count} векторов", other: "{count} векторов" }),
+  staleVectorCount: {
+    en: plural({ one: "{count} stale vector", other: "{count} stale vectors" }),
+    ru: plural({ one: "{count} устаревший вектор", few: "{count} устаревших вектора", many: "{count} устаревших векторов", other: "{count} устаревших векторов" }),
   },
   vectorsOfStoredBeforeThisVersionCount: {
-    en: plural({ one: "{count} vector of {id} stored before this version was taken as made by its current embeddings connection; if that connection was changed before this upgrade without a recomputation, {LEVER}; {SEEN}", other: "{count} vectors of {id} stored before this version were taken as made by its current embeddings connection; if that connection was changed before this upgrade without a recomputation, {LEVER}; {SEEN}" }),
-    ru: plural({ one: "{count} вектор {id}, сохранённый до этой версии, принят за сделанный нынешним подключением эмбеддера; если подключение меняли до этого обновления без пересчёта, {LEVER}; {SEEN}", few: "{count} вектора {id}, сохранённых до этой версии, приняты за сделанные нынешним подключением эмбеддера; если подключение меняли до этого обновления без пересчёта, {LEVER}; {SEEN}", many: "{count} векторов {id}, сохранённых до этой версии, приняты за сделанные нынешним подключением эмбеддера; если подключение меняли до этого обновления без пересчёта, {LEVER}; {SEEN}", other: "{count} векторов {id}, сохранённых до этой версии, приняты за сделанные нынешним подключением эмбеддера; если подключение меняли до этого обновления без пересчёта, {LEVER}; {SEEN}" }),
+    en: plural({ one: "{count} vector of {id} stored before this version was taken as made by the connection the worker saw at adoption; if the source may have changed between computation and adoption, {LEVER}; {SEEN}", other: "{count} vectors of {id} stored before this version were taken as made by the connection the worker saw at adoption; if the source may have changed between computation and adoption, {LEVER}; {SEEN}" }),
+    ru: plural({ one: "{count} вектор {id}, сохранённый до этой версии, принят за сделанный подключением эмбеддера, которое воркер видел при принятии; если с момента вычисления векторов до их принятия источник мог измениться, {LEVER}; {SEEN}", few: "{count} вектора {id}, сохранённых до этой версии, приняты за сделанные подключением эмбеддера, которое воркер видел при принятии; если с момента вычисления векторов до их принятия источник мог измениться, {LEVER}; {SEEN}", many: "{count} векторов {id}, сохранённых до этой версии, приняты за сделанные подключением эмбеддера, которое воркер видел при принятии; если с момента вычисления векторов до их принятия источник мог измениться, {LEVER}; {SEEN}", other: "{count} векторов {id}, сохранённых до этой версии, приняты за сделанные подключением эмбеддера, которое воркер видел при принятии; если с момента вычисления векторов до их принятия источник мог измениться, {LEVER}; {SEEN}" }),
   },
   theVectorsOfStoredBeforeThisVersion: {
-    en: "the vectors of {id} stored before this version were taken as made by its current embeddings connection; if that connection was changed before this upgrade without a recomputation, {LEVER}; {SEEN}",
-    ru: "векторы {id}, сохранённые до этой версии, приняты за сделанные нынешним подключением эмбеддера; если подключение меняли до этого обновления без пересчёта, {LEVER}; {SEEN}",
+    en: "the vectors of {id} stored before this version were taken as made by the connection the worker saw at adoption; if the source may have changed between computation and adoption, {LEVER}; {SEEN}",
+    ru: "векторы {id}, сохранённые до этой версии, приняты за сделанные подключением эмбеддера, которое воркер видел при принятии; если с момента вычисления векторов до их принятия источник мог измениться, {LEVER}; {SEEN}",
   },
   noModelInParentheses: {
     en: "(none)",
@@ -754,21 +750,25 @@ export const H = defineMessages("gateway.health", {
     en: plural({ one: "waiting for a class move: {count} chunk", other: "waiting for a class move: {count} chunks" }),
     ru: plural({ one: "ждёт переноса класса: {count} фрагмент", few: "ждут переноса класса: {count} фрагмента", many: "ждут переноса класса: {count} фрагментов", other: "ждут переноса класса: {count} фрагментов" }),
   },
-  vectorsOfAnOldSourceNotCount: {
-    en: plural({ one: "vectors of an old source, not recomputed: {count} chunk", other: "vectors of an old source, not recomputed: {count} chunks" }),
-    ru: plural({ one: "векторы старого источника, не пересчитаны: {count} фрагмент", few: "векторы старого источника, не пересчитаны: {count} фрагмента", many: "векторы старого источника, не пересчитаны: {count} фрагментов", other: "векторы старого источника, не пересчитаны: {count} фрагментов" }),
+  withStaleVectorsCount: {
+    en: plural({ one: "with stale vectors: {count} chunk", other: "with stale vectors: {count} chunks" }),
+    ru: plural({ one: "с устаревшими векторами: {count} фрагмент", few: "с устаревшими векторами: {count} фрагмента", many: "с устаревшими векторами: {count} фрагментов", other: "с устаревшими векторами: {count} фрагментов" }),
   },
   chunksHaveOnlyItsVectorsCount: {
     en: plural({ one: "{count} chunk has only its vectors", other: "{count} chunks have only its vectors" }),
     ru: plural({ one: "у {count} фрагмента есть только его векторы", few: "у {count} фрагментов есть только его векторы", many: "у {count} фрагментов есть только его векторы", other: "у {count} фрагментов есть только его векторы" }),
   },
-  theSwitchToWaitsForAnCount: {
-    en: plural({ one: "the switch to {id} waits for an administrator's confirmation: {count} chunk would stay keyword-only (not included or parked); the panel has no control for it yet", other: "the switch to {id} waits for an administrator's confirmation: {count} chunks would stay keyword-only (not included or parked); the panel has no control for it yet" }),
-    ru: plural({ one: "переключение на {id} ждёт подтверждения администратора: {count} фрагмент останется только по словам (не включён или отложен); в панели для этого пока нет кнопки", few: "переключение на {id} ждёт подтверждения администратора: {count} фрагмента останутся только по словам (не включён или отложен); в панели для этого пока нет кнопки", many: "переключение на {id} ждёт подтверждения администратора: {count} фрагментов останутся только по словам (не включён или отложен); в панели для этого пока нет кнопки", other: "переключение на {id} ждёт подтверждения администратора: {count} фрагментов останутся только по словам (не включён или отложен); в панели для этого пока нет кнопки" }),
+  switchNeedsConfirmationParked: {
+    en: "the switch to {id} needs an administrator's confirmation while chunks of a class the model may see are parked (parked in the last stored counts: {count}); the panel has no control for it yet",
+    ru: "переключению на {id} нужно подтверждение администратора, пока отложены фрагменты класса, который модель может видеть (отложено по последним сохранённым числам: {count}); в панели для этого пока нет кнопки",
+  },
+  chunksNotIncludedForCandidate: {
+    en: "chunks not included for the candidate {id} in the last stored counts: {count}; whether the switch needs a confirmation for them is decided at the switch and is not checked here",
+    ru: "фрагменты, не включённые для кандидата {id}, по последним сохранённым числам: {count}; нужно ли для них подтверждение, решается при переключении и здесь не проверяется",
   },
   inputsCutToTheInputLimitCount: {
-    en: plural({ one: "{count} input cut to the input limit of {id}", other: "{count} inputs cut to the input limit of {id}" }),
-    ru: plural({ one: "{count} входной текст обрезан до предела ввода {id}", few: "{count} входных текста обрезаны до предела ввода {id}", many: "{count} входных текстов обрезаны до предела ввода {id}", other: "{count} входных текстов обрезаны до предела ввода {id}" }),
+    en: plural({ one: "{count} input was shortened before a model accepted it (the count is not kept per model)", other: "{count} inputs were shortened before a model accepted them (the count is not kept per model)" }),
+    ru: plural({ one: "{count} входной текст сокращён, прежде чем модель его приняла (счёт не ведётся по моделям отдельно)", few: "{count} входных текста сокращены, прежде чем модель их приняла (счёт не ведётся по моделям отдельно)", many: "{count} входных текстов сокращены, прежде чем модель их приняла (счёт не ведётся по моделям отдельно)", other: "{count} входных текстов сокращены, прежде чем модель их приняла (счёт не ведётся по моделям отдельно)" }),
   },
   gatewayHttpsCertificateExpiresInDaysCount: {
     en: plural({ one: "gateway HTTPS certificate expires in {count} day.", other: "gateway HTTPS certificate expires in {count} days." }),

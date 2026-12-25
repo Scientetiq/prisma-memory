@@ -10,6 +10,7 @@ import type pg from "pg";
 import { addDays, buildState, instanceTz, normQuerySql, outcomesLockKeySql, outcomesSettings, SLICE_DIMS, testHooksEnabled, weekStartOf,
          zonedMidnight, type BuildState, type WeekQuality } from "@memory/shared";
 import type { App } from "./context.ts";
+import { cmp } from "@memory/shared";
 
 // the build state (last_build) — a common calculation from @memory/shared: the report and the worker share it
 export { buildState, SLICE_DIMS, type BuildState, type WeekQuality };
@@ -145,7 +146,7 @@ async function emptyQueries(app: App, q: pg.PoolClient, weeks: string[], tz: str
   const period = { from: sorted[0]!, to: addDays(sorted[sorted.length - 1]!, 6) };
   const total = rows.reduce((a, r) => a + r.searches, 0);
   if (!texts) return { shown: [] as Array<{ text: string; people: number; searches: number }>, hidden_searches: total, texts: "panel_only" as const, ...period };
-  const ok = rows.filter((r) => r.text !== null && r.people >= minGroup).sort((a, b) => b.people - a.people || b.searches - a.searches || a.text!.localeCompare(b.text!));
+  const ok = rows.filter((r) => r.text !== null && r.people >= minGroup).sort((a, b) => b.people - a.people || b.searches - a.searches || cmp(a.text!, b.text!));
   const shown = ok.slice(0, 20);
   const hidden = total - shown.reduce((a, r) => a + r.searches, 0);
   return { shown: shown.map((r) => ({ text: r.text!, people: r.people, searches: r.searches })), hidden_searches: hidden, texts: "shown" as const, ...period };

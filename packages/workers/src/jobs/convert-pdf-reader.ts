@@ -2,27 +2,32 @@
 // the converter package (`@memory/converter/pdf`), which runs each document in a short-lived child process of its own.
 import { extract } from "@memory/converter/pdf";
 import type { ExtractSuccess } from "@memory/converter/pdf";
-import { CONVERSION_ROUTE_READER, ConverterError, pipelineText, type FastLaneResult, type FastLaneUnit } from "@memory/shared";
+import { CONVERSION_ROUTE_OFFICE, CONVERSION_ROUTE_READER, ConverterError, pipelineText, type FastLaneResult, type FastLaneUnit } from "@memory/shared";
 import { recordsDb, type Ctx } from "../ctx.ts";
 import { StageClaimLost, type StageJob } from "../stages.ts";
+import { nf } from "@memory/shared";
 
 /** The reader's dependencies; a test may replace a member. */
 export const readerDeps = { extract };
 
-/** The route of a `converted` pass: the built-in reader, the external converter, or none (the record's row is gone). */
+/** The route of a `converted` pass: a built-in reader, the external converter, or none (the record's row is gone). */
 export type ConvertRoute = { kind: "reader" } | { kind: "external" } | { kind: "none" };
+
+/** A stored route of a built-in reader: `pdf_text`, the PDF reader; `office_text`, the office reader. */
+export const isReaderRoute = (route: unknown): boolean => route === CONVERSION_ROUTE_READER || route === CONVERSION_ROUTE_OFFICE;
 
 /**
  * The record's stored route, read with one query by its id alone: whether the record is deleted or still current is not
- * this query's matter, and no converter setting is read. A mark with `route: "pdf_text"` belongs to the reader; a mark
- * without `route`, or no mark, to the external converter; no row — none. A failed query throws as any stage error does.
+ * this query's matter, and no converter setting is read. A mark with the route of a built-in reader (isReaderRoute) belongs
+ * to the readers, which convertDocument tells apart; a mark without `route` or with another value, or no mark, to the
+ * external converter; no row — none. A failed query throws as any stage error does.
  */
 export async function selectRoute(ctx: Ctx, job: StageJob): Promise<ConvertRoute> {
   const r = (await recordsDb(ctx, job.class).query("SELECT attrs -> 'conversion' AS conv FROM records WHERE id = $1", [job.record_id])).rows[0];
   if (!r) return { kind: "none" };
   const conv: unknown = r.conv;
   const route = conv && typeof conv === "object" && !Array.isArray(conv) ? (conv as Record<string, unknown>).route : null;
-  return route === CONVERSION_ROUTE_READER ? { kind: "reader" } : { kind: "external" };
+  return isReaderRoute(route) ? { kind: "reader" } : { kind: "external" };
 }
 
 /**
@@ -176,7 +181,7 @@ export function readerPageText(raw: string): { text: string; chars: number } {
   let from = 0, to = lines.length;
   while (from < to && lines[from] === "") from++;
   while (to > from && lines[to - 1] === "") to--;
-  const page = lines.slice(from, to).join("\n").normalize("NFC");
+  const page = nf(lines.slice(from, to).join("\n"), "NFC");
   if (page === "") return { text: "", chars: 0 };
   const text = page.split("\n").map((l) => {
     const line = l.replaceAll("<!--", "<\\!--").replaceAll("](images/", "]\\(images/");

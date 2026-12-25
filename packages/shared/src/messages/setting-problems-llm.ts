@@ -3,8 +3,8 @@ import { defineMessages } from "./define.ts";
 
 export const SP_LLM = defineMessages("shared.setting-problems-llm", {
   noMoreThanOneRequestTo: {
-    en: "no more than one request to the model at a time; other values are not saved",
-    ru: "не более одного запроса к модели одновременно; другие значения не сохраняются",
+    en: "no more than one request to the model at a time; a value that sets another number or another field is not saved",
+    ru: "не более одного запроса к модели одновременно; значение с другим числом или другим полем не сохраняется",
   },
   expectedASetOfValues: {
     en: "expected a set of values",

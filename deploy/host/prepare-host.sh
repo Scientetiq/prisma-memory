@@ -1246,9 +1246,9 @@ blk_hostrules() {
 
 # ------------------------------------------------------------------------------------------------ block: boot
 # The link services and the external part's processes run with restart on-failure:5 (a process that exits without its
-# keys must not loop), so after a clean stop of Docker or a reboot Docker leaves them down. A oneshot unit, after Docker
+# keys must not loop), so after a clean stop of Docker or a reboot they can stay down. A oneshot unit, after Docker
 # and the guard and tied to Docker's restarts as the guard is, runs as the account that installed and calls the boot
-# command of each installation named here: it starts what runs there by design and changes nothing else.
+# command of each installation named here: what that command does is in its own header.
 boot_helper_text() {
   cat <<'EOF'
 #!/bin/sh

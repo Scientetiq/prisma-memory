@@ -52,7 +52,8 @@ export interface VersionUploadGate {
 /**
  * "Upload new version" is offered on the current version of an uploaded root document (source `upload` or `folder`),
  * to its author or a space owner, outside preview, outside an archived space, while no class move is in flight and the
- * page is not itself a new version waiting for the worker. The gateway checks all of it again (doc-versions.ts).
+ * page is not itself a new version waiting for the worker or a document whose own conversion is not done (`pending`). The
+ * gateway checks all of it again (doc-versions.ts).
  */
 export const canUploadVersion = (g: VersionUploadGate): boolean =>
   g.type === "document" && g.parentId === null && (g.sourceKind === undefined || g.sourceKind === null || g.sourceKind === "upload" || g.sourceKind === "folder")

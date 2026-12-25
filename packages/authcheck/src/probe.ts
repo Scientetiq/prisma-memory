@@ -8,7 +8,7 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { pgTls, PgTlsConfigError, logText } from "@memory/shared";
+import { pgTls, PgTlsConfigError, logText, TOOL_POOLS } from "@memory/shared";
 import { readServiceEnv, type ServiceEnv } from "@memory/shared/service-env";
 import type { LdapTransport } from "@memory/shared/ldap";
 import { runDirectoryProbe, type ProbeReport } from "./ad/probe.ts";
@@ -64,7 +64,7 @@ export async function probeMain(argv: readonly string[], deps: ProbeDeps = {}): 
   }
   const pool = new pg.Pool({
     host: env.pgHost, port: env.pgPort, database: deps.database ?? "memory_control", user: "memory_authcheck", password: creds.pgPassword,
-    max: 2, application_name: "memory-authcheck-probe",
+    max: TOOL_POOLS.authcheck_probe, application_name: "memory-authcheck-probe",
     ssl,
   });
   pool.on("error", () => undefined);

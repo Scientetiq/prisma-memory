@@ -9,8 +9,13 @@ export type Log = (level: LogLevel, code: string, fields?: Record<string, unknow
 
 export const stderrSink: LogSink = (l) => void process.stderr.write(l + "\n");
 
+/** The log of a service. A line that could not be built is not written. A line whose writing threw is not written
+ *  again and nothing is written in its place; whether its text reached the stream is not known. In both cases the
+ *  caller of the log goes on, so no report decides what its caller does next. */
 export function makeLog(proc: string, sink: LogSink = stderrSink): Log {
-  return (level, code, fields = {}) => sink(logLine(proc, level, code, fields));
+  return (level, code, fields = {}) => {
+    try { sink(logLine(proc, level, code, fields)); } catch { /* no second attempt; the caller goes on */ }
+  };
 }
 
 /** Error code for the log and the run result: only "code-like" text, no exception text (it may hold values). */

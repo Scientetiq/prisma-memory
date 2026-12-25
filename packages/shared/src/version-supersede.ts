@@ -28,8 +28,9 @@ export async function supersedeInTx(c: Pick<pg.PoolClient, "query">, a: { id: st
 // record of its own with `attrs.version_pending = {of, places}` (`supersedes_id` empty): the previous version stays current
 // and searchable. The worker replaces the head in the same transaction that completes `converted` (doc-version-finish.ts)
 // — or, when the head was deleted, moved or changed meanwhile (or a newer version landed after this file had failed to
-// convert and was retried), refuses: the text is not published, `final: true` with the reason, the record stays a failed
-// upload of its own visible only to its author and uploader.
+// convert and was retried; for the built-in office reader, whenever the head was created after this file), refuses: the
+// text is not published, `final: true` with the reason, the record stays a failed upload of its own visible only to its
+// author and uploader.
 
 /** Why a pending version did not replace the current one. */
 export const VERSION_PENDING_REASONS = ["conversion_failed", "open_check", "head_gone", "head_moved", "head_changed", "head_newer"] as const;
@@ -52,7 +53,8 @@ export interface VersionPending {
  * "Process now" on a pending version whose `converted` stage failed: marks `version_pending.retried`, whatever failed the
  * stage — the converter (then `conversion.status` says failed as well), the scheduler's sweep of a stuck pass, or a lost
  * failure mark (both leave `conversion` as it was). The worker's finisher reads the mark (versionRetried): a version added
- * after this file failed stays current (`head_newer`). Run by the gateway BEFORE the stage is reset to pending ($1 = record id).
+ * after this file failed stays current (`head_newer`); for the built-in office reader the instants of creation decide, not
+ * this mark. Run by the gateway BEFORE the stage is reset to pending ($1 = record id).
  */
 export const MARK_VERSION_RETRIED_SQL =
   `UPDATE records SET attrs = jsonb_set(attrs, '{version_pending,retried}', 'true'::jsonb)
@@ -71,7 +73,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * `attrs.version_pending` of a record, read defensively; null when the record is not a pending version. A failed
  * conversion or a refusal of the open check shows as `failed` without a mark of its own: the conversion state says so
  * (`attrs.conversion.status = failed`), and a retried conversion that succeeds still replaces the head — unless a newer
- * version landed meanwhile (the worker refuses then with `head_newer`).
+ * version landed meanwhile (the worker refuses then with `head_newer`; for the built-in office reader on a first pass too).
  */
 export function versionPendingOf(attrs: unknown): VersionPending | null {
   const a = attrs && typeof attrs === "object" ? attrs as { version_pending?: unknown; conversion?: unknown } : null;

@@ -8,7 +8,7 @@
 // MEMORY_ANCHORS_DIR (stand) moves only the document folder; the trust root and the state are always in their places.
 // The bridge's own code — without @memory/edge-core (the bridge may use only pg, hono and @memory/wire/common): state
 // parsing, signature names and the log line are shared from @memory/wire/common, only the files are here.
-// runScaffold — the guard alone: anchors checked, there is no work in it, exit with code 78 (memory-logship has nothing more yet).
+// runScaffold — the guard alone: anchors checked, there is no work in it, exit with code 78 (memory-logship does nothing more).
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeSync } from "node:fs";
 import { basename, dirname, join } from "node:path";

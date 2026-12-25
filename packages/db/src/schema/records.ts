@@ -1,6 +1,6 @@
 // Generated TypeScript representation of the SQL definitions in contracts/schema/ using drizzle-kit 0.31.11.
 // The SQL definitions are authoritative.
-// ddl-sha256: c9a7ea56b212eaade32c76e2f3dc57b58427188879e6e1756f4c9d591315b9d0
+// ddl-sha256: eda6c0307f428c92f984487faf5a27c3068c42842ba4e801a562b15f30778875
 import { bytea, halfvec, tsvector } from "../custom-types";
 import { bigint, bigserial, boolean, check, foreignKey, index, integer, jsonb, pgEnum, pgTable, pgView, primaryKey, real, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"

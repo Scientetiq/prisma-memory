@@ -57,6 +57,7 @@ export default overlay<typeof SP_EDGE>()({
   nullValue:
     "no se permite un valor vacío. Establece el valor predeterminado para restablecerlo",
   orOffDisabled: " o {off} (desactivado)",
+  orOffCounted: " o {off} (calculado según el número de personas)",
   aLine: "línea",
   objectWhat: "objeto: {what}",
   whatQuotaDaily:

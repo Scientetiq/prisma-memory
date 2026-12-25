@@ -3,7 +3,7 @@ import { ACTION_FORM_TEXT } from "../messages/components";
 import { rich } from "../i18n/rich";
 
 import { startTransition, useActionState, useEffect, useId, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
-import type { ActionState } from "@/lib/action-state";
+import { CONFIRM_MARK, type ActionState } from "@/lib/action-state";
 import { ACCESS_ACTION } from "@/lib/closed-class";
 import { applyDraft, clearDraft, collectDraft, readDraft, sessionStore, writeDraft, type DraftField } from "@/lib/draft";
 import { browserPath, isLoginLink, resultLink } from "@/lib/login-return";
@@ -46,7 +46,7 @@ export function ResultBox({ state, compact, children }: { state: ActionState; co
   if (compact) return <span className={state.ok ? "ok-text" : "danger-text"} role="status">{state.message}<ResultLink state={state} inline /></span>;
   return (
     <div className="result">
-      <div className={`notice ${state.ok ? "ok" : "danger"}`} role={state.ok ? "status" : "alert"}>
+      <div className={`notice ${state.neutral ? "info" : state.ok ? "ok" : "danger"}`} role={state.neutral || state.ok ? "status" : "alert"}>
         <strong>{state.message}</strong>
         {state.steps?.length ? (
           <ol className="steps">
@@ -77,7 +77,7 @@ export function ResultBox({ state, compact, children }: { state: ActionState; co
 interface Props {
   action: FormAction;
   children: ReactNode;
-  submitLabel: string;
+  submitLabel: string;   // empty: nothing can be submitted now, and only the answer to the last submit is shown
   pendingLabel?: string;
   resetOnSuccess?: boolean;
   compact?: boolean;
@@ -93,9 +93,12 @@ interface Props {
   draft?: string;
   askEpoch?: number;
   notify?: boolean;
+  /** With `notify`: a failed result goes to the panel's messages as well, not only to the box under the form, so that it
+   *  stays in view when the page read after it replaces or removes the form. Off by default. */
+  toastFailure?: boolean;
 }
 
-export function ActionForm({ action, children, submitLabel, pendingLabel, resetOnSuccess = false, compact = false, danger = false, quiet = false, confirm, className, extra, disabled, ask, icon, note, draft, notify = false, askEpoch }: Props) {
+export function ActionForm({ action, children, submitLabel, pendingLabel, resetOnSuccess = false, compact = false, danger = false, quiet = false, confirm, className, extra, disabled, ask, icon, note, draft, notify = false, askEpoch, toastFailure = false }: Props) {
   const [ssrState, formAction, ssrPending] = useActionState(action, null);
   const ref = useRef<HTMLFormElement>(null);
   const toast = useToasts();
@@ -142,7 +145,7 @@ export function ActionForm({ action, children, submitLabel, pendingLabel, resetO
     startJs(async () => {
       const res = await action(latest.current, data);
       startTransition(() => setJsState(res));
-      if (res && (compact || res.ok)) toast?.(toastFrom(res, action));
+      if (res && (compact || res.ok || toastFailure)) toast?.(toastFrom(res, action));
     });
   }
   function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -157,12 +160,14 @@ export function ActionForm({ action, children, submitLabel, pendingLabel, resetO
     if (!asking) return;
     const { spec, data } = asking;
     if (spec.ack && acked) data.set(spec.ack.name, "on");
+    if (spec.mark) data.set(CONFIRM_MARK, "1");
     setAsking(null);
     send(data);
   }
 
   const inline = compact && (!viaToast || !live || (ssrState !== null && jsState === null));
   const btnClass = danger ? "btn danger" : quiet ? "btn" : "btn primary";
+  if (!submitLabel) return <ResultBox state={state}>{extra}</ResultBox>;
   return (
     <form ref={ref} action={formAction} onSubmit={onSubmit} className={className ?? (compact ? "form-inline" : "form full")} data-js={live ? "" : undefined}>
       {children}

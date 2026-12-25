@@ -96,7 +96,7 @@ export class LlmGate {
   private drop(): void {
     const c = this.client;
     this.dead = true; this.client = null;
-    if (c) void c.end().catch(() => undefined);
+    if (c) void (async () => c.end())().catch(() => undefined);
   }
 
   async init(): Promise<void> { await ensureGateRows(await this.conn(), this.o.instanceId); }

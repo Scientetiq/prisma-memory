@@ -155,7 +155,7 @@ export const reportText: Messages<typeof en.reportText> = {
   wrong: "Falsch",
   notForEveryone: "Nicht für alle",
   openCheck: "Freigabeprüfung",
-  recordsRefusedAsOpenInTheSelected: "Im gewählten Zeitraum als offen abgelehnte Einträge: Merken, Hochladen, Verschieben, „Agenten zeigen“, konvertierter PDF-Text und Sichtbarkeitsänderungen durch den Worker. Schreibvorgänge von Agenten in persönliche Bereiche, die statt einer Ablehnung als geschlossen gespeichert wurden, sind gesondert aufgeführt. Das Audit-Protokoll liefert nur Arten, Regeln, Bereiche und Personen; Inhalte von Einträgen werden hier nicht angezeigt.",
+  recordsRefusedAsOpenInTheSelected: "Im gewählten Zeitraum als offen abgelehnte Einträge: Merken, Hochladen, Verschieben, „Agenten zeigen“, Prüfung nach der Textextraktion und Sichtbarkeitsänderungen durch den Worker. Schreibvorgänge von Agenten in persönliche Bereiche, die statt einer Ablehnung als geschlossen gespeichert wurden, sind gesondert aufgeführt. Das Audit-Protokoll liefert nur Arten, Regeln, Bereiche und Personen; Inhalte von Einträgen werden hier nicht angezeigt.",
   kinds: " – {value1}; Arten: {value2}.",
   savedAsClosedByTheOpenCheck: "Von der Freigabeprüfung als geschlossen gespeichert (persönliche Einträge und Uploads vom Arbeitsplatz in Teams und Projekte) in {value1} h: {value2}{value3}",
   openedOnAPersonSInstructionIn: "Auf Anweisung einer Person geöffnet in {value1} h: über einen Agenten – {value2}, am Arbeitsplatz trotz Fund – {value3}; bei erneuter Prüfung abgelehnte Verschiebungen – {value4}.",

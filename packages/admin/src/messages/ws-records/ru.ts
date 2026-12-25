@@ -241,7 +241,7 @@ export const pageText: Messages<typeof en.pageText> = {
   you: (value0: string | number | null | undefined): string => `вы ${value0}`,
   origin: "Откуда",
   sourceRecord: "исходная запись",
-  retryingWillReceiveTheSameRefusal: " · повтор даст тот же отказ",
+  retryingWillReceiveTheSameRefusal: " · автоматические повторы остановлены",
   access: "Доступ",
   limitedByTheSystemTheRecord: "ограничен системой, откуда пришла запись",
   recorded: "Записано",

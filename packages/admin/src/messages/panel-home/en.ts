@@ -153,7 +153,7 @@ export const LAUNCH = {
     },
     converter: {
       title: "Connect a document converter", action: "Connect",
-      todo: "Without a converter, the memory reads the text layer of PDF files itself and does not recognise pages that are pictures. Recognising scans and reading office files need a document converter service of the kind this release supports; such a service is not publicly available in this release.",
+      todo: "Without a converter, the memory reads the text layer of PDF files and the tables of CSV files itself and does not recognise pages that are pictures. Recognising scans and reading Word, PowerPoint and Excel files need a document converter service of the kind this release supports; such a service is not publicly available in this release.",
       done: "A document converter is connected: it processes the PDF files uploaded while it is connected and the office files an administrator enabled.",
     },
     preview: {

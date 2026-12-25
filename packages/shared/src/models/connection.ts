@@ -315,7 +315,7 @@ const M_KEY = /^models\.(chat|rerank)_(provider|base_url|model|params)$/;
  * keys; the embeddings keys are checked by models/embeddings/settings-rules.ts.
  */
 export function connectionSettingProblems(path: string, value: unknown): string[] {
-  // the legacy chat model: its seed default is NULL since, so the type check the default gave is kept here
+  // the legacy chat model: its seed default is NULL and gives no type to check a value against, so the type is checked here
   if (path === "models.llm_model") return value === null || value === undefined || typeof value === "string" ? [] : [tr(SP_MODEL_CONNECTION.aStringIsExpected)];
   const m = M_KEY.exec(path);
   if (!m || value === null || value === undefined) return [];

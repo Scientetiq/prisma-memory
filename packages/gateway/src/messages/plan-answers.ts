@@ -65,7 +65,7 @@ export const PLAN_ANSWER = defineMessages("gateway.plan-answers", {
     ru: " Корзина: {url}",
   },
   assignee_effect: {
-    en: "Assignee “{was}” → “{now}”",
-    ru: "Исполнитель «{was}» → «{now}»",
+    en: "Name “{was}” → “{now}”",
+    ru: "Имя «{was}» → «{now}»",
   },
 });

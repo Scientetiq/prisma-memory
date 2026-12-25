@@ -6,7 +6,10 @@
 // dedicated control connection for its whole length. Not obtained → `busy` at once, without waiting. A dead process
 // frees it with its connection. `alive()` checks that connection before every batch: lost → the run stops, no further
 // send or write.
-import { headroom, log, readDiskReport, rebuildDiskMode, rebuildStateKey, type RebuildKind, type RebuildProgress } from "@memory/shared";
+import {
+  headroom, log, readDiskReport, rebuildDiskMode, rebuildStateKey, type RebuildKind, type RebuildProgress,
+  type RebuildStopMsg,
+} from "@memory/shared";
 import type { DbCtx } from "../ctx.ts";
 import { instanceLocale, withLocale } from "@memory/i18n/context";
 
@@ -77,8 +80,11 @@ export async function saveRebuildProgress(ctx: DbCtx, p: RebuildProgress): Promi
  * The disk head-room of a rebuild that will grow the databases by `needBytes`, by the gateway's report of the database
  * volume (maintenance_state `disk_free`) and processing.rebuild_disk. Checked before `filling` and at every run start.
  * The detail is in the installation language (a refusal becomes the stored stop of the rebuild); the log line is English.
+ * `msg` names the catalogue entry of the detail and its arguments.
  */
-export async function diskGate(ctx: DbCtx, needBytes: number): Promise<{ ok: boolean; detail: string }> {
+export async function diskGate(
+  ctx: DbCtx, needBytes: number,
+): Promise<{ ok: boolean; detail: string; msg: RebuildStopMsg }> {
   const mode = rebuildDiskMode(ctx.settings);
   const report = mode === "skip" ? null : await readDiskReport(ctx.db.control, ctx.instanceId);
   const at = Date.now();

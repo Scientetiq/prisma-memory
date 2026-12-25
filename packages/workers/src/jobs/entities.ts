@@ -6,6 +6,7 @@ import { loadRecord } from "./common.ts";
 import { registryIndex, type RegistryIndex } from "./entity-index.ts";
 import type { LookupHit, LookupResult } from "./entity-lookup.ts";
 import { linkMeetingChildren, matchPerson, normName, syncParticipants, TextNames, type ResolvedMention } from "./named.ts";
+import { nf } from "@memory/shared";
 
 interface Mention { text: string; kind?: string }
 export { matchPerson, normName };
@@ -55,7 +56,7 @@ export async function linkEntities(ctx: Ctx, job: StageJob): Promise<"done" | "s
   const resolved: ResolvedMention[] = [];
   let source: TextNames | null = null, lower: string | null = null;
   const inSource = (p: { login: string; display_name: string }, name: string): boolean =>
-    (p.login === name && (lower ??= `${rec.title ?? ""}\n${text}`.normalize("NFKC").toLowerCase()).includes(name))
+    (p.login === name && (lower ??= nf(`${rec.title ?? ""}\n${text}`, "NFKC").toLowerCase()).includes(name))
     || (source ??= new TextNames(`${rec.title ?? ""}\n${text}`)).person(p.display_name);
   let people: Array<{ id: string; login: string; display_name: string; norm: string }> | null = null;
   const loadPeople = async () => people ??= (await ctx.db.control.query("SELECT id, login, display_name FROM people WHERE instance_id = $1 AND active", [ctx.instanceId])).rows
@@ -107,6 +108,8 @@ export async function linkEntities(ctx: Ctx, job: StageJob): Promise<"done" | "s
     if (reg.length > 1) { unlinked.push({ text: m.text, kind, reason: "ambiguous" }); continue; }
     // Read the current worker settings at each call site, so a refresh stops the next mention in an ongoing run.
     // Three states: false — off, true — on, null or no key — not set, the default (on); another type — off.
+    // The record's class is not part of the condition: a mention from a closed record is looked up as one from an open
+    // record. A person never gets here (matched above); a project is kept out by the condition.
     const lookupSwitch = ctx.settings.get<{ external_lookup?: unknown }>("processing.entity_linking", { external_lookup: true }).external_lookup;
     const useExternal = lookupSwitch === true || lookupSwitch === null || lookupSwitch === undefined;
     if (useExternal && kind !== "project" && ctx.externalLookup) {

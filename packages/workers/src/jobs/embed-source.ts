@@ -30,7 +30,7 @@ type Q = Pick<pg.PoolClient, "query">;
 
 /**
  * The database codes of a read of the source rule that mean "not now", not a lasting fault: a lock wait (55P03), a
- * deadlock (40P01) and — — a statement time-out (57014): the walk upwards (HELD_UP_SQL) runs only while a
+ * deadlock (40P01) and a statement time-out (57014): the walk upwards (HELD_UP_SQL) runs only while a
  * class move is in flight, so on a very long chain it can time out only then, and it ends when the move settles. The
  * indexed stage waits (no attempt spent), the backfill counts a lock hit and reads the batch again in a later run.
  */

@@ -3,7 +3,7 @@ import type { CONV } from "../converter-admin.ts";
 
 export default overlay<typeof CONV>()({
   theConverterIsNotConfiguredIn:
-    "No hay ningún conversor conectado: la memoria lee por sí misma el texto de los archivos PDF. Para reconocer escaneos y leer archivos de ofimática se necesita un servicio de conversión de documentos del tipo que admite esta versión, y ese servicio no está disponible públicamente en esta versión. Si dispones de uno, indica su dirección, su cuenta y su contraseña en «Configuración», apartado «Integraciones».",
+    "No hay ningún conversor conectado: la memoria lee por sí misma el texto de los archivos PDF y CSV. Para reconocer escaneos y leer archivos de Word, PowerPoint y Excel se necesita un servicio de conversión de documentos del tipo que admite esta versión, y ese servicio no está disponible públicamente en esta versión. Si dispones de uno, indica su dirección, su cuenta y su contraseña en «Configuración», apartado «Integraciones».",
   theConverterAccountChangedTheNew:
     "La cuenta del conversor ha cambiado. La cuenta nueva no ve los documentos enviados por la anterior, por lo que no se crean copias nuevas. Si el cambio fue intencionado, marca «Cambio de cuenta intencional» y selecciona «Comprobar conexión» para reenviar los documentos.",
   theConverterIsNotConfiguredEnter:
@@ -19,25 +19,25 @@ export default overlay<typeof CONV>()({
   theConverterHasNotRespondedDocuments:
     "El conversor no ha respondido{value}. Los documentos están en espera y se reanudarán automáticamente{value2}.",
   anAdministratorPausedAllConversionSelect:
-    "La administración ha pausado toda la conversión, incluida la lectura integrada de archivos PDF. Selecciona «Reanudar» para continuar.",
+    "La administración ha pausado toda la conversión, incluida la lectura integrada de archivos PDF y CSV. Selecciona «Reanudar» para continuar.",
   anAdministratorPausedNewDocumentsDocuments:
-    "La administración ha pausado los documentos nuevos. Los documentos que ya se enviaron al conversor terminarán de procesarse; la lectura integrada de archivos PDF también está en pausa. Selecciona «Reanudar» para levantar la pausa.",
+    "La administración ha pausado los documentos nuevos. Los documentos que ya se enviaron al conversor terminarán de procesarse; la lectura integrada de archivos PDF y CSV también está en pausa. Selecciona «Reanudar» para levantar la pausa.",
   anAdministratorPausedNewDocumentsNoConverter:
-    "La administración ha pausado los documentos nuevos; la lectura integrada de archivos PDF también está en pausa. Selecciona «Reanudar» para levantar la pausa.",
+    "La administración ha pausado los documentos nuevos; la lectura integrada de archivos PDF y CSV también está en pausa. Selecciona «Reanudar» para levantar la pausa.",
   newDocumentsArePausedBecauseThe:
-    "Los documentos nuevos están en pausa porque el conversor devolvió respuestas inesperadas varias veces seguidas. Es posible que se haya actualizado. Los documentos que ya se enviaron terminarán de procesarse. Revisa el conversor y selecciona «Reanudar».",
+    "Los documentos nuevos no se envían al conversor porque este devolvió respuestas inesperadas varias veces seguidas. Es posible que se haya actualizado. Los documentos que ya se enviaron terminarán de procesarse. Revisa el conversor y selecciona «Reanudar».",
   newDocumentsArePausedBecauseThe2:
-    "Los documentos nuevos están en pausa porque el conversor no ha devuelto ningún resultado en más de 3 horas. Selecciona «Reanudar» para levantar la pausa durante 3 horas.",
+    "Los documentos nuevos no se envían al conversor porque este no ha devuelto ningún resultado en más de 3 horas. Selecciona «Reanudar» para volver a enviarlos durante 3 horas.",
   runningAgainTheConverterIsResponding:
     "Funcionando de nuevo. El conversor responde y recibirá los documentos de uno en uno hasta que el primero esté listo.",
-  theDocumentConverterIsNotConfigured: "no hay ningún conversor conectado; la memoria lee por sí misma el texto de los archivos PDF; para reconocer escaneos y leer archivos de ofimática se necesita un conversor",
+  theDocumentConverterIsNotConfigured: "no hay ningún conversor conectado; la memoria lee por sí misma el texto de los archivos PDF y CSV; para reconocer escaneos y leer archivos de Word, PowerPoint y Excel se necesita un conversor",
   theConverterAccountChangedAndNeeds:
     "la cuenta del conversor ha cambiado y necesita la confirmación de la administración («Procesamiento», «Comprobar conexión»){waitTail}",
   theConverterDeniedAccessToThe2:
     "el conversor ha denegado el acceso a la cuenta de la memoria. Revisa la configuración y selecciona «Comprobar conexión»{waitTail}",
   theConverterLockedTheMemoryS: "el conversor ha bloqueado la cuenta de la memoria{value}{waitTail}",
   newDocumentsAreOnHoldBecause:
-    "los documentos nuevos están en pausa porque el conversor devolvió una respuesta inesperada. Revísalo y selecciona «Reanudar»{waitTail}",
+    "los documentos nuevos no se envían al conversor porque este devolvió una respuesta inesperada. Revísalo y selecciona «Reanudar»{waitTail}",
   theConverterHasBeenUnresponsiveFor:
     "el conversor no responde desde hace más de {GATE_ALERT_AFTER_HOURS} horas (desde las {hhmm}){waitTail}",
   aDocumentHasBeenWaitingFor: "un documento espera al conversor desde hace más de un día{waitTail}",
@@ -48,8 +48,8 @@ export default overlay<typeof CONV>()({
   theConverterHasReturnedNoResults: "el conversor no ha devuelto resultados en más de {value} horas{waitTail}",
   documentsAcceptedByTheConverterBut:
     "documentos que el conversor aceptó pero que tardan demasiado en empezar a procesarse: {suspect}{waitTail}",
-  anAdministratorPausedConversion: "la administración ha pausado la conversión, incluida la lectura integrada de archivos PDF",
-  anAdministratorPausedNewDocuments: "la administración ha pausado los documentos nuevos y la lectura integrada de archivos PDF",
+  anAdministratorPausedConversion: "la administración ha pausado la conversión, incluida la lectura integrada de archivos PDF y CSV",
+  anAdministratorPausedNewDocuments: "la administración ha pausado los documentos nuevos y la lectura integrada de archivos PDF y CSV",
   runningWaiting: "en funcionamiento; en espera: {waiting}",
   theRequestBodyIsNotJson: "El cuerpo de la petición no es JSON",
   theRequestBodyMustBeA: "El cuerpo de la petición debe ser un objeto JSON",

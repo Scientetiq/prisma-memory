@@ -4,7 +4,7 @@ import type { M } from "../settings-open_check.ts";
 
 export default overlay<typeof M>()({
   enabled:
-    "Jeden Schreibvorgang in die offene Klasse prüfen (remember, Upload, Verschieben, Öffnen, der Text eines PDFs nach dem Konverter): personenbezogene Daten, Vertragsnummern, Passwörter, Tokens und Schlüssel, Kunden aus der NDA-Liste (Preise und Beträge nur, wenn die Administration die Betragsregel eingeschaltet hat). Ein verdächtiger Eintrag wird mit open_check und dem Rat abgelehnt, ihn in den geschlossenen Bereich des Teams zu schreiben. Geschlossene Einträge werden nicht geprüft",
+    "Jeden Schreibvorgang in die offene Klasse prüfen (remember, Upload, Verschieben, Öffnen, ein Dokument nach der Textextraktion): personenbezogene Daten, Vertragsnummern, Passwörter, Tokens und Schlüssel, Kunden aus der NDA-Liste (Preise und Beträge nur, wenn die Administration die Betragsregel eingeschaltet hat). Beim Speichern wird ein Eintrag mit einem Fund geschlossen gespeichert oder abgewiesen. Geschlossene Einträge werden nicht geprüft",
   disabled_rules:
     "Eingebaute Regeln, die ausgeschaltet sind, nach Namen (phone, email_near_name, passport, inn, snils, card, amount, contract_number, password, memory_key, gitlab_token, api_key_sk, service_token, private_key, aws_key, jwt, bearer_token, token_assignment, cloud_key, high_entropy_secret, bank_account, national_id, phone_intl, date_of_birth); die Liste der Regeln und ihre Begründungen stehen auf der Seite „Freigabeprüfung“. amount ist standardmäßig aus: Preise und Beträge werden nicht geprüft; zum Einschalten klicken Sie in der Zeile amount auf „Einschalten“",
   extra_rules:

@@ -795,8 +795,8 @@
       "hint": "El grupo de conexiones del servicio interno recibió un error de una conexión inactiva; las consultas siguientes abrirán una nueva (kind: la base de datos)"
     },
     "listen_failed": {
-      "title": "Se perdió la suscripción a las colas de exportación",
-      "hint": "LISTEN edge_outbox_* no se mantiene: el exportador trabaja por sondeo (revocación, una vez por segundo) y la suscripción se restablece cada 5 s (kind: la base de datos)"
+      "title": "El exportador no pudo establecer su suscripción LISTEN",
+      "hint": "El intento de suscripción LISTEN ha fallado. Tras el arranque, el exportador también consulta las colas por sondeo. El intervalo normal de sondeo de la revocación es de un segundo. El temporizador de reconexión se dispara cada cinco segundos, también durante el arranque. Si se dispara durante un intento y ese intento falla, puede provocar un único reintento inmediato. Ningún reintento empieza una vez detenida la escucha. Una conexión de reemplazo espera la confirmación de que la conexión anterior se ha cerrado. El campo kind identifica la base de datos."
     },
     "anchors_accepted": {
       "title": "El proceso aceptó las anclas",
@@ -1072,7 +1072,7 @@
     },
     "team_link_paused": {
       "title": "Enlace de equipo de inicio de sesión en pausa",
-      "hint": "Los inicios de sesión rechazados por un enlace de equipo superaron edge.team_link_failures_per_hour (scope hour) o edge.team_link_failures_per_day (scope day): puede que alguien que tiene el enlace esté adivinando contraseñas. Los inicios de sesión nuevos por el enlace se rechazan hasta until (edge.team_link_pause_min); las conexiones hechas a través de él siguen funcionando. Un administrador puede levantar la pausa (descongelar) o volver a emitir el enlace en el panel"
+      "hint": "Los inicios de sesión rechazados por un enlace de equipo superaron el umbral vigente por hora (scope hour) o por día (scope day) (edge.team_link_failures_per_hour, edge.team_link_failures_per_day; 0 ahí significa calculado según el número de personas con acceso desde fuera): puede que alguien que tiene el enlace esté adivinando contraseñas. Los inicios de sesión nuevos por el enlace se rechazan hasta until (edge.team_link_pause_min); las conexiones hechas a través de él siguen funcionando. Un administrador puede levantar la pausa (descongelar) o volver a emitir el enlace en el panel"
     },
     "ad_counter": {
       "title": "Poco margen antes del bloqueo de AD",

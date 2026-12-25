@@ -24,7 +24,7 @@ export function startupGuard(proc: string, deps: GuardDeps = {}): LoadResult {
   return r;
 }
 
-/** Scaffold entry point: anchors are required, no work yet. Returns the exit code. */
+/** The startup guard alone: anchors are required, there is no work after it. Returns the exit code. */
 export function runScaffold(proc: string, deps: GuardDeps = {}): number {
   const r = startupGuard(proc, deps);
   if (r.ok) logEvent(proc, "warn", "process_not_implemented", { stage: "P0" }, deps.log);

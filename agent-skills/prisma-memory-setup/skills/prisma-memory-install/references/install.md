@@ -235,6 +235,9 @@ Three small questions, each with a default:
   is one line of at most 40 characters without `<`, `>`, `"` or `:`.
 - **The language** of the installation's e-mails and pages: `en`, `ru`, `de`, `es` or `fr`. Default: the language
   you are speaking with the person if it is one of the five, else `en`. People can still switch their own pages.
+  The same setting chooses the language of keyword search, by itself only while the memory is empty. When their
+  documents are in a language it does not cover (the table in `~/prisma-memory/docs/configuration.md`, "Keyword search
+  languages"), add `search.fts_configs` to the file below, before the first note.
 - **The time zone**, as a name such as `Europe/Berlin`. Default: ask where they are and propose the zone; `UTC` if
   they do not care.
 

@@ -8,8 +8,8 @@ export const SKILL_FRONTMATTER: Readonly<Record<string, unknown>> = {
   "name": "prisma-memory",
   "description": "Rules for Prisma Memory (memory_* MCP tools). Save decisions and agreements, recall what was decided and why, upload meetings and documents. Read before the first memory_* call.",
   "metadata": {
-    "version": "2.3.2"
+    "version": "2.3.3"
   }
 };
 /** SHA-256 (hex) of the SKILL.md the header comes from: the edge serves the header only for a signed SKILL.md with this digest. */
-export const SKILL_MD_SHA256 = "a809ca634d03402a4ce4ce8995fc1abdfab6e4ee381f1db21b5c5ac5d71b9522";
+export const SKILL_MD_SHA256 = "d2d24871c40e64fcd3d5680f11085efdb0222a2884f41378f4bac083d3ea84ae";

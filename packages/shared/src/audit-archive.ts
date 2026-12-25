@@ -7,6 +7,8 @@
 // complete. Before the first drop it is null and nothing changes. Archive-aware
 // readers use this boundary.
 
+import { cmp } from "./nf.ts";
+
 /** observability.audit_archive_mode: off — nothing is archived; export — months are exported and verified, the base keeps them;
  *  export_and_drop — a verified month is detached and dropped inside the night window. */
 export const AUDIT_ARCHIVE_MODES = ["off", "export", "export_and_drop"] as const;
@@ -51,7 +53,7 @@ export async function auditArchivedBefore(q: Queryable): Promise<Date | null> {
       `SELECT max(${AUDIT_ARCHIVED_UPTO_SQL}) AS before FROM audit_archive_runs WHERE status IN ('dropped', 'expired')`)).rows[0];
     return r?.before ? new Date(r.before) : null;
   } catch (e) {
-    if ((e as { code?: string } | null)?.code === "42P01") return null;   // the schema of is not applied: nothing was dropped
+    if ((e as { code?: string } | null)?.code === "42P01") return null;   // no table of archive runs: nothing was dropped
     throw e;
   }
 }
@@ -146,12 +148,12 @@ export function auditArchiveBacklog(cands: readonly ArchiveCandidateState[], o: 
   const finished = (o.runs ?? []).filter((r) => r.status === "dropped" || r.status === "expired" || (o.mode === "export" && r.status === "verified"));
   const sorted = [...cands]
     .filter((c) => c.status !== "dropped" && c.status !== "expired" && !(o.mode === "export" && c.status === "verified"))
-    .sort((a, b) => a.partition.localeCompare(b.partition));
+    .sort((a, b) => cmp(a.partition, b.partition));
   const pending = sorted.map((c, i) => {
     let start = Math.max(archiveDueAt(c.month_start, o.retentionMonths).getTime(), seen);
     if (i === 0) {
       // the month before it that the archive finished last: its time starts this month's turn
-      const before = finished.filter((r) => r.partition < c.partition).sort((a, b) => b.partition.localeCompare(a.partition))[0];
+      const before = finished.filter((r) => r.partition < c.partition).sort((a, b) => cmp(b.partition, a.partition))[0];
       if (before) {
         const t = Math.max(...[timeOf(before.verified_at), timeOf(before.dropped_at)].filter(Number.isFinite));
         if (Number.isFinite(t)) start = Math.max(start, t);

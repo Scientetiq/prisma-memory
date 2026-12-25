@@ -1052,7 +1052,7 @@ case "$sub" in
       echo "ready: the link services ${down% } are stopped by edge-link down, on purpose (edge-link up starts them); not counted as a failure"
     elif [ -n "$down" ]; then
       bad=1
-      echo "ready: FAILED the link services ${down% } do not run; Docker starts them again after a failure, not after a restart. They come back with, as $inst on the server: cd $home/prisma-memory && deploy/compose/setup edge-link boot (it starts only what a restart stopped, never what edge-link down stopped)"
+      echo "ready: FAILED the link services ${down% } do not run; Docker starts them again after a failure, not after a restart. They come back with, as $inst on the server: cd $home/prisma-memory && deploy/compose/setup edge-link boot (only while the core runs, it starts those of them that have a container, whatever stopped them; it starts memory-callexec only while the anchors carry the calls from outside, and nothing after edge-link down)"
     fi
     all="$(stopped link-all)"
     if [ -n "$all" ]; then

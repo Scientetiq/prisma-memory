@@ -3,7 +3,7 @@ import type { M } from "../settings-integrations.ts";
 
 export default overlay<typeof M>()({
   converter_url:
-    "Conversor de documentos: URL base sin /api/v1, por ejemplo http://converter.example.com. Si se deja vacío, se admiten Markdown, texto sin formato y PDF, y la memoria lee por sí misma la capa de texto de los PDF. Para reconocer escaneos y leer archivos de ofimática hace falta un servicio de conversión del tipo que admite esta versión, y ese servicio no está disponible públicamente en esta versión",
+    "Conversor de documentos: URL base sin /api/v1, por ejemplo http://converter.example.com. Si se deja vacío, se admiten Markdown, texto sin formato, PDF y CSV, y la memoria lee por sí misma la capa de texto de los PDF y la tabla de los CSV. Para reconocer escaneos y leer archivos de Word, PowerPoint y Excel hace falta un servicio de conversión del tipo que admite esta versión, y ese servicio no está disponible públicamente en esta versión",
   converter_login:
     "Nombre de usuario de la cuenta de servicio del conversor. La cuenta necesita los roles admin_upload y export_manager. Se puede comprobar con el botón «Comprobar conexión» del panel",
   converter_password: "Contraseña de la cuenta de servicio del conversor (se guarda cifrada)",
@@ -39,7 +39,7 @@ export default overlay<typeof M>()({
   converter_dedup:
     "Antes de enviar un documento al conversor, buscar si ya se envió un archivo con el mismo contenido. Con «document», se vuelve a procesar en el conversor el documento de la misma clase que se haya encontrado, sin crear otra copia. Cada registro se procesa por separado y nunca se reutilizan resultados de otros registros. Con «off», cada archivo se vuelve a enviar",
   converter_formats:
-    "Formatos de documentos admitidos para la conversión a texto: pdf, docx, doc, odt, rtf, pptx, ppt, odp, xlsx, ods, csv. La lista cuenta para los archivos de ofimática: PDF se admite siempre y, sin conversor, la memoria lee por sí misma la capa de texto de los PDF. La memoria solo admite archivos de Word, PowerPoint y Excel si un conversor conectado admite la conversión rápida de documentos de oficina. Nunca se admiten archivos de ofimática con macros o protegidos con contraseña ni hojas de cálculo antiguas en formato .xls",
+    "Formatos de documentos admitidos para la conversión a texto: pdf, docx, doc, odt, rtf, pptx, ppt, odp, xlsx, ods, csv. La lista cuenta para los archivos de ofimática: PDF se admite siempre; sin conversor también se admite CSV, sea cual sea la lista, y la memoria lee ambos por sí misma. Con un conversor, CSV se admite si csv está en la lista y el conversor admite la conversión rápida de documentos de oficina; en ese caso lo lee el conversor. La memoria solo admite archivos de Word, PowerPoint y Excel si un conversor conectado admite la conversión rápida de documentos de oficina. Nunca se admiten archivos de ofimática con macros o protegidos con contraseña ni hojas de cálculo antiguas en formato .xls",
   converter_office_test_hook:
     "Solo para pruebas: admite archivos de Word, PowerPoint y Excel de personas con cuentas de prueba (attrs.test, dominio de prueba, sin perfil de demostración ni vínculo con el directorio) antes de habilitarlos para el resto, para comprobar el conversor en funcionamiento. Solo funciona si el conversor admite la conversión rápida de documentos de oficina. Para las demás personas se aplica la lista de formatos. Mientras esté activado, el estado de salud es degradado",
   connectors_daily_items:

@@ -344,7 +344,7 @@ export function sessionRoutes(app: App): Hono<Env> {
     } finally { tx.release(); }
     if (!target || revoked < 1) return missing();
     const op = current ? "admin_session_end_current" : own ? "admin_session_end_own" : "admin_session_end";
-    // admin_person is reserved for the audit actor; target_person is the owner (registry addition requested from K).
+    // admin_person is reserved for the audit actor; target_person is the owner of the session.
     await adminAudit(app, c, op, { session: target.id, count: revoked,
       ...(!own ? { target_person: target.person_id, local_login: target.local_login } : {}) });
     return c.json({ revoked });

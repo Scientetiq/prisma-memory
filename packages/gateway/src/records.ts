@@ -2,7 +2,7 @@
 // The LLM classifies — the code decides: the class, space, owner, area and time are set by the gateway.
 import { createHash } from "node:crypto";
 import { carryOrgReview, despiteSettings, nightWindowOf, ensureProjectEntity, entityNameNeedsOpenCheck, exemptKindOf, inWindow, log, projectEntityReadable, undoCarryOrgReview, type NightWindow,
-         type OrgReviewState, type DerivedKind, type ConverterFormat, CHAIN_TREE, CONVERSION_ROUTE_READER, safeFileName, SUPERSEDED_STAGE_NOTE, supersedeInTx, WALL_TIME, zonedWallToInstant } from "@memory/shared";
+         type OrgReviewState, type DerivedKind, type ConverterFormat, CHAIN_TREE, CONVERSION_ROUTE_OFFICE, CONVERSION_ROUTE_READER, safeFileName, SUPERSEDED_STAGE_NOTE, supersedeInTx, WALL_TIME, zonedWallToInstant } from "@memory/shared";
 import type pg from "pg";
 import { acceptedReasons, archivedDenied, classDenied, entityId, estimateTokens, invalid, MemoryError, neverOpenFindings, newId, openableByWord, openCheckFallback, openCheckView, openCheckViewOf, parseEntityKey,
          parseOpenCheckAccepted, parseOpenCheckFallback, recordPath, tooLarge, tx, type ByWordConfirmation, type DataClass, type EntityKey, type OpenCheckFallback, type OpenCheckText,
@@ -20,6 +20,7 @@ import { nightCapped } from "./night-cap.ts";
 import { nowPriorityOf } from "./queue.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp, nf } from "@memory/shared";
 
 /**
  * A record's place in the queue: the "now" lane — while the record has `process_now_at` (meeting intake
@@ -118,7 +119,7 @@ export async function stagesOf(db: pg.Pool | pg.PoolClient, recordId: string, op
   // terminal — "a retry gives the same refusal": the panel shows this instead of a useless "Retry" button
   return rows.map((r) => ({ stage: r.stage, status: r.status, version: r.version, attempts: r.attempts, terminal: r.terminal === true, last_error: r.last_error, updated_at: new Date(r.updated_at).toISOString(),
                             ...(ext ? { retry_at: t(r.retry_at), busy_retries: r.busy_retries ?? 0, slow_retries: r.slow_retries ?? 0, first_busy_at: t(r.first_busy_at) } : {}) }))
-    .sort((a, b) => stageRank(a.stage) - stageRank(b.stage) || a.stage.localeCompare(b.stage));
+    .sort((a, b) => stageRank(a.stage) - stageRank(b.stage) || cmp(a.stage, b.stage));
 }
 
 /**
@@ -487,15 +488,15 @@ export function edgeOriginAttrs(caller: Caller): { edge?: { connection_id: strin
 /**
  * Where a record headed for a shared open space (a team, a project, the company space) goes when the open-data check finds
  * something in it (contracts/edge/calls.md 11): its author's own personal space, as closed. Only a person's new record of their
- * own — not a service or a connector, not a new version, not a retelling (handing over a meeting decision), not a profile, a guide
- * or a meeting copy: those get the ordinary refusal (null).
+ * own — not a service or a connector, not a new version, waiting for its text or not, not a retelling (handing over a meeting
+ * decision), not a profile, a guide or a meeting copy: those get the ordinary refusal (null).
  */
 async function redirectHome(app: App, caller: Caller, n: NewRecord): Promise<SpaceAccess | null> {
   if (caller.principalType !== "person" || !caller.person || caller.service || n.ownerId !== caller.person.id) return null;
   // a connector delivers into its target space or holds the item (connectors/deliver.ts): its label is connectorClientLabel's
   if (caller.clientLabel?.startsWith("connector:")) return null;
   if (n.space.kind !== "team" && n.space.kind !== "project" && n.space.kind !== "org") return null;
-  if (n.derivation || n.supersedesId || n.orgVia || n.meetingOrigin || n.type === "profile" || n.type === "transcript") return null;
+  if (n.derivation || n.supersedesId || n.attrs?.version_pending || n.orgVia || n.meetingOrigin || n.type === "profile" || n.type === "transcript") return null;
   const home = await resolveSpace(app, caller, "me");
   return home && home.kind === "personal" && home.owner_id === caller.person.id && canWrite(home) ? home : null;
 }
@@ -816,7 +817,7 @@ export const sourceHash = (bytes: Buffer, meta: Record<string, string | number>)
  */
 export function uploadHashes(bytes: Buffer, filename: string): Buffer[] {
   const head = createHash("sha256").update(bytes).update("\0");
-  return [...new Set([filename.normalize("NFC"), filename, filename.normalize("NFD")])]
+  return [...new Set([nf(filename, "NFC"), filename, nf(filename, "NFD")])]
     .map((name) => head.copy().update(JSON.stringify(Object.entries({ filename: name, size: bytes.length }).sort())).digest());
 }
 
@@ -831,7 +832,7 @@ export function originalKey(instanceId: string, at: Date, hash: Buffer, recordId
   if (Buffer.byteLength(safe, "utf8") > 120) {
     // Keep the supported extension and a digest of the complete NFC name; count bytes without splitting code points.
     const ext = /\.[a-z0-9]{1,10}$/i.exec(safe)?.[0] ?? "";
-    const suffix = `-${createHash("sha256").update(name.normalize("NFC")).digest("hex").slice(0, 10)}${ext}`;
+    const suffix = `-${createHash("sha256").update(nf(name, "NFC")).digest("hex").slice(0, 10)}${ext}`;
     const budget = 120 - Buffer.byteLength(suffix), stem = ext ? safe.slice(0, -ext.length) : safe;
     let prefix = "", used = 0;
     for (const char of stem) {
@@ -893,10 +894,12 @@ export function conversionView(attrs: Record<string, any> | null | undefined, st
   const out: Record<string, unknown> = { status };
   // verdict and extraction_state — the run result and the text availability at the converter, for analysis
   for (const k of ["error_kind", "profile", "export_profile", "verdict", "extraction_state", "run_id", "document_id", "export_id", "converted_at"] as const)
-    if (typeof c[k] === "string") out[k] = c[k];
+    // the mark of a cycle started again keeps the kind of the failure before it for a while: given out for a failed one only
+    if (typeof c[k] === "string" && (k !== "error_kind" || status === "failed")) out[k] = c[k];
   if (typeof c.certified === "boolean") out.certified = c.certified;
-  // the stored route chosen when the document was accepted (`pdf_text` — the built-in PDF reader), pending and failed too: it does not say whether text was obtained
-  if (c.route === CONVERSION_ROUTE_READER) out.route = CONVERSION_ROUTE_READER;
+  // the stored route chosen when the document was accepted (`pdf_text` — the built-in PDF reader, `office_text` — the
+  // built-in office reader), pending and failed too: it does not say whether text was obtained
+  if (c.route === CONVERSION_ROUTE_READER || c.route === CONVERSION_ROUTE_OFFICE) out.route = c.route;
   if (status === "pending") {
     const phase: ConversionPhaseView = PHASE_VIEW[typeof c.phase === "string" ? c.phase : ""] ?? "queued";
     out.phase = phase;

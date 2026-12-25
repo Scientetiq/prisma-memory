@@ -130,6 +130,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const hits = res?.ok ? res.data.hits : [];
   const { strong, weak, top } = splitHits(hits, mode, page > 1 ? { top: firstTop, minShown: 0 } : {});
   const allWeak = !strong.length && weak.length > 0;
+  // the notes of the answer, shown with hits and without; the two hints about filters are left out
+  const shownNotes = res?.ok ? (res.data.notes ?? []).filter((n) => !/filters\.(archived|space)/.test(n)) : [];
+  const notesLine = shownNotes.length ? <p className="hint">{shownNotes.join(" ")}</p> : null;
   const terms = q ? queryTerms(q) : [];
   const hasNext = Boolean(res?.ok && hits.length === LIMIT && page < MAX_PAGES);
   const atLimit = Boolean(res?.ok && hits.length === LIMIT && page === MAX_PAGES);
@@ -248,14 +251,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               {res!.code === "class_denied" ? <div className="hint">{M.thisSearchIncludesClosedRecordsButOnly}</div> : null}
             </Notice>
           ) : !hits.length ? (
-            page > 1 ? <Empty>{rich(M.nothingOnThisPageBackToLine, { tag1: (children) => <Link href={pageHref(1)} prefetch={false}>{children}</Link> })}</Empty>
-              : <Empty icon="search">{rich(M.nothingFoundLine, null, { value1: advice && mode !== "recent" ? <> {advice}</> : null, value2: hasArchive && !archivedAsked && !spaceArchived ? <> {M.archivedProjectsWereNotSearchedSelect}{ARCHIVE_MESSAGES.includeArchivedRecords}{M.inFilters}</> : null })}</Empty>
+            <>
+              {notesLine}
+              {page > 1 ? <Empty>{rich(M.nothingOnThisPageBackToLine, { tag1: (children) => <Link href={pageHref(1)} prefetch={false}>{children}</Link> })}</Empty>
+                : <Empty icon="search">{rich(M.nothingFoundLine, null, { value1: advice && mode !== "recent" ? <> {advice}</> : null, value2: hasArchive && !archivedAsked && !spaceArchived ? <> {M.archivedProjectsWereNotSearchedSelect}{ARCHIVE_MESSAGES.includeArchivedRecords}{M.inFilters}</> : null })}</Empty>}
+            </>
           ) : (
             <>
-              {(() => {
-                const notes = (res!.data.notes ?? []).filter((n) => !/filters\.(archived|space)/.test(n));
-                return notes.length ? <p className="hint">{notes.join(" ")}</p> : null;
-              })()}
+              {notesLine}
               <ol className="hits search-hits" start={shownBefore + 1}>{(allWeak ? weak : strong).map(row)}</ol>
               {weak.length && !allWeak ? (
                 <details className="weak">

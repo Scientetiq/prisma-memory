@@ -42,7 +42,7 @@ export const converterState: Messages<typeof en.converterState> = {
   noOrphans: "Journal illisible : les copies inutilisées chez le convertisseur ne sont pas disponibles",
   reruns: (n: number) => `nouvelles tentatives de reconnaissance : ${n}`,
   newRuns: (n: number) => `nouveaux traitements : ${n}`,
-  terminal: (state: string) => `${state} : une nouvelle tentative produira le même refus`,
+  terminal: (state: string) => `${state} : les nouvelles tentatives automatiques sont arrêtées`,
   other: "autre",
   missingRoles: (roles: string) => `Le compte de la mémoire n’a pas les droits requis chez le convertisseur : ${roles}`,
   woken: (n: number) => `Les documents en attente reprennent maintenant : ${n}`,

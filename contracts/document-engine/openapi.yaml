@@ -1,10 +1,11 @@
 openapi: 3.1.0
 info:
   title: Document engine · open HTTP contract
-  version: 0.4.0
+  version: 0.5.0
   x-version-notes:
     - "Version 0.3.0: the first public version."
     - "Version 0.4.0: the descriptions call today's engine the document converter and its adapter the converter's adapter, and the versioning section states what the version covers and what each revision carries. The descriptions of the strict answer schemas, of `deadline_sec` and of the worked-example shape state what they define. No route, schema field, code or rule changes."
+    - "Version 0.5.0: the method code `csv` is registered: text taken from the records of a CSV file, not recognition. No route, schema field or rule changes."
   summary: How the document pipeline core talks to a document engine over HTTP
   description: |
     The open HTTP contract between the core of the document pipeline and a document engine: the optional
@@ -159,7 +160,8 @@ info:
 
     **Changes.** 0.3.0 — the first public version. 0.4.0 — the descriptions call today's engine the document
     converter and its adapter the converter's adapter, and the versioning section states what the version covers and
-    what each revision carries; no route, schema field, code or rule changes.
+    what each revision carries; no route, schema field, code or rule changes. 0.5.0 — the method code `csv` is
+    registered; no route, schema field or rule changes.
 servers:
   - url: https://document-engine.example.com
     description: Base URL of the engine, taken from the installation settings

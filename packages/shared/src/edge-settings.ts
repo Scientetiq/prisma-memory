@@ -13,7 +13,8 @@ export { AUTHCHECK_PDC_MAX_AGE_SEC, AUTHCHECK_READINESS_EDGE_KEYS, authcheckRead
 
 export type EdgeRange = (
   | { type: "bool" }
-  | { type: "int"; min: number; max: number; off?: number }
+  // offCounted: the extra value `off` means "counted from the number of people", not "disabled" (the refusal says so)
+  | { type: "int"; min: number; max: number; off?: number; offCounted?: true }
   | { type: "enum"; values: readonly string[] }
   | { type: "text"; max: number; line?: boolean }
   | { type: "list"; max: number; itemMax: number }
@@ -128,8 +129,8 @@ const RANGES_BY_STAGE: Readonly<Record<Stage, Readonly<Record<string, EdgeRange>
     "edge.password_failures_per_window": { type: "int", min: 1, max: 3 },
     "edge.password_window_min": { type: "int", min: 15, max: 1440 },
     "edge.password_failures_per_day": { type: "int", min: 1, max: 20 },
-    "edge.team_link_failures_per_hour": { type: "int", min: 3, max: 1000 },
-    "edge.team_link_failures_per_day": { type: "int", min: 3, max: 10000 },
+    "edge.team_link_failures_per_hour": { type: "int", min: 3, max: 1000, off: 0, offCounted: true },
+    "edge.team_link_failures_per_day": { type: "int", min: 3, max: 10000, off: 0, offCounted: true },
     "edge.link_failures_before_freeze": { type: "int", min: 5, max: 100 },
     "edge.team_link_pause_min": { type: "int", min: 5, max: 1440 },
     "edge.personal_links": { type: "bool" },
@@ -243,7 +244,8 @@ function typeProblems(r: EdgeRange, value: unknown): string[] {
       return typeof value === "boolean" ? [] : [tr(SP_EDGE.yesOrNoTrueOrFalse)];
     case "int":
       if (typeof value === "number" && Number.isInteger(value) && (value === r.off || (value >= r.min && value <= r.max))) return [];
-      return [tr(SP_EDGE.anIntegerFromTo, { min: r.min, max: r.max, value: r.off !== undefined ? tr(SP_EDGE.orOffDisabled, { off: r.off }) : "" })];
+      return [tr(SP_EDGE.anIntegerFromTo, { min: r.min, max: r.max,
+                                           value: r.off === undefined ? "" : tr(r.offCounted ? SP_EDGE.orOffCounted : SP_EDGE.orOffDisabled, { off: r.off }) })];
     case "enum":
       return typeof value === "string" && r.values.includes(value) ? [] : [tr(SP_EDGE.allowedValues, { values: r.values.map((v) => `"${v}"`).join(", ") })];
     case "text":

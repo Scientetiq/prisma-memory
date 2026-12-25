@@ -24,6 +24,7 @@ import { fromWorkplace } from "./workplace.ts";
 import { currentListener } from "./admin-plane/listeners.ts";
 import { REQUEST_ANSWER } from "./messages/request-answers.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 export type Channel = "internal" | "agent" | "external";
 export interface RequestChannel {
@@ -399,7 +400,7 @@ export function onceIn(app: App, key: string, ms: number, now = Date.now()): boo
 export function proxyHostsSeen(app: App, now = Date.now()): Array<{ host: string; count: number }> {
   const hosts = stateOf(app).hosts;
   for (const [h, v] of hosts) if (now - v.last >= HOUR_MS) hosts.delete(h);
-  return [...hosts].map(([host, v]) => ({ host, count: v.count })).sort((a, b) => b.count - a.count || a.host.localeCompare(b.host));
+  return [...hosts].map(([host, v]) => ({ host, count: v.count })).sort((a, b) => b.count - a.count || cmp(a.host, b.host));
 }
 
 /**
@@ -412,7 +413,7 @@ export function untrustedProxiesSeen(app: App, now = Date.now()): Array<{ sock: 
   for (const [k, v] of lost) if (now - v.last >= HOUR_MS) lost.delete(k);
   const proxies = trustedProxies(app);
   return [...lost].filter(([sock]) => !inList("access.trusted_proxies", proxies, bareAddress(sock)))
-    .map(([sock, v]) => ({ sock, count: v.count })).sort((a, b) => b.count - a.count || a.sock.localeCompare(b.sock));
+    .map(([sock, v]) => ({ sock, count: v.count })).sort((a, b) => b.count - a.count || cmp(a.sock, b.sock));
 }
 
 function noteSeen(app: App, rc: RequestChannel, now = Date.now()): void {

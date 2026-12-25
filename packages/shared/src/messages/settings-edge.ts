@@ -177,12 +177,12 @@ export const M = defineMessages("shared.settings-edge", {
     ru: "Неверных паролей извне на учётную запись за сутки — не больше (1–20); дальше вход извне для неё приостановлен до конца суток",
   },
   team_link_failures_per_hour: {
-    en: "Refused sign-ins through one team link in an hour — at most (3–1000); over it the link is paused for new sign-ins and the administrators are alerted",
-    ru: "Отказов входа по одной ссылке команды за час — не больше (3–1000); сверх этого новые входы по ссылке приостанавливаются, администраторам — оповещение",
+    en: "Refused sign-ins through one team link in an hour — at most. 0 — counted from the number of people with access from outside: one for every five people, at least 20, at most 1000. 3–1000 — this number. Over it the link is paused for new sign-ins and the administrators are alerted",
+    ru: "Отказов входа по одной ссылке команды за час — не больше. 0 — считается по числу людей с доступом извне: один на каждых пятерых, не меньше 20, не больше 1000. 3–1000 — это число. Сверх него новые входы по ссылке приостанавливаются, администраторам — оповещение",
   },
   team_link_failures_per_day: {
-    en: "Refused sign-ins through one team link in a day — at most (3–10000); over it the link is paused for new sign-ins and the administrators are alerted",
-    ru: "Отказов входа по одной ссылке команды за сутки — не больше (3–10000); сверх этого новые входы по ссылке приостанавливаются, администраторам — оповещение",
+    en: "Refused sign-ins through one team link in a day — at most. 0 — counted from the number of people with access from outside: three times the number counted for an hour, at least 60, at most 3000. 3–10000 — this number. Over it the link is paused for new sign-ins and the administrators are alerted",
+    ru: "Отказов входа по одной ссылке команды за сутки — не больше. 0 — считается по числу людей с доступом извне: втрое больше числа, посчитанного за час, не меньше 60, не больше 3000. 3–10000 — это число. Сверх него новые входы по ссылке приостанавливаются, администраторам — оповещение",
   },
   team_link_pause_min: {
     en: "How long an automatic pause of a team link lasts, minutes (5–1440): new sign-ins through it are refused, connections made through it keep working; an administrator may lift it earlier",

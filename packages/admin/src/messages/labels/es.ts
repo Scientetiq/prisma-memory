@@ -173,9 +173,9 @@ export const LABELS_TEXT: Messages<typeof en.LABELS_TEXT> = {
     searchSliceOther: "otro",
     unknown: "se desconoce",
     conversionTextPartial: "el texto extraído puede estar incompleto o sin comprobar. Revisa el archivo original",
-    conversionOpenPartial: "no se pudo comprobar el documento por completo. Este archivo no se admite en un espacio compartido. Súbelo a un espacio de equipo cerrado",
     conversionOpenPartialKept: "no se pudo comprobar el documento por completo, así que el archivo no está disponible. El texto extraído está en esta página",
-    conversionTextNotFound: "no se obtuvo texto legible del archivo. El registro no se puede encontrar por las palabras del documento. Sube un PDF con texto que puedas seleccionar y copiar. Si las páginas del archivo son imágenes, para leerlo hace falta un conversor de documentos capaz de reconocer texto",
+    conversionTextNotFoundPdf: "no se obtuvo texto legible del archivo. El registro no se puede encontrar por las palabras del documento. Sube un PDF con texto que puedas seleccionar y copiar. Si las páginas del archivo son imágenes, para leerlo hace falta un conversor de documentos capaz de reconocer texto",
+    conversionTextNotFound: "no se obtuvo texto legible del archivo. El registro no se puede encontrar por las palabras del documento. Sube un archivo que tenga texto",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head}: ${why}` : head,
     originalPartial: "El archivo no está disponible: no se pudo comprobar el documento por completo. El texto extraído está en esta página.",
@@ -309,8 +309,8 @@ export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES
     converter_auth: "el conversor rechazó las credenciales. Consulta con la administración",
     converter_timeout: "el conversor no respondió a tiempo",
     converter_rejected: "el conversor rechazó el archivo y no lo procesó",
-    converter_no_text: "no se encontró texto en el archivo. Parece que contiene páginas escaneadas o fotografiadas. Sube un PDF con texto que puedas seleccionar y copiar. Si las páginas del archivo son imágenes, para leerlo hace falta un conversor de documentos capaz de reconocer texto",
-    converter_run_gone: "se perdió el intento de conversión. Vuelve a subir el archivo",
+    converter_no_text: "no se encontró texto en el archivo. Sube un archivo que tenga texto",
+    converter_run_gone: "se perdió el intento de conversión. Vuelve a subir el archivo con otro nombre: será un documento nuevo y este registro se conservará",
     converter_http: "la conversión falló por un error durante el procesamiento. La administración puede reintentarla",
     converter_network: "el conversor no respondió. La administración puede reintentar la conversión",
     converter_fail_retryable: "el conversor no pudo procesar el archivo. Puedes seleccionar «Procesar ahora»",
@@ -321,16 +321,35 @@ export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES
     converter_copies_limit: "el conversor perdió varias veces el archivo subido. La administración puede reintentar la conversión",
     converter_doc_error: "el conversor no devuelve el resultado de este documento. La administración revisará el error",
     converter_encrypted: "el archivo tiene contraseña. Quítala y vuelve a subirlo",
-    converter_malformed: "el archivo está dañado. Guárdalo de nuevo y súbelo otra vez",
-    converter_gave_up: "el conversor no pudo procesar el documento",
+    converter_malformed: "el archivo está dañado. Corrígelo y sube el archivo corregido",
+    converter_gave_up: "no se pudo procesar el documento",
     converter_unexpected: "el procesamiento falló. La administración revisará el error",
     converter_patience: "el conversor lleva mucho tiempo sin responder. La administración puede reintentar la conversión",
     converter_assurance_conflict: "el conversor no devolvió texto en este intento. La administración revisará el error",
-    original_changed: "el archivo almacenado ha cambiado. Vuelve a subirlo",
-    original_missing: "el archivo original no se guardó. Vuelve a subirlo",
-    open_check: "el texto del documento no superó la comprobación para un espacio compartido. Súbelo a un espacio de equipo cerrado",
+    original_changed: "el archivo almacenado ha cambiado. Vuelve a subir el archivo con otro nombre: será un documento nuevo y este registro se conservará",
+    original_missing: "este registro no contiene ningún archivo. Vuelve a subir el archivo con otro nombre: será un documento nuevo y este registro se conservará",
+    open_check: "el documento no superó la comprobación para datos abiertos a los agentes",
+    open_check_later: "no se pudo hacer la comprobación para datos abiertos a los agentes. Vuelve a subir el documento más tarde",
+    open_check_partial: "no se pudo comprobar el documento por completo. Súbelo a un espacio cerrado cuyos miembros puedan leerlo",
+    open_check_finding: "el documento no superó la comprobación para datos abiertos a los agentes. Súbelo a un espacio cerrado cuyos miembros puedan leerlo",
     open_check_fallback_failed: "el cambio a acceso cerrado tras una detección falló varias veces. El documento está oculto y nadie puede descargar el archivo. El archivo original se conserva en un equipo o proyecto. Al seleccionar «Reintentar» en «Cambios de clase de datos», el documento pasará a acceso cerrado y la conversión continuará automáticamente",
     version_refused: "la versión nueva no se añadió al documento",
+};
+
+export const CONVERSION_PDF_TITLES: Messages<typeof en.CONVERSION_PDF_TITLES> = {
+    converter_no_text: "no se encontró texto en el archivo. Parece que contiene páginas escaneadas o fotografiadas. Sube un PDF con texto que puedas seleccionar y copiar. Si las páginas del archivo son imágenes, para leerlo hace falta un conversor de documentos capaz de reconocer texto",
+};
+
+export const CONVERSION_OFFICE_TITLES: Messages<typeof en.CONVERSION_OFFICE_TITLES> = {
+    converter_too_large: "la tabla es demasiado grande para leerla completa. El texto preparado puede ocupar alrededor de 1 MB y cada valor lleva en él el nombre de su columna, así que basta un archivo de unos cientos de kilobytes para alcanzar ese límite. Además, un CSV puede tener como máximo 4 MB, 100\u00a0000 filas, 256 columnas y 65\u00a0536 caracteres por celda (algunos, como muchos emojis, cuentan como más de uno). Divide el archivo en partes o acorta las celdas largas y vuelve a subirlo",
+    converter_no_text: "no se encontró texto en el archivo: la tabla está vacía. Sube un archivo corregido que tenga texto en sus celdas",
+};
+
+export const CONVERSION_VERSION_TITLES: Messages<typeof en.CONVERSION_VERSION_TITLES> = {
+    original_changed: "el archivo almacenado ha cambiado. Vuelve a subir el archivo como nueva versión del documento",
+    original_missing: "este registro no contiene ningún archivo. Vuelve a subir el archivo como nueva versión del documento",
+    converter_run_gone: "se perdió el intento de conversión. Vuelve a subir el archivo como nueva versión del documento",
+    open_check_later: "no se pudo hacer la comprobación para datos abiertos a los agentes. Vuelve a subir el archivo más tarde como nueva versión del documento",
 };
 
 export const AGENT_FILE_WHY_TEXT: Messages<typeof en.AGENT_FILE_WHY_TEXT> = {
@@ -431,7 +450,7 @@ export const MOVE_VIA_TITLES: Messages<typeof en.MOVE_VIA_TITLES> = {
 export const MOVE_CONFIRMATION_TITLES: Messages<typeof en.MOVE_CONFIRMATION_TITLES> = { agent_relayed: "a petición de la persona, a través de un agente", human_workplace: "por una persona en el portal" };
 
 export const OPEN_CHECK_VIA_TITLES: Messages<typeof en.OPEN_CHECK_VIA_TITLES> = {
-    remember: "guardar en la memoria", upload: "subir archivo", promote: "mover", open: "mostrar a los agentes", convert: "PDF tras la conversión", move: "cambio de clase de datos", derive: "generado por el modelo",
+    remember: "guardar en la memoria", upload: "subir archivo", promote: "mover", open: "mostrar a los agentes", convert: "comprobación tras extraer el texto", move: "cambio de clase de datos", derive: "generado por el modelo",
     space: "nombre del espacio",
     open_word: "apertura a petición de una persona",
     link: "enlace del registro",

@@ -4,8 +4,10 @@ import type { CallerKind } from "./crypto.ts";
 import { readCredentialText } from "./credentials.ts";
 import { log } from "./log.ts";
 import { pgTls } from "./pg-tls.ts";
+import { poolMax, type PoolService } from "./pool-budget.ts";
 import { APP_DERIVE_KEY, appDeriveKeyFromFile, passwordFor, PG_APP_PASSWORD_REFUSED, SecretsConfigError, secretsMode, type SecretsMode } from "./secrets.ts";
 export { pgTls, PgTlsConfigError } from "./pg-tls.ts";
+export * from "./pool-budget.ts";
 export { APP_DERIVE_KEY, GATEWAY_DB_ROLES, loadServiceSecrets, parseSecretsMode, passwordFor, SECRETS_MODES, SecretsConfigError, secretsMode, WORKER_DB_ROLES, type LinkKeys, type SecretsMode, type ServiceSecrets } from "./secrets.ts";
 
 export type DataClass = "open" | "closed";
@@ -54,13 +56,14 @@ export class ClosedAccessDenied extends Error {
 
 export interface ClassScope { classes: readonly DataClass[]; tier: "T0" | "T1" | "T2" | "system"; keyKind?: CallerKind }
 
-export const AUDIT_LINK_POOL = { max: 2, connectMs: 100, statementMs: 250, queryMs: 300 } as const;
+// Timeouts of the pools below; their maxima are in pool-budget.ts.
+export const AUDIT_LINK_POOL = { connectMs: 100, statementMs: 250, queryMs: 300 } as const;
 
-export const CONTROL_LOCK_POOL = { max: 4, connectMs: 10_000 } as const;
+export const CONTROL_LOCK_POOL = { connectMs: 10_000 } as const;
 
-export const CONTROL_POOL = { max: 10, connectMs: 15_000 } as const;
+export const CONTROL_POOL = { connectMs: 15_000 } as const;
 
-export const AUDIT_READ_POOL = { max: 3, connectMs: 10_000 } as const;
+export const AUDIT_READ_POOL = { connectMs: 10_000 } as const;
 
 type Counters = Record<string, number>;
 const byTier = (): Counters => ({ T0: 0, T1: 0, T2: 0, system: 0 });
@@ -69,6 +72,7 @@ const byKind = (): Counters => ({ personal: 0, extended: 0, service: 0, system: 
 export class Databases {
   readonly control: pg.Pool;
   readonly audit: pg.Pool;
+  private readonly service: PoolService;
   private readonly open: pg.Pool;
   private readonly closed: pg.Pool;
   private auditReader?: pg.Pool;
@@ -80,8 +84,10 @@ export class Databases {
 
   constructor(private readonly env: Env) {
     const user: DbRole = env.role === "worker" ? "memory_worker" : "memory_gateway";
-    const make = (database: string, max: number, as: DbRole = user, extra: pg.PoolConfig = {}) => {
-      const pool = new pg.Pool({ host: env.pgHost, port: env.pgPort, database, user: as, password: passwordFor(env, as), max, idleTimeoutMillis: 30_000, ...extra, ...this.appName(), ssl: env.pgTls ?? pgTls() });
+    this.service = env.role === "worker" ? "workers" : "gateway";
+    const make = (name: "control" | "open" | "closed" | "audit", extra: pg.PoolConfig = {}) => {
+      const database = `memory_${name}`;
+      const pool = new pg.Pool({ host: env.pgHost, port: env.pgPort, database, user, password: passwordFor(env, user), max: poolMax(this.service, name), idleTimeoutMillis: 30_000, ...extra, ...this.appName(), ssl: env.pgTls ?? pgTls() });
       pool.on("error", (e) => log.warn("pg_pool_error", { database, error: logText(e, "message").slice(0, 200) }));
       pool.on("connect", (client) => {
         let reported = false;
@@ -93,10 +99,10 @@ export class Databases {
       });
       return pool;
     };
-    this.control = make("memory_control", CONTROL_POOL.max, user, env.role === "gateway" ? { connectionTimeoutMillis: CONTROL_POOL.connectMs } : {});
-    this.open = make("memory_open", 10);
-    this.closed = make("memory_closed", 10);
-    this.audit = make("memory_audit", 4);
+    this.control = make("control", env.role === "gateway" ? { connectionTimeoutMillis: CONTROL_POOL.connectMs } : {});
+    this.open = make("open");
+    this.closed = make("closed");
+    this.audit = make("audit");
   }
 
   private appName(): { application_name?: string } {
@@ -124,7 +130,7 @@ export class Databases {
     if (!this.auditReader) {
       this.auditReader = new pg.Pool({
         host: this.env.pgHost, port: this.env.pgPort, database: "memory_audit", user: "memory_audit_reader",
-        password: passwordFor(this.env, "memory_audit_reader"), max: AUDIT_READ_POOL.max, connectionTimeoutMillis: AUDIT_READ_POOL.connectMs,
+        password: passwordFor(this.env, "memory_audit_reader"), max: poolMax(this.service, "audit_read"), connectionTimeoutMillis: AUDIT_READ_POOL.connectMs,
         idleTimeoutMillis: 30_000, ...this.appName(),
         ssl: this.env.pgTls ?? pgTls(),
       });
@@ -141,12 +147,13 @@ export class Databases {
     return this.auditReader;
   }
 
+  /** The gateway's pool of the search link; the workers have none, there the call throws the error of pool-budget.ts. */
   auditLink(): pg.Pool {
     if (!this.auditLinker) {
-      const p = AUDIT_LINK_POOL;
+      const p = AUDIT_LINK_POOL, max = poolMax(this.service, "audit_link");
       this.auditLinker = new pg.Pool({
         host: this.env.pgHost, port: this.env.pgPort, database: "memory_audit", user: "memory_audit_reader",
-        password: passwordFor(this.env, "memory_audit_reader"), max: p.max, idleTimeoutMillis: 60_000,
+        password: passwordFor(this.env, "memory_audit_reader"), max, idleTimeoutMillis: 60_000,
         connectionTimeoutMillis: p.connectMs, statement_timeout: p.statementMs, query_timeout: p.queryMs, ...this.appName(),
         ssl: this.env.pgTls ?? pgTls(),
       });
@@ -160,7 +167,7 @@ export class Databases {
       const as: DbRole = this.env.role === "worker" ? "memory_worker" : "memory_gateway";
       this.controlLocker = new pg.Pool({
         host: this.env.pgHost, port: this.env.pgPort, database: "memory_control", user: as, password: passwordFor(this.env, as),
-        max: CONTROL_LOCK_POOL.max, connectionTimeoutMillis: CONTROL_LOCK_POOL.connectMs, idleTimeoutMillis: 30_000, ...this.appName(),
+        max: poolMax(this.service, "control_locks"), connectionTimeoutMillis: CONTROL_LOCK_POOL.connectMs, idleTimeoutMillis: 30_000, ...this.appName(),
         ssl: this.env.pgTls ?? pgTls(),
       });
       this.controlLocker.on("error", (e) => log.warn("pg_pool_error", { database: "memory_control", pool: "control_locks", error: logText(e, "message").slice(0, 200) }));
@@ -207,6 +214,9 @@ export async function commitOrThrow(c: { query: (sql: string) => Promise<unknown
   if (r?.command === "ROLLBACK") throw new TransactionRolledBack();
 }
 
+/** Clients whose ROLLBACK failed: the transaction may still be open, so tx() does not give them back to the pool. */
+const unended = new WeakSet<object>();
+
 /** tx() on a connection the caller already holds (it stays checked out: the caller releases it). */
 export async function txOn<T>(c: pg.PoolClient, fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
   try {
@@ -215,7 +225,7 @@ export async function txOn<T>(c: pg.PoolClient, fn: (c: pg.PoolClient) => Promis
     await commitOrThrow(c);
     return out;
   } catch (e) {
-    await c.query("ROLLBACK").catch(() => undefined);   // ends the transaction block; the original error is what matters
+    await c.query("ROLLBACK").catch(() => { unended.add(c); });   // the original error is what matters
     throw e;
   }
 }
@@ -226,7 +236,7 @@ export async function tx<T>(pool: pg.Pool, fn: (c: pg.PoolClient) => Promise<T>)
   try {
     return await txOn(c, fn);
   } finally {
-    c.release();
+    if (unended.has(c)) c.release(true); else c.release();
   }
 }
 

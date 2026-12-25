@@ -242,7 +242,7 @@ export const pageText: Messages<typeof en.pageText> = {
   you: (value0: string | number | null | undefined): string => `Sie ${value0}`,
   origin: "Herkunft",
   sourceRecord: "Quelleintrag",
-  retryingWillReceiveTheSameRefusal: " · ein erneuter Versuch wird genauso abgelehnt",
+  retryingWillReceiveTheSameRefusal: " · automatische Wiederholungen wurden eingestellt",
   access: "Zugriff",
   limitedByTheSystemTheRecord: "begrenzt durch das System, aus dem der Eintrag stammt",
   recorded: "Erfasst",

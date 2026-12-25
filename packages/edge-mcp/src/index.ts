@@ -1,4 +1,4 @@
-// edge-mcp, the edge process: /mcp (C1 reads; C2 writes come later), the protected resource metadata
+// edge-mcp, the edge process: /mcp (C1 reads; C2 writes while edge.c2_enabled is on), the protected resource metadata
 // (PRM), the signed skill, originals. Port :8480 is for the proxy only; paths: contracts/edge/routes.yaml.
 // Start-up in order; any refusal: exit code 78 (EX_CONFIG: systemd does not loop the unit) and a log line with the code:
 //   1. settings (edge.json) and anchors (two signatures, serial): bootEdge (config_invalid, anchors_*);

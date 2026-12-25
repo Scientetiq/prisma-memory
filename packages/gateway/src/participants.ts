@@ -16,6 +16,7 @@ import { archivedTeamSpaces } from "./access.ts";
 import { EXTERNAL_ID } from "./auth.ts";
 import type { App, Caller } from "./context.ts";
 import { ldapErrorCode, lookupDirectory } from "./directory.ts";
+import { cmp } from "@memory/shared";
 
 export const CANDIDATES_MAX = 5;
 /** How many participants of one meeting are looked up in the directory: more — "not found" with a warning (no per-meeting load). */
@@ -90,7 +91,7 @@ const LIVE = "p.instance_id = $1 AND p.active AND COALESCE(p.attrs->>'demo','') 
 const likeEscape = (t: string): string => t.replace(/[\\%_]/g, (m) => `\\${m}`);
 const candidate = (p: { display_name: string; department: string | null; login: string }): Candidate => ({ display_name: p.display_name, department: p.department ?? null, login: p.login });
 const byName = (a: { display_name: string; login: string }, b: { display_name: string; login: string }): number =>
-  a.display_name.localeCompare(b.display_name, currentLocale()) || a.login.localeCompare(b.login);
+  cmp(a.display_name, b.display_name, currentLocale()) || cmp(a.login, b.login);
 
 async function byLogin(app: App, login: string): Promise<PersonHit | null> {
   const { rows } = await app.db.control.query(`SELECT p.id, p.login, p.display_name, p.department FROM people p WHERE ${LIVE} AND p.login = $2`, [app.instanceId, login.toLowerCase()]);
@@ -168,8 +169,8 @@ export async function oneInMemory(app: App, input: string): Promise<PersonHit | 
  * Recognize participants. Each input gets its own status in the same order; ambiguous ones in a separate list (intake
  * refuses them as a whole). The directory is asked about those not in memory and about namesakes of a single full name or
  * short login match — at most DIRECTORY_LOOKUPS_MAX times per meeting.
- * `pending` — those waiting for this meeting's first sign-in (a people edit in the workplace): named again by the same login, no
- * a card — "in AD" without a directory search (it was already found there at intake).
+ * `pending` — those waiting for this meeting's first sign-in (a people edit in the workplace): one named again by the same
+ * login who has no card in memory is "in AD" without a directory search (it was already found there at intake).
  */
 export async function resolveParticipants(app: App, inputs: string[], o: { pending?: unknown } = {}): Promise<Resolution> {
   const out: Resolution = { items: [], ambiguous: [], warnings: [], directory: { lookups: 0, found: 0, cached: true, error: null, off: false } };

@@ -172,9 +172,9 @@ export const LABELS_TEXT: Messages<typeof en.LABELS_TEXT> = {
     searchSliceOther: "andere",
     unknown: "unbekannt",
     conversionTextPartial: "der extrahierte Text kann unvollständig oder ungeprüft sein – prüfen Sie das Original",
-    conversionOpenPartial: "das Dokument konnte nicht vollständig geprüft werden: Diese Datei kann nicht in einen gemeinsamen Bereich aufgenommen werden – laden Sie sie in einen geschlossenen Teambereich hoch",
     conversionOpenPartialKept: "das Dokument konnte nicht vollständig geprüft werden, daher ist die Datei selbst nicht verfügbar; der extrahierte Text steht auf dieser Seite",
-    conversionTextNotFound: "aus der Datei wurde kein lesbarer Text gewonnen – der Eintrag kann nicht über Wörter im Dokument gefunden werden: Laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können. Wenn die Seiten der Datei Bilder sind, ist zum Lesen ein Dokumentkonverter nötig, der Text erkennen kann",
+    conversionTextNotFoundPdf: "aus der Datei wurde kein lesbarer Text gewonnen – der Eintrag kann nicht über Wörter im Dokument gefunden werden: Laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können. Wenn die Seiten der Datei Bilder sind, ist zum Lesen ein Dokumentkonverter nötig, der Text erkennen kann",
+    conversionTextNotFound: "aus der Datei wurde kein lesbarer Text gewonnen – der Eintrag kann nicht über Wörter im Dokument gefunden werden: Laden Sie eine Datei hoch, die Text enthält",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head}: ${why}` : head,
     originalPartial: "Die Datei selbst ist nicht verfügbar: Das Dokument konnte nicht vollständig geprüft werden. Der extrahierte Text steht auf dieser Seite.",
@@ -308,8 +308,8 @@ export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES
     converter_auth: "der Konverter hat die Zugangsdaten abgelehnt – wenden Sie sich an die Administration",
     converter_timeout: "der Konverter hat nicht rechtzeitig geantwortet",
     converter_rejected: "der Konverter hat die Verarbeitung der Datei verweigert",
-    converter_no_text: "in der Datei wurde kein Text gefunden – sie enthält offenbar Scans oder Fotos von Seiten; laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können. Wenn die Seiten der Datei Bilder sind, ist zum Lesen ein Dokumentkonverter nötig, der Text erkennen kann",
-    converter_run_gone: "der Umwandlungslauf ging verloren – laden Sie die Datei erneut hoch",
+    converter_no_text: "in der Datei wurde kein Text gefunden – laden Sie eine Datei hoch, die Text enthält",
+    converter_run_gone: "der Umwandlungslauf ging verloren – laden Sie die Datei unter einem anderen Dateinamen erneut hoch: Sie wird ein neues Dokument, und dieser Eintrag bleibt bestehen",
     converter_http: "Umwandlung fehlgeschlagen: Bei der Verarbeitung ist ein Fehler aufgetreten – die Administration kann es erneut versuchen",
     converter_network: "der Konverter hat nicht geantwortet – die Administration kann es erneut versuchen",
     converter_fail_retryable: "der Konverter konnte die Datei nicht verarbeiten – Sie können auf „Jetzt verarbeiten“ klicken",
@@ -320,16 +320,35 @@ export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES
     converter_copies_limit: "der Konverter hat den Upload wiederholt verloren – die Administration kann es erneut versuchen",
     converter_doc_error: "der Konverter liefert das Ergebnis dieses Dokuments nicht zurück – die Administration geht der Ursache nach",
     converter_encrypted: "die Datei ist passwortgeschützt – entfernen Sie das Passwort und laden Sie sie erneut hoch",
-    converter_malformed: "die Datei ist beschädigt – speichern Sie sie erneut und laden Sie sie hoch",
-    converter_gave_up: "der Konverter konnte das Dokument nicht verarbeiten",
+    converter_malformed: "die Datei ist beschädigt – korrigieren Sie sie und laden Sie die korrigierte Datei hoch",
+    converter_gave_up: "das Dokument konnte nicht verarbeitet werden",
     converter_unexpected: "die Verarbeitung ist fehlgeschlagen – die Administration geht der Ursache nach",
     converter_patience: "der Konverter hat lange nicht geantwortet – die Administration kann es erneut versuchen",
     converter_assurance_conflict: "der Konverter hat für diesen Lauf keinen Text geliefert – die Administration geht der Ursache nach",
-    original_changed: "die Datei im Speicher hat sich geändert – laden Sie sie erneut hoch",
-    original_missing: "das Original wurde nicht gespeichert – laden Sie es erneut hoch",
-    open_check: "der Text des Dokuments hat die Prüfung für einen gemeinsamen Bereich nicht bestanden – laden Sie es in einen geschlossenen Teambereich hoch",
+    original_changed: "die Datei im Speicher hat sich geändert – laden Sie die Datei unter einem anderen Dateinamen erneut hoch: Sie wird ein neues Dokument, und dieser Eintrag bleibt bestehen",
+    original_missing: "zu diesem Eintrag gibt es keine Datei – laden Sie die Datei unter einem anderen Dateinamen erneut hoch: Sie wird ein neues Dokument, und dieser Eintrag bleibt bestehen",
+    open_check: "das Dokument hat die Prüfung für Daten, die Agenten offenstehen, nicht bestanden",
+    open_check_later: "die Prüfung für Daten, die Agenten offenstehen, konnte nicht durchgeführt werden – laden Sie das Dokument später erneut hoch",
+    open_check_partial: "das Dokument konnte nicht vollständig geprüft werden – laden Sie es in einen geschlossenen Bereich hoch, dessen Mitglieder es lesen dürfen",
+    open_check_finding: "das Dokument hat die Prüfung für Daten, die Agenten offenstehen, nicht bestanden – laden Sie es in einen geschlossenen Bereich hoch, dessen Mitglieder es lesen dürfen",
     open_check_fallback_failed: "der Wechsel in den geschlossenen Zugriff nach einem Fund ist wiederholt fehlgeschlagen – das Dokument ist verborgen, und niemand kann die Datei herunterladen (das Original bleibt in einem Team oder Projekt erhalten); „Erneut versuchen“ unter „Klassenwechsel“ verschiebt es in den geschlossenen Zugriff, wo die Umwandlung automatisch fortgesetzt wird",
     version_refused: "die neue Version wurde dem Dokument nicht hinzugefügt",
+};
+
+export const CONVERSION_PDF_TITLES: Messages<typeof en.CONVERSION_PDF_TITLES> = {
+    converter_no_text: "in der Datei wurde kein Text gefunden – sie enthält offenbar Scans oder Fotos von Seiten; laden Sie ein PDF mit Text hoch, den Sie markieren und kopieren können. Wenn die Seiten der Datei Bilder sind, ist zum Lesen ein Dokumentkonverter nötig, der Text erkennen kann",
+};
+
+export const CONVERSION_OFFICE_TITLES: Messages<typeof en.CONVERSION_OFFICE_TITLES> = {
+    converter_too_large: "die Tabelle ist zu groß, um vollständig gelesen zu werden. Der aufbereitete Text darf etwa 1 MB umfassen, und jeder Wert steht darin mit dem Namen seiner Spalte; schon eine Datei von einigen hundert Kilobyte kann diese Grenze erreichen. Außerdem darf eine CSV-Datei höchstens 4 MB, 100.000 Zeilen, 256 Spalten und 65.536 Zeichen je Zelle enthalten (manche, etwa viele Emojis, zählen mehrfach). Teilen Sie die Datei auf oder kürzen Sie die langen Zellen und laden Sie sie erneut hoch",
+    converter_no_text: "in der Datei wurde kein Text gefunden: Die Tabelle ist leer – laden Sie eine korrigierte Datei hoch, deren Zellen Text enthalten",
+};
+
+export const CONVERSION_VERSION_TITLES: Messages<typeof en.CONVERSION_VERSION_TITLES> = {
+    original_changed: "die Datei im Speicher hat sich geändert – laden Sie die Datei erneut als neue Version des Dokuments hoch",
+    original_missing: "zu diesem Eintrag gibt es keine Datei – laden Sie die Datei erneut als neue Version des Dokuments hoch",
+    converter_run_gone: "der Umwandlungslauf ging verloren – laden Sie die Datei erneut als neue Version des Dokuments hoch",
+    open_check_later: "die Prüfung für Daten, die Agenten offenstehen, konnte nicht durchgeführt werden – laden Sie die Datei später erneut als neue Version des Dokuments hoch",
 };
 
 export const AGENT_FILE_WHY_TEXT: Messages<typeof en.AGENT_FILE_WHY_TEXT> = {
@@ -430,7 +449,7 @@ export const MOVE_VIA_TITLES: Messages<typeof en.MOVE_VIA_TITLES> = {
 export const MOVE_CONFIRMATION_TITLES: Messages<typeof en.MOVE_CONFIRMATION_TITLES> = { agent_relayed: "Anweisung der Person über einen Agenten", human_workplace: "Person am Arbeitsplatz" };
 
 export const OPEN_CHECK_VIA_TITLES: Messages<typeof en.OPEN_CHECK_VIA_TITLES> = {
-    remember: "Merken", upload: "Upload", promote: "Verschieben", open: "Agenten zeigen", convert: "PDF nach der Umwandlung", move: "Klassenwechsel", derive: "vom Modell erzeugt",
+    remember: "Merken", upload: "Upload", promote: "Verschieben", open: "Agenten zeigen", convert: "Prüfung nach der Textextraktion", move: "Klassenwechsel", derive: "vom Modell erzeugt",
     space: "Name des Bereichs",
     open_word: "auf Anweisung einer Person geöffnet",
     link: "Link zum Eintrag",

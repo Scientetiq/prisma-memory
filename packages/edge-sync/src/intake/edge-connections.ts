@@ -43,7 +43,7 @@ import type { InnerSettings } from "../lib/settings.ts";
 
 /** Events per poll (bridge-api.yaml BackchannelPull.max ≤ 500). */
 export const BACKCHANNEL_MAX = 500;
-/** Pause between polls: a forged connection is revoked within a few seconds (acceptance: ≤ 5 s). */
+/** Pause between polls: a forged connection must be revoked within 5 seconds. */
 export const BACKCHANNEL_INTERVAL_MS = 2_000;
 /** "Disconnect all" more than this many times an hour: alarm. */
 export const REVOKE_ALL_BURST = 5;

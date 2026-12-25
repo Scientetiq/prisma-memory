@@ -47,7 +47,7 @@ export const CONVERTER_BLOCK_TEXT = {
   title: "Document converter",
   state: "converter status",
   holdNew: "Pause new documents",
-  holdNewConfirm: "Pause sending new documents to the converter? Documents already sent will finish processing.",
+  holdNewConfirm: "Pause sending new documents to the converter? Documents already sent will finish processing. The built-in reading of PDF and CSV files is paused too.",
   holdAll: "Pause all",
   holdAllConfirm: "Pause all document conversion? Documents will wait until you select “Resume”.",
   resume: "Resume",
@@ -55,7 +55,7 @@ export const CONVERTER_BLOCK_TEXT = {
   probing: "Checking…",
   accountChangedHint: "Select this only if the memory account at the converter was changed intentionally. Documents sent by the previous account will be sent again.",
   accountChanged: " account changed intentionally",
-  lead: "A suitably configured converter can process the files it supports, scans and office files among them, and the PDF files uploaded while it is connected; without it, the memory reads the text layer of PDF files itself. The converter is shared by everyone and processes documents in order. When it is busy or unavailable, documents wait and resume automatically without using up attempts. A pause also holds the built-in reading of PDF files.",
+  lead: "A suitably configured converter can process the files it supports, scans and office files among them, and the PDF files uploaded while it is connected; without it, the memory reads the text layer of PDF files and the tables of CSV files itself. The converter is shared by everyone and processes documents in order. When it is busy or unavailable, documents wait and resume automatically without using up attempts. An administrator’s pause also holds the built-in reading of PDF and CSV files.",
   confirmNewAccount: "To resend documents with the new account, select “account changed intentionally” and “Check connection”.",
   recent: "Recent conversions ({value1})",
   record: "Record",
@@ -380,6 +380,7 @@ export const UI_TEXT = {
   loadFailed: "Could not load: {value1}.",
   externalUnavailable: "Sign-in from outside is not set up on this server — tell your memory administrator.",
   externalUnavailableAdmin: "Sign-in from outside is not set up on this server: the gateway cannot read the signed trust anchors of the external perimeter (no MCP address). Check the external-server link (setup edge-link) and the gateway log line edge_document_unavailable.",
+  confirmationNotShown: "Nothing was done: the confirmation for this action could not be shown. It needs scripts in the browser. Allow scripts for this site, reload the page and try again.",
 };
 
 export const VIEW_AS_TEXT = {

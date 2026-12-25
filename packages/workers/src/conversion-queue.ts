@@ -2,6 +2,7 @@ import { converterConfig, converterHealth, converterWindowOf, gateNoteMismatch, 
 import { auditWorker, recordsDb, type DbCtx } from "./ctx.ts";
 import { effectiveWindow, stalledPreconditions, STALLED_AFTER_MS, type InFlightRun, type WindowBlock } from "./conversion-rules.ts";
 import { QUEUE_OF, versionFor, type StageJob } from "./stages.ts";
+import { cmp } from "@memory/shared";
 
 export { CONVERTER_WINDOW_DEFAULT, CONVERTER_WINDOW_MAX } from "@memory/shared";
 export const CONVERSION_CANDIDATES_LIMIT = 1000;
@@ -24,12 +25,12 @@ export function converterWindow(ctx: Pick<DbCtx, "settings">): number {
 }
 
 export function orderConversionCandidates(list: ConversionCandidate[]): ConversionCandidate[] {
-  const byAge = [...list].sort((a, b) => a.ingested_at.getTime() - b.ingested_at.getTime() || a.record_id.localeCompare(b.record_id));
+  const byAge = [...list].sort((a, b) => a.ingested_at.getTime() - b.ingested_at.getTime() || cmp(a.record_id, b.record_id));
   const seen = new Map<string, number>(), rn = new Map<ConversionCandidate, number>();
   for (const c of byAge) { const n = (seen.get(c.owner_id) ?? 0) + 1; seen.set(c.owner_id, n); rn.set(c, n); }
   const served = (c: ConversionCandidate): number => c.served_at?.getTime() ?? 0;
   return byAge.sort((a, b) => a.priority - b.priority || rn.get(a)! - rn.get(b)! || served(a) - served(b)
-                              || a.ingested_at.getTime() - b.ingested_at.getTime() || a.record_id.localeCompare(b.record_id));
+                              || a.ingested_at.getTime() - b.ingested_at.getTime() || cmp(a.record_id, b.record_id));
 }
 
 export function conversionPosition(candidates: readonly ConversionCandidate[], cls: DataClass, recordId: string): number {

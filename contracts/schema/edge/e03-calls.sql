@@ -1,9 +1,9 @@
 -- ============================================================================
 -- Prisma Memory · external server · edge-pg: schema calls — calls from outside (contracts/edge/calls.md)
 -- Order of application: e00 → e01 → e02 → e03 (name order). The schema lives in the database of edge-mcp (memory_edge).
--- Section rules: a stage writes only into its own section; one section creates a table, the others use ADD COLUMN
--- IF NOT EXISTS; GRANTs, foreign keys, views and SQL functions refer only backwards in file order; the values of
--- CHECK … IN (…) are set only by the helper memory_check_extend from the registry contracts/schema/enums.json.
+-- The sections -- [P0] … -- [5] are headed by the labels of the stages; some are empty. A table is created in one section
+-- and extended elsewhere by ADD COLUMN IF NOT EXISTS; GRANTs, foreign keys, views and SQL functions refer only backwards
+-- in file order; the helper memory_check_extend sets the values of CHECK … IN (…) (registry contracts/schema/enums.json).
 -- ============================================================================
 
 -- [P0]

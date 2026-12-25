@@ -2,6 +2,8 @@
 // character folding. seen() — the marker skeleton: every space removed; spaced() — the detector skeleton: words kept
 // apart by one space.
 
+import { nf } from "./nf.ts";
+
 /**
  * Line breaks other than \n that a client or model may show as a new line. A line of record text is split by them into
  * "visible lines": each visible line is checked independently, including lines separated by carriage returns
@@ -52,7 +54,7 @@ export const FOLD: ReadonlyMap<string, string> = new Map(CLASSES.flatMap((c) => 
  * and "empty" filler letters removed; any dash is "-"; look-alikes are one Latin letter (FOLD).
  */
 export const seen = (s: string): string => {
-  const plain = s.normalize("NFKD").toLowerCase()
+  const plain = nf(s, "NFKD").toLowerCase()
     .replace(/[\p{C}\p{M}\p{Z}\s\u115f\u1160\u2800\u3164\uffa0]/gu, "")
     .replace(/[\p{Pd}\u2212]/gu, "-");
   let out = "";
@@ -92,7 +94,7 @@ const SPACED_MAX = 4000;
  * units to the replacements. Every step but NFKD, lower case and fold only cuts, removes characters or writes a space, "-"
  * or "'", never a letter: the letter test of instruction-lines.ts relies on it, and so must spacedApart().
  */
-export const spaced = (s: string): string => fold(s.normalize("NFKD").slice(0, SPACED_MAX + 400).toLowerCase()
+export const spaced = (s: string): string => fold(nf(s, "NFKD").slice(0, SPACED_MAX + 400).toLowerCase()
   .replace(/\p{Cf}/gu, "")
   .replace(/[\p{Z}\s\u115f\u1160\u2800\u3164\uffa0]+/gu, " ")
   .replace(/[\p{C}\p{M}]/gu, "")
@@ -102,7 +104,7 @@ export const spaced = (s: string): string => fold(s.normalize("NFKD").slice(0, S
   .slice(0, SPACED_MAX));
 
 /** The second view of the instruction detector: the chain of spaced() written out once more with ONE difference — a control, private-use or unassigned character becomes a space instead of vanishing. For text that holds no such character and no unpaired surrogate both give the same string, as long as the two chains apply the same steps. */
-export const spacedApart = (s: string): string => fold(s.normalize("NFKD").slice(0, SPACED_MAX + 400).toLowerCase()
+export const spacedApart = (s: string): string => fold(nf(s, "NFKD").slice(0, SPACED_MAX + 400).toLowerCase()
   .replace(/\p{Cf}/gu, "")
   .replace(/[\p{Z}\s\u115f\u1160\u2800\u3164\uffa0]+/gu, " ")
   .replace(/[\p{Cc}\p{Co}\p{Cn}]/gu, " ")

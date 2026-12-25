@@ -158,6 +158,10 @@ export const SP_EDGE = defineMessages("shared.setting-problems-edge", {
     en: " or {off} (disabled)",
     ru: " или {off} (отключено)",
   },
+  orOffCounted: {
+    en: " or {off} (counted from the number of people)",
+    ru: " или {off} (считается по числу людей)",
+  },
   aLine: {
     en: "line",
     ru: "строка",

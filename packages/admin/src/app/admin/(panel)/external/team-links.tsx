@@ -10,7 +10,7 @@ import { OnceSecretForm, OnceSecretHolder, OnceSecretView } from "@/components/o
 import { Badge, Chips, Empty, Field, LoadError, Notice, Section, TableWrap } from "@/components/ui";
 import type { Result } from "@/lib/api";
 import { disabledByText, EXTERNAL_ACCESS_MESSAGES } from "@/lib/external-access";
-import { addressUnavailable, audienceOf, createdAutomatically, frozenAutomatically, kindClientId, kindInfo, rootCostApplies, TEAM_LINK_NAME_MAX, teamLinkNameDefault, waitingTitles, type ClientKindInfo, type TeamLink, type TeamLinksPage } from "@/lib/links";
+import { addressUnavailable, audienceOf, createdAutomatically, frozenAutomatically, kindClientId, kindInfo, limitsLine, rootCostApplies, TEAM_LINK_NAME_MAX, teamLinkNameDefault, waitingTitles, type ClientKindInfo, type TeamLink, type TeamLinksPage } from "@/lib/links";
 import { TEAM_LINK_STATE, TEAM_LINK_TEXT as M } from "@/messages/links";
 import { PANEL_EXTERNAL_MESSAGES } from "@/messages/panel-external";
 import { productName } from "@/i18n/brand";
@@ -40,11 +40,14 @@ export function TeamLinksTab({ res, personal, localRule = false }: { res: Result
   const items = res.ok && Array.isArray(res.data.items) ? res.data.items.filter((l) => l.state !== "revoked") : [];
   // the kinds whose address the product makes only under a required second factor: one line above the list, as text
   const waiting = res.ok ? waitingTitles(res.data) : null;
+  // the thresholds of the pause in force and where they come from: one line above the list, also when it is empty
+  const limits = res.ok ? limitsLine(res.data) : null;
   return (
     <OnceSecretHolder>
       <Section title={M.title} id="team-links" icon="link" hint={M.hint}>
         {!personal ? <Notice tone="info" role="status">{humanOnly}</Notice> : null}
         {waiting ? <Notice tone="info">{M.waitingRoot(waiting)}</Notice> : null}
+        {limits ? <Notice tone="info">{limits}</Notice> : null}
         <OnceSecretView slot={REISSUE_SLOT} />
         {!res.ok ? <LoadError result={res} what={M.loadWhat} /> : !items.length ? <Empty icon="link">{M.empty}</Empty> : (
           <TableWrap cards>

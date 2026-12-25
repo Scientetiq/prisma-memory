@@ -1,8 +1,8 @@
-// May this record's text be given to a model now? The one record rule of every sender of record text to a model (
-//): the chat stages of the workers (common.ts handedOff → loadRecordForModel / modelDispatchFence), the
+// May this record's text be given to a model now? The one record rule of every sender of record text to a model:
+// the chat stages of the workers (common.ts handedOff → loadRecordForModel / modelDispatchFence), the
 // embeddings senders (workers embed-source.ts: sourceFence, the backfill, the warm-up) and the search's reranker
-// (gateway rerank-fence.ts). moved the rule here unchanged from workers embed-source.ts, so the gateway asks
-// the same function instead of a copy of its logic; embed-source.ts re-exports it.
+// (gateway rerank-fence.ts). The rule stands here so that the gateway and the workers ask the same function;
+// workers embed-source.ts re-exports it.
 // The rule: the record is live and current, not a hidden copy of a class move (`hidden_at`), of this class in its records
 // database and by the locator, and no class move is in flight for the record or for a record above it — its parents and,
 // for an agent's note, its version chain (the tree a close hides, version-chain.ts CHAIN_TREE).

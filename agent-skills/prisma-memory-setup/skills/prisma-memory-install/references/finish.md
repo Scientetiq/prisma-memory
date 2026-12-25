@@ -434,10 +434,12 @@ top of the summary, not after it:
   edge-logpump restart only after a failure: after a reboot or a restart of Docker they stay stopped, and agents get
   no answer, until their boot command runs. As the installing account: `cd ~/prisma-memory &&
   deploy/compose/setup edge-link boot` on the memory's server, and the external part's own `setup boot --home
-  ~/prisma-memory-edge` (with the setup of the kit in use) where it runs. Both start only what a restart stopped and
-  only when the core (or the external part's database and front) already runs; they never start what a person
-  stopped with `edge-link down`. To have that done at every start of Docker, the boot unit, once as root (not yet
-  tried on a real server with this release):
+  ~/prisma-memory-edge` (with the setup of the kit in use) where it runs. Each starts every service named here that
+  has a container and does not run, whatever stopped it, and only while the core (or the external part's database and
+  front) runs. On the memory's server it starts nothing after `edge-link down`, and it can stop and start one link
+  service to free the relay's address (`~/prisma-memory/docs/external-server.md`, "When the relay does not run after a
+  restart"). To have that done at every start of Docker, the boot unit, once as root (not yet tried on a real server
+  with this release):
   `bash ~/prisma-memory/deploy/host/prepare-host.sh --only boot --boot-user <installing account> --boot-inner <its home>/prisma-memory/deploy/compose`
   (and `--boot-edge <its home>/prisma-memory-edge` where the external part runs on the same server).
   `sh "$S/server.sh" ready` prints these commands with the real values whenever such services exist and the boot unit
@@ -455,21 +457,35 @@ top of the summary, not after it:
   later with this skill: the full preparation is meant for a fresh server, before the installation.
 
 **Backups.** Nothing is backed up automatically (said above, in "not yet ready for operation"). A backup is a copy of
-the home folder (with the external part's key folder in it) and one small settings file, made while the installation
-is stopped, kept encrypted on another machine; the steps are in `~/prisma-memory/docs/backup.md` (also in the
-repository). Offer to walk through it another day; this skill does not automate it.
+the home folder (with the external part's key folder in it) and of the settings files `deploy/compose/.env` and, with
+the external part, `deploy/compose/.env.edge-link`. It is made while the installation is stopped and kept encrypted on
+another machine; the steps are in `~/prisma-memory/docs/backup.md` (also in the repository). Offer to walk through it
+another day; this skill does not automate it.
 
-**Upgrades.** Both parts move to a new version together, in one window: between the memory's upgrade and the
-external part's, agents can neither read nor sign in. On one server, two commands in the product's folder on the
-memory's server:
+**Upgrades.** Both parts move to a new version together, in one window, by
+`~/prisma-memory/docs/external-server.md`, "Upgrading": read it with the person before the first command. **The
+external part is stopped first**, on the server where it runs: `docker compose -p prisma-edge stop`. Until its own
+upgrade starts it again, agents can neither read nor write, and nobody signs in from outside. If the memory's upgrade
+rolled back by itself, leave it stopped and follow "When the upgrade went back by itself" of the same document. The
+way back to an earlier version is its section "Rolling back", never `setup upgrade --rollback` alone. After
+an upgrade that was cut off hard, first look for the file `<home>/upgrade/current` on the memory's server: if it is not
+there, do not roll back, run `setup upgrade` again.
+
+After the stop, get the new release in the product's folder on the memory's server; then, on one server, two commands
+there:
 
 ```sh
+git fetch --tags && git checkout <tag of the new release>
 deploy/compose/setup upgrade
 deploy/compose/setup edge-link one-server-upgrade
 ```
 
-The first copies the database and rolls back by itself if the new version does not start; the second brings the
-external part to the same version and opens or closes nothing. On two servers the steps are those of
+If they say `nothing to upgrade` and `up to date`, they changed nothing and did not start the external part. Look
+whether the new tag is checked out: if not, check it out and run both again; if it is, or to stay on the old version,
+start the external part with `compose-edge/setup restart --home ~/prisma-memory-edge` of its installed kit.
+
+`setup upgrade` copies the database and rolls back by itself if the new version does not start; `one-server-upgrade`
+brings the external part to the same version and opens or closes nothing. On two servers the steps are those of
 `~/prisma-memory/docs/external-server.md`, "Upgrading": `setup upgrade`, `setup edge-link images`, `setup edge-link
 sign-anchors`, `setup edge-link kit --out <folder>`, then on the second server the **new** kit's own
 `compose-edge/setup upgrade --kit <folder>`. One server stays one: there is no command that moves the external part

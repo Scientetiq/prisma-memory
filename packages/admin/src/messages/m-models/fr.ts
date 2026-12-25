@@ -38,4 +38,30 @@ export const models: Messages<typeof en.models> = {
   latency: (ms: number): string => `${ms} ms`,
   budget: "État du budget", unknown: "Inconnu", enforced: "Le budget est appliqué", notEnforced: "Le budget n’est pas appliqué",
   exhausted: "Limite atteinte", warning: "Proche de la limite", spentDay: "Dépensé aujourd’hui (USD)", spentMonth: "Dépensé ce mois-ci (USD)",
+  vectors: {
+    title: "Vecteurs obsolètes",
+    hint: "Un vecteur avec source est obsolète quand sa source enregistrée diffère de la source actuelle de la connexion. La source comprend le type d’API, l’adresse, le modèle, l’espace de vecteurs et la génération de vecteurs. Un vecteur sans source est obsolète sauf s’il est adopté pour la source actuelle et qu’aucune demande enregistrée de recalcul ne s’applique à lui. La recherche sémantique n’utilise pas un vecteur obsolète du modèle que la recherche utilise actuellement. S’il s’agit d’un vecteur d’un candidat, le modèle qui doit le remplacer, la recherche n’est pas concernée\u00a0: elle reste sur le modèle actuel jusqu’à la bascule. Une exécution du nouveau calcul des vecteurs ne sélectionne un vecteur obsolète pour le recalculer que sous une demande enregistrée qu’elle a lue. Recalculer un vecteur utilise le modèle de recherche sémantique et peut être payant.",
+    none: "Aucune source n’est indiquée. Des vecteurs obsolètes peuvent subsister sur des fragments mis de côté ou dans des classes que la connexion ne peut pas voir. De plus, le paramètre retrieval.reembed.adoption_seen peut masquer les avis sur les vecteurs adoptés.",
+    stale: (id: string, count: string, at: string | null): string =>
+      `${id}\u00a0: vecteurs obsolètes — ${count} (`
+      + (at === null ? "relevé, moment inconnu" : `relevé du ${at} UTC`) + "\u202f; ce n’est pas un décompte actuel)",
+    adopted: (id: string, count: string): string => `${id}\u00a0: des vecteurs stockés avant une mise à niveau ont été considérés comme produits par la connexion que le worker a vue lors de l’adoption\u202f; leur nombre à ce moment-là — ${count}. Si la source a pu changer entre le calcul et l’adoption, demandez un recalcul.`,
+    unknownNumber: "nombre inconnu",
+    button: "Recalculer les vecteurs obsolètes",
+    confirmQuestion: "Recalculer les vecteurs obsolètes\u202f?",
+    confirmChange: "La demande porte sur toute l’installation, pas seulement sur ce que ce bloc indique\u00a0: sur chaque vecteur obsolète qui peut être recalculé. Les vecteurs que le worker a adoptés après une mise à niveau en font partie, même si un administrateur les a déjà marqués comme vus. Le recalcul de vecteurs fait appel au modèle de recherche sémantique\u202f; ces appels peuvent être payants. Le worker peut recalculer par lots les vecteurs éligibles. L’intervalle de balayage est de 30 minutes par défaut. Un refus dû au budget des modèles peut mettre le travail en pause sans avis d’arrêt. Le décompte final exclut les fiches masquées ou supprimées, les anciennes versions, les classes que la connexion ne peut pas voir et les fragments mis de côté. Le paramètre peut rester activé une fois le travail terminé ou se désactiver alors que des vecteurs sont encore obsolètes. Tant qu’il reste activé, un changement de source peut entraîner d’autres appels payants sans nouvel enregistrement.",
+    confirmVerb: "Recalculer",
+    requested: "Un recalcul est demandé. Le paramètre à lui seul n’indique pas si le worker a enregistré la demande pour chaque modèle ni combien de travail il reste.",
+    progress: (id: string, done: string, chunks: string, at: string): string =>
+      `${id}\u00a0: fragments que le worker a comptés comme traités — ${done} sur ${chunks} `
+      + `(enregistré le ${at} UTC\u202f; ce n’est pas un décompte actuel)`,
+    stopped: "Le calcul des vecteurs est arrêté. La raison figure sur la ligne d’état de santé «\u00a0revectorisation de la recherche sémantique\u00a0».",
+    saved: "Recalcul demandé", already: "Un recalcul est déjà demandé", nothing: "Rien n’a été demandé\u00a0: ce bloc ne liste maintenant ni vecteurs obsolètes ni vecteurs stockés avant une mise à niveau.",
+    notConfirmed: (code: string): string => `Il n’est pas confirmé que le recalcul a été demandé\u00a0: aucune réponse claire à l’enregistrement n’est arrivée (code ${code}). Quand ce bloc se recharge, il indique si un recalcul est demandé.`,
+    settingMissing: (setting: string): string => `Rien n’a été demandé\u00a0: le paramètre «\u00a0${setting}\u00a0» est introuvable parmi les paramètres de l’installation.`,
+    settingOtherKind: (setting: string, page: string, section: string): string => `Rien n’a été demandé\u00a0: le paramètre «\u00a0${setting}\u00a0» contient une valeur qui n’est pas un objet JSON. Sur la page «\u00a0${page}\u00a0», section «\u00a0${section}\u00a0», videz son champ et enregistrez, puis saisissez sa valeur en JSON et enregistrez-la. La valeur par défaut se trouve dans docs/models.md. Demandez ensuite à nouveau le recalcul ici.`,
+    settingEmpty: (setting: string, page: string, section: string): string => `Rien n’a été demandé\u00a0: le paramètre «\u00a0${setting}\u00a0» est vide. Définissez-le à nouveau sur la page «\u00a0${page}\u00a0», section «\u00a0${section}\u00a0»\u00a0: saisissez sa valeur en JSON et enregistrez-la. La valeur par défaut se trouve dans docs/models.md. Demandez ensuite à nouveau le recalcul ici.`,
+    settingNotEditable: (setting: string): string => `Rien n’a été demandé\u00a0: le paramètre «\u00a0${setting}\u00a0» contient une valeur qui n’est pas un objet JSON, et la page des paramètres ne peut pas remplacer cette valeur. La valeur par défaut se trouve dans docs/models.md.`,
+    openSetting: "Ouvrir le paramètre",
+  },
 };

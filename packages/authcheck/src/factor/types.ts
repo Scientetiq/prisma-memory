@@ -13,7 +13,7 @@ export interface FactorDeps {
   db: pg.Pool;
   instanceId: string;
   keys: MfaKeys;
-  /** factor settings for now (factorConfig over AuthcheckSettings) */
+  /** the current factor settings (factorConfig over AuthcheckSettings) */
   config: () => FactorConfig;
   log: Logger;
   /** randomness source for secrets and codes (checks); in work — randomBytes */

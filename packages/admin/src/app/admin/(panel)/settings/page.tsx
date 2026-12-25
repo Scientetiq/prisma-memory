@@ -1,4 +1,4 @@
-import { PAGE_TEXT } from "@/messages/panel-settings";
+import { PAGE_TEXT, SEARCH_LANGUAGE } from "@/messages/panel-settings";
 import { rich } from "@/i18n/rich";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -12,10 +12,12 @@ import { CATEGORY_HINTS, CATEGORY_TITLES } from "@/lib/labels";
 import { param, type SearchParams } from "@/lib/paging";
 import { OWN_PAGES, OWNED_ELSEWHERE, settingHref, settingLabel, settingOptions, settingsIndex, settingsTabOf } from "@/lib/setting-labels";
 import { withoutRetired } from "@/lib/retired-settings";
+import { readSession } from "@/lib/session";
 import { CATEGORY_ORDER, type Category, type SettingsResponse } from "@/lib/types";
 import { ActionForm } from "@/components/action-form";
 import { SettingsSearch } from "@/components/settings-search";
 import { checkConverterAction, clearRequiredAction, saveCategoryAction } from "./actions";
+import { SEARCH_LANGUAGE_ID, SearchLanguageSection } from "./search-language-section";
 import { SettingsForm, type SettingView } from "./settings-form";
 
 export function generateMetadata(): Metadata { return { title: PAGE_TEXT.title }; }
@@ -39,6 +41,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const askedTab = settingsTabOf(asked);
   const active: Category = tabs.includes(askedTab) ? askedTab : tabs.find((t) => missingBy(t) > 0) ?? tabs[0] ?? "models";
   const sections = inTab(active);
+  // also without the settings: the answer to a change stands in the block, beside the state it left
+  const searchShown = res.ok ? sections.includes("search") : askedTab === "search";
+  const searchLanguage = searchShown ? await tryGw<unknown>("/api/v1/admin/search-language") : null;
+  const emergency = searchLanguage !== null && (await readSession().catch(() => null))?.breakglass === true;
+  // a gateway without the route has no block, and then nothing points to it
+  const blockShown = searchLanguage !== null && (searchLanguage.ok || searchLanguage.status !== 404);
+  const noteOf = (path: string): SettingView["note"] => blockShown && path === "search.fts_configs"
+    ? { text: SEARCH_LANGUAGE.settingNote, href: `#${SEARCH_LANGUAGE_ID}`, label: SEARCH_LANGUAGE.title } : undefined;
 
   const itemsOf = (c: Category): SettingView[] => res.ok
     ? res.data.items.filter((i) => i.category === c).map((i) => {
@@ -49,7 +59,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         return { key: i.key, value: i.secret ? null : i.value, secret: i.secret, required: i.required, description: i.description, isSet: i.isSet,
                  label: settingLabel(c, i.key), ...(options ? { options } : {}), ...(ro ? { readOnly: ro } : {}),
                  ...(x.class ? { policyClass: x.class } : {}), ...(x.pinned ? { pinned: true } : {}), ...(x.db_differs ? { dbDiffers: true } : {}),
-                 ...(x.weaken_needs_approval ? { weakenNeedsApproval: true } : {}) };
+                 ...(x.weaken_needs_approval ? { weakenNeedsApproval: true } : {}), note: noteOf(`${c}.${i.key}`) };
       })
     : [];
   const index = res.ok ? settingsIndex(res.data.items, titleOf) : [];
@@ -57,6 +67,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const pathLabel = (m: string) => { const dot = m.indexOf("."); return settingLabel(m.slice(0, dot), m.slice(dot + 1)); };
   const pathHref = (m: string) => { const dot = m.indexOf("."); return settingHref(m.slice(0, dot), m.slice(dot + 1)); };
 
+  // always the same three children: the block keeps the answer to a submit only while it stands at the same place
   return (
     <PageFrame title={PAGE_TEXT.title} lead={PAGE_TEXT.lead}>
       {!res.ok ? <LoadError result={res} what={PAGE_TEXT.loadWhat} /> : (
@@ -81,7 +92,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </Link>
             ))}
           </nav>
+        </>
+      )}
 
+      {searchLanguage ? <SearchLanguageSection res={searchLanguage} emergency={emergency} /> : null}
+
+      {!res.ok ? null : (
+        <>
           {sections.map((c) => {
             const items = itemsOf(c);
             const title = sections.length > 1 ? sectionTitles[c] ?? titleOf(c) : titleOf(c);

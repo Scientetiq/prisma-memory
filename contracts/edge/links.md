@@ -42,8 +42,8 @@ required a leak gives no access.
 
 Personal links are an option of the installation, off by default (`edge.personal_links`, section 16). While it is off
 the workplace issues and reissues none (`403 personal_links_off`); links issued earlier keep working until they end by
-the rules below or an administrator revokes them (`POST /api/v1/admin/external/people/:id/link/revoke`, section 13; the
-panel has no button for it).
+the rules below or an administrator revokes them (`POST /api/v1/admin/external/people/:id/link/revoke`, section 13; in
+the panel — **External access**, **Colleagues**, **Revoke personal link**).
 
 A person may sign in through a link only when the installation lets that person sign in from outside (an
 `external_access` row that is on). The link decides whether the sign-in page can be reached at all and, for a personal
@@ -298,15 +298,59 @@ The account budget, the address limits, the global directory limit, decoys and s
   one" guesses every day for ever. The person gets a notice and an e-mail (`link_frozen`, with the scope); only a
   reissue from the workplace gives access again.
 - **Team link.** Every refused sign-in through the link that the caller's input caused (unknown login, no access,
-  wrong password, spent budget, account refused by the directory, a decoy account, an administrator without a
-  security key) is counted on the link, per hour and per UTC day.
-  Over `edge.team_link_failures_per_hour` or `edge.team_link_failures_per_day` the link is paused for
+  wrong password, spent budget, account refused by the directory, a wrong or locked code, a decoy account, an
+  administrator without a security key) is counted on the link, per hour and per UTC day.
+  Over the hourly or the daily threshold in force (below) the link is paused for
   `edge.team_link_pause_min` minutes and the administrators are alerted (`team_link_paused`, with the end of the
   pause). A pause refuses new sign-ins only: the connections already made through the link and their tokens keep
   working, so a stranger who guesses wrong passwords against a leaked team link cannot cut the whole team off. When
   the pause ends the hourly count starts again and the day count stays, so a link still over its day threshold is
-  paused again at its next refused sign-in. An administrator lifts a pause early with the unfreeze call (all counters
+  paused again at its next counted refusal. An administrator lifts a pause early with the unfreeze call (all counters
   start again), or freezes the link (total), or reissues it. The thresholds never freeze a team link.
+
+A counted threshold of a team link follows the number of people of the installation whose access from outside is on (an
+"External access" row switched on and not off — anybody's, not only the link's audience; an account the directory has
+expired counts until the sweep switches its access off): the hourly one is one for every five people, rounded up, at
+least 20 and at most 1000; the daily one is three times that, at least 60 and at most 3000.
+
+| People with access | Counted hourly | Counted daily |
+|---|---|---|
+| 5 | 20 | 60 |
+| 50 | 20 | 60 |
+| 300 | 60 | 180 |
+| 1000 | 200 | 600 |
+
+`edge.team_link_failures_per_hour` and `edge.team_link_failures_per_day` hold 0 by default: counted. A stored number
+from 3 fixes that threshold, for that key alone; a counted daily threshold is three times the counted hourly
+one whatever the hourly setting holds. Each setting is read as its value or, where its row stores no value, as its
+default; an installation whose default is still the earlier 20 or 60 and whose row stores no value therefore reads
+that number as fixed. What is read counts when it is 0, a JSON null or not a number, and so does a missing row
+or a row with neither value nor default; any other number within the 32-bit integer range is floored and kept in the
+key's range (section 16). A larger number, which only a write around the settings call can store, is not supported.
+The sign-in check reads the thresholds at each counted refusal, after it locks the link's row, and counts the people
+only when at least one threshold is counted: when the group shrinks a counted threshold can fall with it (the rounding
+up, its floor and its cap can leave it where it was) and the next refusal may pause the link; a threshold fixed by its
+setting does not move, and nothing pauses a link because the group changed. The panel's list says the thresholds in
+force and where each comes from, when they can be read (`limits`, section 13).
+
+What a holder of a leaked team link gains. Every counted refusal through the link (the list above) takes from the one
+counter of the link, whoever caused it: colleagues' honest mistakes and wrong codes take from the same numbers as a
+stranger's guesses, and nothing shares the guesses out over the accounts — whoever guesses picks them. A code the
+method could not check at that moment (for example, the service lacks the key its factor is sealed with, or the budget
+row is busy) is refused and not counted. A wrong code also takes from the person's code budget; a code refused because
+that budget is already locked takes nothing from it and still counts on the link. Up to 100 people the counted
+thresholds are the earlier 20 and 60, so the numbers do not change there; what is counted does: a wrong or locked code
+through a team link counts toward its pause, which earlier releases did not do. With both thresholds counted, at 300
+people a day allows 180 counted refusals and at 1000 people 600, where it allowed 60; only if they were spread evenly
+would that be 0.6 of a refusal per account a day. With both counted, the alert `team_link_paused` comes later too: at
+counted refusal 61 of an hour with 300 people and 201 with 1000, not 21, unless the day's count goes over 180 (600)
+first: then that refusal pauses the link, with the scope day.
+Without a directory the code is asked before the password (below), so a guessed password without the person's current
+code is never checked. What does not change: the budgets of each account (`edge.password_failures_per_window`,
+`edge.password_failures_per_day`), the limits of one address (`edge.login_ip_limits`), the spray alert and pause
+(`edge.spray_*`) and the second factor (`edge.mfa_mode`). A pause still costs everybody the same: whoever holds the
+address can pause new sign-ins for all by spending the threshold; connections already made keep working.
+
 - A request through a paused, frozen or revoked link, or with a link id that does not exist, is refused before any directory
   read, takes no budget of any account, no slot of the global limit, and counts for no spray statistics.
 - Only the sign-in check service freezes a personal link or pauses a team link automatically, and only through one
@@ -455,13 +499,35 @@ provider, otherwise `403 human_session_required`; not available in emergency acc
 
 | Method and path | Effect |
 |---|---|
-| `GET /api/v1/admin/external/team-links` | `{ items, client_kinds }`: `items` — `id, name, client_kind, source_networks, state, issued_at, issued_by, frozen_at, frozen_by, paused_until, last_used_at, failures_hour, failures_day, connections_active, staff_visible`, and for a company link only `address_available` (its sealed code opens to a code with the keys the gateway holds; `false` — employees get no address of it, a reissue cures it; absent for an organisation connector; it says only that the code opens: it stays `true` while employees get no address for another reason — every client of the kind listed in `edge.disabled_clients`, or an anchors' MCP resource that is not https); `client_kinds` — always present, one entry `{ kind, title, discovery, client_ids }` per distinct kind of the enabled clients of the anchors in force that `edge.disabled_clients` does not list (`title` — the title of the first enabled client of the kind in the anchors; `discovery` — `"root"` when any enabled client of the kind says `"root"`, else `"path"` (also when the anchors field is absent); `client_ids` — the `client_id` of every such client of the kind, in anchors order; a kind with none left is not listed and a create or change with it is `400 link_client_kind`: the person who adds an organisation connector enters one where the vendor's form asks) |
+| `GET /api/v1/admin/external/team-links` | the list of team links with the facts beside it (below the table) |
 | `POST /api/v1/admin/external/team-links` | `{ name, client_kind, source_networks, staff_visible? }` (`staff_visible` default `false`) → the row (with `staff_visible`) and `url` (once); a second live company link of the kind — `409 team_link_staff_exists` |
 | `PATCH /api/v1/admin/external/team-links/:id` | `{ name?, client_kind?, source_networks?, staff_visible? }`: `staff_visible: false` wipes the sealed code; `true` — `409 link_state` with `details.reissue_required: true`; a new kind that already has a live company link, for a company link — `409 team_link_staff_exists`; a new kind with `discovery: "root"` for a link the product made while the mode in force is below `required` — `409 mfa_needed_for_root_links` (section 17) |
 | `POST /api/v1/admin/external/team-links/:id/reissue` | optional body `{ staff_visible? }` (absent — as the old link is, read first; the new code is sealed only when the new link is a company link, an organisation connector's code is sealed in no form, but for the race of section 2: a company link switched off between that read and the reissue — the sealed value sent is dropped, neither stored nor answered); new code; the row (with `staff_visible`) and `url` (once); `409 team_link_staff_exists` as for creation; `409 link_state` when the link became a company link between that read and the reissue; the new link of a link the product made keeps `issued_by` = `product:default`; such a link of a root kind while the mode in force is below `required` — `409 mfa_needed_for_root_links` (section 17) |
 | `POST /api/v1/admin/external/team-links/:id/freeze`, `…/unfreeze` | an unfreeze of a link the product made of a root kind while the mode in force is below `required` — `409 mfa_needed_for_root_links` (section 17) |
 | `DELETE /api/v1/admin/external/team-links/:id` | removal |
 | `POST /api/v1/admin/external/people/:id/link/revoke` | revokes the person's live personal link (active or frozen) with everything made through it — a lost device, an unreachable person: `{ revoked: true, revoked_connections }`; no live link or no such person — `404 link_not_found` |
+
+`GET /api/v1/admin/external/team-links` answers `{ items, client_kinds, waiting, limits? }`:
+
+- `items` — `id, name, client_kind, source_networks, state, issued_at, issued_by, frozen_at, frozen_by, paused_until,
+  last_used_at, failures_hour, failures_day, connections_active, staff_visible`, and for a company link only
+  `address_available` (its sealed code opens to a code with the keys the gateway holds; `false` — employees get no
+  address of it, a reissue cures it; absent for an organisation connector; it says only that the code opens: it stays
+  `true` while employees get no address for another reason — every client of the kind listed in
+  `edge.disabled_clients`, or an anchors' MCP resource that is not https);
+- `client_kinds` — always present, one entry `{ kind, title, discovery, client_ids }` per distinct kind of the enabled
+  clients of the anchors in force that `edge.disabled_clients` does not list (`title` — the title of the first enabled
+  client of the kind in the anchors; `discovery` — `"root"` when any enabled client of the kind says `"root"`, else
+  `"path"` (also when the anchors field is absent); `client_ids` — the `client_id` of every such client of the kind, in
+  anchors order; a kind with none left is not listed and a create or change with it is `400 link_client_kind`: the
+  person who adds an organisation connector enters one where the vendor's form asks);
+- `waiting` — always present, the client kinds whose company address the product makes only once the second-factor
+  mode in force is `required`, empty while that mode is required, while sign-in from outside is off or when the mode
+  cannot be read (section 17);
+- `limits` — `{ per_hour, per_day, pause_min, people, per_hour_counted, per_day_counted }`, the thresholds of section 8
+  in force and the pause in minutes: `per_hour_counted` and `per_day_counted` are true when the setting, read as its
+  value or, where no value is stored, as its default, holds 0, a JSON null or something that is not a number, or has
+  no row; `people` — how many were counted (`null` when neither is counted); left out when they cannot be read.
 
 `frozen_by` says who froze a link: `authcheck` — the sign-in check service, automatically (the person's day budget, the
 cumulative count, section 8); `admin:<login>` — that administrator in the panel. An interface shows `authcheck`, and a
@@ -529,17 +595,22 @@ every notice, it carries no address and no code.
 
 | Key | Default | Range | Weakening |
 |---|---|---|---|
-| `edge.team_link_failures_per_hour` | 20 | 3…1000 | a rise |
-| `edge.team_link_failures_per_day` | 60 | 3…10000 | a rise |
+| `edge.team_link_failures_per_hour` | 0 | 0, 3…1000 | a rise; a number above 20 in place of the count; the count in place of a number |
+| `edge.team_link_failures_per_day` | 0 | 0, 3…10000 | a rise; a number above 60 in place of the count; the count in place of a number |
 | `edge.link_failures_before_freeze` | 20 | 5…100 | a rise |
 | `edge.team_link_pause_min` | 60 | 5…1440 | a fall |
 | `edge.personal_links` | `false` | `true`, `false` | `false` → `true` (it adds a way in) |
 
+0 in the two team link thresholds is the count of section 8: never less than 20 (60) and never more than 1000 (3000),
+so it can be more than a number it replaces, and less than one above 1000 (3000). A number up to 20 (60) in its place
+is no weakening, exactly as against the earlier default of 20 (60); the count in place of a number always is.
 The personal link uses `edge.password_failures_per_day` and `edge.link_failures_before_freeze`. The five settings
-are of the class of the other budget settings (`policy`, inside only, weakening while sign-in from outside is on
-needs the administrator's confirmation). `edge.personal_links` off stops issue and reissue of personal links only:
-links issued earlier keep working until they end by their own rules or an administrator revokes them. No setting turns
-the link requirement off.
+are of the class of the other budget settings (`policy`, inside only). A weakening of one of them (the last column)
+may be saved, while sign-in from outside is on, only by an administrator in a personal session; in the basic security
+mode it is saved at once and raises the alert `external_weakened`; in the advanced mode it is saved only after another
+person, a memory administrator or a security auditor, approves it (this release cannot switch the advanced mode on
+anew). `edge.personal_links` off stops issue and reissue of personal links only: links issued earlier keep working
+until they end by their own rules or an administrator revokes them. No setting turns the link requirement off.
 
 ## 17. Default links
 

@@ -13,7 +13,7 @@ export interface EdgeToolSpec {
  * locale.mcp_language says: the edge does not receive that setting, and changing it affects the gateway only, so on an
  * installation with `locale.mcp_language = ru` the edge's tool titles and descriptions are English while the gateway's are Russian.
  */
-export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.56.0"} as const;
+export const EDGE_SERVER = {"name":"prisma-memory","title":"Prisma Memory","version":"0.57.0"} as const;
 
 /**
  * Language of the words the edge prints into its answers (@memory/mcp-core texts: data markers, search, read, list, me and
@@ -346,7 +346,7 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
                 "null"
               ],
               "format": "uri",
-              "description": "Documents only: a signed link to the original, 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — read the extracted text with memory_read (content)"
+              "description": "Documents only: a signed link to the original, valid for a limited time. null if the key has no original operation (a service without it). Also null when the file is not given to this key now"
             },
             "space_archived": {
               "type": "boolean",
@@ -1043,7 +1043,7 @@ export const EDGE_C1_TOOLS: readonly EdgeToolSpec[] = [
                     "null"
                   ],
                   "format": "uri",
-                  "description": "Signed link to the original through the gateway, valid for 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — the extracted text is in content"
+                  "description": "Signed link to the original through the gateway, valid for a limited time. null if the key has no original operation (a service without it). Also null when the file is not given to this key now; the text, when the document has one, is in content"
                 }
               },
               "additionalProperties": false
@@ -2094,7 +2094,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
   {
     "name": "memory_upload",
     "title": "Upload a document",
-    "description": "Uploads a file as a document. Without a converter the built-in PDF reader reads the text layer and does not recognise pages that are pictures. Default — the personal space. While processing is pending, do not repeat the upload. A different file name can create another record. An open document is checked like a note. An office file with macros or a password is refused with a text for the person: do not retry it under another name or type. From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). Processing is asynchronous, the text may be unavailable, and a read from outside shows no progress. From outside, a space that keeps closed records is refused. When the open check is enabled, it runs after extraction. What happens if the document cannot be checked or a finding is reported depends on the space and the installation's settings; an answer with `saved_closed` means that the document was saved closed in the person's personal space: tell the person in plain words that colleagues and agents do not see it, and give them its link if the answer has one. Without `content_base64` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. Up to 16 upload links of a connection (32 of a person) wait for their files at a time, and the files are uploaded one after another; at the cap the answer is `upload_links_limit` with the seconds to wait. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
+    "description": "Uploads a file as a document. Without a converter built-in readers read CSV and the text layer of a PDF, not pages that are pictures. Default — the personal space. While processing is pending, do not repeat the upload. A different file name can create another record. An open document is checked like a note. An office file with macros or a password is refused with a text for the person: do not retry it under another name or type. From outside the accepted formats and the size limit are not listed in advance: the answer or a refusal says (`too_large` names the limit). Processing is asynchronous, the text may be unavailable, and a read from outside shows no progress. From outside, a space that keeps closed records is refused. When the open check is enabled, it runs after extraction. What happens if the document cannot be checked or a finding is reported depends on the space and the installation's settings; an answer with `saved_closed` means that the document was saved closed in the person's personal space: tell the person in plain words that colleagues and agents do not see it, and give them its link if the answer has one. Without `content_base64` the answer is a one-time upload link (`mode: upload`) with a ready command and the `call.id`. Up to 16 upload links of a connection (32 of a person) wait for their files at a time, and the files are uploaded one after another; at the cap the answer is `upload_links_limit` with the seconds to wait. A search here may see the change a few seconds later. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -2192,7 +2192,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
             },
             "already_known": {
               "type": "boolean",
-              "description": "This file was already in memory (the source hash matched): nothing new was saved, `id`, `path` and `space` are those of the existing record (its home space); when that is another space, the record is placed into the requested one as well — `placed` and `note` say so; for your own file closed by the open check — `open_check` with the reason, the class is the class of the found record"
+              "description": "This file was already in memory (the source hash matched): nothing new was saved, `id`, `path` and `space` are those of the existing record (its home space); when that is another space, read `placed` and `note`; the class is the class of the found record"
             },
             "bytes": {
               "type": "integer",
@@ -2206,14 +2206,14 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
             },
             "placed": {
               "type": "boolean",
-              "description": "The file shows in the requested space: a new record there, or with `already_known` the existing record — its home is there or it is placed there now. A placed record is one record shown in two spaces: the list, the search and the `memory_me` counts of the requested space include it, and moving it to the trash removes it from both. false with already_known — the placement was not created (a personal key and the closed class, or a file you already see elsewhere sent to your personal space): why — in `note`"
+              "description": "true for a new record (where it was saved — `space`); with `already_known`, true says that the existing record's home is the requested space or that it is placed there now. A placed record is one record: moving it to the trash removes it from all its spaces. false with `already_known` — the upload placed nothing in the requested space: read `note`"
             },
             "note": {
               "type": [
                 "string",
                 "null"
               ],
-              "description": "An explanation in words to pass on as is: with `already_known` and a placement — the record's path and home space, that it is now also shown in the requested space, that it is one record whose title and author stay as they are (said outright when the call sent another title) and that moving it to the trash removes it from both spaces; when the placement was not created — why; with original_stored false — the reason in words, fixed for each value of original_reason; never a provider answer, a storage address, bucket, object path, secret or file content; null — nothing to explain"
+              "description": "An explanation in words to pass on as is: with `already_known` — where the existing record lives and whether it now shows in the requested space too (one record: its title and author stay, the trash removes it from both spaces), why no placement was made, or that the file is an older version of a document; with original_stored false — the reason in words, fixed for each value of original_reason; never a provider answer, a storage address, bucket, object path, secret or file content; null — nothing to explain"
             },
             "original_stored": {
               "type": "boolean",
@@ -3194,7 +3194,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
                 "minLength": 1,
                 "maxLength": 120
               },
-              "description": "Assignees — as they are called at the meeting"
+              "description": "People — as they are called at the meeting"
             }
           }
         },
@@ -3371,7 +3371,7 @@ export const EDGE_C2_TOOLS: readonly EdgeC2ToolSpec[] = [
   {
     "name": "memory_plan",
     "title": "Plan a bulk action",
-    "description": "Builds the exact list of records and the consequences of a bulk action and changes nothing: `delete` (to the trash), `close` (hide from agents), `promote` (move; `to_space: me` returns the author's own records), `move_space` (between a team and projects you write to), `purge` and `correct_bulk` (replace an assignee in all events of a meeting) — the last two are applied only by the person in the workplace. Show the list to the person and call `memory_apply` only after their explicit consent. Items you may not act on are skipped with a reason. Records are shown to agents in bulk only by the person in the workplace. From outside only the operations `delete` and `close`, with `ids` or `criteria`. From outside it acts only on records whose author is the person of this connection; the rights of a space owner over other people's records are not used. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
+    "description": "Builds the exact list of records and the consequences of a bulk action and changes nothing: `delete` (to the trash), `close` (hide from agents), `promote` (move; `to_space: me` returns the author's own records), `move_space` (between a team and projects you write to), `purge` and `correct_bulk` (replace a person in all events of a meeting) — the last two are applied only by the person in the workplace. Show the list to the person and call `memory_apply` only after their explicit consent. Items you may not act on are skipped with a reason. Records are shown to agents in bulk only by the person in the workplace. From outside only the operations `delete` and `close`, with `ids` or `criteria`. From outside it acts only on records whose author is the person of this connection; the rights of a space owner over other people's records are not used. When the memory does not finish within the wait, the answer is `call.state: accepted` with `call.id`: the call is recorded and still running; call memory_status with that id in a minute and do not repeat the call.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,

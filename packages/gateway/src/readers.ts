@@ -7,6 +7,7 @@ import { isUuidParam } from "./paging.ts";
 import { externalProgramTitle } from "./external-access.ts";
 import { spaceMembersRead } from "./visibility.ts";
 import { requireHuman } from "./workplace.ts";
+import { cmp } from "@memory/shared";
 
 export const PEOPLE_MAX = 30;
 
@@ -96,7 +97,7 @@ export async function recordReaders(app: App, caller: Caller, id: string): Promi
     "SELECT id, login, display_name FROM people WHERE id = ANY($1::uuid[]) AND instance_id = $2 AND active", [[...new Set([rec.owner_id, ...listed])], app.instanceId])).rows as
     Array<{ id: string; login: string; display_name: string | null }>;
   const byName = (a: { login: string; display_name: string | null }, b: { login: string; display_name: string | null }) =>
-    (a.display_name ?? a.login).localeCompare(b.display_name ?? b.login, currentLocale()) || a.login.localeCompare(b.login);
+    cmp(a.display_name ?? a.login, b.display_name ?? b.login, currentLocale()) || cmp(a.login, b.login);
   const me = caller.person?.id ?? null;
   const ordered = [...people.filter((p) => p.id === rec.owner_id), ...people.filter((p) => p.id === me && p.id !== rec.owner_id),
     ...people.filter((p) => p.id !== rec.owner_id && p.id !== me).sort(byName)];

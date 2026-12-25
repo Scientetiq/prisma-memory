@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Prisma Memory · Gateway REST API
-  version: 0.56.0
+  version: 0.57.0
   summary: 'Complete REST contract of the gateway: ingest, records, self-service, admin API, first start'
   description: |
     The same gateway that serves MCP on `/mcp` serves REST on `/api/v1/…`. The document describes **all** routes
@@ -42,7 +42,7 @@ info:
     admin routes (`/api/v1/admin/…`) — only a system key and a panel session: a person’s personal key
     does not open the admin API even with the role `memory_admin` — an agent uses the personal key. The exception is the role
     `security_auditor`: its personal key reads `GET /admin/audit`, `GET /admin/report` and `GET /admin/search-quality`
-    (the auditor has no section of their own in the workspace yet). A personal key with `ops_override` never gets the admin API.
+    while the setting `admin.auditor_key_access` is on. A personal key with `ops_override` never gets the admin API.
 
     **General rules**: the key and the session are checked on every request, there is no cache — revoking a key,
     signing out and deactivating a person take effect immediately; another person’s or a nonexistent record is always `404 not_found` with the same text; errors have
@@ -66,10 +66,10 @@ info:
     class — a note (including one in the personal open space), a document, a move of an open record to another space, “Show to
     agents” — is checked by the server for personal data, contract numbers, passwords, tokens and keys (prices and amounts — only when the rule `amount` is on, off by default) and for customers
     from the strict NDA list. A finding is `422 open_check` with the reasons and a hint on where to save instead (“Show to agents” and a move have their own hint).
-    **The exception is one’s own personal space with a personal key (personal open):** a finding there is not a refusal —
-    the note or document is saved closed in the same personal space, and the answer carries `open_check` (`result: closed`, the kinds,
-    the fields and the positions, without the match); a `422 open_check` refusal in the personal space happens only without findings (`unchecked`: `busy`,
-    `timeout`, `check_failed` — nothing is saved, try again);
+    **The exception is one’s own personal space with a personal key (personal open):** a finding at saving in a new note or
+    document there is not a refusal — it is saved closed in the same personal space, and the answer carries `open_check` (`result: closed`, the kinds,
+    the fields and the positions, without the match); a `422 open_check` refusal without findings (`unchecked`: `busy`,
+    `timeout`, `check_failed`) saves nothing, try again;
     `details.open_check` is `{via, findings: [{rule, kind, reason, field, at}], unchecked?}`, the match does not get into the answer.
     Everything an agent will see is checked: the title, the text, the summary, the source, the file name, the names of explicitly given
     entities, derived records and the text original. A refusal without findings (`unchecked`): the check did not finish within
@@ -2071,7 +2071,7 @@ paths:
       operationId: setMyNotebook
       summary: Enable or disable agent writes in the personal space (open personal space)
       description: |
-        Enabled by default; the person can turn it off. When enabled: a note (`memory_remember`) and a document (`memory_upload`, `POST /ingest/documents`) of a person’s key that cannot see the closed class (a personal key T2) land in their own personal space as **open** after the open check — they are found by all the person’s agents, including those of other programs; the person sees them, colleagues do not (nobody else reads a personal space; after the employee leaves, it is read by the custodian — the manager — only personally in the workspace, without agents). A finding of the check is not a refusal: the record is saved as closed with a reason (`open_check`, schema `OpenCheckOutcome`). Meetings are always closed; the switch does not change records of services, of an extended key and of a workspace session, and does not apply to a script key (always closed). When disabled — agents’ records in the personal space are closed without a check, and the tool’s response says that they cannot be read with this key. Records already saved do not change.
+        Enabled by default; the person can turn it off. When enabled: a note (`memory_remember`) and a document (`memory_upload`, `POST /ingest/documents`) of a person’s key that cannot see the closed class (a personal key T2) land in their own personal space as **open** after the open check — they are found by all the person’s agents, including those of other programs; the person sees them, colleagues do not (nobody else reads a personal space; after the employee leaves, it is read by the custodian — the manager — only personally in the workspace, without agents). A new record with a finding at saving is saved closed with a reason (`open_check`, schema `OpenCheckOutcome`). Meetings are always closed; the switch does not change records of services, of an extended key and of a workspace session, and does not apply to a script key (always closed). When disabled — agents’ records in the personal space are closed without a check, and the tool’s response says that they cannot be read with this key. Records already saved do not change.
 
         Only with a workspace session (“Keys and agents”): a person’s key, a service “on behalf of” and preview — `403`. In the audit log — `admin` with `details.op: notebook_set`.
       requestBody:
@@ -4619,7 +4619,7 @@ paths:
       description: |
         The overview is built for the reader within their rights; there is no separate “truth about the team”: the selections use the same visibility builder as the space folder `memory_list /spaces/<slug>` (records whose home is in the space; placements are not included; records held back as “Wrong” in “Company knowledge” are not visible to a caller that is not a session and are not counted for it). The numbers cover only records the reader can see; the number of hidden ones is not named. Two people with different rights see different overviews.
 
-        Blocks: `decisions` — decisions (events `decision`), newest first; `risks` — questions and risks (`question_risk`) over 30 days; `due_this_week` — actions (`action`) with a due date given in words over 45 days (at most 200 rows): the due date is converted to a day (`resolveDueDate` in the output language, role due, counted from the day of the event in the memory’s time zone `processing.night_window.tz`), and a row enters the block if its due date falls from the Monday of last week to the Sunday of the current week; if it cannot be parsed, there is no row; the order is by due date, overdue ones (`overdue`) first. 10 rows each; the next page of a block is `?block=<code>&cursor=<next_cursor>` (the response is `SpaceOverviewPage`). `directions` — domain tags, `entities` — deals, companies and linked projects (the label of the space itself and people are not counted; a project only if the reader can read it) over the visible records of 90 days (from midnight of the day 90 days ago in the memory’s time zone), 8 rows each with the number of records and an `href` link to the workspace search with the same filters as the number: `/search?space=<slug>&domain=<tag>|entity=<key>&from=<window start day>&mode=recent` (the search is `memory_search` with `filters.space`, `domains` or `entity`, `from`), so the link finds the counted records of this space, not all records of the entity. `week` — new meetings and documents (roots) and notes over 7 days by the time they reached the memory: the number and up to 5 titles.
+        Blocks: `decisions` — decisions (events `decision`), newest first; `risks` — questions and risks (`question_risk`) over 30 days; `due_this_week` — actions (`action`) with a due date given in words over 45 days (at most 200 rows): the due date is converted to a day (`resolveDueDate`, role due, with the phrases of one language: the language stored with the meeting or document the action comes from — where none is stored, the language the meeting’s summary names — when it is English, Russian, German, Spanish or French; otherwise the first that names one of these five of a value `processing.output_language`, where the settings hold one (the product defines no such setting), and `locale.language`; with neither, English; counted from the day of the event in the memory’s time zone: `locale.timezone` if valid, else a valid `processing.night_window.tz`, else `UTC`), and a row enters the block if its due date falls from the Monday of last week to the Sunday of the current week; if it cannot be parsed, there is no row; the order is by due date, overdue ones (`overdue`) first. 10 rows each; the next page of a block is `?block=<code>&cursor=<next_cursor>` (the response is `SpaceOverviewPage`). `directions` — domain tags, `entities` — deals, companies and linked projects (the label of the space itself and people are not counted; a project only if the reader can read it) over the visible records of 90 days (from midnight of the day 90 days ago in the memory’s time zone), 8 rows each with the number of records and an `href` link to the workspace search with the same filters as the number: `/search?space=<slug>&domain=<tag>|entity=<key>&from=<window start day>&mode=recent` (the search is `memory_search` with `filters.space`, `domains` or `entity`, `from`), so the link finds the counted records of this space, not all records of the entity. `week` — new meetings and documents (roots) and notes over 7 days by the time they reached the memory: the number and up to 5 titles.
 
         There is no row without a source: each has `id`, `path` and a date. The overview is not a search: there are no `search` events, and it does not enter “Search quality” or the “Find” step. The titles of closed records in the response are a log event `list` (for an extended key — `extended_key_use`) with the ids of the closed records shown, `details.op: space_overview` and (for a workspace session) `details.auto: true`; if the log did not accept it — `503 internal`, and the overview is not returned. Numbers and entity names are not written as an event. For anyone who reads the space, under the operation `me` (like the space card); a foreign or nonexistent space — `404`; an archived one for a member — like other reading. The switch `onboarding.space_overview_enabled` (off by default) — `403` “The administrator disabled the space overview” (`details.reason: space_overview_disabled`); it is checked before the limit, and a switched-off overview does not use up the limit window. The rate limit bucket is `spaces_view`.
 
@@ -5353,7 +5353,7 @@ paths:
           the converter) and **only from the incoming zone** (`storage.inbox_prefix`, `inbox/` by default): otherwise any key
           would read other people’s originals in the bucket. `..` in the key is forbidden; if the object is not in storage — `404`.
 
-        A space in the archive gives `403 class_denied` with `details.archived` (to an archive member; to an outsider — `404`); the same file that already lies in an archived space is not placed in another one — the same refusal, with the space of the archived document.
+        A space in the archive gives `403 class_denied` with `details.archived` (to an archive member; to an outsider — `404`); `details.archived` names the space: the one asked for, or the archived one where the same file already lies.
 
         Requires the `ingest_documents` operation and a person: a personal key, or `X-On-Behalf-Of` for a service.
 
@@ -5362,32 +5362,36 @@ paths:
         **Accepted types.** Always — `text/markdown`, `text/plain`, `text/x-markdown`: the text goes into the record as it is. Also always —
         `application/pdf`: the record gets a `converted` stage, there is no text before it, and `attrs.conversion` holds
         `{status: pending, profile}`. The route is fixed at upload: when a document converter is configured
-        (`integrations.converter_url`), the PDF goes to the converter; otherwise the memory’s built-in PDF reader reads its text
+        (`integrations.converter_url`, `integrations.converter_login` and `integrations.converter_password` are all set), the
+        PDF goes to the converter; otherwise the memory’s built-in PDF reader reads its text
         layer, `attrs.conversion.route` is `pdf_text`, and the record keeps that route also after a converter is connected. The
-        built-in reader does not recognise pages that are pictures, so such a document can end without text. Word, PowerPoint
-        and Excel are accepted only when a converter is configured and an administrator enabled them. Everything else gives
-        `400 invalid_argument` with `details.accepted` (the list depends on whether the converter is configured). A document is
+        built-in reader does not recognise pages that are pictures, so such a document can end without text. What else this
+        caller may send now is the list `upload.accepted_formats` (schema `Me`); anything outside it gives
+        `400 invalid_argument` with `details.accepted`. Apart from the test hook
+        `integrations.converter_office_test_hook`, that list holds CSV when no converter is configured (a CSV sent with any
+        type but the three text ones: a built-in reader reads it, and `attrs.conversion.route` is `office_text`), and with a
+        configured converter the formats of `integrations.converter_formats` when the converter has the fast lane (the
+        converter reads them, and there is no `route`). A document is
         not accepted for conversion if the original could not be saved in storage — the converter or the built-in reader reads
         the file from there.
 
-        **The same file is a placement, not a duplicate**: a match by the source hash is looked up only among records
-        that the caller can see anyway — otherwise `already_known` would reveal that someone else’s file exists. The response is
-        `200`, `already_known: true`; if the record is in another space and that space can be written to, a placement is added.
-        For a personal T2 key in the closed class the match is looked up by locator among the caller’s own records, and a placement
-        in another closed space is not created. For the caller’s own personal space (personal open, a script key, agent records switched off) the match is looked up by locator among the
-        caller’s own records regardless of class: the response’s `class` is the class of the record found, and for one closed by the check, `open_check` is given.
-        Simultaneous uploads of one file (a repeat that did not wait for the response) go in turn: the second waits for the first
-        and gets `already_known` with the same `id` — there is no second copy. A document that the worker refused after conversion
-        does not count as “the same file”: a repeat after such a refusal creates a new record — one.
+        **The same file is a placement, not a duplicate.** The response tells what the upload found: `200` with
+        `already_known: true` carries a record that existed, as it was stored, whatever type the repeat declares (a failed
+        document stays failed), and `placed` and `note` say what was done about the requested space; `already_known: false`
+        is a new record. The match is by the source hash and is looked up only among the caller’s own
+        records and records the caller can read — otherwise `already_known` would reveal that someone else’s file exists —
+        and not among all of these: which of them are looked through, and whether a placement is made, depends on the caller,
+        the space and the class. A match with an older version of a document gives its current version, with a note.
+        Simultaneous uploads of one file are answered one after the other. The format is admitted before the lookup: a file
+        whose format is not accepted now is refused, and nothing is looked up.
 
-        **Open check**: a document into an open project or org space is checked after the check of the right to write and before the original is saved — the title, file name, source, entity names and text (markdown and text — at once,
-        `422 open_check`; a text file with a UTF-16 byte-order mark is decoded as UTF-16; legacy text that cannot be read as UTF-8 is decoded using locale.legacy_charset, which defaults to windows-1252). Placing an already known document in another open space widens the circle of readers — its texts are checked by the current rules. The PDF text appears after extraction by the converter or the built-in PDF reader. In an open project or org space the worker checks the text: on a finding or empty text (no readable text was obtained — `extraction_state: unavailable`), and also when the document could not be checked in full (`extraction_state: partial`, `unchecked: partial_text`: the whole original would go to agents) the text is not written into the memory, the original is deleted from the open storage, the `converted` stage is
-        `failed` with no retries, `attrs.conversion.error_kind: open_check` (the record is visible in “Unprocessed”). Until the conversion ends, the original of an open-class document is not served (`original.url: null`, `GET …/original` — `404`); for an open-class document whose text may be incomplete or unverified (`extraction_state: partial` — accepted before the decision, or `unavailable` — accepted while the check was off), it is never served to agents: with no key and in any state of the check (the extracted text stays); to a person in the workspace (session) it is served. A document without an `extraction_state` mark (parsed by an earlier version) is served as one with complete text.
-        A closed document is not checked.
+        **Open check**: the check looks at what is headed for the open class — the title, file name, source, entity names and text. Markdown and text are checked at once; a PDF or an office file is checked after extraction by the converter or a built-in reader, and a CSV read by the built-in reader (`attrs.conversion.route: office_text`) also as it was sent. Placing an already known document in another open space widens the circle of readers — its texts are checked by the current rules. A closed document is not checked.
+        The response tells the result at upload: `201` with `class: open`; `201` with `class: closed`, `open_check` and `space` — the document was saved closed in the space named; `422 open_check` — nothing was saved. After extraction `GET /api/v1/records/{id}/status` shows what this caller may see of the result: `class: closed` — the document is closed; `conversion.status: failed` with `error_kind: open_check` — the check after extraction found something or could not check the document; `error_kind: converter_no_text` — the reading gave no document text (a CSV whose table is empty, for example). Which of these a finding gives depends on the caller, the space and the settings.
+        While `conversion.status` of an open-class document is `pending` or `failed`, its original is not served; once `done`, with `extraction_state: partial` or `unavailable` it is served to no key. A document without an `extraction_state` mark (parsed by an earlier version) is served as one with complete text.
 
-        **“Make available to agents”**: a person in the workspace (session) uploads a file into an open team or project: a `201` response with `class: closed` and `open_check` with the findings means the document is saved closed in the space named by `space`, the people of that space see it in the workspace, agents do not; whether the author can show it to agents is decided by the preview of “Make available to agents” (`POST /records/{id}/open/preview`). A converted document can also be closed after its conversion.
+        **“Make available to agents”**: a person in the workspace (session) uploads a file into an open team or project: a `201` response with `class: closed` and `open_check` with the findings means the document is saved closed in the space named by `space`; whether the author can show it to agents is decided by the preview of “Make available to agents” (`POST /records/{id}/open/preview`). A converted document can also be closed after its conversion.
 
-        **Personal open**: a document of a personal T2 key into its owner’s personal space is checked the same way, but a finding is not a refusal. A finding in the title, file name, entities or markdown text — the document is saved as closed (`201`, `class: closed`, `open_check.result: closed`), the original goes at once into the closed storage, the open one is not touched. Clean markdown is open (`open_check.result: passed`). A PDF is open with `open_check.result: pending`: the original lies in the open storage but is not served until the text is extracted and checked; on a finding in the text after extraction, the worker, under the record lock, starts a move to closed (`class_moves.via: open_check_fallback`, the requester is the owner), the extracted text is written only to the closed database, with the event `processing` with `details.op: open_check_fallback`. A PDF from which no readable text was obtained is closed too (`openable: false`), and so is a PDF that could not be checked in full (`unchecked: partial_text`). A move that failed `processing.retries.limit` times in a row makes the `converted` stage `failed` terminal (`open_check_fallback_failed`), and the original is not served. If the check server is busy or did not finish in time — `422 open_check` with no findings, nothing saved.
+        **Personal open**: a new document of a personal T2 key into its owner’s personal space is checked the same way, but a finding at upload — in the title, file name, entities or markdown text — is not a refusal: it is saved closed (`201`, `class: closed`, `open_check.result: closed`). Clean markdown is open (`open_check.result: passed`). A clean PDF or office file is open with `open_check.result: pending`: the original lies in the open storage but is not served until the text is extracted and checked. After extraction the record is read as above; the mark of a document moved to closed holds `unchecked: empty_text` when there was no readable text to check (a PDF without a text layer, for example) and `partial_text` when the document could not be checked in full — `openable: false` in both. If the check server is busy or did not finish in time — `422 open_check` with no findings, nothing saved.
         A script key and switched-off agent records — closed without a check. Closed documents uploaded earlier are not rechecked.
 
         The file limit is `limits.upload_max_bytes` (20 MB by default), the body limit is `×1.4 + 1 MB`.
@@ -5464,11 +5468,11 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
               examples:
                 mime_no_converter:
-                  summary: "converter not configured: an office file is refused with the accepted list"
+                  summary: "converter not configured: a Word file is refused with the accepted list"
                   value:
                     code: invalid_argument
-                    message: "This file type is not accepted. Accepted formats: PDF, text and markdown."
-                    details: { accepted: ["text/markdown", "text/plain", "text/x-markdown", "application/pdf"], refusal: not_enabled }
+                    message: "This file type is not accepted. Accepted formats: PDF, CSV, text and markdown."
+                    details: { accepted: ["text/markdown", "text/plain", "text/x-markdown", "application/pdf", "text/csv"], refusal: not_enabled }
                 mime_with_converter:
                   summary: converter configured but format currently unavailable (office formats disabled or converter lacks fast lane)
                   value:
@@ -5479,8 +5483,8 @@ paths:
                   summary: "format detected from bytes and never accepted (macros, password, .xls, filename/content mismatch)"
                   value:
                     code: invalid_argument
-                    message: "Older Excel spreadsheets (.xls) are not accepted. Save the spreadsheet as PDF and upload it again."
-                    details: { accepted: ["text/markdown", "text/plain", "text/x-markdown", "application/pdf"], refusal: xls }
+                    message: "Older Excel spreadsheets (.xls) are not accepted. Save the spreadsheet as .csv and upload it again."
+                    details: { accepted: ["text/markdown", "text/plain", "text/x-markdown", "application/pdf", "text/csv"], refusal: xls }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/ClassDenied' }
         '404':
@@ -5491,7 +5495,7 @@ paths:
         '413': { $ref: '#/components/responses/TooLarge' }
         '422':
           description: |
-            A document for an open project space or an org space failed the open check: the title, file name or text resembles personal data, a contract number, a secret or a customer from the NDA list. The document is not accepted (into one’s own personal space with a personal key a finding is not a refusal: the document is saved closed; a refusal there happens only without findings: the check server is busy, the check timed out or failed); `details.open_check` is the schema `OpenCheckRefusal`, the matched text is not in the response. Into a closed team space the same file is accepted.
+            The open check refused the document, and nothing was saved: the check could not run (the check server is busy, timed out or failed), or it found something in a document that is not saved closed instead. `details.open_check` is the schema `OpenCheckRefusal`; the matched text is not in the response.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5509,7 +5513,7 @@ paths:
                           - { rule: phone, kind: pii, reason: "phone number", field: text, at: 109 }
         '503': { $ref: '#/components/responses/FailClosed' }
       x-note: |
-        The format is decided by the file’s name and bytes (`sniffDocument` in `packages/shared/src/document-formats.ts`); the MIME type is a hint; the record’s `original_mime` holds the normalized type of the recognized format. Accepted now: PDF always (without a configured converter the memory’s built-in PDF reader reads its text layer); Word, PowerPoint and Excel from `integrations.converter_formats` (default `["pdf"]`) — only with a configured converter and its fast lane (`converter_gate.caps.fast_lane`). Never: macros, password-protected office files, `.xls`/`.xlsb`, HTML and EPUB. Check the connection to the converter: `POST /api/v1/admin/integrations/converter/check`. A declared `text/plain` or `text/markdown` is a hint too: a file with a document signature (PDF, ZIP, OLE, RTF) or a binary file is checked as a document (the same refusals and format list), and only real text is stored as text. Macros are visible in OLE `.doc` (entries of the VBA project directory), in OpenDocument (Basic modules, `Scripts/`) and in a nested `.xlsm`/`.docm` file. The test hook `integrations.converter_office_test_hook` (off by default; when on, health is `degraded`) accepts all converter formats with the fast lane only for a test person (attrs.test, a test domain, not a demo, no directory link) — for a check before office formats are enabled for everyone.
+        The format is decided by the file’s name and bytes (`sniffDocument` in `packages/shared/src/document-formats.ts`); the MIME type is a hint; the record’s `original_mime` holds the normalized type of the recognized format. Accepted now: PDF always (without a configured converter the memory’s built-in PDF reader reads its text layer); CSV without a configured converter, by the built-in CSV reader; with a configured converter (URL, login and password all set) Word, PowerPoint, Excel and CSV from `integrations.converter_formats` (default `["pdf"]`) — only with its fast lane (`converter_gate.caps.fast_lane`), refused otherwise. Never: macros, password-protected office files, `.xls`/`.xlsb`, HTML and EPUB. Check the connection to the converter: `POST /api/v1/admin/integrations/converter/check`. A declared `text/plain` or `text/markdown` is a hint too: a file with a document signature (PDF, ZIP, OLE, RTF) or a binary file is checked as a document (the same refusals and format list), and only real text is stored as text. Macros are visible in OLE `.doc` (entries of the VBA project directory), in OpenDocument (Basic modules, `Scripts/`) and in a nested `.xlsm`/`.docm` file. The test hook `integrations.converter_office_test_hook` (off by default; when on, health is `degraded`) accepts all converter formats with the fast lane only for a test person (attrs.test, a test domain, not a demo, no directory link) — for a check before office formats are enabled for everyone.
 
   # ------------------------------------------------------------------ records
   /api/v1/records/status:
@@ -5874,7 +5878,7 @@ paths:
       summary: Meeting membership
       description: |
         Organizer, participants with a memory profile, “in the directory, awaiting a profile” (`pending`) and those not found at intake (`unresolved`); `can_edit` — the caller is the organizer in the workspace. Whoever reads the meeting sees it; otherwise `404`. Not a whole meeting (a derived record, a document) — `400`. The operation `read` is required: if it is missing from the key’s allow-list or the service has no right to read on behalf of a person (`obo_read`) — `403` before any access to the record (the meeting-recording service does not learn who is in its own meeting).
-        For the organizer also `left` (left by themselves) and `not_invited` (spoke or are named as assignees but were not invited).
+        For the organizer also `left` (left by themselves) and `not_invited` (spoke or are named among the people of its events but are not among its participants).
         The people of a closed meeting count as reading the closed: before the response, one `list` event is written to the audit log (for an extended key — `extended_key_use`) with the ids of the closed ones shown, `details.op: participants` and (for a workspace session) `details.auto: true`; if the log did not accept it — `503 internal` (“The audit log is temporarily unavailable…”), the list is not returned.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -6194,7 +6198,7 @@ paths:
       description: |
         A signed link to the original through the gateway (`GET /api/v1/originals/{signed}`); the expiry is `access.original_link_ttl_sec` (default 600 s); each issue is written to the log as `read` (`details.op = original_link`); for a closed class, no link is issued unless it is logged. Requires the operation `original`: for a key without it (for example “search only”), search and read also return `original_url` and `original.url` empty (`null`) — only a key that is allowed to may download a whole document.
 
-        Records without an original (notes, events, transcripts without audio) and an unconfigured `access.link_signing_key` give `404` — as does another person’s record. `404` is also returned for an open-class document that is still being converted. The file of a document whose text may be incomplete or unverified (`extraction_state` `partial` or `unavailable`) and the file of a record shown to agents “text only” is given only to a person in the workspace (session): agents — a personal or extended key — and T0 and T1 services get `404` in any state of the open check; the extracted text is in the record. The file of a “text only” record lies in closed storage — issuing the link and downloading are logged as a closed class.
+        Records without an original (notes, events, transcripts without audio) and an unconfigured `access.link_signing_key` give `404` — as does another person’s record. `404` is also returned for an open-class document that is still being converted. Agents — a personal or extended key — and T0 and T1 services get `404` for the file of an open-class document whose text may be incomplete or unverified (`extraction_state` `partial` or `unavailable`) and for the file of a record shown to agents “text only”, in any state of the open check. The file of a “text only” record lies in closed storage — issuing the link and downloading are logged as a closed class.
       parameters:
         - $ref: '#/components/parameters/RecordId'
         - $ref: '#/components/parameters/OnBehalfOf'
@@ -6365,7 +6369,7 @@ paths:
                   killed_at: { type: [string, 'null'], format: date-time }
                   killed_reason: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]{0,63}$' }
                   last_result: { type: [object, 'null'], description: Codes and counts from the latest pass (without content) }
-                  reconcile_result: { type: [object, 'null'], description: Last reconciliation result (codes and counts, 1b-C) }
+                  reconcile_result: { type: [object, 'null'], description: Last reconciliation result (codes and counts) }
                   canary_checked_at: { type: [string, 'null'], format: date-time }
                   canary_tripped_at: { type: [string, 'null'], format: date-time }
                   canaries: { type: integer, minimum: 0, description: Number of installed canaries (not removed) }
@@ -8078,7 +8082,7 @@ paths:
       summary: "“Check now”: records waiting for the converter"
       description: |
         The “Check now” button (conversion queue): it only clears the converter wait, and it applies to records of external
-        conversion only (the stored route decides: a record of the built-in PDF reader is never woken or marked here). Without `record_id` — the group
+        conversion only (the stored route decides: a record of a built-in reader is never woken or marked here). Without `record_id` — the group
         “Waiting for the converter” of both databases (`converted` in `pending` with the code `converter_wait:*`), the oldest first, at most 200 at a
         time; `left` — how many waiting ones remain when the limit is used up (they are checked at their own time). With `record_id` — the converter wait
         of this record (a pass in progress gets the mark `wake_requested_at`). The retry time is cleared, the records get
@@ -8324,7 +8328,7 @@ paths:
         The session has no server-side state, so signing out revokes **all** tokens of this administrator with the mark
         `admin_users.sessions_revoked_at`: a token carries its issue time, and everything issued before the mark is rejected
         on the very next request (`401`). It is done under a panel session (`mem_adm_…`); with a system key — `400`:
-        it has nothing to sign out of. There is no disabling of the administrator yet — there is one administrator and it is local.
+        it has nothing to sign out of. No request of this API disables a single local administrator account.
       responses:
         '204':
           description: Sessions revoked
@@ -8959,7 +8963,9 @@ paths:
         Administrator only. Paginated, newest enablements first. No directory details, passwords or e-mail. Each item also
         says how the person was first admitted (`admitted_by`: `default`, `admin`, `group`, `office`, `support`, `none` or
         null), whether a password for agents exists (`agent_password`, never the value), when the person last signed in to
-        the workplace (`inside_seen_at`) and whether a second factor for the sign-in from outside is set (`factor`).
+        the workplace (`inside_seen_at`), whether a second factor for the sign-in from outside is set (`factor`) and the
+        person's live personal sign-in link (`personal_link`: its state and the number of live connections made through
+        it, or null when there is none; never the link itself).
         Without a directory (the signed edge anchors say `agents`), `state=off` and `state=all` also list every person the
         default admission would admit who has no access row yet, so that “allow” can admit them: such an item has
         `enabled: false`, `enabled_at`, `disabled_at`, `disabled_code`, `disabled_by` and `admitted_by` null and
@@ -9288,7 +9294,9 @@ paths:
         `client_id` of every such client of the kind, in anchors order; a kind with none left is not listed and cannot be
         chosen); `waiting` — always present, the client kinds whose company address the product makes only once the
         second-factor mode in force is `required` (`contracts/edge/links.md`, section 17), empty while that mode is
-        required, while sign-in from outside is off, or when the mode cannot be read.
+        required, while sign-in from outside is off, or when the mode cannot be read; `limits` — the thresholds of the
+        pause of a team link in force and whether each is counted from the people with access from outside
+        (`contracts/edge/links.md`, section 8), left out when they cannot be read.
       security: [{ ApiKey: [] }]
       responses:
         '200':
@@ -9302,6 +9310,27 @@ paths:
                 properties:
                   items: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/TeamSignInLink' } }
                   client_kinds: { type: array, items: { $ref: '#/components/schemas/SignInClientKind' } }
+                  limits:
+                    type: object
+                    required: [per_hour, per_day, pause_min, people, per_hour_counted, per_day_counted]
+                    additionalProperties: false
+                    properties:
+                      per_hour: { type: integer, description: Refused sign-ins through one team link in a clock hour that pause it when exceeded }
+                      per_day: { type: integer, description: Refused sign-ins through one team link in a UTC day that pause it when exceeded }
+                      pause_min: { type: integer, description: Minutes a pause lasts }
+                      people: { type: [integer, 'null'], description: People with access from outside counted; null when neither threshold is counted }
+                      per_hour_counted:
+                        type: boolean
+                        description: >-
+                          The hourly threshold is counted from the people: its setting, read as its value or, where no
+                          value is stored, as its default, holds 0, a JSON null or something that is not a number, or
+                          has no row
+                      per_day_counted:
+                        type: boolean
+                        description: >-
+                          The daily threshold is counted from the people: its setting, read as its value or, where no
+                          value is stored, as its default, holds 0, a JSON null or something that is not a number, or
+                          has no row
                   waiting:
                     type: array
                     maxItems: 64
@@ -10458,12 +10487,19 @@ paths:
       summary: "Meeting decisions with kind, deadline and people"
       description: |
         The “Decisions and agreements” list on the workspace meeting page, in groups by
-        kind; a task has a due date, and the cards of the new processing show people with the label “Who does it” / “Who decided”. Workspace session only (for keys, “on behalf of” and preview — `403` with a link), bucket
+        kind. A card with a due date shows it (`due`, else `null`). A card with `actors_role` `assignee` and a
+        non-empty `actors` array shows those people with a label by its kind: “Who does it” for a task,
+        “Who decided” for a decision, “Who said it” for any other kind (a fact, a question or risk). With
+        `speaker`, or with an empty `actors` array, the page has no such line. The page writes the label in the
+        reader’s interface language; in the text of a card the labels stay in the language they were first
+        written in. Workspace session only
+        (for keys, “on behalf of” and preview — `403` with a link), bucket
         `memory_read`. The meeting is one that the person reads by id (`loadReadable`), otherwise the same `404` as `memory_read`;
         for a record of another kind — an empty list. The cards are the same as `derived` of the meeting’s `memory_read` (current ones, without an
         unfinished class move, without those held as “Wrong” in “Company knowledge”), up to 200. `actors_role`:
-        `assignee` — `actors` holds the assignee (for a task) or who decided (for a decision), events-v3 processing; `speaker` —
-        the earlier processing, `actors` holds the speakers. Showing the cards of a closed meeting is written to the log as a `list` event
+        with `assignee` the people in `actors` are those who do the task, made the decision or, for other kinds,
+        said it; this role also applies when a person supplies corrected people. With `speaker` the people are
+        the speakers. Showing the cards of a closed meeting is written to the log as a `list` event
         (`details.op: decisions_view`), without content. The MCP tools do not change.
       parameters:
         - name: id
@@ -12427,6 +12463,91 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/admin/search-language:
+    get:
+      tags: [admin]
+      operationId: getSearchLanguage
+      x-admin-listener: true
+      summary: The language of the keyword search and the state of its change
+      description: >-
+        What both records databases apply, a rebuild that is accepted, running or stopped, a defect in the stored facts
+        and the result of the last change, for display. The parts are read one after another: a change beside the
+        reading can leave parts of different moments, and a start decides from its own reading. It changes nothing and
+        is not written to the journal. `stop.text` and `defect.text` are in the language of the request where the server
+        has the words in it; a stored text, the detail of an outcome of the reconciliation too, is given as stored.
+      responses:
+        '200':
+          description: The state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSearchLanguage' }
+        '401': { $ref: '#/components/responses/SessionExpired' }
+        '403': { $ref: '#/components/responses/AdminForbidden' }
+        '409':
+          description: '`in_progress` with `Retry-After`: the control database gave no connection in time'
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/admin/search-language/rebuild:
+    post:
+      tags: [admin]
+      operationId: rebuildSearchLanguage
+      x-admin-listener: true
+      summary: Change the language of the keyword search, or check what the change would do
+      description: >-
+        Saves the list as the setting `search.fts_configs` when another one is saved and, when a records database does
+        not apply it, starts a rebuild that the worker carries out; one rebuild at a time. With `check: true` it says
+        what a start would do now and writes nothing. A refusal leaves nothing changed, the setting included. A call
+        that saves the setting writes the journal events `settings_update` (administrator API only) and
+        `setting_change`; a start writes `fts_rebuild_start`. They are stored with the change; the worker brings them to
+        the journal. A check, a refusal, an answer `running` and a call that finds the list saved and applied write
+        none. Texts are in the language of the request where the server has them in it, else in English.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminSearchLanguageRebuildRequest' }
+      responses:
+        '200':
+          description: A rebuild that was started, is needed or is open already, or nothing to rebuild
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSearchLanguageRebuildResult' }
+        '202': { $ref: '#/components/responses/ApprovalPending' }
+        '400':
+          description: >-
+            `invalid_argument` with `details.reason`: `body` (no JSON object, a field beside `configs` and `check`, or a
+            `check` that is no boolean), `list` (`configs` is no list of 1 to 3 distinct configuration names),
+            `unknown_config` (`details.configs` names those a records database does not know).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/SessionExpired' }
+        '403':
+          description: >-
+            No administrator, as on every administrator route; `breakglass_only`, an emergency session; or the settings
+            guard refuses the save of `search.fts_configs`: `setting_not_whitelisted`, `policy_mismatch`,
+            `setting_anchored`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: >-
+            `conflict` with `details.reason`: `defect` (the stored facts do not agree; `details.defect` is `{id, args}`,
+            `args.cls` the database where the defect names one), `row_missing` (`details.cls`), `no_space`
+            (`details.space`), `not_recorded` (an event of the call or the mark of who last wrote the setting could not
+            be stored), `panel_only` (the command-line route outside the basic mode). `conflict` with `reason`
+            `security_mode_changed` beside `code`: the security mode changed while the call waited. `policy_mismatch`
+            (command-line route): the anchors in force name another settings policy. `in_progress` with `retry_after`: a
+            lock or a database connection was not free within its limit (not every wait has one), the stored list
+            changed while the call waited, or, for a check, the stored facts kept changing.
+          headers:
+            Retry-After: { $ref: '#/components/headers/RetryAfter' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/v1/admin/security-mode:
     get:
       tags: [admin]
@@ -12929,6 +13050,34 @@ paths:
         '403': { $ref: '#/components/responses/AdminForbidden' }
         '503':
           description: '`internal` with `reason: usage_unavailable` — the usage table could not be read'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  /api/v1/admin/models/vectors:
+    get:
+      tags: [admin]
+      operationId: getAdminModelVectors
+      x-admin-listener: true
+      summary: Stale vectors of the embedders, and whether their recomputation is requested
+      description: >-
+        The `sources` list selects active and candidate embedders by the rebuilding and adoption rules below. A change
+        of source can put an embedder in the list even when the stale count is zero. The response includes the current
+        recomputation setting and the last stored backfill progress. The counts are stored observations. No connection
+        address or key is returned. `sources[].id` and non-null `progress.to` identify embedders. An identifier
+        generated for a new profile contains a normalized, possibly shortened form of the model name, the dimensions
+        and a hash. Older embedders can retain their existing identifiers. An identifier need not reveal the original
+        model name. A stored count, time or stop code that does not have the shape described here is left out, never
+        passed on. The request itself is the member `recompute_stale` of the setting `retrieval.reembed`, saved through
+        `PUT /api/v1/admin/settings`. Role `memory_admin`; open in break-glass. Writes nothing and is not audited.
+      responses:
+        '200':
+          description: Stale vectors
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminModelVectors' }
+        '401': { $ref: '#/components/responses/SessionExpired' }
+        '403': { $ref: '#/components/responses/AdminForbidden' }
+        '503':
+          description: '`internal` with `reason: vectors_unavailable` — the settings, the registry of embedders or the state of their vectors could not be read'
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   /api/v1/admin/alerts:
@@ -14355,6 +14504,247 @@ components:
         window: { type: string, format: uuid }
         reason_code: { type: string, enum: [keys_lost, sso_down, directory_down, incident, drill] }
         expires_at: { type: string, format: date-time }
+    AdminSearchLanguage:
+      type: object
+      description: >-
+        Response to `GET /api/v1/admin/search-language`. A list names 1 to 3 text search configurations of PostgreSQL.
+        A fact that is not stored is null, never a guess.
+      required: [state, phase, steps_known, databases, request, progress_at, stop, defect, reconcile, last, preference,
+                 language, export_on, presets]
+      additionalProperties: false
+      properties:
+        state: { type: string, enum: [idle, accepted, running, stopped, defect] }
+        phase:
+          type: [string, 'null']
+          enum: [closing, recovering, null]
+          description: >-
+            Only with `running`: `closing`, both databases have switched and the change is being ended; `recovering`, a
+            rebuild without a request is being picked up
+        steps_known:
+          type: boolean
+          description: >-
+            false, no try gave a reading of the request and both databases to judge (the request or a list changed, or
+            names could not be checked): `state` is that of the request alone, `databases` is null; the `preference`
+            beside it may be older than the request; read again
+        databases:
+          type: [object, 'null']
+          required: [open, closed]
+          additionalProperties: false
+          properties:
+            open: { $ref: '#/components/schemas/AdminSearchLanguageDatabase' }
+            closed: { $ref: '#/components/schemas/AdminSearchLanguageDatabase' }
+        request:
+          type: [object, 'null']
+          description: The open request; null in `idle` and when recovering
+          required: [id, state, target, via, accepted_at, before, switched_at]
+          additionalProperties: false
+          properties:
+            id: { type: string }
+            state: { type: string, enum: [accepted, active, finishing] }
+            target: { type: array, items: { type: string } }
+            via: { type: [string, 'null'], enum: [panel, cli, recovery, null] }
+            accepted_at: { type: [string, 'null'] }
+            before: { $ref: '#/components/schemas/AdminSearchLanguageBefore' }
+            switched_at: { type: [string, 'null'] }
+        progress_at:
+          type: [string, 'null']
+          description: When the progress entry of the open request was last written
+        stop:
+          type: [object, 'null']
+          description: >-
+            Why the rebuild stands. It goes on by itself when the cause is gone, except with `id`
+            `fts_preference_damaged` or `fts_cancel_count_damaged`: those need a restore, and `text` says so
+          required: [reason, since, id, args, text]
+          additionalProperties: false
+          properties:
+            reason: { type: string }
+            since: { type: string }
+            id: { type: [string, 'null'] }
+            args: { type: [object, 'null'], additionalProperties: { type: [string, number] } }
+            text: { type: string }
+        defect:
+          type: [object, 'null']
+          description: The stored facts do not agree; no new change can start until this is repaired
+          required: [id, args, text]
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              enum: [fts_row_missing, fts_lists_invalid, fts_lists_conflict, fts_step_mismatch, fts_unknown_config,
+                     fts_progress_mismatch]
+            args: { type: object, additionalProperties: { type: string } }
+            text: { type: string }
+        reconcile:
+          type: [object, 'null']
+          description: The stored outcome of the last reconciliation by database, only in `idle`
+          additionalProperties: false
+          properties:
+            open: { $ref: '#/components/schemas/AdminSearchLanguageReconcile' }
+            closed: { $ref: '#/components/schemas/AdminSearchLanguageReconcile' }
+        last:
+          type: [object, 'null']
+          description: The result of the last request, only in `idle`
+          required: [outcome, done_at, target, before, reason, preference_put_back]
+          additionalProperties: false
+          properties:
+            outcome: { type: string, enum: [switched, not_changed] }
+            done_at: { type: [string, 'null'] }
+            target: { type: array, items: { type: string } }
+            before: { $ref: '#/components/schemas/AdminSearchLanguageBefore' }
+            reason:
+              type: [object, 'null']
+              required: [id, args]
+              additionalProperties: false
+              properties:
+                id: { type: string }
+                args: { type: [object, 'null'], additionalProperties: true }
+            preference_put_back: { type: [boolean, 'null'] }
+        preference:
+          type: object
+          required: [stored, wanted, source, applied, differs_from_target]
+          additionalProperties: false
+          properties:
+            stored:
+              type: [array, 'null']
+              items: { type: string }
+              description: >-
+                The list saved in `search.fts_configs`; a saved value that is no list reads as the empty default. An
+                empty list, which a new installation holds, is no wish: the list of the installation language is wanted.
+                null, no value is saved or the saved list is not valid
+            wanted: { type: array, items: { type: string } }
+            source:
+              type: string
+              enum: [setting, language]
+              description: Whether the wanted list is the saved one or goes with the language of the installation
+            applied:
+              type: [boolean, 'null']
+              description: Both databases apply the wanted list; null, not known (`steps_known` false)
+            differs_from_target:
+              type: [boolean, 'null']
+              description: A request is open and the wanted list is not its target; null, not known
+        language: { type: string, enum: [en, ru, de, es, fr], description: The language of the installation }
+        export_on: { type: boolean, description: The setting `edge.export_enabled` is on }
+        presets:
+          type: array
+          description: The list that goes with each language of an installation
+          items:
+            type: object
+            required: [locale, configs]
+            additionalProperties: false
+            properties:
+              locale: { type: string, enum: [en, ru, de, es, fr] }
+              configs: { type: array, items: { type: string } }
+    AdminSearchLanguageDatabase:
+      type: object
+      required: [applied, pending, step, has_passages, done, total]
+      additionalProperties: false
+      properties:
+        applied: { type: [array, 'null'], items: { type: string }, description: The list stored as applied }
+        pending: { type: [array, 'null'], items: { type: string }, description: The list a rebuild leads to }
+        step: { type: [string, 'null'], enum: [idle, announced, first, first_end, second, second_end, null] }
+        has_passages: { type: boolean }
+        done:
+          type: [integer, 'null']
+          description: >-
+            Passages the pass that runs has gone through, as the worker last stored it; null, no pass runs or no count
+            of it is stored
+        total: { type: [integer, 'null'], description: The estimate stored with the request }
+    AdminSearchLanguageBefore:
+      type: [object, 'null']
+      description: The lists that both databases applied when the request was accepted
+      required: [open, closed]
+      additionalProperties: false
+      properties:
+        open: { type: array, items: { type: string } }
+        closed: { type: array, items: { type: string } }
+    AdminSearchLanguageReconcile:
+      type: object
+      required: [state, detail, desired]
+      additionalProperties: false
+      properties:
+        state: { type: string }
+        detail: { type: [string, 'null'] }
+        desired: { type: [array, 'null'], items: { type: string } }
+    AdminSearchLanguageRebuildRequest:
+      type: object
+      description: 'Body of `POST /api/v1/admin/search-language/rebuild`. Another field is refused.'
+      required: [configs]
+      additionalProperties: false
+      properties:
+        configs:
+          type: array
+          minItems: 1
+          maxItems: 3
+          uniqueItems: true
+          items: { type: string, pattern: '^[a-z_]{1,40}$' }
+          description: Text search configurations of PostgreSQL that exist in both records databases, in order
+        check: { type: boolean, default: false, description: 'true, say what a start would do and write nothing' }
+    AdminSearchLanguageRebuildResult:
+      description: 'Response to `POST /api/v1/admin/search-language/rebuild`, by `result`.'
+      oneOf:
+        - type: object
+          description: A rebuild is open already; nothing was changed
+          required: [result, recovering, request]
+          additionalProperties: false
+          properties:
+            result: { type: string, const: running }
+            recovering:
+              type: boolean
+              description: An interrupted rebuild is being picked up; `request` is null then
+            request:
+              type: [object, 'null']
+              required: [id, state, target, via, accepted_at]
+              additionalProperties: false
+              properties:
+                id: { type: string }
+                state: { type: string, enum: [accepted, active, finishing] }
+                target: { type: array, items: { type: string } }
+                via: { type: [string, 'null'], enum: [panel, cli, recovery, null] }
+                accepted_at: { type: [string, 'null'] }
+        - type: object
+          description: Both databases apply the list already; without `check` the setting is saved if it differed
+          required: [result, target, check, preference_saved]
+          additionalProperties: false
+          properties:
+            result: { type: string, const: nothing_to_rebuild }
+            target: { type: array, items: { type: string } }
+            check: { type: boolean }
+            preference_saved: { type: boolean }
+        - type: object
+          description: A rebuild is needed; without `check` it was started
+          required: [result, target, check, started, preference_saved, estimate, space]
+          additionalProperties: false
+          properties:
+            result: { type: string, const: rebuild_needed }
+            target: { type: array, items: { type: string } }
+            check: { type: boolean }
+            started: { type: boolean }
+            preference_saved: { type: boolean }
+            request_id: { type: string, description: Only when started }
+            woken:
+              type: boolean
+              description: >-
+                Only when started; false, the wake was not confirmed; the worker finds the request when it next looks
+                for work
+            estimate:
+              type: object
+              description: For the databases that do not apply the list; null, not known
+              required: [passages, bytes, seconds]
+              additionalProperties: false
+              properties:
+                passages: { type: [integer, 'null'] }
+                bytes: { type: integer }
+                seconds: { type: [integer, 'null'] }
+            space:
+              type: object
+              description: The free-space rule; `ok` false refuses a start
+              required: [ok, id, args, text]
+              additionalProperties: false
+              properties:
+                ok: { type: boolean }
+                id: { type: string }
+                args: { type: object, additionalProperties: true }
+                text: { type: string }
     AdminModelRoles:
       type: object
       description: 'Response to `GET /api/v1/admin/models`.'
@@ -14492,6 +14882,39 @@ components:
             spent_day: { type: number }
             spent_month: { type: number }
             read_at: { type: [string, 'null'], format: date-time, description: 'When the usage table was last read; null — not yet (only this process''s own count is known)' }
+    AdminModelVectors:
+      type: object
+      description: 'Response to `GET /api/v1/admin/models/vectors`.'
+      required: [recompute_stale, sources, progress]
+      additionalProperties: false
+      properties:
+        recompute_stale: { type: boolean, description: 'The current value of `recompute_stale` in `retrieval.reembed`. True means a recomputation is requested. The worker can turn the setting off after a finishing check. The value alone does not establish whether the worker has recorded a matching request or whether all stale vectors have been recomputed' }
+        sources:
+          type: array
+          description: 'The embedders that the rebuilding and adoption rules select, ordered by id: an active or candidate embedder that is `rebuilding` or `adopted`. It is `rebuilding` when it has a rebuilding moment (see `changed_at`), unless the last stored progress is of this embedder, was stored after that moment and shows its chunks as covered in both records databases, `open` and `closed`. In each of them a chunk counts as covered when it is counted as done (see `progress.done`), is set aside (`parked`) or is in a records database the connection may not send to its model (`not_included`); any other chunk, one whose stale vector waits for a request for example, does not. Saving a recomputation request alone changes neither `adopted` nor `rebuilding`. The worker can end the adoption notice independently of recording the request. Empty — no source needs to be shown, not that no stale vector is left: a chunk set aside after a rejected input, for example, keeps its stale vector, and that vector does not put its embedder in the list. While `retrieval.reembed.adoption_seen` is true, the list shows no adoption. An embedder can still be listed as `rebuilding`. An embedder whose identifier is not 3 to 63 lower-case letters, digits, dots and hyphens, starting with a letter or a digit, is not listed'
+          items:
+            type: object
+            required: [id, rebuilding, stale, changed_at, adopted, adopted_vectors]
+            additionalProperties: false
+            properties:
+              id: { type: string, description: 'The embedder identifier' }
+              rebuilding: { type: boolean, description: 'True when this embedder has a rebuilding moment (see `changed_at`), unless the last stored progress is of this embedder, was stored after that moment and shows its chunks covered (see `sources`)' }
+              stale: { type: [integer, 'null'], minimum: 0, description: 'How many vectors the worker counted as stale when it set the rebuilding moment (see `changed_at`); 0 — none; null — not `rebuilding`, or the number is unknown' }
+              changed_at: { type: [string, 'null'], format: date-time, description: 'The rebuilding moment of this embedder, the last of these: the worker found stale vectors at its first look at the embedder, with no earlier source stored to compare with (for example after the control database was restored from an older copy); it found another vector source than the stored one, also when no vector was stale or their number could not be established; it recorded a request to recompute while stale vectors were left or their number could not be established. Null — no such moment is stored, or the stored one is not a valid date-time; null does not mean that none of these happened: the embedder can still be `rebuilding`' }
+              adopted: { type: boolean, description: 'True when the stored adoption has a recorded time, matches the recorded source, carries neither an acknowledgement nor an end marker, `retrieval.reembed.adoption_seen` is not true and no recorded request applies to that source. Search checks the adoption against the query''s source' }
+              adopted_vectors: { type: [integer, 'null'], minimum: 0, description: 'How many vectors without a source the worker counted when it recorded this adoption, which takes them as made by the connection of the recorded source; null — not `adopted`, or the number is unknown' }
+        progress:
+          type: [object, 'null']
+          description: 'The last progress the backfill stored; null — none yet, or the stored one has no time'
+          required: [to, at, current, chunks, done, stop]
+          additionalProperties: false
+          properties:
+            to: { type: [string, 'null'], description: 'The stored target identifier if it passes the identifier rule and matches an active, candidate or unexpired retained embedder read by the gateway, otherwise null' }
+            at: { type: string, format: date-time, description: 'When the numbers were stored' }
+            current: { type: boolean, description: 'The numbers were stored after the rebuilding moment of `to` (see `changed_at` of its source). This is a comparison of two stored times: it does not establish that the vectors were counted after that moment. False — stored at or before that moment, no valid moment is known for `to`, or `to` is null' }
+            chunks: { type: [integer, 'null'], minimum: 0, description: 'Chunks to cover, over the records databases `open` and `closed`; null — one of them has no stored entry, its stored counts are not counts or give more chunks in `done` than it holds, or this sum or the one of `done` is too large to be exact' }
+            done: { type: [integer, 'null'], minimum: 0, description: 'Chunks that the worker, in the run that stored these numbers, counted as having a vector of the embedder this progress describes, over the records databases `open` and `closed`: a vector of its source at that count (a vector without a source counts when the adoption in the state read for that count matches the source used and no recorded request in that state applies to that source), or any of its vectors while the embedder has no usable connection (nothing can be computed then, and the source is not compared); null — one of them has no stored entry, its stored counts are not counts or give more such chunks than it holds, or this sum or the one of `chunks` is too large to be exact' }
+            stop: { type: [string, 'null'], enum: [provider, config, disk, lock, stalled, null], description: 'Why the backfill stopped (the code alone; its detail is on the health line `embedding_index`); null — not stopped. A pause because the model budget is reached is not a stop' }
     AdminAlert:
       type: object
       required: [id, at, level, code, summary]
@@ -15113,7 +15536,7 @@ components:
           - applied
           - proposed
           - null
-          description: 'correct_bulk: applied position — correction applied or proposed; other operations/before application — null. correct_bulk `effect` — “Assignee ‘before’ → ‘after’” only while position accessible to session; otherwise “Correct the assignee”; after application — “Assignee corrected” or “Sent for confirmation”'
+          description: 'correct_bulk: applied position — correction applied or proposed; other operations/before application — null. correct_bulk `effect` — “Name ‘before’ → ‘after’” only while position accessible to session; otherwise “Correct the assignee”; after application — “Assignee corrected” or “Sent for confirmation”'
     Plan:
       type: object
       additionalProperties: false
@@ -15641,7 +16064,7 @@ components:
             Admin plane (text in `contracts/edge/error-codes.json`, section 1a): `session_expired` (`401`),
             `system_key_disabled` (`401`), `system_key_removed` (`400`), administrator sign-in refusals `admin_*` and `webauthn_failed`,
             `stepup_required`, `setting_anchored`, `setting_not_whitelisted`, `policy_mismatch`, `breakglass_only`, `role_forbidden`
-            (`403`), `readiness_failed` and `approval_*` (`409`, `approval_not_found` — `404`), `not_implemented` (`501`, a stub of a part).
+            (`403`), `readiness_failed` and `approval_*` (`409`, `approval_not_found` — `404`), `not_implemented` (`501`, the function is not available in this release).
             Security modes: `human_session_required` (`403`) — only an administrator in a personal session through the identity provider (without a directory, in basic: a
             confirmed personal administrator; the message names the rule in force) may open the perimeter, weaken its
             core, clear the kill switch or reset a factor; `external_gate_closed`
@@ -15691,7 +16114,7 @@ components:
         spent: { type: [string, 'null'], enum: [recovery, totp, null], description: 'With `reason: audit_unavailable` of the administrator sign-in: null — nothing was used up, repeat the same sign-in (after `retry_after` seconds while sign-in is held); `recovery` or `totp` — that code is gone, repeat with a fresh code once the journal is back' }
         recovery_codes_left: { type: integer, minimum: 0, description: 'With `reason: audit_unavailable` and `spent: recovery` of the administrator sign-in: recovery codes left after the spent one; absent when it cannot be read' }
         skew_sec: { type: integer, description: 'With `reason: clock_skew` of the administrator sign-in: database clock minus gateway clock, whole seconds' }
-        reason: { type: string, description: 'For `never_open` — the reason from the installation’s rule; `in_flight` on the `429` of sign-in (through the directory, “Test sign-in”, local administrator) — an attempt for this account is already being checked, repeat after `retry_after` seconds; `in_flight_address` on the `429` of sign-in through the directory and “Test sign-in” — too many sign-ins are in progress from this address now (more than 50 together with failures of the window), the account is not at fault. Admin plane: `test_login_own_only` on the `403` of “Test sign-in” — not your own account and not a test login; `smtp_test_recipient` on the `400` of the test mail — the recipient is not among the allowed ones; `custodian_is_operator` on the `400` of the org table upload and of the custodian assignment — the administrator or the signer would become the custodian (the logins are in `details.logins`). Model usage: `usage_unavailable` with `503 internal` of `GET /api/v1/admin/models/usage` — the model usage table could not be read' }
+        reason: { type: string, description: 'For `never_open` — the reason from the installation’s rule; `in_flight` on the `429` of sign-in (through the directory, “Test sign-in”, local administrator) — an attempt for this account is already being checked, repeat after `retry_after` seconds; `in_flight_address` on the `429` of sign-in through the directory and “Test sign-in” — too many sign-ins are in progress from this address now (more than 50 together with failures of the window), the account is not at fault. Admin plane: `test_login_own_only` on the `403` of “Test sign-in” — not your own account and not a test login; `smtp_test_recipient` on the `400` of the test mail — the recipient is not among the allowed ones; `custodian_is_operator` on the `400` of the org table upload and of the custodian assignment — the administrator or the signer would become the custodian (the logins are in `details.logins`). Model usage: `usage_unavailable` with `503 internal` of `GET /api/v1/admin/models/usage` — the model usage table could not be read. Stale vectors: `vectors_unavailable` with `503 internal` of `GET /api/v1/admin/models/vectors` — the settings, the registry of embedders or the state of their vectors could not be read' }
         details: { type: object, description: 'Machine-readable details of a refusal: `accepted`, `kinds`, `t1_providers`, `departments`, `errors`, `records` (for `not_empty`), `open_check` (for `open_check` — schema `OpenCheckRefusal`), `limit` (the limit of a person’s spaces: `{setting, max, created}`), `owner_host` and `until` (for `conflict` — whose registration and until when, without identifiers), `archived` (for `class_denied` caused by an archive: `{space, since}` — the space is archived, read-only), `refusal` (for `invalid_argument` of a document upload — why the format was not accepted: `macros`, `encrypted`, `xls`, `mismatch`, `zip_bomb`, `damaged`, `unsupported`, `not_enabled`; conversion queue); `reason` of the work profile: `profile_disabled`, `profile_service`, `profile_preview`, `profile_hidden` (for `forbidden`), `profile_agent_guess`, `profile_private_content` with `topic`, `section`, `word` (for `invalid_argument`); `section`, `tokens`, `max` — for `too_large` of the profile; the copy for colleagues: `profile_public_agent` (the “For the agent” section is not shown), `profile_hidden` (flags of a hidden profile), `no_org`, `profile_public_copy` (the copy is not closed or deleted one by one), `profile_exists` (an old profile from the Trash is not restored next to a new one) — for `invalid_argument`; `reason` of the routes of `/api/v1/me/meeting-sources` (each route names its reasons; the answers of the key check, of a person-only route, of the rate, of fail-closed and the `404` of an id are those of the whole API, without a reason): for `invalid_argument` `body_invalid` (the body is not a JSON object), `field_unknown` (with `unknown`, the fields), `accepted_invalid`, `consent_version_invalid`, `state_invalid`, `code_invalid`, `kind_invalid`, `name_invalid`, `language_invalid`, each but `body_invalid` with `problems` (`pointer`, `keyword`) naming the field; for `conflict` the reasons of `MeetingSourceConflict`, and `consent_version` with `consent_outdated`' }
 
     SkillManifest:
@@ -15798,7 +16221,7 @@ components:
           enum: [indexed, converted, summary, events, entities, described, moved]
           description: |
             Values of the `stage_name` enumeration (`contracts/schema/02-records.sql`). `converted` — the conversion
-            stage, only for PDF and office documents (text extraction by the converter or by the built-in PDF reader).
+            stage, only for PDF and office documents (text extraction by the converter or by a built-in reader).
         status: { type: string, enum: [pending, running, done, failed, skipped] }
         version: { type: [string, 'null'], description: 'Prompt or model version used to complete the stage' }
         attempts: { type: integer, minimum: 0 }
@@ -16013,8 +16436,8 @@ components:
         placed:
           type: boolean
           description: |
-            For documents only. `true` — the same file already existed, and it is placed in the given space;
-            `false` with `already_known: true` — the file already existed and stayed where it was, nothing changed.
+            For documents only. `false` with `already_known: true` — the upload placed nothing in the given space
+            (see `note`); otherwise `true`: a new record, or an existing one that lives or is placed there.
         note:
           type: string
           description: 'A plain-language explanation of `already_known`/`placed` — the panel shows it as is. For document versions: the bytes of an older version without `replaces` — `already_known` with the current version named and how to bring them back; `replaces` with the bytes of the current version — `already_known`, “already the current version”; a version not shown in some spaces of the previous one — how many and why'
@@ -16565,7 +16988,7 @@ components:
           type: array
           maxItems: 10
           description: |
-            For the organizer only (`can_edit`): spoke in the meeting (`speaker`) or is named as the assignee in its decisions
+            For the organizer only (`can_edit`): spoke in the meeting (`speaker`) or is named among the people of one of its events
             (`actor`), unambiguously matched to a person of the memory, but is not a participant, is not waiting for a profile and did not leave on their own. Hint: add them — with the same `PUT` with `add`. The `PUT` response has no field (the hint is reread by
             `GET`); the hint’s candidates are cached by the gateway for up to 10 minutes or until the meeting is indexed and its decisions are rebuilt
           items:
@@ -16715,7 +17138,7 @@ components:
             version: { type: string, minLength: 1 }
         started_at: { type: string, format: date-time }
         initiator: { type: string, format: email, description: 'The initiator’s login — the owner of the record. Required for a service and equal to X-On-Behalf-Of; optional for a person’s key, equal to the key’s owner' }
-        title: { type: string, maxLength: 300, description: 'Stored as one line: line breaks and control characters become a space; cut to 300 characters; if empty → “Meeting <date>”' }
+        title: { type: string, maxLength: 300, description: 'Stored as one line: line breaks and control characters become a space; cut to 300 characters; if empty → the word for a meeting and the day it started by UTC, “Meeting <date>” in English: the word follows the language stored with the meeting when that names one of the five interface languages (“de-AT” names German), else `processing.output_language`, the installation language, English' }
         participants:
           type: array
           items:
@@ -16898,7 +17321,7 @@ components:
       type: object
       required: [file]
       properties:
-        file: { type: string, contentEncoding: binary, description: 'File up to `limits.upload_max_bytes` (default 20 MB): markdown, text or PDF; Word, PowerPoint and Excel when a document converter is configured and an administrator enabled them (`upload.accepted_formats` of `GET /api/v1/me`)' }
+        file: { type: string, contentEncoding: binary, description: 'File up to `limits.upload_max_bytes` (default 20 MB): markdown, text or PDF; CSV, Word, PowerPoint and Excel when the format is accepted from this caller now (`upload.accepted_formats`)' }
         space: { type: string, default: me, description: 'slug, `me` or `org`' }
         title: { type: string, maxLength: 300 }
         occurred_at: { type: string, format: date-time }
@@ -16981,21 +17404,21 @@ components:
         conversion:
           type: [object, 'null']
           description: |
-            The document whose text is extracted by the converter or, with `route: pdf_text`, by the memory’s built-in PDF reader:
-            `pending` — there is no text yet, `done` — the text is received, `failed` — the document was refused for good and
-            there will be no text (the kind of refusal is `error_kind`). `null` — the record has no conversion (it is not a PDF or
+            The document whose text is extracted by the converter or, with a `route`, by a built-in reader of the memory:
+            `pending` — there is no text yet, `done` — the text is received, `failed` — the current processing cycle ended
+            without text (why — `error_kind`; whether a new start can help depends on that kind). `null` — the record has no conversion (it is not a PDF or
             office document). `certified: false` — a draft marked “not certified”. While the document waits — `phase`, `since`, `position`; once the text is accepted —
             `agent_file` and `agent_file_why`. The fields are the same as `metadata.conversion` in `memory_read`.
           required: [status]
           additionalProperties: false
           properties:
             status: { type: string, enum: [pending, done, failed] }
-            route: { type: string, enum: [pdf_text], description: 'How the text is obtained, fixed at upload: `pdf_text` — the built-in PDF reader reads the text layer of the PDF (it was uploaded while no document converter was connected) and does not recognise pages that are pictures. No field — the document converter' }
-            error_kind: { type: string, description: 'Terminal refusal code (`converter_no_text` — converter export has no document text, scan without recognized text; `converter_rejected`, `converter_auth`, …; `open_check` — the extracted text failed open check; `version_refused` — a PDF or office file was uploaded as a new version of a document, and the document was deleted, moved, changed owner or audience, or got a newer version while it was being processed: the text was not added, the reason is in the version history): no external service text' }
+            route: { type: string, enum: [pdf_text, office_text], description: 'How the text is obtained, fixed at upload without a document converter: `pdf_text` — the built-in PDF reader reads the text layer of the PDF and does not recognise pages that are pictures; `office_text` — the built-in CSV reader. No field — the converter' }
+            error_kind: { type: string, description: 'Why the processing cycle ended without text (`converter_no_text` — no document text before the open check: the converter export has none, a scan without recognized text, or the built-in CSV reader found the table empty; `converter_rejected`, `converter_auth`, …; `converter_gave_up` — processing did not finish in its attempts; `open_check` — the check after extraction found something or could not check the document; `version_refused` — a PDF or office file was uploaded as a new version of a document, and the document was deleted, moved, changed owner or audience, or got a newer version while it was being processed: the text was not added, the reason is in the version history): no external service text' }
             profile: { type: string, description: 'Processing profile: the memory works only in the fast mode `fast-extraction`' }
-            export_profile: { type: string, description: 'Run export profile: `DRAFT_UNCERTIFIED` for `REJECTED_AUTOMATED`/`NEEDS_REVIEW`, `MARKDOWN_PACKAGE` for `PASS_*`; for `route: pdf_text` always `DRAFT_UNCERTIFIED`: the text is the built-in reader’s plain page text and there is no run' }
+            export_profile: { type: string, description: 'Run export profile: `DRAFT_UNCERTIFIED` for `REJECTED_AUTOMATED`/`NEEDS_REVIEW`, `MARKDOWN_PACKAGE` for `PASS_*`; with a `route` always `DRAFT_UNCERTIFIED`: a built-in reader gives the text and there is no run' }
             verdict: { type: string, description: 'Converter run result: `REJECTED_AUTOMATED` — normal fast-mode result (text exists, no full check; not refusal), `NEEDS_REVIEW`, `PASS_*`; possible with `failed` for investigation' }
-            extraction_state: { type: string, enum: [ready, partial, unavailable], description: 'Availability of the extracted text, as the converter or the built-in PDF reader gives it: `ready` — there is text, `partial` — the text may be incomplete or unverified, `unavailable` — no readable text was obtained; not a correctness assessment; absent in old runs' }
+            extraction_state: { type: string, enum: [ready, partial, unavailable], description: 'Availability of the extracted text, as the converter or a built-in reader gives it: `ready` — there is text, `partial` — the text may be incomplete or unverified, `unavailable` — no readable text was obtained; not a correctness assessment; absent in old runs' }
             certified: { type: boolean }
             run_id: { type: string }
             document_id: { type: string }
@@ -17004,10 +17427,10 @@ components:
             phase:
               type: [string, 'null']
               enum: [queued, uploading, at_converter, retry_later, null]
-              description: 'Document location before text (`status: pending`): `queued` — waiting for converter queue (or unavailable/paused converter); `uploading` — sending; `at_converter` — parsing/waiting for result; `retry_later` — converter will retry later; finished — `null`. A document with `route: pdf_text` waits only as `queued`, for the built-in PDF reader. External names without converter statuses: people see “queued”, “at converter since 14:05”'
+              description: 'Document location before text (`status: pending`): `queued` — waiting for converter queue (or unavailable/paused converter); `uploading` — sending; `at_converter` — parsing/waiting for result; `retry_later` — converter will retry later; finished — `null`. A document with a `route` waits only as `queued`, for a built-in reader. External names without converter statuses: people see “queued”, “at converter since 14:05”'
             since: { type: [string, 'null'], format: date-time, description: 'Document waiting since — queue wait start, or first converter submission; only `status: pending`' }
-            position: { type: [integer, 'null'], minimum: 0, description: 'Converter queue documents ahead, only `phase: queued`, otherwise `null` (with `route: pdf_text` — `null`); count only' }
-            agent_file: { type: [boolean, 'null'], description: 'Whether the file itself is given to agents once the text is accepted; `false` — agents get the text, the file is for people only; no field — unknown' }
+            position: { type: [integer, 'null'], minimum: 0, description: 'Converter queue documents ahead, only `phase: queued`, otherwise `null` (with a `route` — `null`); count only' }
+            agent_file: { type: [boolean, 'null'], description: 'Whether the file itself is given to agents once the text is accepted; `false` — agents do not get the file; no field — unknown' }
             agent_file_why:
               type: array
               maxItems: 10
@@ -17071,7 +17494,7 @@ components:
               title: { type: [string, 'null'] }
               due: { type: [string, 'null'], maxLength: 120, description: 'Deadline as written in the card: YYYY-MM-DD date or words (“today”)' }
               actors: { type: array, maxItems: 20, items: { type: string, maxLength: 120 } }
-              actors_role: { type: string, enum: [assignee, speaker], description: '`assignee` — task assignee/decision maker (events-v3); `speaker` — speakers (old processing)' }
+              actors_role: { type: string, enum: [assignee, speaker], description: '`assignee` — those who do the task, made the decision or, for other kinds, said it; also when a person supplies corrected people. `speaker` — the speakers' }
               time_from: { type: [number, 'null'], description: 'Meeting second when this was said' }
 
     OpenCheckAccepted:
@@ -17595,7 +18018,7 @@ components:
     AdminExternalPerson:
       type: object
       required: [person_id, display_name, enabled, enabled_at, disabled_at, disabled_code, disabled_by, last_external_login_at, ad_checked_at, ad_ok, connections_active,
-                 admitted_by, agent_password, inside_seen_at, factor]
+                 admitted_by, agent_password, inside_seen_at, factor, personal_link]
       additionalProperties: false
       properties:
         person_id: { type: string, format: uuid }
@@ -17613,6 +18036,14 @@ components:
         agent_password: { type: boolean, description: 'A password for agents exists (never the value)' }
         inside_seen_at: { type: [string, 'null'], format: date-time, description: 'The newest workplace sign-in' }
         factor: { type: string, enum: [set, none], description: 'The second factor for the sign-in from outside' }
+        personal_link:
+          type: [object, 'null']
+          description: 'The live personal sign-in link of the person (active or frozen) and the live connections made through it; null when there is none'
+          required: [state, connections_active]
+          additionalProperties: false
+          properties:
+            state: { type: string }
+            connections_active: { type: integer, minimum: 0 }
 
     AdminExternalPersonPage:
       type: object
@@ -17879,10 +18310,10 @@ components:
             accepted_mime:
               type: array
               items: { type: string }
-              description: 'Markdown, text and PDF (`application/pdf`) always; Word/PowerPoint/Excel only when a converter is configured and an administrator enables them; extensions in `accepted_formats`'
+              description: 'Markdown, text and PDF (`application/pdf`) always, the others by the installation settings and the caller; extensions in `accepted_formats`'
             accepted_formats:
               type: array
-              description: 'Exact formats currently accepted, extension/kind. Markdown, text and PDF always (without a converter the built-in PDF reader reads the text layer of a PDF); Word/PowerPoint/Excel with a configured converter, administrator-enabled `integrations.converter_formats` and fast mode. Same decision as `accepted_mime` and ingestion validation'
+              description: 'Exact formats accepted from this caller now, extension/kind: Markdown, text and PDF always, the others by the installation settings; a format outside the list is refused. Same decision as `accepted_mime` and ingestion validation'
               items:
                 type: object
                 required: [ext, kind]
@@ -17891,7 +18322,7 @@ components:
                   ext: { type: string, enum: [pdf, docx, doc, odt, rtf, pptx, ppt, odp, xlsx, ods, csv, md, txt] }
                   kind: { type: string, enum: [pdf, word, powerpoint, excel, text] }
             max_bytes: { type: integer, minimum: 1, description: '`limits.upload_max_bytes` setting' }
-            converter_configured: { type: boolean, description: 'Whether `integrations.converter_url` is set' }
+            converter_configured: { type: boolean, description: 'Whether a document converter is configured: `integrations.converter_url`, `integrations.converter_login` and `integrations.converter_password` are all set' }
         recent_actions:
           type: array
           description: "Up to 20 latest actions on behalf of me, excluding automatic workspace lists (`MyAuditEvent.auto`); audit read failure — empty"
@@ -18763,7 +19194,7 @@ components:
         deleted_at: { type: [string, 'null'], format: date-time }
         text: { type: [string, 'null'], description: 'The text. When a link to the file is issued (`original_url` is not `null`) — the beginning, like the first part of `memory_read`: no longer than `limits.read_max_tokens` × 4 characters, cut at the last line break in the second half of the limit, otherwise exactly at the limit. Without a link — up to 2,000,000 characters, the limit for taking in a meeting text without a file. For a closed record — `null`: the text is given by `POST …/read`' }
         truncated: { type: boolean, description: 'The text is longer than the limit, the beginning is shown: with the file — the whole text through “Download file”; without a file — only beyond 2,000,000 characters (a document whose original was not kept). There is no continuation. For a closed record before confirmation — `false`' }
-        route: { type: [string, 'null'], enum: [pdf_text, null], description: 'The route by which the document’s text is obtained, chosen when the document is accepted: `pdf_text` — the built-in PDF reader (the text layer of the PDF; what it gives is plain page text, not Markdown); `null` — any other record, and a closed record before confirmation. The value does not say whether any text has been obtained: a document that is waiting or failed carries `pdf_text` too' }
+        route: { type: [string, 'null'], enum: [pdf_text, office_text, null], description: 'The route by which the document’s text is obtained, chosen when the document is accepted: `pdf_text` — the built-in PDF reader (the text layer of the PDF; what it gives is plain page text, not Markdown); `office_text` — the built-in CSV reader; `null` — any other record, and a closed record before confirmation. The value does not say whether any text has been obtained: a document that is waiting or failed carries its route too' }
         confirm_required: { type: boolean, description: 'Closed: human confirmation required' }
         original: { type: boolean, description: 'File exists (link here for open records, after confirmation for closed records)' }
         original_url: { type: [string, 'null'], description: 'Signed “Download file” link; closed — `null` (link in `POST …/read`); employee-deleted — custodian link, sole way to serve deleted file until row purged; link event `details.deleted: true`' }
@@ -18781,7 +19212,7 @@ components:
         title: { type: [string, 'null'] }
         text: { type: string, description: 'Text as in `CustodyRecord.text`: initial part for a file link' }
         truncated: { type: boolean, description: 'As in `CustodyRecord.truncated`: text exceeds the limit, initial part shown' }
-        route: { type: [string, 'null'], enum: [pdf_text, null], description: 'The route by which the document’s text is obtained, chosen when the document is accepted, as in `CustodyRecord.route`: `pdf_text` — the built-in PDF reader; `null` — any other record. The value does not say whether any text has been obtained' }
+        route: { type: [string, 'null'], enum: [pdf_text, office_text, null], description: 'The route by which the document’s text is obtained, chosen when the document is accepted, as in `CustodyRecord.route`: `pdf_text` — the built-in PDF reader; `office_text` — the built-in CSV reader; `null` — any other record. The value does not say whether any text has been obtained' }
         original_url: { type: [string, 'null'] }
         derived: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/CustodyDerived' } }
         transcript_id: { type: [string, 'null'], format: uuid, description: 'As in `CustodyRecord.transcript_id`' }
@@ -19034,7 +19465,7 @@ components:
         to_class: { type: string, enum: [open, closed] }
         via:
           type: string
-          description: 'Who ordered the move: `person` — a person or an administrator (`requested_by`); `open_check_fallback` — the memory: a finding in the text of a PDF of the personal open space after conversion (`requested_by` — the owner of the record); `agent_relayed` — an agent on the person’s explicit answer (`memory_open`); `human_workplace` — a person with the button “Make available to agents”; `despite_rollback` — closing by an administrator’s rollback (`POST /admin/despite/hide`, `requested_by` — the author; and restoring from the Trash something shown while showing is switched off); `resume_refused` — the memory returned the record to closed: a move to open resumed after a failure did not pass the recheck (the switch, the author’s right, “never open”, the open check; `requested_by` — whoever ordered the earlier move). A retry by an administrator keeps the value'
+          description: 'Who ordered the move: `person` — a person or an administrator (`requested_by`); `open_check_fallback` — the memory: the check after text extraction found something, or the document gave no text or could not be checked in full (`requested_by` — the owner of the record); `agent_relayed` — an agent on the person’s explicit answer (`memory_open`); `human_workplace` — a person with the button “Make available to agents”; `despite_rollback` — closing by an administrator’s rollback (`POST /admin/despite/hide`, `requested_by` — the author; and restoring from the Trash something shown while showing is switched off); `resume_refused` — the memory returned the record to closed: a move to open resumed after a failure did not pass the recheck (the switch, the author’s right, “never open”, the open check; `requested_by` — whoever ordered the earlier move). A retry by an administrator keeps the value'
         accepted_rules: { type: [array, 'null'], items: { type: string }, description: 'Open check rules the person accepted for this move: the worker skips these and rechecks everything else' }
         confirmation: { type: [string, 'null'], enum: [human_workplace, agent_relayed, null], description: 'How opening was confirmed' }
         text_only: { type: boolean, description: 'The “text only” showing: agents get the extracted text of the document, the file stays in closed storage' }
@@ -19801,7 +20232,7 @@ components:
         error_contains: { type: string, maxLength: 200, description: '`last_error` substring (case-insensitive)' }
         include_waiting: { type: boolean, default: false, description: 'Also reset the jobs waiting for the model; with `stage: converted` or `record_ids`, also “Check now” for the jobs waiting for the converter (records of external conversion only). The record lane does not change' }
         now: { type: boolean, default: false, description: 'Only with `record_ids` (up to 20): meetings into the “now” lane' }
-        skip_terminal: { type: boolean, default: false, description: 'Do not touch final refusals (`terminal`) — a retry would give the same result. The panel sends it in a bulk retry until “and final refusals” is checked; a record’s “Retry anyway” sends it without that' }
+        skip_terminal: { type: boolean, default: false, description: 'Do not touch final refusals (`terminal`). The panel sends it in a bulk retry until “and final refusals” is checked; a record’s “Retry anyway” sends it without that' }
 
     LlmHoldPut:
       type: object
@@ -20948,13 +21379,13 @@ components:
                   by: { type: [string, 'null'], description: 'Returned by (author login)' }
         open_check:
           type: object
-          description: 'Open check refusals over window: total, finding kinds/write paths/latest 50 newest first. Rules/kinds/space/actor/IDs, no content. Audit source: gateway `write`, worker `processing`, `details.op: open_check_refused`. `fallback` — open-personal records stored closed instead of refused (`details.op: open_check_fallback`)'
+          description: 'Open check refusals over window: total, finding kinds/write paths/latest 50 newest first. Rules/kinds/space/actor/IDs, no content. Audit source: gateway `write`, worker `processing`, `details.op: open_check_refused`. `fallback` — the fallback to closed instead of a refusal (`details.op: open_check_fallback`)'
           required: [refused, by_kind, by_via, items, fallback]
           additionalProperties: false
           properties:
             fallback:
               type: object
-              description: 'Open-personal fallback over window: total, finding kinds/check location — `remember`, `upload` (gateway), `convert` (PDF text after converter, memory moves). Gateway location `details.check_via` (`details.via` is mcp/rest transport there); worker uses `details.via`'
+              description: 'Open-check fallback to closed over window: total, finding kinds/check location — `remember`, `upload` (gateway), `convert` (the check after text extraction, memory moves). Gateway location `details.check_via` (`details.via` is mcp/rest transport there); worker uses `details.via`'
               required: [total, by_kind, by_via]
               additionalProperties: false
               properties:
@@ -20968,7 +21399,7 @@ components:
               additionalProperties: { type: integer, minimum: 0 }
             by_via:
               type: object
-              description: 'Write path → number of refusals: `remember`, `upload`, `promote`, `open` (gateway, the consent of “Make available to agents” included), `convert` (the document’s text after conversion), `move` (class move by the worker), `derive` (generated by the model for an open record — summary, events, brief summary, link to an entity — not written), `space` (name, description or slug of a space on creation and renaming), `open_word` (open on a person’s word — the agent’s `memory_open`), `link` (quotes and rationale of an open link), `correct` (correction of an open-class record)'
+              description: 'Write path → number of refusals: `remember`, `upload`, `promote`, `open` (gateway, the consent of “Make available to agents” included), `convert` (the check after text extraction), `move` (class move by the worker), `derive` (generated by the model for an open record — summary, events, brief summary, link to an entity — not written), `space` (name, description or slug of a space on creation and renaming), `open_word` (open on a person’s word — the agent’s `memory_open`), `link` (quotes and rationale of an open link), `correct` (correction of an open-class record)'
               additionalProperties: { type: integer, minimum: 0 }
             items:
               type: array
@@ -21207,7 +21638,7 @@ components:
 
     SettingCategory:
       type: string
-      description: 'Setting categories — superset of CHECK `settings_category_check` (`01-control.sql`, `05-access-model.sql`). `onboarding` (“Introduction”), `topics` (“Topics”), `approvals` (“Action approvals”) — categories of later stages, may still be empty'
+      description: 'Setting categories — superset of CHECK `settings_category_check` (`01-control.sql`, `05-access-model.sql`). `onboarding` is “Introduction”; `topics` (“Topics”) and `approvals` (“Action approvals”) are reserved: no setting belongs to them'
       enum: [models, retrieval, storage, integrations, processing, limits, search, access, ldap, oidc, oauth, smtp, meetings, open_check, observability, onboarding, topics, approvals, edge, admin, locale, agent_auth]
 
     AuditArchiveList:
@@ -21721,7 +22152,7 @@ components:
               description: 'Due as stored: usually `YYYY-MM-DD`, model extraction may use words (“Friday”), date format not guaranteed; corrected `fields.due` in `memory_correct` only `YYYY-MM-DD` or null'
             actors:
               type: array
-              description: 'Assignees as written in the event (model list not limited to 20; `memory_correct` accepts up to 20)'
+              description: 'People as written in the event (model list not limited to 20; `memory_correct` accepts up to 20)'
               items: { type: string }
 
     CorrectionPage:

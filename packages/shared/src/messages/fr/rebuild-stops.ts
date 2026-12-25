@@ -12,7 +12,7 @@ export default overlay<typeof REBUILD_STOP>()({
   id_not_index_rule: "l’identifiant du service {id} ne respecte pas la règle des index vectoriels",
   index_missing: "index vectoriel du service {id} manquant dans la classe {cls} : appliquez le schéma",
   index_not_made: "l’index vectoriel du service {id} ne peut pas être créé dans la classe {cls}{code} : appliquez le schéma ou vérifiez le service de vectorisation",
-  stalled: "plus de {max} fragments sont rejetés par le modèle du service {id}",
+  stalled: "plus de {max} fragments à l’entrée rejetée (comptés pour tous les modèles ensemble), le dernier par le modèle du service {id}",
   other_embedder: "la façade a répondu pour un autre service de vectorisation que le service {id}",
   legacy_model_moved: "le service {id} conserve des vecteurs du modèle {was}, mais sa connexion désigne maintenant le modèle {now} : remettez {was} dans retrieval.embeddings_model",
   lock_waits: "un lot a attendu un verrou plus de 5 s pendant {runs} exécutions de suite",
@@ -26,4 +26,25 @@ export default overlay<typeof REBUILD_STOP>()({
   fts_unknown_config: "configuration de recherche textuelle inconnue : {configs}",
   fts_needs_rebuild: "la base contient des passages : le changement de langue demande de reconstruire l’index de recherche par mots",
   fts_held: "non appliqué : la base des fiches de la classe {cls} ne peut pas encore le prendre en compte ; les deux bases des fiches changent de langue ensemble",
+  fts_passage_limit: "un passage de la base des fiches de la classe {cls} n’a pas pu être réécrit en {sec} s en "
+    + "cinq tentatives. Vérifiez la charge et le disque de la base\u00a0; les tâches de fond réessaient environ "
+    + "une fois par minute",
+  fts_lock_waits: "d’autres travaux occupent la base des fiches de la classe {cls}\u00a0; les tâches de fond "
+    + "réessaient environ une fois par minute",
+  fts_vector_unstable: "un passage de la base des fiches de la classe {cls} diffère encore de son nouvel index de "
+    + "recherche par mots après sa réécriture\u00a0; les tâches de fond réessaient environ une fois par minute",
+  fts_preference_damaged: "la copie de search.fts_configs conservée avec le changement est illisible\u00a0: le "
+    + "changement ne peut donc pas se terminer\u00a0; restaurez l’installation à partir d’une sauvegarde",
+  fts_cancel_count_damaged: "le nombre enregistré de créations annulées de l’index des titres {config} dans la base "
+    + "des fiches de la classe {cls} est illisible\u00a0: le changement ne peut donc pas continuer\u00a0; restaurez "
+    + "l’installation à partir d’une sauvegarde",
+  fts_lists_conflict: "les listes de langues enregistrées pour la base des fiches de la classe {cls} ne concordent "
+    + "pas avec le changement en cours",
+  fts_lists_invalid: "une liste de langues enregistrée pour la base des fiches de la classe {cls} n’est pas valide ou "
+    + "nomme une langue que la base ne connaît pas",
+  fts_step_mismatch: "la base des fiches de la classe {cls} n’est pas à l’étape que le changement a enregistrée",
+  fts_progress_mismatch: "la progression d’un changement antérieur occupe la place de celle du changement en "
+    + "cours\u00a0: le changement ne peut donc pas continuer\u00a0; restaurez l’installation à partir d’une sauvegarde",
+  fts_row_missing: "la ligne de réglages de la base des fiches de la classe {cls} manque\u00a0; voir «\u00a0A "
+    + "missing settings row\u00a0» dans docs/configuration.md",
 });

@@ -4,10 +4,15 @@ import { refresh } from "next/cache";
 import { gw } from "@/lib/api";
 import { GatewayError } from "@/lib/gateway";
 import { denyAuditor } from "@/lib/admin-guard";
-import { approvalPendingOf } from "@/lib/admin-form";
-import type { SettingsResponse } from "@/lib/types";
+import { approvalPendingOf, approvalPendingState, type ApprovalPending } from "@/lib/admin-form";
+import { confirmationShown, failState, okState, type ActionState } from "@/lib/action-state";
+import { CATEGORY_TITLES } from "@/lib/labels";
+import { settingHref, settingLabel } from "@/lib/setting-labels";
+import type { SettingsResponse, SettingsUpdateResponse } from "@/lib/types";
+import { UI_TEXT } from "@/messages/components";
 import { models as t } from "@/messages/m-models";
-import { ROLES, candidateId, machineCode, roleSnapshot, type ModelRoleView, type ModelResult, type Policy, type Preset, type Role } from "./view";
+import { PAGE_TEXT as SETTINGS_PAGE_TEXT } from "@/messages/panel-settings";
+import { ROLES, candidateId, dateTime, isStaleVectors, machineCode, roleSnapshot, type ModelRoleView, type ModelResult, type Policy, type Preset, type Role } from "./view";
 
 const text = (f: FormData, key: string): string => typeof f.get(key) === "string" ? f.get(key) as string : "";
 const secret = (raw: string): string | null => !raw.trim() || /^(?:\*+|•+)$/.test(raw.trim()) ? null : raw;
@@ -120,4 +125,90 @@ export async function modelAction(_previous: ModelResult | null, form: FormData)
     if (e instanceof GatewayError) return { ok: false, message: t.requestFailed, code: machineCode(e.code) };
     throw e;
   }
+}
+
+/** The two failures of the request below, each with its machine code: nothing was written, and it is not known. The
+ *  second carries its code in the message itself: the panel's messages, which keep it in view, show the message alone. */
+const refused = (code: string): ActionState => failState(t.requestFailed, { lines: [code] });
+const notConfirmed = (code: string): ActionState => failState(t.vectors.notConfirmed(code));
+/** The members the contract declares for the answer of a save; the panel reads only the first two. */
+const SAVE_ANSWER_KEYS = ["updated", "missing_required", "ldap_sessions_ended", "oidc_sessions_ended", "oauth_connections_revoked",
+  "also_changed", "writing_not_opened", "advice"];
+/** The answer of a save of the one item sent, as the contract gives it: `updated` 1, the list `missing_required` of
+ *  strings, and no member the contract does not declare. */
+const savedOne = (v: unknown): boolean => {
+  const answer = v !== null && typeof v === "object" && !Array.isArray(v) ? v as Partial<SettingsUpdateResponse> : null;
+  return !!answer && answer.updated === 1 && Array.isArray(answer.missing_required)
+    && answer.missing_required.every((k: unknown) => typeof k === "string") && Object.keys(answer).every((k) => SAVE_ANSWER_KEYS.includes(k));
+};
+const plain = (v: unknown): Record<string, unknown> | null =>
+  v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : null;
+const sameKeys = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+  Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The answer of a save that waits for a second signature, only as the contract gives it (`ApprovalPending`): the one
+ *  member `approval`, with exactly `id` (a UUID), `state` `pending`, `summary` (a string; its length is not checked)
+ *  and `expires_at` (a contract date-time). A mixture with the members of a save, or any other shape, is not it. */
+function approvalOnly(v: unknown): ApprovalPending | null {
+  const answer = plain(v), a = plain(answer?.approval);
+  if (!answer || !a || !sameKeys(answer, ["approval"])) return null;
+  if (!sameKeys(a, ["id", "state", "summary", "expires_at"])) return null;
+  return typeof a.id === "string" && UUID.test(a.id) && a.state === "pending" && typeof a.summary === "string"
+    && typeof a.expires_at === "string" && dateTime(a.expires_at)
+    ? { id: a.id, state: "pending", summary: a.summary, expires_at: a.expires_at } : null;
+}
+
+/** Requests one recomputation of the stale vectors: turns on `recompute_stale` in the setting `retrieval.reembed` as it is
+ *  now and writes its other members back unchanged. The form carries nothing that decides what is written: only the mark
+ *  that its question was shown. Nothing is written after a read that failed, was not an answer of its route, or already
+ *  holds the request: each write is a new request for the worker. */
+export async function recomputeStaleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  if (await denyAuditor()) return failState(t.denied);
+  if (!confirmationShown(formData)) return failState(UI_TEXT.confirmationNotShown);
+  let value: Record<string, unknown>;
+  try {
+    const view = await gw<unknown>("/api/v1/admin/models/vectors");
+    if (!isStaleVectors(view)) return refused("bad_response");
+    // the page was opened before this state: it is read again, so that it stops offering the button
+    if (view.recompute_stale) { refresh(); return okState(t.vectors.already); }
+    if (!view.sources.length) { refresh(); return okState(t.vectors.nothing); }
+    const settings = await gw<Partial<SettingsResponse> | null>("/api/v1/admin/settings");
+    if (!Array.isArray(settings?.items)) return refused("bad_response");
+    const item = settings.items.find((i) => i?.category === "retrieval" && i.key === "reembed");
+    // missing, cleared (a legitimate state) or not an object: its other members are not known, so none is invented here,
+    // and nothing is written in any of these cases. Each is told with the way back the settings page really has: a
+    // missing setting has no editor; the editor of a cleared one takes JSON; a non-blank text, a number or a list can be
+    // emptied there, which gives that JSON editor. A true or false value has only a two-value select, and a blank text is
+    // read as no change, so the page cannot replace either: those get no link. An item without `value` is off the
+    // contract: a failed read.
+    const label = settingLabel("retrieval", "reembed");
+    if (!item) return failState(t.vectors.settingMissing(label));
+    if (!("value" in item) || item.value === undefined) return refused("bad_response");
+    const stored: unknown = item.value;
+    const where = [label, SETTINGS_PAGE_TEXT.title, CATEGORY_TITLES.retrieval ?? "retrieval"] as const;
+    const link = { href: settingHref("retrieval", "reembed"), label: t.vectors.openSetting };
+    if (stored === null) return failState(t.vectors.settingEmpty(...where), { link });
+    if (typeof stored === "boolean" || (typeof stored === "string" && stored.trim() === "")) return failState(t.vectors.settingNotEditable(label));
+    if (typeof stored !== "object" || Array.isArray(stored)) return failState(t.vectors.settingOtherKind(...where), { link });
+    value = stored as Record<string, unknown>;
+    if (value.recompute_stale === true) { refresh(); return okState(t.vectors.already); }
+  } catch (e) {
+    if (e instanceof GatewayError) return refused(machineCode(e.code));
+    throw e;
+  }
+  let saved: unknown;
+  try {
+    saved = await gw<unknown>("/api/v1/admin/settings", { method: "PUT",
+      body: { items: [{ category: "retrieval", key: "reembed", value: { ...value, recompute_stale: true } }] } });
+  } catch (e) {
+    if (!(e instanceof GatewayError)) throw e;
+    // a definite refusal; any other 5xx, an interrupted answer included, may follow the write
+    if (e.status < 500 || e.code === "admin_plane_required") return refused(machineCode(e.code));
+    refresh();
+    return notConfirmed(machineCode(e.code));
+  }
+  const pending = approvalOnly(saved);
+  if (pending) return approvalPendingState(pending);
+  refresh();
+  return savedOne(saved) ? okState(t.vectors.saved) : notConfirmed("bad_response");
 }

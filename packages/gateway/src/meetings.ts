@@ -18,7 +18,7 @@ import { daytimeCapExceeded } from "./intake-lane.ts";
 import { callerProject, writeProjectMark } from "./meetings/project-mark.ts";
 
 // Parsing and channel types are shared by all meeting clients.
-import { isDocumentMeetingRef, MEETING_MAX_PARTICIPANTS, meetingLanguage, type MeetingChannel, type MeetingEnvelope } from "./meetings/envelope.ts";
+import { isDocumentMeetingRef, MEETING_MAX_PARTICIPANTS, meetingLanguage, meetingTitle, type MeetingChannel, type MeetingEnvelope } from "./meetings/envelope.ts";
 import { MEETING_FROM_DOCUMENT } from "./messages/meeting-from-document.ts";
 import { serializeMeeting } from "./meetings/serialize.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
@@ -282,8 +282,11 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
     if (ctl) await meetingFamilyLocked(wApp, caller, ctl, { ownerId: owner.id, ref: m.meetingRef, locked: lockIds, ...(versions.length ? { anchor: prev?.id ?? null } : {}) });
     const carried = carriedTransfer(now?.attrs.organizer_transfer, owner.id);
     const narrowed = versions.length ? await narrowLocked(wApp, caller, owner.id, versions, keep, ctl!) : null;
-    return { narrowed, created: await createRecord(wApp, caller, {
-      id: recordId, type: "transcript", space, classOverride: cls, title: m.title || `Meeting ${m.startedAt.toISOString().slice(0, 10)}`, text: m.text, method: "source_document", origin: "human",
+    // Choose the title once beside the stored language, without yielding between them. Pass that title to the first
+    // participant notice.
+    const title = meetingTitle(m, app.settings);
+    return { narrowed, title, created: await createRecord(wApp, caller, {
+      id: recordId, type: "transcript", space, classOverride: cls, title, text: m.text, method: "source_document", origin: "human",
       sourceKind: "transcriber", sourceRef: m.meetingRef, sourceHash: hash, occurredAt: m.startedAt, entities, ownerId: owner.id,
       audiencePeople: m.participants.length ? known : undefined,
       narrowedBySource: now?.attrs.narrowed_by_source === true,
@@ -304,7 +307,7 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
       version: prev ? prev.version + 1 : 1, supersedesId: cross ? null : prev?.id ?? null,
     }, undefined, { control: ctl }) };
   };
-  const { created, narrowed } = lockIds.length
+  const { created, narrowed, title } = lockIds.length
     ? await withCommittedOwnerEffects(app, (effApp) => withRecordLocksWait(effApp, lockIds, (ctl) => write(effApp, ctl), { waitSec: o.waitSec }))
     : await write(app);
   dailyKept = true;
@@ -312,7 +315,7 @@ export async function acceptMeeting(app: App, caller: Caller, channel: MeetingCh
   if (cross) await retireOtherClass(app, caller, prev!.id, created.id);
   await mark(created.id, cls);
   const warns = [...m.warnings, ...rp.warnings, ...(leftOut.length ? ["participants_left"] : []), ...markWarn];
-  if (!prev) await notifyParticipants(app, { id: created.id, title: m.title || `Meeting ${m.startedAt.toISOString().slice(0, 10)}`, occurred_at: m.startedAt, owner_id: owner.id }, known)
+  if (!prev) await notifyParticipants(app, { id: created.id, title, occurred_at: m.startedAt, owner_id: owner.id }, known)
     .catch((e: Error) => log.warn("meeting_mail_failed", { error: logText(e, "message").slice(0, 160) }));
   if (pending.length) {
     const appeared = (await app.db.control.query("SELECT id, login FROM people WHERE instance_id = $1 AND active AND COALESCE(attrs->>'demo','') <> 'true' AND login = ANY($2::text[])",

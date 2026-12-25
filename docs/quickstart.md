@@ -197,7 +197,7 @@ copy first, as described in [backup and restore](./backup.md).
 | The panel does not open | The SSH tunnel must run while you use the panel: by default, both ports listen on `127.0.0.1` only |
 | Search finds nothing by meaning | The embedding model has no key or is not listed in `models.allow_open`; see step 4 |
 | A model on the same server does not answer | The containers reach the server through the network bridge of the installation: the endpoint must listen on an address that bridge reaches, and the host firewall must let the bridge's subnet in; the commands are in [installation](./installation.md) |
-| Office files are refused | Out of the box the memory accepts Markdown (`.md`, `.markdown`), plain text (`.txt`) and PDF, and reads the text layer of a PDF itself. Office files need a document converter service (`integrations.converter_url`), and none is publicly available in this release; the open engine contract in `contracts/document-engine/` is the planned way in. What the built-in reader reads and what it does not is in [Document formats](./configuration.md#document-formats) |
+| Word, PowerPoint or Excel files are refused | Out of the box the memory accepts Markdown (`.md`, `.markdown`), plain text (`.txt`), PDF and CSV, and reads the text layer of a PDF and the table of a CSV itself. A sheet of a workbook can be saved as `.csv`. Word, PowerPoint and Excel files need a document converter service (`integrations.converter_url`), and none is publicly available in this release; the open engine contract in `contracts/document-engine/` is the planned way in. What the built-in readers read and what they do not is in [Document formats](./configuration.md#document-formats) |
 
 ---
 

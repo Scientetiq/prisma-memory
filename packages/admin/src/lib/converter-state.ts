@@ -61,7 +61,7 @@ export function converterBlockView(v: ConverterState, now: Date = new Date(Date.
     recent: v.recent.map((r) => {
       // without a converter a `config` wait is titled "no document converter is connected", before a stored phase (a record
       // whose converter was disconnected can still hold `uploading` or `submitted` beside its wait)
-      const state = !v.configured && r.stage_status === "pending" && r.wait === "config" ? m.configNone : m.recentState(r.phase, r.stage_status, r.wait, r.terminal);
+      const state = !v.configured && r.stage_status === "pending" && r.wait === "config" ? m.configNone : m.recentState(r.phase, r.stage_status, r.wait, r.terminal && r.stage_status === "failed");
       const repeats = m.repeatSummary(r.reruns, r.new_runs);
       return { id: r.id, cls: r.class, state, converterText: r.dc_status ? CONVERTER_TEXT[r.dc_status] ?? m.other : "—", converterCode: r.dc_status,
                since: sinceWhen(r.since ?? r.updated_at, now), repeats,

@@ -14,6 +14,8 @@ import { indexRecord } from "./jobs/indexing.ts";
 import { embedBackfill, reembedSettings } from "./jobs/embed-backfill.ts";
 import { scheduleReconcile } from "./jobs/embedders.ts";
 import { scheduleFtsReconcile } from "./jobs/fts-config.ts";
+import { ftsRebuildRun, ftsRebuildSweep } from "./jobs/fts-rebuild.ts";
+import { FTS_REBUILD_QUEUE } from "@memory/shared";
 import { describe, extractEvents, summarize } from "./jobs/llm.ts";
 import { linkEntities } from "./jobs/entities.ts";
 import { namedLinksPass } from "./jobs/named.ts";
@@ -125,6 +127,7 @@ const gate = new LlmGate({
  * of truth is record_stages: scan() at start queues them again.
  */
 const QUEUES = ["kick", ...Object.values(QUEUE_OF), "move_class", "purge", "profiles_sync", "audit_maint", "reconcile", "mail", "project_tags", "org_review", "search_outcomes", "dismissed_retention", "embed_backfill"];
+QUEUES.push(FTS_REBUILD_QUEUE);   // the change of the search language (jobs/fts-rebuild.ts)
 for (const q of QUEUES) {
   const cur = await boss.getQueue(q);
   if (cur?.policy === "stately") continue;
@@ -184,7 +187,7 @@ every(settings.get("processing.scheduler_interval_sec", 300) * 1000, "scan", sca
 every(60_000, "settings_reload", () => settings.load(true).then(() => { void scheduleReconcile(ctx); void scheduleFtsReconcile(ctx); }));   // workers reread the settings every minute — no rollout needed
 // embedders follow the two embeddings connections: at start and after every settings reload; a failure is a log line
 void scheduleReconcile(ctx);
-// the full-text language follows search.fts_configs the same way
+// the full-text language follows search.fts_configs, or locale.language while that is empty, the same way
 void scheduleFtsReconcile(ctx);
 // re-embedding: the backfill job and its permanent sweep — every retrieval.reembed.sweep_min
 // (read at start), at start, and at once again while a run left work and set no stop; one job at a time (singleton key,
@@ -196,7 +199,17 @@ await boss.work("embed_backfill", { batchSize: 1 } as any, async () => {
 });
 every(reembedSettings(settings).sweep_min * 60_000, "embed_backfill", sendBackfill);
 void sendBackfill().catch(failureLine("embed_backfill_failed"));   // a class, never the text (timer.ts)
-listenSecurityMode(db.control, settings);                          // a security mode change — at once (LISTEN security_mode)
+// a change of the search language: one job at a time (singleton key, and the run lock of kind fts between processes),
+// sent at start and about each minute while a request is open or a list is pending, and at once again while a run
+// left work
+const sendFtsRebuild = () => boss.send(FTS_REBUILD_QUEUE, {}, { singletonKey: FTS_REBUILD_QUEUE } as any);
+await boss.work(FTS_REBUILD_QUEUE, { batchSize: 1 } as any, async () => {
+  const out = await ftsRebuildRun(ctx);
+  if (out !== "busy" && out.more) await sendFtsRebuild();
+});
+every(60_000, "fts_rebuild", () => ftsRebuildSweep(ctx, sendFtsRebuild));
+void ftsRebuildSweep(ctx, sendFtsRebuild).catch(failureLine("fts_rebuild_failed"));
+const modeListener = listenSecurityMode(db.control, settings);     // a security mode change — at once (LISTEN security_mode)
 // the converter's fast lane flag: by it the gateway accepts office formats; without a converter sign-in,
 // every 10 minutes and at start (a failure only logs: the old flag stays)
 every(CONVERTER_CAPS_EVERY_MS, "converter_caps", () => refreshConverterCaps(ctx));
@@ -268,9 +281,12 @@ await boss.work("dismissed_retention", { batchSize: 1 } as any, async () => { aw
 every(3_600_000, "storage_sweep", () => storageSweep(ctx));
 every(86_400_000, "space_invites_expire", () => spaceInvitesExpire(ctx));   // daily and at start: expired project invites — mail and full names are not kept past the term
 await boss.work("profiles_sync", { batchSize: 1 } as any, async () => { await syncProfiles().finally(leftovers); await scan(); });   // scan → purge picks up removals with term 0
-// the class reconciler: every 5 minutes and by the panel button (POST /admin/maintenance/reconcile)
-every(300_000, "reconcile", () => reconcileClasses(ctx));
-await boss.work("reconcile", { batchSize: 1 } as any, async () => { await reconcileClasses(ctx); });
+// the class reconciler: every 5 minutes and by the panel button (POST /admin/maintenance/reconcile); passes do not overlap in
+// the process — a chain
+let reconcileRun: Promise<unknown> = Promise.resolve();
+const reconcileOnce = () => (reconcileRun = reconcileRun.catch(() => undefined).then(() => reconcileClasses(ctx)));
+every(300_000, "reconcile", reconcileOnce);
+await boss.work("reconcile", { batchSize: 1 } as any, async () => { await reconcileOnce(); });
 // The scheduler and the panel wake do not reconcile at once in one process. Each reconcile is a bounded batch.
 let projectTagsRun: Promise<unknown> = Promise.resolve();
 const syncProjectTags = () => (projectTagsRun = projectTagsRun.catch(() => undefined).then(() => projectTagsSync(ctx)));
@@ -349,6 +365,7 @@ log.info("workers_started", { instance: env.instanceId, queues: QUEUES.length, l
  * pg-boss has let its active jobs finish (their model calls are counted too). The hourly sums of the model-call
  * audit are written at the same two points, side by side with the usage sums (other database; the audit waits
  * for its writes at most GATE_AUDIT_STOP_WAIT_MS, so a silent audit database holds neither the usage sums nor pg-boss).
+ * The listener of the security mode is stopped before the pools are closed: closing the control pool waits for its client.
  */
 let stoppingAll = false;
 for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => {
@@ -356,5 +373,5 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => {
   stoppingAll = true;
   stopping.abort();                                             // converter requests go first (`aborted`)
   const grace = Number(settings.get("processing.llm_gate", LLM_GATE_DEFAULTS).shutdown_grace_sec ?? LLM_GATE_DEFAULTS.shutdown_grace_sec) * 1000;
-  void dispatcher.stop(grace).catch(() => undefined).then(() => gate.close()).then(() => Promise.all([gateAudit.stop(), usage.flush()])).then(() => boss.stop({ graceful: true })).then(() => Promise.all([gateAudit.stop(), usage.stop()])).then(() => db.close()).finally(() => process.exit(0));
+  void dispatcher.stop(grace).catch(() => undefined).then(() => gate.close()).then(() => Promise.all([gateAudit.stop(), usage.flush()])).then(() => boss.stop({ graceful: true })).then(() => Promise.all([gateAudit.stop(), usage.stop()])).then(() => modeListener.stop().catch(() => undefined)).then(() => db.close()).finally(() => process.exit(0));
 });

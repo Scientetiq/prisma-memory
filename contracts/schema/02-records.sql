@@ -231,7 +231,7 @@ CREATE TABLE chunk_embeddings (
     embedder_id  text NOT NULL,                           -- control.embedders.id
     embedding    halfvec NOT NULL,                        -- no fixed dimension: each embedder stores its own
     input_hash   bytea,                                   -- SHA-256 of the vector source and the exact input before the adapter prefix; NULL is not reusable
-    source       text,                                    -- the vector source (embedder.ts vectorSource); NULL — stored by an earlier version, the source the worker adopted
+    source       text,                                    -- the vector source (embedder.ts vectorSource); NULL — stored without a source, by an earlier version: search uses it only while an adoption for the present source of its embedder stands and no recorded request to recompute applies; otherwise it is stale
     created_at   timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (chunk_id, embedder_id)
 );

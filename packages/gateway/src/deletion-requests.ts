@@ -19,6 +19,7 @@ import { intParam, offsetCursor } from "./paging.ts";
 import { mailNotifierFor } from "./identity.ts";
 import { ADMIN_REQUEST } from "./messages/admin-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 // kept — the administrator kept the meeting: the request is closed, not to be asked a second time
 type Status = "open" | "declined" | "kept";
@@ -253,7 +254,7 @@ export function registerDeletionAdmin(r: Hono<any>, app: App, adminAudit: AdminA
     const items = shown.map((x) => {
       const mine = reqs.filter((q) => q.record_id === x.record_id).map((q) => ({ ...view(q), kept_by: q.kept_by ?? null, requester: { login: q.login, display_name: q.display_name } }));
       const f = facts.get(x.record_id);
-      const kept = mine.filter((q) => q.status === "kept").sort((a, b) => String(b.kept_at).localeCompare(String(a.kept_at)))[0];
+      const kept = mine.filter((q) => q.status === "kept").sort((a, b) => cmp(String(b.kept_at), String(a.kept_at)))[0];
       return {
         record_id: x.record_id, class: x.class, status: meetingState(mine),
         occurred_at: f?.occurred_at ?? null, duration_sec: f?.duration_sec ?? null, participants: f?.participants ?? null,

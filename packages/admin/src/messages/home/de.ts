@@ -9,6 +9,7 @@ export const text: Messages<typeof en.text> = {
   andMoreAreConnected: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} und ${value1} weitere sind verbunden`,
   text: "Text",
   images: "Bilder",
+  csvTables: "CSV-Tabellen",
   upToMb: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} · bis ${value1} MB`,
   materialsLead: (t: { name: string; personal: boolean; defaultClass: "open" | "closed"; org?: boolean } | null, show: string): string => { const head = "Laden Sie Dokumente hoch und schreiben Sie Notizen"; if (!t) return `${head}.`; if (t.personal) return t.defaultClass === "closed" ? `${head}. Neue Einträge sehen nur Sie; auf der Seite eines Eintrags können Sie ihn KI-Agenten zeigen: „${show}“.` : `${head}. Neue Einträge sehen Sie und Ihre KI-Agenten.`; const who = t.org ? "alle im Unternehmen" : `die Mitglieder von „${t.name}“`; return t.defaultClass === "closed" ? `${head} – ${who} können sie sehen, KI-Agenten nicht.` : `${head} – ${who} und deren KI-Agenten können sie sehen.`; },
 };

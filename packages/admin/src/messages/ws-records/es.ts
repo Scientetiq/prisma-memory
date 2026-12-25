@@ -242,7 +242,7 @@ export const pageText: Messages<typeof en.pageText> = {
   you: (value0: string | number | null | undefined): string => `tú (${value0})`,
   origin: "Origen",
   sourceRecord: "registro de origen",
-  retryingWillReceiveTheSameRefusal: " · si lo intentas de nuevo, se volverá a rechazar",
+  retryingWillReceiveTheSameRefusal: " · los reintentos automáticos se han detenido",
   access: "Acceso",
   limitedByTheSystemTheRecord: "limitado por el sistema de origen del registro",
   recorded: "Fecha de registro",

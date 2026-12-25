@@ -27,7 +27,7 @@
 // runs only its root checks; a link file that is not a personal link of the anchors' MCP host fails the sign-in at
 // step config (bad_link) and counts like any failure.
 import { readFileSync } from "node:fs";
-import { detectRunMode } from "@memory/shared";
+import { detectRunMode, poolMax } from "@memory/shared";
 import type pg from "pg";
 import { EX_CONFIG, isMainModule, stopSignal } from "../lib/boot.ts";
 import { DEFAULT_CONFIG_PATH, parseArgs } from "../lib/config.ts";
@@ -284,7 +284,7 @@ export async function main(deps: MainDeps = {}): Promise<number> {
     log("error", "credentials_missing", { file: e instanceof CredentialMissing ? e.file : "tls_ca_file" });
     return EX_CONFIG;
   }
-  const pool: pg.Pool = makePool({ host: config.pg.host, port: config.pg.port, database: "memory_control", user: ROLE, password, max: 2, application: PROCESS }, log);
+  const pool: pg.Pool = makePool({ host: config.pg.host, port: config.pg.port, database: "memory_control", user: ROLE, password, max: poolMax("probe", "control"), application: PROCESS }, log);
   const probe = new Probe({
     db: pool, anchors: a.anchors, log, stand: config.stand,
     transport: (point) => transportsAt(point, ca),

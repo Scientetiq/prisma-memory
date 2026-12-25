@@ -7,6 +7,7 @@ import { credentialsDir } from "./credentials.ts";
 import type { Env } from "./db.ts";
 import { log } from "./log.ts";
 import { pgTls } from "./pg-tls.ts";
+import { poolMax } from "./pool-budget.ts";
 
 export const ADMIN_PLANE_ROLE = "memory_admin_plane";
 export const ADMIN_PLANE_CREDENTIAL = `pg-${ADMIN_PLANE_ROLE}`;
@@ -24,7 +25,7 @@ export function adminPlanePassword(dirs: readonly string[] = [credentialsDir(), 
 
 export function openAdminPlanePool(env: Pick<Env, "pgHost" | "pgPort" | "applicationName">, password: string | null = adminPlanePassword()): pg.Pool | null {
   if (!password) return null;
-  const pool = new pg.Pool({ host: env.pgHost, port: env.pgPort, database: "memory_control", user: ADMIN_PLANE_ROLE, password, max: 4,
+  const pool = new pg.Pool({ host: env.pgHost, port: env.pgPort, database: "memory_control", user: ADMIN_PLANE_ROLE, password, max: poolMax("gateway", "admin_plane"),
                              idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000,
                              ssl: (env as Partial<Env>).pgTls ?? pgTls(),
                              ...(env.applicationName ? { application_name: `${env.applicationName}-admin`.slice(0, 63) } : {}) });

@@ -6,18 +6,19 @@ import { CONVERSION_ERROR_TITLES } from "../labels/fr";
 const RETRY = "Cliquez sur « Réessayer » sur la fiche, ou relancez toutes les étapes en échec.";
 const DEV = "Si une nouvelle tentative ne change rien, transmettez le code à l’équipe de développement.";
 export const STAGE_ERROR_INFO: Messages<typeof en.STAGE_ERROR_INFO> = {
-    converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Une nouvelle tentative échouera de nouveau. Demandez à la personne qui a créé la fiche d’enregistrer le fichier dans un autre format et de l’importer de nouveau." },
+    converter_rejected: { title: "le document n’a pas été traité", advice: "Le motif varie d’une fiche à l’autre. Cliquez sur «\u00a0afficher ces fiches\u00a0» et survolez un motif pour le lire en entier." },
     converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Causes possibles : la taille du fichier, le nombre de ses pages, la quantité de son texte, le volume de données après décompression, la taille du résultat ou une mémoire insuffisante. Découper le fichier peut aider. Si ce document a été envoyé à un convertisseur externe, l’équipe d’administration de ce convertisseur peut en vérifier la limite de taille." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Une nouvelle tentative échouera de nouveau. Demandez à la personne qui a créé la fiche d’enregistrer le fichier au format PDF ou DOCX." },
-    converter_no_text: { title: "aucun texte trouvé dans le fichier : il s’agit sans doute d’un scan", advice: "Une nouvelle tentative échouera de nouveau. Importez une version du scan avec texte reconnu." },
+    converter_no_text: { title: "aucun texte trouvé dans le fichier", advice: "Importez un fichier qui contient du texte ou, pour un scan, une version avec texte reconnu." },
+    office_index_bound: { title: "la préparation de la recherche s’est arrêtée : les passages du document dépassent la limite de nombre ou de longueur totale", advice: `Le document reste lisible, mais la recherche peut ne pas trouver son texte. ${DEV}` },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Vérifiez la clé du convertisseur dans « Paramètres », puis réessayez." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `Le convertisseur était occupé ou le fichier est volumineux. ${RETRY}` },
     converter_network: { title: "le convertisseur est injoignable sur le réseau", advice: `Vérifiez que le convertisseur fonctionne, puis réessayez. ${RETRY}` },
     converter_http: { title: "la conversion s’est terminée par une erreur", advice: `${RETRY} ${DEV}` },
-    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Demandez à la personne qui a créé la fiche d’importer de nouveau le fichier." },
+    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Demandez à la personne qui a créé la fiche d’importer de nouveau le fichier sous un autre nom." },
     converter_assurance_conflict: { title: "le convertisseur n’a pas fourni d’export pour cette exécution", advice: `${RETRY} Si l’erreur persiste, transmettez le code à l’équipe de développement : la voie rapide n’a pas rendu de texte non plus.` },
     converter_wait: { title: "attente du convertisseur de documents", advice: "Aucune action nécessaire : les tentatives ne sont pas consommées, et le traitement reprendra automatiquement quand le convertisseur acceptera le document." },
-    open_check: { title: "le texte n’a pas passé le contrôle pour un espace partagé", advice: "Une nouvelle tentative échouera de nouveau. Importez le document dans un espace d’équipe fermé." },
+    open_check: { title: "le document n’a pas passé le contrôle pour les données ouvertes aux agents", advice: "Une nouvelle tentative échouera de nouveau. Consultez la page de la fiche pour en connaître la cause." },
     open_check_fallback_failed: { title: "le passage en accès fermé après le contrôle a échoué", advice: "Relancez le déplacement dans « Changements de classe de données » ci-dessous : le traitement continuera automatiquement en accès fermé." },
     model_busy: { title: "le modèle était occupé", advice: "Aucune action nécessaire : l’étape sera relancée automatiquement quand le modèle sera disponible." },
     model_slow: { title: "le modèle n’a pas répondu à temps", advice: "Aucune action nécessaire : l’étape sera relancée automatiquement." },

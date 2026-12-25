@@ -1,8 +1,9 @@
 import { activePacks, OPEN_CHECK_PACKS } from "./open-check-packs.ts";
+import { nf } from "./nf.ts";
 
 export function recordText(s: string): string {
   const lf = s.includes("\r") ? s.replace(/\r\n?/g, "\n") : s;
-  return lf.normalize("NFC");
+  return nf(lf, "NFC");
 }
 
 /**
@@ -73,13 +74,13 @@ export function textCharset(bytes: Uint8Array, legacy: LegacyCharset = DEFAULT_L
 }
 
 export function safeFileName(name: string): string {
-  return name.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "_");
+  return nf(name, "NFC").replace(/[^\p{L}\p{M}\p{N}._-]+/gu, "_");
 }
 
 class NfcTestRegExp extends RegExp {
-  override test(s: string): boolean { return super.test(String(s).normalize("NFC")); }
+  override test(s: string): boolean { return super.test(nf(String(s), "NFC")); }
 }
 
 export function titleRuleRe(pattern: string, flags = "iu"): RegExp {
-  return new NfcTestRegExp(pattern.normalize("NFC"), flags);
+  return new NfcTestRegExp(nf(pattern, "NFC"), flags);
 }

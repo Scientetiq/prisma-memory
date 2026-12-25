@@ -14,7 +14,12 @@ export const loginPolicyLocksFor = (app: Pick<App, "instanceId">, items: Readonl
 
 export const LOGIN_POLICY_CHANGED = "Sign-in settings just changed. Sign in again";
 
-export async function withSettingsTx<T>(app: App, locks: readonly string[], fn: (q: pg.PoolClient, settings: Settings) => Promise<T>): Promise<T> {
+/**
+ * A settings save under `locks`; behind the transaction, however it ended, `after` runs first, then the process loads
+ * the settings again.
+ */
+export async function withSettingsTx<T>(app: App, locks: readonly string[],
+  fn: (q: pg.PoolClient, settings: Settings) => Promise<T>, after?: () => Promise<void>): Promise<T> {
   try {
     return await tx(app.db.control, async (q) => {
       for (const name of locks) await q.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [name]);
@@ -23,6 +28,7 @@ export async function withSettingsTx<T>(app: App, locks: readonly string[], fn: 
       return fn(q, settings);
     });
   } finally {
+    await after?.();
     await app.settings.load(true).catch((e: unknown) => log.warn("settings_reload_after_tx_failed", { error: (logText(e, "message") ?? "").slice(0, 160) }));
   }
 }

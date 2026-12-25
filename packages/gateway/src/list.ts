@@ -18,6 +18,7 @@ import { listText, MONTH_UTC_SQL, monthsLine, originOf, typeCountsLine, type Lis
 import { textsOf } from "./mcp-texts.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 export interface Entry {
   path: string; kind: "folder" | "record"; type?: string | null; title: string; summary_line?: string | null; occurred_at?: string | null;
@@ -308,7 +309,7 @@ export async function list(app: App, caller: Caller, a: { path?: string; limit?:
     hiddenClosed = await hiddenClosedCount(app, caller, [...spaces.keys()]);
   } else if (p.kind === "spaces") {
     const shown = [...spaces.values(), ...(include ? archivedShown : [])];
-    entries = shown.sort((x, y) => x.slug.localeCompare(y.slug))
+    entries = shown.sort((x, y) => cmp(x.slug, y.slug))
       .map((s) => ({ path: `/spaces/${s.slug}`, kind: "folder" as const, title: s.name, summary_line: s.description, ...(s.archived_at ? { archived: true as const } : {}) }));
     hiddenClosed = await hiddenClosedCount(app, caller, shown.map((s) => s.id));
     if (!include && archivedShown.length) readme = `There are also ${archivedShown.length} archived ${archivedShown.length === 1 ? "space" : "spaces"} (read-only). Use memory_list /spaces with filters.archived: true.`;

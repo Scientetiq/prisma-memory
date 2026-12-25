@@ -295,10 +295,9 @@ setup upstream --upstream-proxy 198.51.100.4 [--proxy-protocol] | --none     # c
 ```
 
 Run `upgrade` with the setup that comes in the new kit: an installed setup of an earlier version does not know the
-files a newer kit carries (the keys of calls from outside, for one) and refuses the kit for them. Upgrade this host in
-the same window as the internal server: from the moment the internal server's link services run the new version until
-this host runs its kit, this host refuses every call (`edge_off`), reads and sign-in included
-([the external server](../../docs/external-server.md#upgrading)). On one server,
+files a newer kit carries (the keys of calls from outside, for one) and refuses the kit for them. Stop this host before
+the internal server's upgrade (`docker compose -p prisma-edge stop`) and upgrade it in the same window; `upgrade` starts
+it again ([the external server](../../docs/external-server.md#upgrading)). On one server,
 `deploy/compose/setup edge-link one-server-upgrade` on the internal server, after its `setup upgrade`, makes the new kit
 and runs this upgrade from it in one command.
 
@@ -373,23 +372,22 @@ and `compose-edge/setup status` shows the version and `seq` of the installed kit
 
 ### Rolling back
 
-To go back to the version before, together with the internal server
-([the external server](../../docs/external-server.md#rolling-back)): the internal server makes a kit of the earlier
-version, and this host installs it with the setup of the **installed** (newer) version:
+Follow [the external server](../../docs/external-server.md#rolling-back). A kit of version 0.3.3 or later goes in as in
+any upgrade, with the setup of that kit: the edge schema (7) is the same.
+
+A version before 0.3.3 has schema 6. The internal server makes its kit with `edge-link images`, `sign-anchors` and
+`kit --out DIR`; its files must belong to the account that runs setup here (`chown -R`). This host installs it with the
+setup of the **installed** (newer) version:
 
 ```sh
+docker compose -p prisma-edge start edge-pg
 ~/prisma-memory-edge/kit/<seq>-<time>/compose-edge/setup upgrade --rollback --kit /srv/edge-kit-back
 ```
 
-`--rollback` stops the edge processes, takes the database schema back one version with the rollback files of the
-installed version (`edge-schema down`, in its own edge-pg image) and then installs the earlier kit as an upgrade does.
-The step back from this version changes no table (schema 7 → 6): calls from outside still queued here stay queued; the
-internal server keeps the record of each call.
-If the schema step or the start fails, the installed version lays its schema again and starts again.
-
-The installed version carries the rollback files of its own schema step only, so `--rollback` goes back exactly one
-version, and no further back than 0.3.1.
-An installation that goes back to 0.1.x stops this host instead (`docker compose -p prisma-edge stop`).
+`--rollback` takes the database schema back one version with the rollback files of the installed version
+(`edge-schema down`; no table changes) and then installs the earlier kit as an upgrade does. If the schema step or the
+start fails, the installed version lays its schema again and starts again. It goes back no further than 0.3.1.
+An installation that goes back to 0.1.x leaves this host stopped (`docker compose -p prisma-edge stop`).
 
 ## Changing the trust root
 

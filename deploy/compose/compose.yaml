@@ -41,7 +41,7 @@ services:
     build: { context: ../.., dockerfile: deploy/compose/images/db.Dockerfile }
     image: prisma-memory-db:${MEMORY_VERSION:?run deploy/compose/setup first}
     # pg_hba.conf of the image: postgres only on the unix socket, the five core roles over the db network, the rest refused
-    command: [ "postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf", "-c", "max_connections=100",
+    command: [ "postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf", "-c", "max_connections=${MEMORY_PG_MAX_CONNECTIONS:-180}",
                "-c", "shared_buffers=${MEMORY_PG_SHARED_BUFFERS:-128MB}", "-c", "effective_cache_size=${MEMORY_PG_EFFECTIVE_CACHE_SIZE:-384MB}",
                "-c", "work_mem=${MEMORY_PG_WORK_MEM:-4MB}" ]
     environment:

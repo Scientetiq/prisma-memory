@@ -39,6 +39,8 @@ export const LLM_GATE_DEFAULTS = { busy_backoff_sec: 60, busy_backoff_cap_sec: 1
 export type LlmGateCfg = typeof LLM_GATE_DEFAULTS;
 export const LLM_RETRY_DEFAULTS = { base_sec: 60, cap_sec: 1800, now_patience_min: 120, poison_after: 3 };
 export type LlmRetryCfg = typeof LLM_RETRY_DEFAULTS;
+/** The value processing.concurrency comes to once merged with its default; the stored value may be {} or part of it.
+ * The limit is the gate's single slot (llm-gate.ts): no code reads the setting to decide how many requests run. */
 export const LLM_CONCURRENCY = { now_llm: 1, night_llm: 1 } as const;
 
 export const emptyBreaker = (): BreakerState => ({ reason: null, open_until: null, busy_streak: 0, slow_streak: 0, opened_at: null, last_kind: null, last_at: null, last_success_at: null,
@@ -178,6 +180,8 @@ export const testHooksEnabled = (): boolean => process.env.MEMORY_TEST_HOOKS ===
 export function llmSettingProblems(key: string, merged: unknown, hooks = testHooksEnabled()): string[] | null {
   const obj = merged && typeof merged === "object" && !Array.isArray(merged) ? merged as Record<string, unknown> : null;
   if (key === "concurrency") {
+    // the merged value must be exactly now_llm: 1 and night_llm: 1 with no other key; anything else is refused with
+    // the text of SP_LLM.noMoreThanOneRequestTo
     return obj && obj.now_llm === 1 && obj.night_llm === 1 && Object.keys(obj).length === 2 ? []
       : [tr(SP_LLM.noMoreThanOneRequestTo)];
   }

@@ -41,7 +41,7 @@ export const converterState: Messages<typeof en.converterState> = {
   noOrphans: "Журнал не прочитан: ненужные копии у конвертера сейчас не видны",
   reruns: (n: number) => `повторов распознавания: ${n}`,
   newRuns: (n: number) => `новых прогонов: ${n}`,
-  terminal: (state: string) => `${state} — повтор даст тот же отказ`,
+  terminal: (state: string) => `${state} — автоматические повторы остановлены`,
   other: "другой",
   missingRoles: (roles: string) => `Учётной записи памяти не хватает прав у конвертера: ${roles}`,
   woken: (n: number) => `Ждавшие документы продолжат сейчас: ${n}`,

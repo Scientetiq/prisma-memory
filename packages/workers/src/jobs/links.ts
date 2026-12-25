@@ -16,10 +16,13 @@ async function insertClosed(c: Pick<pg.PoolClient, "query">, d: Detail): Promise
     [d.link_id, d.src_quote, d.dst_quote, d.rationale, d.created_at])).rowCount);
 }
 
-/** Called right after the row copy, before the row count check, also on a retry without a source. */
-export async function copyLinkDetailsForClose(ctx: DbCtx, ids: string[]): Promise<CopiedLinkDetails> {
+/**
+ * Called right after the row copy, before the row count check, also on a retry without a source. Inside an open control
+ * transaction `control` is its client: the links are read without one more connection of the pool.
+ */
+export async function copyLinkDetailsForClose(ctx: DbCtx, ids: string[], control: Pick<pg.PoolClient, "query"> = ctx.db.control): Promise<CopiedLinkDetails> {
   if (!ids.length) return { copied: [], inserted: [] };
-  const links = (await ctx.db.control.query("SELECT id FROM record_links WHERE src_id = ANY($1::uuid[]) OR dst_id = ANY($1::uuid[])", [ids])).rows.map((r) => r.id as string);
+  const links = (await control.query("SELECT id FROM record_links WHERE src_id = ANY($1::uuid[]) OR dst_id = ANY($1::uuid[])", [ids])).rows.map((r) => r.id as string);
   if (!links.length) return { copied: [], inserted: [] };
   const details = (await recordsDb(ctx, "open").query(`SELECT ${detailColumns} FROM record_link_details WHERE link_id = ANY($1::uuid[])`, [links])).rows as Detail[];
   return tx(recordsDb(ctx, "closed"), async (c) => {

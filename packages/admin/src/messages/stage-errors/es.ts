@@ -7,18 +7,19 @@ import { CONVERSION_ERROR_TITLES } from "../labels/es";
 const RETRY = "Selecciona «Reintentar» en el registro o vuelve a intentar todas las etapas con error.";
 const DEV = "Si el error persiste, facilita el código al equipo de desarrollo.";
 export const STAGE_ERROR_INFO: Messages<typeof en.STAGE_ERROR_INFO> = {
-    converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Un nuevo intento dará el mismo error. Pide a quien creó el registro que guarde el archivo en otro formato y lo vuelva a subir." },
+    converter_rejected: { title: "el documento no se procesó", advice: "El motivo varía de un registro a otro. Haz clic en «mostrar estos registros» y pasa el cursor sobre un motivo para leerlo completo." },
     converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Posibles causas: el tamaño del archivo, el número de sus páginas, la cantidad de su texto, el volumen de datos tras la descompresión, el tamaño del resultado o la falta de memoria. Dividir el archivo puede ayudar. Si este documento se envió a un conversor externo, su administración puede revisar el límite de tamaño." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Un nuevo intento dará el mismo error. Pide a quien creó el registro que guarde el archivo en PDF o DOCX." },
-    converter_no_text: { title: "no se encontró texto en el archivo, que parece escaneado", advice: "Un nuevo intento dará el mismo error. Sube una versión del archivo escaneado con el texto reconocido." },
+    converter_no_text: { title: "no se encontró texto en el archivo", advice: "Sube un archivo que contenga texto o, si es un escaneo, una versión con el texto reconocido." },
+    office_index_bound: { title: "la preparación para la búsqueda se detuvo: los fragmentos del documento superan el límite de cantidad o de longitud total", advice: `El documento se puede leer, pero quizá la búsqueda no encuentre su texto. ${DEV}` },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Comprueba la clave del conversor en «Configuración» y vuelve a intentarlo." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `El conversor estaba ocupado o el archivo es grande. ${RETRY}` },
     converter_network: { title: "no se pudo acceder al conversor por la red", advice: `Comprueba que el conversor esté en funcionamiento y vuelve a intentarlo. ${RETRY}` },
     converter_http: { title: "la conversión ha terminado con un error", advice: `${RETRY} ${DEV}` },
-    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Pide a quien creó el registro que vuelva a subir el archivo." },
+    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Pide a quien creó el registro que vuelva a subir el archivo con otro nombre." },
     converter_assurance_conflict: { title: "el conversor no devolvió una exportación para esta ejecución", advice: `${RETRY} Si el error persiste, facilita el código al equipo de desarrollo. La vía rápida tampoco devolvió texto.` },
     converter_wait: { title: "en espera del conversor de documentos", advice: "No hace falta intervenir. La espera no cuenta como intento y el procesamiento se reanudará automáticamente cuando el conversor acepte el documento." },
-    open_check: { title: "el texto no superó la comprobación para un espacio compartido", advice: "Un nuevo intento dará el mismo error. Sube el documento a un espacio de equipo con acceso cerrado." },
+    open_check: { title: "el documento no superó la comprobación para datos abiertos a los agentes", advice: "Un nuevo intento dará el mismo error. Consulta el motivo en la página del registro." },
     open_check_fallback_failed: { title: "no se pudo cambiar a acceso cerrado tras la comprobación", advice: "Reintenta el cambio en «Cambios de clase de datos», más abajo. El procesamiento continuará automáticamente con acceso cerrado." },
     model_busy: { title: "el modelo estaba ocupado", advice: "No hace falta intervenir. La etapa se reintentará automáticamente cuando el modelo esté disponible." },
     model_slow: { title: "el modelo no respondió a tiempo", advice: "No hace falta intervenir. La etapa se reintentará automáticamente." },

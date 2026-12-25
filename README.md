@@ -47,7 +47,7 @@ agent the skill in one of three ways:
    /plugin install prisma-memory-setup@prisma-memory
    ```
 
-   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.6`. The command from a terminal
+   To take the skill of one release, name its tag: `Scientetiq/prisma-memory#v0.4.7`. The command from a terminal
    is the form `claude plugin install --help` showed on 8 December 2026; that help names neither a tag after `#`
    nor the commands inside Claude Code, so check those in Claude Code itself (`/plugin`).
 
@@ -57,7 +57,7 @@ agent the skill in one of three ways:
    run the same lines in Git Bash:
 
    ```bash
-   git clone --depth 1 --branch v0.4.6 https://github.com/Scientetiq/prisma-memory.git
+   git clone --depth 1 --branch v0.4.7 https://github.com/Scientetiq/prisma-memory.git
    mkdir -p ~/.agents/skills
    cp -R prisma-memory/agent-skills/prisma-memory-setup/skills/prisma-memory-install ~/.agents/skills/
    ```
@@ -85,8 +85,8 @@ Every employee now works with an AI agent, and every agent starts from nothing. 
 month sits in meeting notes, documents and chats that the agent cannot reach, so people paste the same context
 again and again, and two agents give two answers to one question.
 
-**Prisma Memory** is a server you run yourself. It takes in the company's documents and meeting records, turns
-them into summaries, events and searchable passages, and answers agents over MCP. It applies the
+**Prisma Memory** is a server you run yourself. It takes in the company's documents and meeting records, prepares
+them for search, writes a summary of a meeting and extracts its events, and answers agents over MCP. It applies the
 person's access rights to every answer and names the source of every fact.
 
 ```text
@@ -112,8 +112,10 @@ person and never sees more. Administrators manage access; they do not read the r
 <td width="50%" valign="top">
 
 **🧠 Records become knowledge**<br>
-A pipeline summarizes each record and extracts events and decisions with quotes from the source. Processing
-runs in the background, so people and agents never wait for it.
+A pipeline writes a summary of a meeting and keeps the decisions, tasks and other events it finds whose quotes match
+the transcript, up to a set number; for an open record, the open check can hold back the summary and any of those
+events. A document gets a short description, its kind and, when the model gives them, keywords. Processing runs in
+the background, so people and agents never wait for it.
 
 </td>
 </tr>
@@ -149,11 +151,11 @@ keys, the audit log and the health of the installation.
 
 **📄 Documents and meetings**<br>
 Upload documents and meeting transcripts in the workplace. Each one keeps its original, its versions and its
-place in a space. Markdown, plain text and PDF files with a text layer work out of the box. The built-in PDF reader
-does not recognise pages that are pictures, though a scan that already carries a text layer can give text. A suitably
-configured external document converter can process the files it supports (recognising scans, reading office files);
-no such service is publicly available in this release, and the open engine contract in `contracts/document-engine/`
-is the planned way in.
+place in a space. Markdown, plain text, CSV tables and PDF files with a text layer work out of the box. The built-in
+PDF reader does not recognise pages that are pictures, though a scan that already carries a text layer can give text.
+A suitably configured external document converter can process the files it supports (recognising scans, reading Word,
+PowerPoint and Excel files); no such service is publicly available in this release, and the open engine contract in
+`contracts/document-engine/` is the planned way in.
 
 </td>
 </tr>
@@ -212,7 +214,7 @@ Compose install.
 | What | Why |
 | --- | --- |
 | A Linux server with Docker | Ubuntu 22.04, 24.04 or 26.04, or Debian 12 or 13, with 7 GiB of RAM and swap together and 20 GiB free, which the installer checks ([requirements](docs/installation.md#requirements)). Rootful Docker, not rootless; the account that runs the installer is in the group `docker`. The installer builds the images there and starts the stack |
-| A chat model | It writes the summaries and extracts the events; without it records are stored and searched by keyword |
+| A chat model | It writes the summary of a meeting, extracts its events and describes a document; without it records are stored and searched by keyword |
 | An embedding model | It adds search by meaning; without it search works by keyword |
 | An account with a model provider | Optional, and possible later: an API key for the two models above. One key can serve both; [Models](docs/models.md) names the recommended models and what they cost |
 | A directory, LDAP or OpenID Connect | Optional: people sign in through it; without one, the panel makes accounts with an e-mail and a password. The first administrator needs none |
@@ -220,8 +222,16 @@ Compose install.
 | An authenticator app | On each person's phone, any app that shows six-digit codes: the second factor of the sign-in from outside, required by default, and of the panel when an administrator turns it on |
 | A way for people to reach the workplace | The workplace and the panel listen on `127.0.0.1` (with `--profile internal-http`, on the address you give in a closed network), and the installer has no HTTPS option. Every person opens the workplace at least once before their agent connects, to set up the second factor (required by default). On a server on the internet only the person with the SSH tunnel reaches it; colleagues need a closed network or a VPN that contains the server (`--profile internal-http`), or a TLS proxy of your own before the workplace port ([Publishing over HTTPS](docs/installation.md#publishing-over-https); the `deploy/front` kit serves only the gateway's port and never the workplace) |
 
-Record text goes only to the model endpoints you list in the data policy, for documents to the converter you set, and,
-with the external server set up, the open records to its copy; nowhere else. An online install
+Record text goes to the model endpoints you list in the data policy, for documents to the converter you set, and,
+with the external server set up, the open records to its copy. Once an administrator connects an `mcp_source`
+connector, a name that the chat model found in a record (a company or a deal, for example) can also go to that
+connector's MCP server as a search query: when the connector is set up to look up that kind of entity and the
+entity registry, as the worker last read it, has no entity of the same kind with that name or alias, one name per
+request, from open and closed records alike;
+[Connectors](docs/connectors.md#settings-and-credentials) says what is sent, how many names one record can send and how
+to stop it. Letters go through the mail server the administrator sets, and two kinds carry the title and the date of
+a meeting: the letter that tells participants about a meeting, when those letters are turned on, and the letter to
+the organiser when a participant asks to delete the meeting. An online install
 (`deploy/compose/setup`) downloads the base images of Node.js and of PostgreSQL with pgvector and the image of the
 storage server from Docker Hub, and pnpm (through Corepack) and the npm packages of `pnpm-lock.yaml` from the npm
 registry. An install from an offline kit (`deploy/compose/setup --offline KIT`) downloads nothing; the kit is one you
@@ -235,7 +245,7 @@ sources and, when Docker is missing, Docker from Docker's own repository. Requir
 ```mermaid
 flowchart LR
   S[Documents and meetings] --> G[Gateway: MCP and REST]
-  G --> P[Pipeline: summaries, events, passages]
+  G --> P[Pipeline: passages, meeting summaries and events, document descriptions]
   P --> D[(PostgreSQL with pgvector)]
   A[AI agents] --> G
   W[Workplace and panel] --> G
@@ -245,8 +255,20 @@ flowchart LR
 ```
 
 1. **Take in.** A document or a meeting arrives through the workplace or the API and is stored in its space.
-2. **Process.** The pipeline writes a summary, extracts events and prepares passages for search.
+2. **Process.** The pipeline prepares passages for search; with a chat model it adds what the table below names for
+   the kind of record.
 3. **Answer.** An agent asks over MCP; the gateway searches with the person's rights and returns sources.
+
+| Record | Passages for search | What the chat model adds |
+| --- | --- | --- |
+| Meeting (a transcript) | Yes | A summary and, when it finds any, events (decisions, tasks, questions and risks, facts) with quotes checked against the transcript; an approximate match can be kept, never with the highest certainty; for an open record, the open check can hold back the summary and any of the events |
+| Document | Yes | A description: a paragraph, the kind of document and one line (for an open record, unless the open check holds it back) and, when the model gives them, keywords and the document's date; no summary and no events |
+| Note | Yes | Nothing |
+
+When the pipeline takes a document for the record of a meeting, the document's page offers its owner **Make it a
+meeting**. The meeting made from it is a closed record: when the chat model is listed in `models.allow_closed`
+([Uploads](docs/configuration.md#uploads)), it is processed as a meeting and gets a summary and, as any meeting does,
+the events whose quotes match its text, up to a set number, if any.
 
 With the external server, the internal server sends a copy of the open records out over a link it opens
 itself; agents on the internet reach only that copy, and their writes, when an administrator allows them, travel as

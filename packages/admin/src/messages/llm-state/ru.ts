@@ -6,7 +6,7 @@ export const llmState: Messages<typeof en.llmState> = {
   slow: (when: string) => `Модель отвечает слишком медленно — следующая попытка ${when}`,
   busy: (when: string, streak: number) => `Модель занята — следующая попытка ${when}${streak ? ` (ответила «занята» ${streak} ${pluralRu(streak, ["раз", "раза", "раз"])} подряд)` : ""}`,
   paused: (at: string, why: string) => `Обращения к модели на паузе до ${at}: ${why}`,
-  reserved: (at: string) => `Модель отдана проверке стенда разработчика — снимется сама до ${at}`,
+  reserved: (at: string) => `Модель отдана тестовым проверкам — текущая пауза действует до ${at}`,
   stub: "Модель выключена: вместо ответов модели — заготовки для проверки",
   lease: (at: string) => `Модель — только по очереди проверок: разрешение до ${at}`,
   noLease: "Модель — только по очереди проверок: разрешения сейчас нет",
@@ -30,4 +30,4 @@ export const llmState: Messages<typeof en.llmState> = {
 
 export const WHAT: Messages<typeof en.WHAT> = { summary: "резюме встречи", events: "решения и задачи встречи", described: "описание документа" };
 
-export const HOLD_WHY: Messages<typeof en.HOLD_WHY> = { test: "идёт проверка", admin: "поставил администратор", floor: "модель отдана проверке стенда разработчика" };
+export const HOLD_WHY: Messages<typeof en.HOLD_WHY> = { test: "идёт проверка", admin: "поставил администратор", floor: "модель отдана тестовым проверкам" };

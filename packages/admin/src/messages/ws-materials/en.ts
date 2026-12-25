@@ -70,7 +70,7 @@ export const uploadZone = {
   sending2: "Sending…",
   exactListShownWhenUploading: " · exact list shown when uploading",
   open: "Open",
-  pdfIsAvailableAfterTheAdministratorConnects: " Office files can be accepted after the administrator connects a document converter and enables them.",
+  pdfIsAvailableAfterTheAdministratorConnects: " Word, PowerPoint and Excel files can be accepted after the administrator connects a document converter and enables them.",
   iUnderstandTheConsequences2: " I understand the consequences",
   delete2: "Delete",
   dropFilesHereChooseAFileLine: "<tag1>Drop files here</tag1><tag2>Choose a file</tag2>",

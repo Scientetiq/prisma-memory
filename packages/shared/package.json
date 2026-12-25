@@ -1,6 +1,6 @@
 {
   "name": "@memory/shared",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "type": "module",
@@ -20,7 +20,8 @@
     "./ldap-account": "./src/ldap-account.ts",
     "./service-env": "./src/service-env.ts",
     "./edge-settings": "./src/edge-settings.ts",
-    "./i18n-overlay": "./src/i18n-overlay.ts"
+    "./i18n-overlay": "./src/i18n-overlay.ts",
+    "./doc-render": "./src/doc-render/index.ts"
   },
   "description": "Shared by the gateway and the workers: connections by role, settings with encrypted secrets, identifiers, error codes and data markers, contracts, the platform gateway client, logs without content",
   "scripts": {

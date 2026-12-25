@@ -1,7 +1,7 @@
 {
   "format": "memory-enums/1",
   "$comment": [
-    "Registry of the enumerations. The only source of the values of CHECK … IN (…) in DDL 09–16, edge/e0* and MAIL_KINDS (shared/src/enums.gen.ts, pnpm contracts:gen).",
+    "Registry of the enumerations. The only source of the values of the CHECK … IN (…) constraints listed under uses (the files are in contracts/schema and contracts/schema/edge) and of MAIL_KINDS (packages/shared/src/enums.gen.ts, made by pnpm contracts:gen).",
     "values — sections keyed by the names in stages. Values are append-only and grouped by DDL section, starting with the base values. The registry holds only the values the DDL allows.",
     "uses — where the enumeration stands in the database: the database, table, column, constraint and defining section (stage). In an insert template, {v} represents the quoted value. If the table does not exist yet, the insert is skipped.",
     "x-probe-setup — preparation of the inserts in each database (once, before the inserts).",
@@ -173,7 +173,7 @@
       }
     },
     "mfa_level": {
-      "$comment": "Registry of the second-factor level (the login-check contract): closed entirely in P0 — each stage sets the CHECK of its column with a helper, at once with all values.",
+      "$comment": "Registry of the second-factor level (the login-check contract). The list is complete: every column below gets its CHECK with all the values at once.",
       "uses": [
         { "db": "memory_edge", "table": "edge_connections", "column": "mfa_level", "constraint": "edge_connections_mfa_level_check", "stage": "P0",
           "probe": "INSERT INTO edge_connections (connection_id, person_id, client_id, client_kind, resource, grant_id, challenge_hash, code_hash, mfa_level, expires_at, idle_expires_at) VALUES (gen_random_uuid(), gen_random_uuid(), 'xs-mfa', 'local_other', 'https://edge.example.test/mcp', 'xs-grant', 'xs-challenge', sha256(convert_to('xs-mfa-' || {v}, 'UTF8')), {v}, now() + interval '1 day', now() + interval '1 day')" },

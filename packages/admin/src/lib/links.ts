@@ -2,6 +2,7 @@
 // and the per-agent instructions built around a link: a person's own link, or the company address of one kind of agent
 // that an administrator lets the workplace show. No server imports: the link guide uses it in the browser. A clear link
 // is only ever a function argument here; nothing in this module stores, logs or sends it.
+import { TEAM_LINK_TEXT } from "../messages/links";
 import { outsideText } from "../messages/ws-connect";
 import { MCP_SERVER_NAME } from "./mcp-server-name";
 import { shellQuote } from "./shell-quote";
@@ -35,11 +36,38 @@ export const addressUnavailable = (l: Pick<TeamLink, "address_available">): bool
 export interface ClientKindInfo { kind: string; title: string; discovery: "path" | "root"; client_ids?: string[] }
 /** `waiting`: the client kinds whose company address the product makes only once the second factor is required for
  *  everyone (contract edge/links.md, section 17). */
-export interface TeamLinksPage { items: TeamLink[]; client_kinds?: ClientKindInfo[]; waiting?: Array<{ kind: string; title: string }> }
+export interface TeamLinksPage { items: TeamLink[]; client_kinds?: ClientKindInfo[]; waiting?: Array<{ kind: string; title: string }>; limits?: TeamLinkLimits }
+/** `limits`: the thresholds of the pause of a team link in force (contract edge/links.md, section 8): over `per_hour`
+ *  failed sign-ins through a link in an hour or `per_day` in a day it is paused for `pause_min` minutes (5…1440). Each
+ *  number is counted from the colleagues with external access (`people`, a count from 0; null when neither is counted)
+ *  — then 20…1000 an hour and 60…3000 a day — or fixed in the settings: 3…1000 and 3…10000. Absent when the gateway
+ *  could not read them. Exactly these six members. */
+export interface TeamLinkLimits { per_hour: number; per_day: number; pause_min: number; people: number | null; per_hour_counted: boolean; per_day_counted: boolean }
 /** The titles of the waiting kinds, as text: only well-formed entries; none — null (no line). */
 export function waitingTitles(page: Pick<TeamLinksPage, "waiting">): string | null {
   const titles = (Array.isArray(page.waiting) ? page.waiting : []).map((w) => (w && typeof w.title === "string" ? w.title.trim() : "")).filter(Boolean);
   return titles.length ? titles.join(", ") : null;
+}
+const LIMITS_MEMBERS = ["pause_min", "people", "per_day", "per_day_counted", "per_hour", "per_hour_counted"];
+/** The thresholds in force and where they come from, as one line. No line (null) unless `limits` is a plain object (not
+ *  an array) with exactly the six members of `TeamLinkLimits`, each of its type and within its range, `people` a count
+ *  when either number is counted and null when neither is. Only the shape and the ranges are checked here: the rule
+ *  itself is counted in the database alone. */
+export function limitsLine(page: Pick<TeamLinksPage, "limits">): string | null {
+  const l = page.limits as Record<string, unknown> | null | undefined;
+  if (!l || typeof l !== "object" || Array.isArray(l)) return null;
+  if (Object.keys(l).sort().join() !== LIMITS_MEMBERS.join()) return null;
+  const within = (v: unknown, min: number, max: number): v is number =>
+    typeof v === "number" && Number.isSafeInteger(v) && v >= min && v <= max;
+  const { per_hour: hour, per_day: day, pause_min: pause, people, per_hour_counted: hourCounted, per_day_counted: dayCounted } = l;
+  if (typeof hourCounted !== "boolean" || typeof dayCounted !== "boolean") return null;
+  if (!within(hour, hourCounted ? 20 : 3, 1000) || !within(day, dayCounted ? 60 : 3, dayCounted ? 3000 : 10000)
+      || !within(pause, 5, 1440)) return null;
+  if (hourCounted || dayCounted ? !within(people, 0, Number.MAX_SAFE_INTEGER) : people !== null) return null;
+  const n = people as number;
+  const source = hourCounted && dayCounted ? TEAM_LINK_TEXT.limitsBothCounted(n)
+    : hourCounted ? TEAM_LINK_TEXT.limitsHourCounted(n) : dayCounted ? TEAM_LINK_TEXT.limitsDayCounted(n) : TEAM_LINK_TEXT.limitsBothSet;
+  return `${TEAM_LINK_TEXT.limitsPause(pause, hour, day)} ${source}`;
 }
 /** POST …/team-links and …/:id/reissue: the new row itself, flat, with `url` (the clear link, returned once) beside its
  *  fields; reissue adds `revoked_connections`. Unlike a person's own link, the row is not nested under `link`. */

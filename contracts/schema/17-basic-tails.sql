@@ -271,7 +271,7 @@ BEGIN
 END $as_finish$;
 
 -- [AX]
--- Reserved for feedback of agents on search results. No statements yet: the part replaces this line.
+-- Reserved for feedback of agents on search results. This section has no statements.
 
 -- [LG]
 -- Lifecycle of records and people's own defaults.

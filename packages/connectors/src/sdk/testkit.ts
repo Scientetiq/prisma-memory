@@ -71,6 +71,7 @@ import {
   type LogFields,
   type Problem,
 } from "./types.ts";
+import { nf } from "./nf.ts";
 
 export { STATE_MAX_BYTES };
 
@@ -570,9 +571,9 @@ export async function runConformance<C>(connector: Connector<C>, fx: Conformance
     : [];
   const secrets = [...fixtureSecrets, fx.oauth?.token].filter((s): s is string => typeof s === "string" && s.length >= 4);
   /** Each secret in the forms a connector may give it back in (as given, NFC, NFD), longest first. */
-  const forms = [...new Set(secrets.flatMap((s) => [s, s.normalize("NFC"), s.normalize("NFD")]))].sort((a, b) => b.length - a.length);
+  const forms = [...new Set(secrets.flatMap((s) => [s, nf(s, "NFC"), nf(s, "NFD")]))].sort((a, b) => b.length - a.length);
   const carries = (v: string): boolean => {
-    const n = v.normalize("NFC");
+    const n = nf(v, "NFC");
     return forms.some((f) => v.includes(f) || n.includes(f));
   };
   // fixed texts only: `at` is a position the kit built from its own counters, or the kit's own sub-codes

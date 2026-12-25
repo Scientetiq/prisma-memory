@@ -144,7 +144,7 @@ export const EDGE_SUBJECT_PREFIX = "edge:";
 export const anySubject = (subject: string | null | undefined): boolean => subject === "*" || subject === `${EDGE_SUBJECT_PREFIX}*`;
 
 export interface WorkHours { fromMin: number; toMin: number; tz: string }
-/** The hours of 04-seed.sql; tz UTC — the stored setting has no tz since and follows the installation (workHoursOf). */
+/** The hours of 04-seed.sql. tz UTC only completes the constant: the seeded setting has none and follows the installation (workHoursOf). */
 export const WORK_HOURS_DEFAULT: WorkHours = { fromMin: 9 * 60, toMin: 19 * 60, tz: "UTC" };
 
 export function parseWorkHours(v: unknown, zone: string = fallbackTz()): WorkHours {

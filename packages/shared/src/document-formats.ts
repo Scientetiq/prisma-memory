@@ -41,12 +41,18 @@ export function parseConverterFormats(v: unknown): ConverterFormat[] {
 
 export interface ConverterCaps { fast_lane: boolean; version: string | null; checked_at?: string }
 
-// Without an external converter the memory reads the text layer of PDF files itself, so PDF is accepted either way.
-// `converterConfigured`, when given, is the caller's captured reading of the three converter settings; the function
-// then does not read them again.
+/**
+ * The formats the built-in readers take: without an external converter the memory reads these itself and accepts no other
+ * document. Every format here needs a route of its own (pendingConversionMark, converter.ts).
+ */
+export const BUILT_IN_FORMATS: readonly ConverterFormat[] = ["pdf", "csv"];
+
+// Without an external converter the memory reads the formats of BUILT_IN_FORMATS itself, so these are accepted then; with
+// one PDF is always accepted and the other formats by its settings. `converterConfigured`, when given, is the caller's
+// captured reading of the three converter settings; the function then does not read them again.
 export function convertibleFormats(settings: Pick<Settings, "get" | "str">, caps: Pick<ConverterCaps, "fast_lane"> | null | undefined,
                                    o: { allOffice?: boolean; converterConfigured?: boolean } = {}): ConverterFormat[] {
-  if (!(o.converterConfigured ?? converterConfigured(settings))) return ["pdf"];
+  if (!(o.converterConfigured ?? converterConfigured(settings))) return CONVERTER_FORMATS.filter((f) => BUILT_IN_FORMATS.includes(f));
   const fast = caps?.fast_lane === true;
   const want = new Set(parseConverterFormats(settings.get<unknown>(CONVERTER_FORMATS_SETTING, DEFAULT_CONVERTER_FORMATS)));
   return CONVERTER_FORMATS.filter((f) => f === "pdf" || (fast && (o.allOffice === true || want.has(f))));

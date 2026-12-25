@@ -40,8 +40,8 @@ The values of the list setting `edge.c2_actions` (registry: `mcp-tools-edge.json
 | Action | Tool | What it allows |
 |---|---|---|
 | `note` | `memory_remember` | a note or an event into a space of the open class |
-| `text_file` | `memory_upload` | `text/markdown`, `text/plain` |
-| `document` | `memory_upload` | PDF, and the formats the document converter accepts when one is connected |
+| `text_file` | `memory_upload` | a file declared `text/markdown`, `text/x-markdown` or `text/plain` |
+| `document` | `memory_upload` | a file declared with any other type: PDF, a CSV (a `.csv` declared `text/csv`, `application/octet-stream` or `application/vnd.ms-excel`) and the office formats, each where the installation accepts it |
 | `correct_own` | `memory_correct` | a record whose author is the caller: applied at once |
 | `suggest_correction` | `memory_correct` | another person's record: always a proposal |
 | `delete_own` | `memory_delete` | a record whose author is the caller, to the trash |
@@ -464,7 +464,7 @@ Input `{call_id}`. The edge looks at its own row first (`id = call_id AND connec
 | Tool | Class | Actions | Body | Input on the edge | Output: dropped, set | Served inside by | What changes inside |
 |---|---|---|---|---|---|---|---|
 | `memory_remember` | C2 → C2 (now defined) | `note` | — | `kind` without `profile`; no `section`, `mode`; `text` ≤ 40 000 characters as inside | drop `open_check`, `extended_write`, `profile`; set `saved_closed` | `rememberTool` → `remember` (`gateway/src/write.ts`), `admitRecord` (`records.ts`) | a finding in a shared open space saves closed in the author's personal space (section 11), for every caller; for an edge caller: a closed target is refused, the profile is refused, the text has no address |
-| `memory_upload` | C2 → C2 (now defined) | `text_file`, `document` | `content` (`content_base64` decoded) | `content_base64` optional and ≤ 4 194 304 characters; without it — an upload link | drop `open_check`, `extended_write`; set `saved_closed` | `upload` (`write.ts`); text after extraction — `workers/src/jobs/convert.ts` | the same as for a note; the file comes as the payload of the call; the action is chosen by `mime`; processing is asynchronous and the text may be unavailable; when the open check is enabled, it runs after extraction, and what happens if the document cannot be checked or a finding is reported depends on the space and the installation's settings |
+| `memory_upload` | C2 → C2 (now defined) | `text_file`, `document` | `content` (`content_base64` decoded) | `content_base64` optional and ≤ 4 194 304 characters; without it — an upload link | drop `open_check`, `extended_write`; set `saved_closed` | `upload` (`write.ts`); text after extraction — `workers/src/jobs/convert.ts` | the same as for a note; the file comes as the payload of the call; the action is chosen by the declared `mime`, and the kind the memory recognises by the file name and the bytes must be the same, else `invalid_argument`; processing is asynchronous and the text may be unavailable; when the open check is enabled, it runs after extraction, and what happens if the document cannot be checked or a finding is reported depends on the space and the installation's settings |
 | `memory_correct` | never → C2 | `correct_own`, `suggest_correction` | — | as inside | drop `workplace_url` | `correctTool`, `decideStatus` (`corrections.ts`) | for an edge caller: the author's own record — as inside; anyone else's — always `proposed`, whatever the role; `own_note` only by the author; counted as a change |
 | `memory_delete` | C2 → C2 (now defined) | `delete_own` | — | as inside | drop `trash_url` | `deleteRecord`, `ownedLocator` (`owner.ts`) | for an edge caller: only `owner_id` = the caller; counted as deletions (`affected`) |
 | `memory_close` | C2 → C2 (now defined) | `close_own` | — | as inside | — | `close` (`owner.ts`) | for an edge caller: only `owner_id` = the caller; counted as changes |
@@ -495,10 +495,10 @@ The rules of the check do not change. What changes is what happens to a record h
 |---|---|---|
 | the author's personal space, open | saved closed there, with the mark | the same |
 | a shared open space (a project, a team, the company space) | refused, nothing saved | saved as a **closed record of its author in the author's personal space**; the intended space is kept on the record as a mark (`attrs.intended_space = {id, slug}`); nothing appears in the shared space |
-| a document whose text fails after conversion, in a shared open space | refused, the original deleted | moved to the author's personal space as closed, with the same mark; the original moves to the closed storage |
+| a document that fails the check after conversion, in a shared open space | refused, the original deleted | the record holds the outcome: its `class` and `space`, or its `conversion.error_kind` |
 | a person's file uploaded in the workplace into an open team or project, with "show despite" on | kept closed in the same space | the same |
 
-"Not checked" (the check is busy, out of time or failed) stays a refusal: nothing is saved. So is a record the move cannot take — one written with `derived_from`, or one whose author has no personal space (every card the product makes has one): refused, nothing saved; from outside the refusal names no finding (section 10, point 4).
+At the call, "not checked" (the check is busy, out of time or failed) stays a refusal: nothing is saved. So is a record the move does not take — one written with `derived_from` or by a service, for example: refused, nothing saved; the answer says which of the two happened; from outside the refusal names no finding (section 10, point 4).
 
 The tool answer for an edge caller, in plain words (the structured answer has `class: "closed"`, `space: "me"` and `saved_closed`):
 

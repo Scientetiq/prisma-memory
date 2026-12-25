@@ -174,9 +174,9 @@ export const LABELS_TEXT: Messages<typeof en.LABELS_TEXT> = {
     searchSliceOther: "autres",
     unknown: "inconnu",
     conversionTextPartial: "le texte extrait peut être incomplet ou non vérifié. Vérifiez l’original",
-    conversionOpenPartial: "le document n’a pas pu être vérifié en entier : ce fichier ne peut pas être accepté dans un espace partagé. Importez-le dans un espace d’équipe fermé",
+    conversionTextNotFoundPdf: "aucun texte lisible n’a été obtenu à partir du fichier : la fiche ne peut pas être retrouvée par les mots du document. Importez un PDF dont vous pouvez sélectionner et copier le texte. Si les pages du fichier sont des images, sa lecture nécessite un convertisseur de documents capable de reconnaître le texte",
     conversionOpenPartialKept: "le document n’a pas pu être vérifié en entier, le fichier lui-même n’est donc pas disponible ; le texte extrait se trouve sur cette page",
-    conversionTextNotFound: "aucun texte lisible n’a été obtenu à partir du fichier : la fiche ne peut pas être retrouvée par les mots du document. Importez un PDF dont vous pouvez sélectionner et copier le texte. Si les pages du fichier sont des images, sa lecture nécessite un convertisseur de documents capable de reconnaître le texte",
+    conversionTextNotFound: "aucun texte lisible n’a été obtenu à partir du fichier : la fiche ne peut pas être retrouvée par les mots du document. Importez un fichier qui contient du texte",
     failedWhy: (why: string): string => `${why.charAt(0).toUpperCase()}${why.slice(1)}.`,
     conversionLine: (head: string, why: string): string => why ? `${head} : ${why}` : head,
     originalPartial: "Le fichier lui-même n’est pas disponible : le document n’a pas pu être vérifié en entier. Le texte extrait se trouve sur cette page.",
@@ -310,8 +310,8 @@ export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES
     converter_auth: "le convertisseur a refusé les identifiants : contactez l’équipe d’administration",
     converter_timeout: "le convertisseur n’a pas répondu à temps",
     converter_rejected: "le convertisseur a refusé de traiter le fichier",
-    converter_no_text: "aucun texte trouvé dans le fichier : il semble contenir des scans ou des photos de pages. Importez un PDF dont vous pouvez sélectionner et copier le texte. Si les pages du fichier sont des images, sa lecture nécessite un convertisseur de documents capable de reconnaître le texte",
-    converter_run_gone: "l’exécution de la conversion a été perdue : importez de nouveau le fichier",
+    converter_no_text: "aucun texte trouvé dans le fichier : importez un fichier qui contient du texte",
+    converter_run_gone: "l’exécution de la conversion a été perdue : importez de nouveau le fichier sous un autre nom. Il devient un nouveau document et cette fiche est conservée",
     converter_http: "échec de la conversion : une erreur s’est produite pendant le traitement. L’équipe d’administration peut relancer",
     converter_network: "le convertisseur n’a pas répondu. L’équipe d’administration peut relancer",
     converter_fail_retryable: "le convertisseur n’a pas pu traiter le fichier : vous pouvez cliquer sur « Traiter maintenant »",
@@ -322,16 +322,35 @@ export const CONVERSION_ERROR_TITLES: Messages<typeof en.CONVERSION_ERROR_TITLES
     converter_copies_limit: "le convertisseur a perdu l’import à plusieurs reprises. L’équipe d’administration peut relancer",
     converter_doc_error: "le convertisseur ne renvoie pas le résultat de ce document. L’équipe d’administration enquêtera",
     converter_encrypted: "le fichier est protégé par un mot de passe : retirez le mot de passe et importez-le de nouveau",
-    converter_malformed: "le fichier est endommagé : enregistrez-le de nouveau, puis importez-le",
-    converter_gave_up: "le convertisseur n’a pas pu traiter le document",
+    converter_malformed: "le fichier est endommagé : corrigez-le, puis importez le fichier corrigé",
+    converter_gave_up: "le document n’a pas pu être traité",
     converter_unexpected: "échec du traitement. L’équipe d’administration enquêtera",
     converter_patience: "le convertisseur n’a pas répondu pendant longtemps. L’équipe d’administration peut relancer",
     converter_assurance_conflict: "le convertisseur n’a pas fourni de texte pour cette exécution. L’équipe d’administration enquêtera",
-    original_changed: "le fichier dans le stockage a changé : importez-le de nouveau",
-    original_missing: "l’original n’a pas été enregistré : importez-le de nouveau",
-    open_check: "le texte du document n’a pas passé le contrôle pour un espace partagé : importez-le dans un espace d’équipe fermé",
+    original_changed: "le fichier dans le stockage a changé. Importez de nouveau le fichier sous un autre nom\u00a0: il devient un nouveau document et cette fiche est conservée",
+    original_missing: "cette fiche ne contient pas de fichier. Importez de nouveau le fichier sous un autre nom\u00a0: il devient un nouveau document et cette fiche est conservée",
+    open_check: "le document n’a pas passé le contrôle pour les données ouvertes aux agents",
+    open_check_later: "le contrôle pour les données ouvertes aux agents n’a pas pu être effectué. Importez de nouveau le document plus tard",
+    open_check_partial: "le document n’a pas pu être vérifié en entier. Importez-le dans un espace fermé dont les membres peuvent le lire",
+    open_check_finding: "le document n’a pas passé le contrôle pour les données ouvertes aux agents : importez-le dans un espace fermé dont les membres peuvent le lire",
     open_check_fallback_failed: "le passage en accès fermé après une détection a échoué à plusieurs reprises : le document est masqué et personne ne peut télécharger le fichier (l’original est conservé dans une équipe ou un projet). « Réessayer » sous « Changements de classe de données » le passera en accès fermé, où la conversion reprendra automatiquement",
     version_refused: "la nouvelle version n’a pas été ajoutée au document",
+};
+
+export const CONVERSION_PDF_TITLES: Messages<typeof en.CONVERSION_PDF_TITLES> = {
+    converter_no_text: "aucun texte trouvé dans le fichier\u00a0: il semble contenir des scans ou des photos de pages. Importez un PDF dont vous pouvez sélectionner et copier le texte. Si les pages du fichier sont des images, sa lecture nécessite un convertisseur de documents capable de reconnaître le texte",
+};
+
+export const CONVERSION_OFFICE_TITLES: Messages<typeof en.CONVERSION_OFFICE_TITLES> = {
+    converter_too_large: "le tableau est trop volumineux pour être lu en entier. Le texte préparé peut occuper environ 1\u00a0Mo, et chaque valeur y porte le nom de sa colonne\u00a0: un fichier de quelques centaines de kilo-octets peut donc déjà atteindre cette limite. Un CSV peut en outre contenir au plus 4\u00a0Mo, 100\u202f000 lignes, 256 colonnes et 65\u202f536 caractères par cellule (certains, comme beaucoup d’émojis, comptent pour plus d’un). Découpez le fichier ou raccourcissez les longues cellules, puis importez-le de nouveau",
+    converter_no_text: "aucun texte trouvé dans le fichier : le tableau est vide. Importez un fichier corrigé dont les cellules contiennent du texte",
+};
+
+export const CONVERSION_VERSION_TITLES: Messages<typeof en.CONVERSION_VERSION_TITLES> = {
+    original_changed: "le fichier dans le stockage a changé : importez de nouveau le fichier comme nouvelle version du document",
+    original_missing: "cette fiche ne contient pas de fichier\u00a0: importez de nouveau le fichier comme nouvelle version du document",
+    converter_run_gone: "l’exécution de la conversion a été perdue\u00a0: importez de nouveau le fichier comme nouvelle version du document",
+    open_check_later: "le contrôle pour les données ouvertes aux agents n’a pas pu être effectué. Importez de nouveau le fichier plus tard comme nouvelle version du document",
 };
 
 export const AGENT_FILE_WHY_TEXT: Messages<typeof en.AGENT_FILE_WHY_TEXT> = {
@@ -432,7 +451,7 @@ export const MOVE_VIA_TITLES: Messages<typeof en.MOVE_VIA_TITLES> = {
 export const MOVE_CONFIRMATION_TITLES: Messages<typeof en.MOVE_CONFIRMATION_TITLES> = { agent_relayed: "instruction de la personne via un agent", human_workplace: "personne dans le portail" };
 
 export const OPEN_CHECK_VIA_TITLES: Messages<typeof en.OPEN_CHECK_VIA_TITLES> = {
-    remember: "mémorisation", upload: "import", promote: "déplacement", open: "montrer aux agents", convert: "PDF après conversion", move: "changement de classe de données", derive: "généré par le modèle",
+    remember: "mémorisation", upload: "import", promote: "déplacement", open: "montrer aux agents", convert: "contrôle après extraction du texte", move: "changement de classe de données", derive: "généré par le modèle",
     space: "nom de l’espace",
     open_word: "ouvert sur instruction d’une personne",
     link: "lien de la fiche",

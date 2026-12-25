@@ -12,6 +12,7 @@ import { entityReadable } from "./records.ts";
 import { resolveWithArchive } from "./spaces.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 export const SPACE_OVERVIEW_ENABLED_SETTING = "onboarding.space_overview_enabled";
 export const OVERVIEW_PAGE = 10;
@@ -118,7 +119,7 @@ export function mergeByTime<T extends { at_key: string; id: string }>(rows: read
 
 export function topCounts(rows: readonly OverviewCount[], n: number = COUNT_TOP): OverviewCount[] {
   return rows.filter((r) => r.count > 0)
-    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title, currentLocale()) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)).slice(0, n);
+    .sort((a, b) => b.count - a.count || cmp(a.title, b.title, currentLocale()) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)).slice(0, n);
 }
 
 export function countWindow(now: Date, tz: string): { from: string; at: string } {
@@ -243,7 +244,7 @@ async function entities(ctx: Ctx): Promise<OverviewCount[]> {
   const known = (await ctx.app.db.control.query(
     `SELECT id, kind, external_system, external_id, display_name, attrs FROM entities WHERE id = ANY($1::uuid[]) AND instance_id = $2 AND kind = ANY($3::text[])`,
     [[...n.keys()], ctx.app.instanceId, [...OVERVIEW_ENTITY_KINDS]])).rows as Array<{ id: string; kind: string; external_system: string | null; external_id: string | null; display_name: string; attrs: Record<string, unknown> | null }>;
-  const ranked = known.map((e) => ({ e, count: n.get(e.id) ?? 0 })).sort((a, b) => b.count - a.count || a.e.display_name.localeCompare(b.e.display_name, currentLocale()));
+  const ranked = known.map((e) => ({ e, count: n.get(e.id) ?? 0 })).sort((a, b) => b.count - a.count || cmp(a.e.display_name, b.e.display_name, currentLocale()));
   const out: OverviewCount[] = [];
   for (const { e, count } of ranked) {
     if (out.length >= COUNT_TOP) break;

@@ -1,6 +1,6 @@
 // memory_read: the whole record up to the token limit, then the table of contents and ranges (pages, time, section, anchor).
 import { keyCanSave, keyHasTool } from "./key-tools.ts";
-import { CONVERSION_ROUTE_READER, estimateTokens, foreignHiddenText, invalid, markOfView, MemoryError, notFound, openCheckAdvice, openCheckWhy, parsePath, recordPath, showAnywayPath } from "@memory/shared";
+import { CONVERSION_ROUTE_OFFICE, CONVERSION_ROUTE_READER, estimateTokens, foreignHiddenText, invalid, markOfView, MemoryError, notFound, openCheckAdvice, openCheckWhy, parsePath, recordPath, showAnywayPath, versionPendingOf } from "@memory/shared";
 import { buildToc, originOf, PAGE, readPart, readText, type McpTexts, type Range, type ReadPart, type ReadView } from "@memory/mcp-core";
 import { textsOf } from "./mcp-texts.ts";
 import type { App, Caller } from "./context.ts";
@@ -41,6 +41,9 @@ export async function resolveRecordId(app: App, caller: Caller, a: { id?: string
   return { id: p.id, slug: p.slug, type: p.type };
 }
 
+/** A file without text; a scan, and a PDF to replace it, are named only where the original is known to be a PDF. */
+const TEXT_ADVICE = "upload a file that has text", PDF_TEXT_ADVICE = "upload a PDF with text you can select and copy";
+const PDF_NO_TEXT_WHY = "no text was found in the file. It appears to be a scan or photos of pages";
 /**
  * A line for the agent about document conversion: metadata.conversion has the state, but the answer text did not —
  * an agent reading an unconverted document as plain text (resources/read, memory_read) got empty content and could
@@ -48,23 +51,53 @@ export async function resolveRecordId(app: App, caller: Caller, a: { id?: string
  * to do. Empty — the document is converted and has text (or there was no converter: markdown, text).
  */
 const CONVERSION_FAILED_WHY: Record<string, [why: string, advice: string]> = {
-  converter_no_text: ["no text was found in the file. It appears to be a scan or photos of pages", "upload a PDF with text you can select and copy"],
+  converter_no_text: ["no text was found in the file", TEXT_ADVICE],
   converter_too_large: ["it did not fit within the available resources", "split the file into parts and upload them"],
   converter_rejected: ["the converter refused to process the file", "upload it in another format, such as PDF"],
-  converter_run_gone: ["the conversion job was lost", "upload the file again"],
   open_check_fallback_failed: ["move to closed access after the check failed", "the memory administrator can retry the move"],
-  // conversion queue, step 1: final refusals by the converter code
+  // conversion queue: final refusals by the converter code
   converter_encrypted: ["the file is password-protected", "ask the author to remove the password and upload the file again"],
-  converter_malformed: ["the file is damaged", "ask the author to save a new copy and upload it again"],
+  converter_malformed: ["the file is damaged", "ask the author to correct the file and upload the corrected one"],
   converter_unsupported: ["the converter does not support this format", "upload the file in another format, such as PDF"],
-  converter_gave_up: ["the converter could not process the document", "ask the author to upload the file in another format or contact the memory administrator"],
-  original_changed: ["the file in storage changed", "upload it again"],
-  original_missing: ["the original file was not saved", "upload the file again"],
+  // like `open_check`, not "the same file" for an upload (write.ts): the file sent again becomes a new record
+  version_refused: ["", "upload the file again"],
 };
 /**
+ * Any other kind (a timeout, refused credentials, a conflict of assurance, an error of memory itself, one unknown here):
+ * the same file under the same name gives this record again, and "Retry" of the administrator takes the failed stage
+ * whatever the kind (admin.ts).
+ */
+const RESTART_ADVICE = "the memory administrator can start it again";
+/**
+ * The same for a table read by the built-in office reader (the stored route `office_text`), looked up first. "MB" is
+ * 1,048,576 bytes; the bound of the prepared text is one of its stored JSON form, hence "about"; the bound of a cell
+ * counts UTF-16 code units.
+ */
+const OFFICE_FAILED_WHY: Record<string, [why: string, advice: string]> = {
+  converter_too_large: [
+    "the table is larger than the built-in CSV reader takes: about 1 MB of prepared text, where every value carries the "
+      + "name of its column, so that a file of a few hundred kilobytes can already reach it; or a file of 4 MB, 100,000 rows, "
+      + "256 columns, 65,536 UTF-16 code units in a cell (most characters take one, an emoji one or more)",
+    "split the file into parts or shorten the long cells, and upload it again"],
+  converter_no_text: ["no text was found in the file: the table is empty", "upload a corrected file that has text in its cells"],
+};
+/**
+ * A lost and a changed original, and a lost job (`converter_run_gone` is reserved, nothing writes it). `original_missing`
+ * stands both for a file that was never stored and for one that is gone. A new version that waits is sent again as a
+ * version (memory_upload sends none, the workspace does); any other document under another file name: the name is part of
+ * what makes "the same file" (uploadHashes).
+ */
+const ORIGINAL_FAILED_WHY: Record<string, string> = {
+  original_changed: "the file in storage changed",
+  original_missing: "this record holds no file",
+  converter_run_gone: "the conversion job was lost",
+};
+const ORIGINAL_ADVICE_VERSION = "ask the author to upload the file again as a new version of the document in the workspace";
+const ORIGINAL_ADVICE_DOCUMENT = "upload the file again under another file name; it becomes a new document, and this record stays";
+/**
  * A failure after which a retry may help (the conversion queue): the converter failed, the run was stopped, gave no
- * result, the wrong answer. No text yet; to process again — the author's "Process now" (memory_process_now — only at
- * the person's request) or the administrator's "Retry".
+ * result, the wrong answer. No text yet; to process again — the author's "Process now" or the administrator's "Retry".
+ * The sentence names no tool: a reader's key may not have it.
  */
 const CONVERSION_RETRY_WHY: Record<string, string> = {
   converter_fail_retryable: "the converter could not process the file", converter_cancelled: "processing was stopped by the converter",
@@ -74,27 +107,42 @@ const CONVERSION_RETRY_WHY: Record<string, string> = {
   converter_http: "the conversion ended with an error", converter_network: "the converter did not respond", converter_patience: "the converter took too long to respond",
 };
 /**
+ * `converter_gave_up`, attempts used up: a built-in reader leaves the stage failed and not final, so a new start by the
+ * author can help; after a converter the failure is final, and only the administrator can start it again.
+ */
+const GAVE_UP_WHY = "processing did not finish";
+const LATER_ADVICE = "upload the file again later";
+const LATER_ADVICE_VERSION = "ask the author to upload the file again later as a new version of the document in the workspace";
+/** The advice after a finding, or where the file cannot be checked in full. A new version of a document cannot follow it. */
+const CLOSED_SPACE_ADVICE = "upload it to a closed space whose members may read it";
+/**
  * A no-findings refusal of the "can it open to agents" check — by why the text was not checked (attrs.conversion.unchecked,
- * written by convert.ts): a scan without text is not fixed by uploading again — a file with text is needed; out of time or
- * busy — later; did not run — later too. Otherwise — the common advice.
+ * written by convert.ts): a file without text is not fixed by uploading it again — a file with text is needed; out of time,
+ * busy, did not run or a reason unknown here — later.
  */
 const OPEN_CHECK_UNCHECKED_WHY: Record<string, [why: string, advice: string]> = {
-  empty_text: ["no readable text was obtained from the file, so it cannot be checked", "upload a PDF with text you can select and copy, or upload the file to a closed team space"],
-  timeout: ["the open check timed out", "upload the file again later or upload it to a closed team space"],
-  busy: ["the open check timed out", "upload the file again later or upload it to a closed team space"],
-  check_failed: ["the open check failed", "upload the file again later or upload it to a closed team space"],
-  original_too_large: ["the file is too large to check in full", "upload it to a closed team space"],
+  empty_text: ["no readable text was obtained from the file, so it cannot be checked", TEXT_ADVICE],
+  timeout: ["the open check timed out", LATER_ADVICE],
+  busy: ["the open check timed out", LATER_ADVICE],
+  check_failed: ["the open check failed", LATER_ADVICE],
+  original_too_large: ["the file is too large to check in full", CLOSED_SPACE_ADVICE],
   // not checked in full, for whatever reason; the same for a converter's result and the built-in PDF reader's
-  partial_text: ["the document could not be checked in full", "upload it to a closed team space"],
+  partial_text: ["the document could not be checked in full", CLOSED_SPACE_ADVICE],
 };
 /** "1 document", "3 documents", "5 documents". */
 const documentsWord = (n: number): string => (n === 1 ? "document" : "documents");
-/** An office document (not PDF and not text) — the "PDF whose text can be selected" advice does not fit it. */
-const officeOriginal = (mime: string | null | undefined): boolean => { const f = formatOfMime(mime); return f !== null && f !== "pdf" && f !== "csv"; };
-const textAdvice = (mime: string | null | undefined, advice: string): string =>
-  officeOriginal(mime) ? advice.replace(/\b([Uu])pload a PDF with text you can select and copy/u, "$1pload a file that contains text, not only images") : advice;
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+const STILL_PROCESSING = "The document is still being processed, so no text is available yet. Read it later.";
+
+/**
+ * Whether the stage `converted` has gone past the failure `attrs.conversion` names: a new start leaves the mark as it is
+ * until a pass ends for good, so the stage that waits, runs, is done or has its next attempt set decides. A failure left
+ * without a next attempt (terminal or not) is the one the mark names. The panel has the same rule (admin, lib/stages.ts).
+ */
+export const conversionResumed = (s: Pick<StageView, "status"> & Partial<StageView> | undefined): boolean =>
+  s?.status === "failed" ? !s.terminal && Boolean(s.retry_at) : s !== undefined && s.status !== "skipped";
 
 /**
  * Whether the stored text counts as text for the conversion line. A document read by the built-in PDF reader that gave no
@@ -108,14 +156,17 @@ export function conversionHasText(attrs: Record<string, any> | null | undefined,
 }
 
 /**
- * `o.stages` — the record's stages (queue position); `o.mime` — the original's type (an office document gets advice without
- * "PDF"); `o.fileHidden` — the file is not given to this key (`original.url` empty): with `agent_file: false` — a "file only
- * for people", so that an agent reading text does not promise the person a file.
+ * `o.stages` — the record's stages (queue position, a new attempt); `o.mime` — the original's type (a scan is named only for
+ * a PDF); `o.fileHidden` — the file is not given to this key (`original.url` empty): with `agent_file: false` — a "file only
+ * for people", so that an agent reading text does not promise the person a file. The mark, the text and the stages are read
+ * one after another, while a pass may commit: with the text in the answer nothing says that there is none.
  */
 export function conversionNote(attrs: Record<string, any> | null | undefined, hasText: boolean,
-                               o: { stages?: readonly Pick<StageView, "stage" | "status" | "last_error">[] | null; mime?: string | null; fileHidden?: boolean; cls?: DataClass | null } = {}): string {
+                               o: { stages?: readonly (Pick<StageView, "stage" | "status" | "last_error"> & Partial<StageView>)[] | null; mime?: string | null; fileHidden?: boolean;
+                                    cls?: DataClass | null } = {}): string {
   const c = conversionView(attrs, o.stages, o.cls);
-  if (!c) return "";
+  if (!c || (hasText && c.status !== "done")) return "";
+  const pdf = c.route === CONVERSION_ROUTE_READER || formatOfMime(o.mime) === "pdf";
   if (c.status === "pending") {
     // the phase in plain words: no "being recognized" and no times — the converter state does not tell them apart
     const pos = typeof c.position === "number" ? c.position : null;
@@ -125,24 +176,34 @@ export function conversionNote(attrs: Record<string, any> | null | undefined, ha
       : pos === 0 ? "it is next in the document converter’s queue"
       : pos !== null ? `it is in the document converter’s queue with ${pos} ${documentsWord(pos)} ahead of it` : "";
     return detail ? `The document is still being processed, so no text is available yet: ${detail}. Read it later. There’s no need to upload it again.`
-      : "The document is still being processed, so no text is available yet. Read it later.";
+      : STILL_PROCESSING;
   }
   if (c.status === "done") {
     if (attrs?.conversion?.extraction_state === "unavailable" && !hasText)
-      return `No readable text was obtained from the document, so searching for words in the document won’t find it. ${officeOriginal(o.mime) ? "Upload a file that contains text as well as any images." : "Upload a PDF with text you can select and copy."}`;
+      return `No readable text was obtained from the document, so searching for words in the document won’t find it. ${capitalize(pdf ? PDF_TEXT_ADVICE : TEXT_ADVICE)}.`;
     // the text is accepted, but the file itself is not given to agents: images, comments and PDF attachments, an office file
     return c.agent_file === false && o.fileHidden && hasText ? "The document text is available to agents. The file itself is available only to people in the workspace." : "";
   }
+  if (conversionResumed(o.stages?.find((s) => s.stage === "converted"))) return STILL_PROCESSING;
   const kind = String(c.error_kind ?? "");
-  if (CONVERSION_RETRY_WHY[kind])
-    return `The document could not be processed yet (${CONVERSION_RETRY_WHY[kind]}). No text is available. The author can process it again with “Process now” (use memory_process_now only at the author’s request), or the memory administrator can.`;
-  const unchecked = attrs?.conversion?.unchecked;
-  const [why, advice] = kind === "open_check"
+  const gaveUp = kind === "converter_gave_up";
+  const retryWhy = CONVERSION_RETRY_WHY[kind] ?? (gaveUp && c.route !== undefined ? GAVE_UP_WHY : undefined);
+  if (retryWhy)
+    return `The document could not be processed yet (${retryWhy}). No text is available. The author can process it again with “Process now”, or the memory administrator can.`;
+  if (gaveUp)
+    return `The document could not be processed (${GAVE_UP_WHY}). No text is available. The memory administrator can start it again, or the author can upload the file in another format.`;
+  const unchecked = attrs?.conversion?.unchecked, version = versionPendingOf(attrs) !== null;
+  let [why, advice] = kind === "open_check"
     ? unchecked
-      ? OPEN_CHECK_UNCHECKED_WHY[String(unchecked)] ?? ["the open check did not complete", "upload the file again later or upload it to a closed team space"]
-      : ["the text contains content that cannot be shown to agents", "upload the document to a closed team space"]
-    : CONVERSION_FAILED_WHY[kind] ?? (kind.startsWith("converter_") ? ["the conversion did not complete", "upload the file again later"] : ["", "upload the file again"]);
-  return `The document could not be processed${why ? ` (${why})` : ""}, so no text will be available. ${capitalize(textAdvice(o.mime, advice))}.`;
+      ? OPEN_CHECK_UNCHECKED_WHY[String(unchecked)] ?? ["the open check did not complete", LATER_ADVICE]
+      : ["this upload did not pass the open check", attrs?.conversion?.findings?.length ? CLOSED_SPACE_ADVICE : ""]
+    : ORIGINAL_FAILED_WHY[kind] ? [ORIGINAL_FAILED_WHY[kind], version ? ORIGINAL_ADVICE_VERSION : ORIGINAL_ADVICE_DOCUMENT]
+    : (c.route === CONVERSION_ROUTE_OFFICE ? OFFICE_FAILED_WHY[kind] : undefined) ?? CONVERSION_FAILED_WHY[kind]
+      ?? [kind.startsWith("converter_") ? "the conversion did not complete" : "", RESTART_ADVICE];
+  if (pdf && advice === TEXT_ADVICE) [why, advice] = [kind === "converter_no_text" ? PDF_NO_TEXT_WHY : why, PDF_TEXT_ADVICE];
+  if (version && advice === CLOSED_SPACE_ADVICE) advice = "";
+  if (version && advice === LATER_ADVICE) advice = LATER_ADVICE_VERSION;
+  return `The document could not be processed${why ? ` (${why})` : ""}, so no text will be available.${advice ? ` ${capitalize(advice)}.` : ""}`;
 }
 
 /**
@@ -227,15 +288,17 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
   }
   const body = part.content, truncated = part.truncated, nextRange: Range | null = part.next_range;
 
-  const [ents, ppl, stages, derived, basis] = await Promise.all([
+  const [ents, ppl, tried, derived, basis] = await Promise.all([
     db.query("SELECT entity_id, role FROM record_entities WHERE record_id = $1 ORDER BY (role = 'space'), role", [rec.id]),
     db.query("SELECT person_id FROM record_people WHERE record_id = $1", [rec.id]),
-    stagesOf(db, rec.id),
+    stagesOf(db, rec.id, { extended: true }),
     // names of derived records — only those readable by id and not held "Wrong" in org (to an agent not of the author)
     derivedVisible(db, caller, rec, spaces).then((d) => dropHeldDerived(app, caller, rec, d)),
     // "Based on": an agent's retelling — the kind and sources the reader sees itself (at most 5, no count of hidden ones)
     derivationFor(app, caller, [{ id: rec.id, cls: rec.class, attrs: rec.attrs }], { spaces }).then((m) => m.get(rec.id) ?? null),
   ]);
+  // the answer has the fields of its contract; when the next attempt is — only for the conversion line below
+  const stages = tried.map(({ retry_at: _r, busy_retries: _b, slow_retries: _s, first_busy_at: _f, ...s }): StageView => s);
   const entityRows: any[] = [];
   if (ents.rowCount) for (const e of (await app.db.control.query("SELECT id, kind, external_system, external_id, display_name, attrs FROM entities WHERE id = ANY($1)", [ents.rows.map((e) => e.entity_id)])).rows)
     if (await entityReadable(app, caller, e, { archived: "read" })) entityRows.push(e);
@@ -307,7 +370,7 @@ export async function readRecord(app: App, caller: Caller, a: { id?: string; pat
     ...(basis ? { derivation: derivationOut(basis.mark) } : {}),
   };
   // document conversion not finished or failed — as a line, not only in metadata.conversion
-  const conv = conversionNote(rec.attrs, conversionHasText(rec.attrs, full), { stages, mime: content?.original_mime ?? null, cls: rec.class,
+  const conv = conversionNote(rec.attrs, conversionHasText(rec.attrs, full), { stages: tried, mime: content?.original_mime ?? null, cls: rec.class,
                                                                   fileHidden: Boolean(metadata.original) && !metadata.original?.url });
   // the work profile: a stale "Now in progress" — a line, as in memory_me; the date — the server's words, no section text
   const profileNote = profileReadNote(app, rec);

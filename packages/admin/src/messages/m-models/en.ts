@@ -34,4 +34,30 @@ export const models = {
   latency: (ms: number): string => `${ms} ms`,
   budget: "Budget state", unknown: "Unknown", enforced: "Budget is enforced", notEnforced: "Budget is not enforced",
   exhausted: "Limit exhausted", warning: "Approaching the limit", spentDay: "Spent today (USD)", spentMonth: "Spent this month (USD)",
+  vectors: {
+    title: "Stale vectors",
+    hint: "A labelled vector is stale when its stored source differs from the connection's current source. The source includes the API type, address, model, vector space and vector generation. An unlabelled vector is stale unless it is adopted for the current source and no recorded request to recompute it applies. Semantic search does not use a stale vector of the model that search uses now. For a candidate, the model that is to replace it, search is not affected: it stays on the current model until the switch. A backfill run selects a stale vector for recomputation only under a recorded request that it read. Recomputing a vector uses the embedding model and can cost money.",
+    none: "No source is listed. Stale vectors can remain on set-aside chunks or in classes the connection may not see. The setting retrieval.reembed.adoption_seen can also hide adoption notices.",
+    stale: (id: string, count: string, at: string | null): string =>
+      `${id}: stale vectors — ${count} (`
+      + (at === null ? "recorded, moment unknown" : `recorded ${at} UTC`) + "; not a count made now)",
+    adopted: (id: string, count: string): string => `${id}: vectors stored before an upgrade were taken as made by the connection the worker saw at adoption; their number at the taking-over — ${count}. If the source may have changed between computation and adoption, request recomputation.`,
+    unknownNumber: "number unknown",
+    button: "Recompute stale vectors",
+    confirmQuestion: "Recompute stale vectors?",
+    confirmChange: "The request covers the whole installation, not only what this block lists: every stale vector that can be recomputed. Vectors the worker adopted after an upgrade are included, also when an administrator has already marked them as seen. Recomputing vectors calls the embeddings model; these calls can cost money. The worker can recompute eligible vectors in batches. The sweep interval defaults to 30 minutes. A refusal because of the model budget can pause the work without a stop notice. The finishing count excludes hidden or deleted records, old versions, classes the connection may not see and chunks set aside. The setting can stay on after work finishes or turn off while vectors are still stale. While it stays on, a change of source can lead to further paid calls without another save.",
+    confirmVerb: "Recompute",
+    requested: "A recompute is requested. The setting alone does not show whether the worker has recorded the request for each model or how much work remains.",
+    progress: (id: string, done: string, chunks: string, at: string): string =>
+      `${id}: chunks the worker counted as done — ${done} of ${chunks} `
+      + `(stored ${at} UTC; not a count made now)`,
+    stopped: "The computing of vectors is stopped. The reason is on the health line “semantic search re-embedding”.",
+    saved: "Recompute requested", already: "A recompute is already requested", nothing: "Nothing was requested: this block now lists no stale vectors and no vectors stored before an upgrade.",
+    notConfirmed: (code: string): string => `It is not confirmed that the recompute was requested: no clear answer to the save came (code ${code}). When this block loads again, it shows whether a recompute is requested.`,
+    settingMissing: (setting: string): string => `Nothing was requested: the setting “${setting}” was not found among the installation's settings.`,
+    settingOtherKind: (setting: string, page: string, section: string): string => `Nothing was requested: the setting “${setting}” holds a value that is not a JSON object. On the page “${page}”, section “${section}”, empty its field and save; then enter its value as JSON and save it. The default value is in docs/models.md. Then request the recompute here again.`,
+    settingEmpty: (setting: string, page: string, section: string): string => `Nothing was requested: the setting “${setting}” is empty. Set it again on the page “${page}”, section “${section}”: enter its value as JSON and save it. The default value is in docs/models.md. Then request the recompute here again.`,
+    settingNotEditable: (setting: string): string => `Nothing was requested: the setting “${setting}” holds a value that is not a JSON object, and the settings page cannot replace this value. The default value is in docs/models.md.`,
+    openSetting: "Open the setting",
+  },
 };

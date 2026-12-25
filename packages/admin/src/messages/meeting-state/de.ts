@@ -14,7 +14,7 @@ export const text: Messages<typeof en.text> = {
   tomorrowAt: (value0: string | number | null | undefined): string => `morgen um ${value0}`,
   at2: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} um ${value1}`,
   theOrganiserCanSelectRetryOn: (value0: string | number | null | undefined): string => `${value0} – die Besprechungsleitung kann auf der Seite der Besprechung „Erneut versuchen“ wählen`,
-  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} – ein neuer Versuch hilft nicht; wenden Sie sich an die Administration`,
+  retryingWillNotHelpContactYour: (value0: string | number | null | undefined): string => `${value0} – automatische Wiederholungen wurden eingestellt; wenden Sie sich an die Administration`,
   theModelIsBusyNowWe: (value0: string | number | null | undefined): string => `das Modell ist gerade ausgelastet; neuer Versuch ${value0}. Sie müssen nichts tun`,
   theModelWasBusyTryingAgain: "das Modell war ausgelastet; neuer Versuch, meist innerhalb weniger Minuten",
   theSummaryWillBeReadyAfter: "die Zusammenfassung liegt nach der Nachtverarbeitung vor",

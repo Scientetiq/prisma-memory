@@ -238,7 +238,7 @@ export const pageText = {
   you: (value0: string | number | null | undefined): string => `you ${value0}`,
   origin: "Origin",
   sourceRecord: "source record",
-  retryingWillReceiveTheSameRefusal: " · retrying will receive the same refusal",
+  retryingWillReceiveTheSameRefusal: " · automatic retries have stopped",
   access: "Access",
   limitedByTheSystemTheRecord: "limited by the system the record came from",
   recorded: "Recorded",

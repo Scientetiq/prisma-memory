@@ -6,7 +6,7 @@ import { acceptedSettings, ACCEPTABLE_RULES, audiencePrint, authorRole, canWrite
          despiteSettings, despiteShown, despiteVerdict, ensureProjectEntity, joinedTexts, LINEAGE_LOST_SQL, log, meetingOrigin, MemoryError, neverOpenFromTree, newId, OPEN_CHECK_UNCHECKED, openCheckReasons, openCheckSettings, OpenCheckTimeout,
          openCheckTimeoutUnchecked, openTreeTexts, legacyCharsetOf, legacyScanCharsetsOf, orgReviewEnabled, lastMoveShownShared, parseOpenCheckAccepted, parseOpenCheckMarkStrict, recheckHoldSummary, recheckHoldsToHead, recheckMark, recordPath, reviewDays, ruleOpenableByWord, runOpenCheck,
          HELD_ORIGINS_SQL, heldTreeCte, s3GetBuffer, s3Has, s3Put, s3Remove, showcaseSql, spaceMove, syncDeletionMarks, testLoginSql, tx, type ByWordConfirmation, type DataClass, type DespiteScope, type OpenCheckFinding, type OpenCheckUnchecked, type OpenRecheckWhy, type S3Target, logText } from "@memory/shared";
-import { LockConnectionLost, watchLock } from "@memory/shared";
+import { LockConnectionLost, watchLock, WORKER_CONTROL_HOLDERS } from "@memory/shared";
 import { auditWorker, auditWorkerStrict, recordsDb, type Ctx, type DbCtx } from "../ctx.ts";
 import { QUEUE_OF, TOO_SLOW_PREFIX, versionFor } from "../stages.ts";
 import { HOLD_CODE, HOLD_LONG_CODE } from "./indexing.ts";
@@ -114,9 +114,11 @@ export class LineageChanged extends Error {
   constructor(readonly rows: number) { super(`record lineage changed after the copy was checked: ${rows} marked rows. The source was not deleted`); }
 }
 
-export async function originalRefs(ctx: DbCtx, cls: DataClass, key: string, except: readonly string[] = []): Promise<"used" | "free" | "unknown"> {
+/** `c` — a connection the caller already holds, for the class `cls` alone: the open records that `closed` asks about too are read on the pool. */
+export async function originalRefs(ctx: DbCtx, cls: DataClass, key: string, except: readonly string[] = [],
+                                   c?: import("pg").PoolClient): Promise<"used" | "free" | "unknown"> {
   try {
-    const own = async () => !!(await recordsDb(ctx, cls).query("SELECT 1 FROM record_content WHERE original_key = $1 AND NOT record_id = ANY($2::uuid[]) LIMIT 1", [key, except])).rowCount;
+    const own = async () => !!(await (c ?? recordsDb(ctx, cls)).query("SELECT 1 FROM record_content WHERE original_key = $1 AND NOT record_id = ANY($2::uuid[]) LIMIT 1", [key, except])).rowCount;
     if (await own()) return "used";
     if (cls !== "closed") return "free";
     if ((await recordsDb(ctx, "open").query(
@@ -455,12 +457,29 @@ const DERIVED_SYNC_SQL = `UPDATE records SET attrs = (CASE WHEN $2::boolean AND 
             THEN jsonb_build_object('derived_declared', $4::int) ELSE '{}'::jsonb END
   WHERE id = $1`;
 
+// A move keeps connections of the control pool: at most WORKER_CONTROL_HOLDERS.class_move.chains run at once in this process.
+let movesRunning = 0;
+const movesWaiting: Array<() => void> = [];
+/** Waits for a turn, first come first served; a waiting move holds no connection of its own. */
+async function takeMoveTurn(): Promise<void> {
+  if (movesRunning < WORKER_CONTROL_HOLDERS.class_move.chains) movesRunning++;
+  else await new Promise<void>((resolve) => { movesWaiting.push(resolve); });
+}
+/** The turn goes to the move that has waited longest. */
+function giveMoveTurn(): void {
+  const next = movesWaiting.shift();
+  if (next) next(); else movesRunning--;
+}
+
 export async function moveClass(ctx: Ctx, moveId: string): Promise<void> {
   if (movesInFlight.has(moveId)) return;
   movesInFlight.add(moveId);
   try {
-    const rec = (await ctx.db.control.query("SELECT record_id FROM class_moves WHERE id = $1", [moveId])).rows[0];
-    if (rec) await withRecordLock(ctx, rec.record_id, () => moveClassRun(ctx, moveId));
+    await takeMoveTurn();
+    try {
+      const rec = (await ctx.db.control.query("SELECT record_id FROM class_moves WHERE id = $1", [moveId])).rows[0];
+      if (rec) await withRecordLock(ctx, rec.record_id, () => moveClassRun(ctx, moveId));
+    } finally { giveMoveTurn(); }
   } finally { movesInFlight.delete(moveId); }
 }
 
@@ -760,7 +779,7 @@ async function moveClassRun(ctx: Ctx, moveId: string): Promise<void> {
     if (to === "open" && fault.fail === "finish") throw new Error("final step failure requested by the acceptance test");
     const links = await tx(ctx.db.control, async (c) => {
       await c.query("SELECT id FROM record_links WHERE src_id = ANY($1::uuid[]) OR dst_id = ANY($1::uuid[]) ORDER BY id FOR UPDATE", [ids]);
-      if (to === "closed") linkDetails = await copyLinkDetailsForClose(ctx, ids);
+      if (to === "closed") linkDetails = await copyLinkDetailsForClose(ctx, ids, c);
       await c.query(
         `UPDATE record_locations SET class = $2, open_check = CASE WHEN $2 = 'open' THEN NULL WHEN record_id = $4 AND $3::jsonb IS NOT NULL THEN $3::jsonb ELSE open_check END,
               updated_at = now() WHERE record_id = ANY($1::uuid[])`, [ids, to, closing?.mark ?? null, mv.record_id]);

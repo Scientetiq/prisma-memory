@@ -6,7 +6,7 @@ export const STAGES_TEXT = {
     tooSlowAdvice: "The model cannot respond to this record in time. Click “Retry” to try again; if it fails again, contact your administrator.",
     waitingAdvice: "No action is needed: processing will retry automatically when the model is available.",
     conversionRetryAdvice: "You can click “Process now” to convert the document again (up to 10 times per hour). If it fails again, an administrator will investigate.",
-    conversionFinalAdvice: "This file cannot be processed again: retrying will give the same result.",
+    conversionFinalAdvice: "Automatic retries have stopped.",
     busyAdvice: "Usually a few minutes; no action is needed.",
     waitingLine: (busy: number, slow: number, first: string | null, retry: string | null): string => {
       const n = busy + slow;
@@ -34,9 +34,9 @@ export const STAGES_TEXT = {
     incomplete: (done: number, total: number): string => `incomplete (${formatCount(done)} of ${formatCount(total)})`,
     retry: "Retry",
     processNow: "Process now",
-    conversionFinalWithReason: "This file cannot be processed again: retrying will give the same result. See the record page for the reason.",
+    conversionFinalWithReason: "Automatic retries have stopped. See the record page for the reason.",
     adviceWithReason: (why: string, advice: string): string => `${why} ${advice}`,
-    finalAdvice: "Processing failed permanently: retrying will give the same result. Contact your administrator to check the file or document processing.",
+    finalAdvice: "Processing failed, and automatic retries have stopped. Contact your administrator to check the file or document processing.",
     failedAdvice: "Click “Retry” to retry failed stages. If the error persists, contact your administrator.",
     nightAdvice: "Full processing will run at night. Need it sooner? Click “Process now” (up to 10 times per hour).",
     slowAdvice: "Processing is taking longer than usual. Click “Process now” to move the record to the front of the queue (up to 10 times per hour).",

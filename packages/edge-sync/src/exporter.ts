@@ -31,7 +31,7 @@
 // the active anchors (anchors_serial, anchors_root_sha256). The exporter does not write to memory_audit: its alarms
 // (switch, whitelist breach, long refusals) are raised by the reconciler from edge_export_status (divergence 10).
 import { clampEdgeMeta, projectionSha256, type EdgeBounds, type EdgeLink, type EdgeSpace, type EdgePerson, type EdgeEntity, type LoginLink, type LoginLinksResult, type RemoveItem, type RevokeItem, type Tree } from "@memory/wire/common";
-import { detectRunMode, ftsConfigsSettingProblem, recordPath } from "@memory/shared";
+import { detectRunMode, ftsConfigsSettingProblem, poolMax, recordPath } from "@memory/shared";
 import type pg from "pg";
 import { BridgeError, type Bridge, type RefKind } from "./lib/bridge-client.ts";
 import { boot, isMainModule, s3ReadKey, stopSignal, type BootDeps } from "./lib/boot.ts";
@@ -1006,17 +1006,25 @@ export interface MainDeps extends BootDeps {
   signal?: AbortSignal;
 }
 
+/** Resolves once the signal is set, at once when it is set already. */
+function aborted(signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) resolve();
+    else signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+}
+
 export async function main(deps: MainDeps = {}): Promise<number> {
   const b = boot(PROCESS, ROLE, deps);
   if (!b.ok) return b.exitCode;
   const { log, config, credsDir, anchors, password } = b.boot;
   const pools: pg.Pool[] = [];
-  const pool = (database: "memory_control" | "memory_open"): pg.Pool => {
-    const p = makePool({ host: config.pg.host, port: config.pg.port, database, user: ROLE, password, max: 4, application: PROCESS }, log);
+  const pool = (name: "control" | "open"): pg.Pool => {
+    const p = makePool({ host: config.pg.host, port: config.pg.port, database: `memory_${name}`, user: ROLE, password, max: poolMax("exporter", name), application: PROCESS }, log);
     pools.push(p);
     return p;
   };
-  const control = pool("memory_control"), open = pool("memory_open");
+  const control = pool("control"), open = pool("open");
   const key = s3ReadKey(credsDir);
   const originals = config.originals && key ? s3OriginalsSource({ ...config.originals, ...key }) : null;
   const exporter = new Exporter({ store: new PgExportStore(control, open), makeBridge: b.boot.makeBridge, settings: () => readInnerSettings(control), log,
@@ -1033,10 +1041,18 @@ export async function main(deps: MainDeps = {}): Promise<number> {
     new Listener({ ...base, database: "memory_control" }, ["edge_outbox_revoke", "edge_outbox_publish", "edge_kill"], onNotify, log),
     new Listener({ ...base, database: "memory_open" }, ["edge_outbox_revoke", "edge_outbox_publish"], onNotify, log),
   ];
-  const keepListening = setInterval(() => void Promise.all(listeners.map((l) => l.ensure())), 5_000);
-  await Promise.all(listeners.map((l) => l.start()));
+  let keepListening: ReturnType<typeof setInterval> | undefined;
   try {
-    await exporter.run(signal);
+    // The reconnect timer is set before the first starts: how soon a subscription that failed at its first start is
+    // tried again does not depend on how long the other listener takes to start. A tick that finds a start under way
+    // returns at once. The first starts end early on a shutdown signal. The finally block clears the timer and stops
+    // the listeners, which ends a start in progress and waits for its close, so a first start that rejects leaves no
+    // timer behind. The exporter's loops start once the first starts have resolved.
+    keepListening = setInterval(() => { for (const l of listeners) void l.poll(); }, 5_000);
+    const started = Promise.all(listeners.map((l) => l.start())).then(() => "started" as const);
+    if (await Promise.race([started, aborted(signal).then(() => "stopped" as const)]) === "started") {
+      await exporter.run(signal);
+    }
   } finally {
     clearInterval(keepListening);
     await Promise.all(listeners.map((l) => l.stop()));

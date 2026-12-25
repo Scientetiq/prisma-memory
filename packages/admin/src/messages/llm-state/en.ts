@@ -5,7 +5,7 @@ export const llmState = {
   slow: (when: string) => `The model is responding too slowly. Next attempt ${when}`,
   busy: (when: string, streak: number) => `The model is busy. Next attempt ${when}${streak ? ` (reported “busy” ${streak} ${pluralEn(streak, "time", "times")} in a row)` : ""}`,
   paused: (at: string, why: string) => `Model requests are paused until ${at}: ${why}`,
-  reserved: (at: string) => `The model is reserved for developer test checks. It will be released by ${at}`,
+  reserved: (at: string) => `The model is reserved for test checks. The current reservation is valid until ${at}`,
   stub: "The model is off: test responses are used instead",
   lease: (at: string) => `The model is available only through the test queue: permission until ${at}`,
   noLease: "The model is available only through the test queue: no permission at present",
@@ -29,4 +29,4 @@ export const llmState = {
 
 export const WHAT = { summary: "meeting summary", events: "meeting decisions and tasks", described: "document description" } as Record<string, string>;
 
-export const HOLD_WHY = { test: "a check is running", admin: "set by an administrator", floor: "the model is reserved for developer test checks" } as Record<string, string>;
+export const HOLD_WHY = { test: "a check is running", admin: "set by an administrator", floor: "the model is reserved for test checks" } as Record<string, string>;

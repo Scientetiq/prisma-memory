@@ -6,7 +6,8 @@
 // a record list, type, event kind, topics, period) and a check that the chunk's record is alive (prefilterWhere).
 import { commitOrThrow, logText } from "@memory/shared";   // a COMMIT answered with ROLLBACK is an error
 import type pg from "pg";
-import { nullVectorsCount, readRebuildProgress, sourceRebuilding, vectorSourceKey, type VectorSourceState } from "@memory/shared";
+import { nullVectorsCount, readRebuildProgress, sourceRebuilding, storedCount, utcMinute, vectorSourceKey,
+  type VectorSourceState } from "@memory/shared";
 import { ARCHIVE_INCLUDE, binder, directQuery, embedderFor, embedderSql, gateSql, instanceTz, invalid, isUuid, newId, parseDateBound, parseEntityKey, PlatformError, prefilterOwner, prefilterSql, projectEntityId,
          recordPath, log, rerankFallbackNote, reversedRange, upperBoundOp, visibleRow, visibleSql, type ArchiveFilter, type DataClass, type DateBound, type EmbedderRef, type EmbedderRow, type PrefilterOwner } from "@memory/shared";
 import type { App, Caller } from "./context.ts";
@@ -16,7 +17,10 @@ import { archivedSpaceIds, readableSpaces, resolveSpace, type RecordRow, type Sp
 import { factsFor, listingSpec } from "./visibility.ts";
 import { confidenceOf, entityReadableById, entityUuid, personIdByLogin } from "./records.ts";
 import { extendedWriteView } from "./extended-open.ts";
-import { ftsSql, ftsTermsSql, ftsTitleSql, originOf, RANK_NORM, snippetOf, snippetWindowOf, snippetWords } from "@memory/mcp-core";
+import {
+  FTS_QUERY_CONFIGS_MAX, ftsSql, ftsTermsSql, ftsTitleSql, originOf, RANK_NORM, snippetOf, snippetWindowOf,
+  snippetWords,
+} from "@memory/mcp-core";
 
 // the hit snippet — @memory/mcp-core (shared with the edge), also exported from this module
 export { snippetOf };
@@ -37,6 +41,7 @@ import { appliedFtsCached, queryFtsConfigs } from "@memory/shared";
 import { derivationFor, derivationOut, DERIVATION_SOURCES_OP, echoesWithVisibleSource, type DerivationFound } from "./derivation.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp, nf } from "@memory/shared";
 
 export interface SearchArgs {
   query?: string; mode?: "hybrid" | "keyword" | "semantic" | "recent"; limit?: number; exclude_ids?: string[]; snippet_tokens?: number; current_space?: string;
@@ -166,7 +171,7 @@ export class PgvectorIndex {
     const args: unknown[] = [query];
     const where = prefilterWhere(f, args, "c");
     const { rows } = await this.db.query(
-      `WITH ${ftsSql(await this.ftsConfigs())}
+      `WITH ${ftsSql(await this.ftsConfigs(), { maxConfigs: FTS_QUERY_CONFIGS_MAX })}
        SELECT ${PgvectorIndex.COLS}
        FROM chunks c, q
        WHERE ((q.fts IS NOT NULL AND c.tsv @@ q.fts) OR (q.raw IS NOT NULL AND c.raw_terms @@ q.raw)) AND ${where}
@@ -180,7 +185,8 @@ export class PgvectorIndex {
    */
   async snippetTerms(words: readonly string[]): Promise<string[]> {
     if (!words.length) return [];
-    const { rows } = await this.db.query(ftsTermsSql(await this.ftsConfigs()), [words]);
+    const { rows } = await this.db.query(
+      ftsTermsSql(await this.ftsConfigs(), { maxConfigs: FTS_QUERY_CONFIGS_MAX }), [words]);
     return (rows[0]?.terms ?? []) as string[];
   }
 
@@ -194,9 +200,9 @@ export class PgvectorIndex {
   async title(query: string, f: Prefilter, k: number): Promise<Candidate[]> {
     const args: unknown[] = [query];
     const where = prefilterWhere(f, args, "r");
-    const cfgs = await this.ftsConfigs(), t = ftsTitleSql(cfgs);
+    const cfgs = await this.ftsConfigs(), t = ftsTitleSql(cfgs, "r", "fts", { maxConfigs: FTS_QUERY_CONFIGS_MAX });
     const { rows } = await this.db.query(
-      `WITH ${ftsSql(cfgs)}
+      `WITH ${ftsSql(cfgs, { maxConfigs: FTS_QUERY_CONFIGS_MAX })}
        SELECT COALESCE(c.id, r.id) AS chunk_id, r.id AS record_id, COALESCE(c.text, r.summary_line, r.title, '') AS text, COALESCE(c.ordinal, 0) AS ordinal,
               c.section_path, c.page_from, c.page_to, c.time_from_sec, c.time_to_sec
        FROM records_live r LEFT JOIN chunks c ON c.record_id = r.id AND c.ordinal = 0, q
@@ -291,33 +297,38 @@ const PROFILE_OF = "SELECT id FROM records WHERE type = 'profile' AND owner_id =
 /** The source of the query's embedder and whether vectors without a source count (workers embedders.ts vectorView). */
 export type VectorSourceView = { source: string; legacy: boolean };
 /**
- * The note of an answer while the semantic part is being rebuilt — the active row's vector source changed and
- * its vectors of the old source are not all recomputed: those chunks are found by keyword only (hybrid) or not at all
- * (semantic). MCP's memory_search and the panel's search page show the answer's notes.
+ * The note of an answer while stale vectors of the search model are not used: their chunks are found by keyword only
+ * (hybrid) or not at all (semantic). It states no cause and no recomputation: the stored state shows neither. The
+ * count is the one stored with the rebuilding moment, given with that moment as the health line gives it; a stored
+ * value that is no count is an unknown number. MCP's memory_search prints the notes of an answer; the panel's search
+ * page shows them with hits and without, except the two hints about filters.
  */
-export const rebuildingNote = (mode: string, stale: number | null | undefined): string => {
-  const n = typeof stale === "number" ? `${stale} chunks` : "some chunks";
-  return mode === "semantic"
-    ? `The semantic part is being rebuilt (the embeddings connection changed): ${n} whose vectors are not recomputed yet are not found by meaning — use mode = hybrid to find them by keyword`
-    : `The semantic part is being rebuilt (the embeddings connection changed): ${n} are found by keyword only until their vectors are recomputed`;
+export const staleVectorsNote = (mode: string, stale: number | null, at: string | null): string => {
+  const n = stale === null ? "number unknown"
+    : at === null ? `${stale} recorded, moment unknown` : `${stale} recorded ${at} UTC`;
+  return `Semantic search does not use stale vectors (${n}): their chunks are `
+    + (mode === "semantic" ? "not found — use mode = hybrid to find them by keyword" : "found by keyword only");
 };
 /**
  * The NULL rule of a row's vectors: a vector stored before sources existed has no source; it counts as the
  * source the worker adopted for it — once, at its first sight, only for a row with no labelled vector and generation 0
  * (maintenance_state embedder_source:<id>, `adopted`; shared nullVectorsCount). No state, no adoption, or the
  * operator's word to recompute them (`recompute_for`) — it is stale: not searched (found by keyword).
- * No state yet (the worker has not looked at the row) — the answer says the semantic part is being rebuilt,
- * without a number; a word to recompute adopted vectors writes `changed_at` (worker withWord), so it says so too.
+ * No state yet (the worker has not looked at the row) — the answer has the note, without a number; a word to
+ * recompute adopted vectors writes `changed_at` (worker withWord), so it says so too.
  */
-async function sourceViewOf(app: Pick<App, "db" | "instanceId" | "settings">, id: string, source: string): Promise<VectorSourceView & { rebuilding: number | null | false }> {
+async function sourceViewOf(app: Pick<App, "db" | "instanceId" | "settings">, id: string,
+  source: string): Promise<VectorSourceView & { stale: number | null | false; at: string | null }> {
   const v = (await app.db.control.query("SELECT value FROM maintenance_state WHERE instance_id = $1 AND key = $2", [app.instanceId, vectorSourceKey(id)])).rows[0]?.value as Partial<VectorSourceState> | undefined;
-  // The source of the query is not the one the worker followed (the connection changed a moment ago): none of
-  // the stored vectors is of it yet — the count is unknown; otherwise the progress row is read only while a change of
-  // source is on record and its vectors are not all recomputed (a search pays one more read then)
-  const rebuilding = typeof v?.print !== "string" || v.print !== source ? null
+  // The stored state is of another source than the query's, or there is none: its count says nothing of this
+  // source, so the number is unknown; which vectors are stored is not inferred. Otherwise the progress row is read
+  // only while a rebuilding moment is on record and the stored count is not 0 (a search pays one more read then),
+  // and the note is given while that progress does not show the row covered after the moment
+  const stale = typeof v?.print !== "string" || v.print !== source ? null
     : typeof v?.changed_at === "string" && v.stale !== 0
-      && sourceRebuilding(id, v, await readRebuildProgress(app.db.control, app.instanceId, "embed")) ? (typeof v.stale === "number" ? v.stale : null) : false;
-  return { source, legacy: nullVectorsCount(v, source, app.settings), rebuilding };
+      && sourceRebuilding(id, v, await readRebuildProgress(app.db.control, app.instanceId, "embed")) ? storedCount(v.stale) : false;
+  return { source, legacy: nullVectorsCount(v, source, app.settings), stale,
+    at: typeof stale === "number" ? utcMinute(v?.changed_at) : null };
 }
 
 /** The model the worker remembered for a legacy embedder's vectors (maintenance_state embedder_alias:<id>), or null. */
@@ -334,7 +345,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   const trace = emptyTrace(mode, tuning);
   // the query — in NFC: texts and titles are stored in NFC, and a query copied from a file name
   // on a Mac comes in NFD and would otherwise split, like "café" into "cafe" + an accent
-  const query = a.query?.trim().normalize("NFC");
+  const query = a.query == null ? undefined : nf(a.query.trim(), "NFC");
   if (mode !== "recent" && !query) throw invalid(tr(WORKPLACE_REQUEST.this_mode_needs_a_query));
   const f = a.filters ?? {};
   // a day — the whole day by the memory time zone, a date-time without a zone — in it too: not by the server's UTC
@@ -458,7 +469,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
               const view = await sourceViewOf(app, ref.id, source);
               vector = v; embedder = ref; vectorSrc = { source: view.source, legacy: view.legacy };
               trace.vector_use = "used";
-              if (view.rebuilding !== false) notes.push(rebuildingNote(mode, view.rebuilding));
+              if (view.stale !== false) notes.push(staleVectorsNote(mode, view.stale, view.at));
               if (!cached) cache.set(ref.id, source, query, v, cfg);
             }
             else {
@@ -487,7 +498,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   }
 
   const spaceIds = scopeSpaces.map((s) => s.id);
-  // visibility — the single builder: the author rule from access.author_rule, the "in the space" filter — F
+  // visibility — the single builder: the author rule from access.author_rule, and the space filter of the call
   const spec = listingSpec(app, caller, spaces, f.space ? spaceIds : null, archive);
   // "Company common knowledge": held "Wrong / not for everyone" ones are not found by agents (outside the builder core)
   // — the set is counted only when org is among the search spaces; O and "confirmed" — by the review row
@@ -542,8 +553,8 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
     const direct = directQuery(spec, cls, binder(dArgs));
     if (direct === null) return [];                             // the none gate: the class is not queried
     const db = app.db.records(cls, caller.scope);
-    // direct grants: the people list and (legacy) the author branch of the "people" area (with a space filter — only with home
-    // space from F);
+    // direct grants: the people list and (legacy) the author branch of the "people" area (with a space filter — only records
+    // whose home space is one of the spaces of the filter);
     // placements (the same file in another space) count on a par with the home space
     const [ppl, placed] = await Promise.all([
       db.query(direct, dArgs),
@@ -713,8 +724,8 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
   // recent (it builds the workplace auto lists); off — not a single derivationFactor field: scores and order unchanged
   const derivationOn = mode !== "recent" && app.settings.get<unknown>(DERIVATION_ORDER_SETTING, false) === true;
   // D — for hits with derivation: a declared retelling (attrs) and an echo with a visible source (by the same rule as
-  // the mark: an echo of a hidden record is not lowered) — before ranking, over all candidates; echo links are written apart, so
-  // search.ts need not change for it
+  // the mark: an echo of a hidden record is not lowered) — before ranking, over all candidates; echo links are written
+  // elsewhere, the search only reads them
   if (derivationOn) {
     const D = derivationFactor(app.settings.get<unknown>(DERIVATION_FACTOR_SETTING, DERIVATION_FACTOR_DEFAULT));
     if (D < 1) {
@@ -821,7 +832,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
     // text — the note stands outside the data markers), only one the caller reads; the rest — one number without a name
     const bySpace = rows.filter((r) => r.n > 0).map((r) => ({ slug: all.get(r.space_id)?.slug, n: r.n }));
     const named = bySpace.filter((r): r is { slug: string; n: number } => Boolean(r.slug))
-      .sort((a, b) => b.n - a.n || a.slug.localeCompare(b.slug)).map((r) => `${r.slug} — ${r.n}`);
+      .sort((a, b) => b.n - a.n || cmp(a.slug, b.slug)).map((r) => `${r.slug} — ${r.n}`);
     const elsewhere = bySpace.filter((r) => !r.slug).reduce((t, r) => t + r.n, 0);
     if (elsewhere) named.push(`spaces you do not read — ${elsewhere}`);
     if (own) notes.push(`Your closed-class records (${own}) are not searched with this key; where they are (space slug — count): ${named.join(", ")}; only a person in the workplace can show a record to agents: ${workplaceWhere(app, "/materials", "My records")}`);
@@ -848,7 +859,7 @@ export async function search(app: App, caller: Caller, a: SearchArgs, opts: Sear
                                    currentSpace: current === undefined ? undefined : current?.id ?? null,
                                    currentSpaceHits: page.filter((s) => s.inCurrent).length, archive: include ? "include" : "exclude", held: heldHidden }) });
   trace.chosen = page.map((s) => ({ record_id: s.rec.id, chunk_id: s.cand?.chunk_id ?? null, class: s.cls, score: Number(s.score.toFixed(6)) }));
-  trace.classes.sort((x, y) => x.class.localeCompare(y.class));
+  trace.classes.sort((x, y) => cmp(x.class, y.class));
   trace.timings_ms.keyword = Math.max(0, ...trace.classes.map((c) => Math.max(c.timings_ms.keyword, c.timings_ms.title)));
   trace.timings_ms.vector = Math.max(0, ...trace.classes.map((c) => c.timings_ms.vector));
   trace.timings_ms.total = since(t0);

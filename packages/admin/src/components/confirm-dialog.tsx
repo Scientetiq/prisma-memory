@@ -11,6 +11,8 @@ export interface ConfirmSpec {
   verb?: string;
   danger?: boolean;
   ack?: { name: string; label: string };
+  /** Send CONFIRM_MARK with the form once the person confirms: the action refuses a submission without it. */
+  mark?: boolean;
   fill?: string;
   cancel?: string;
 }

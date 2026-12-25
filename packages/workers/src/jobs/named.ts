@@ -15,6 +15,7 @@ import type { PoolClient } from "pg";
 import { commitOrThrow, log, openCheckSettings, projectEntityReadable, runOpenCheck, txOn, type DataClass, logText } from "@memory/shared";
 import { recordsDb, type DbCtx } from "../ctx.ts";
 import { registryIndex } from "./entity-index.ts";
+import { nf } from "@memory/shared";
 
 /** Shorter — not linked: one short word would match anything. */
 export const MIN_NAME_CHARS = 4;
@@ -60,11 +61,11 @@ export function dropLegalForm(name: string): string {
   return name;
 }
 /** Name normalization: NFKC, case, Cyrillic yo→ye, no quotes or legal form. */
-export const normName = (s: string): string => dropLegalForm(s.normalize("NFKC").replace(/[«»"'“”„`]/g, "").replace(/\s+/g, " ").trim()).toLowerCase().replace(/ё/g, "е").replace(LEGAL, "").replace(LEGAL_EN, "").trim();
+export const normName = (s: string): string => dropLegalForm(nf(s, "NFKC").replace(/[«»"'“”„`]/g, "").replace(/\s+/g, " ").trim()).toLowerCase().replace(/ё/g, "е").replace(LEGAL, "").replace(LEGAL_EN, "").trim();
 
 const WORD = /[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu;
 /** Text words: case and yo do not matter, a hyphen inside a word stays ("Alpha-Test" is one word). */
-export const wordsOf = (s: string): string[] => s.normalize("NFKC").toLowerCase().replace(/ё/g, "е").match(WORD) ?? [];
+export const wordsOf = (s: string): string[] => nf(s, "NFKC").toLowerCase().replace(/ё/g, "е").match(WORD) ?? [];
 /** Name or title words after normalization (no quotes or legal form). */
 export const nameWords = (name: string): string[] => wordsOf(normName(name));
 const sortedKey = (ws: readonly string[]): string => [...ws].sort().join(" ");
@@ -92,7 +93,7 @@ export class TextNames {
   /** Word i is written as a proper name (properAt): only so a one-word title is linked. */
   private readonly proper: boolean[];
   constructor(text: string) {
-    const src = text.normalize("NFKC");
+    const src = nf(text, "NFKC");
     this.ws = []; this.proper = [];
     for (const m of src.matchAll(WORD)) { this.ws.push(m[0].toLowerCase().replace(/ё/g, "е")); this.proper.push(properAt(src, m.index ?? 0, m[0])); }
     this.set = new Set(this.ws);

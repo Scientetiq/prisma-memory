@@ -8,7 +8,7 @@ export default overlay<typeof EDGE_OPEN>()({
   anchorsUnknown:
     "Les services n’ont pas encore confirmé les ancres de confiance en vigueur : cela se règle de soi-même quelques minutes après un démarrage, attendez et relancez la commande ; si cela persiste, vérifiez que les ancres sont installées sur les deux serveurs",
   reconcileDirty:
-    "La dernière comparaison du serveur externe avec le serveur interne a trouvé des écarts : ouvrez la page de l’accès depuis l’extérieur du panneau d’administration, voyez ce qui diffère et corrigez-le",
+    "La dernière comparaison du serveur externe avec le serveur interne ne s’est pas terminée proprement. La page « Export vers le périmètre externe » du panneau d’administration montre les fiches en trop, celles qui manquent et un canari trouvé ; si elle ne montre rien de tout cela, la comparaison elle-même n’a pas pu aller jusqu’au bout : vérifiez que le serveur externe et les services de liaison avec lui tournent",
   settingLdapChannel:
     "La connexion à l’annuaire de l’entreprise n’est pas chiffrée comme ce mode de sécurité l’exige : configurez une connexion chiffrée à l’annuaire dans le panneau d’administration",
   settingLockoutThreshold:

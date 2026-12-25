@@ -641,7 +641,7 @@
                   "null"
                 ],
                 "format": "uri",
-                "description": "Documents only: a signed link to the original, 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — read the extracted text with memory_read (content)"
+                "description": "Documents only: a signed link to the original, valid for a limited time. null if the key has no original operation (a service without it). Also null when the file is not given to this key now"
               },
               "space_archived": {
                 "type": "boolean",
@@ -1283,7 +1283,7 @@
                       "null"
                     ],
                     "format": "uri",
-                    "description": "Signed link to the original through the gateway, valid for 10 minutes. null if the key has no original operation (a service without it). Also null when the file itself is not given out: a document of a shared space is still being converted or could not be checked in full. This is not a link failure — the extracted text is in content"
+                    "description": "Signed link to the original through the gateway, valid for a limited time. null if the key has no original operation (a service without it). Also null when the file is not given to this key now; the text, when the document has one, is in content"
                   }
                 },
                 "additionalProperties": false
@@ -1717,7 +1717,7 @@
         "argument": "content_base64",
         "encoding": "base64"
       },
-      "note": "text/markdown and text/plain need the action text_file, every other accepted format the action document. In the call itself — a file of up to 3 MiB; larger, or without content_base64 — the answer is a one-time upload link (c2.upload_link); up to 16 links of a connection wait at a time, and the files are uploaded one after another. The size limit is the inner one (limits.upload_max_bytes) under edge.calls_body_max_mib",
+      "note": "A file declared text/markdown, text/x-markdown or text/plain needs the action text_file, a file declared with any other type the action document (a .csv declared text/csv, application/octet-stream or application/vnd.ms-excel is a CSV). The kind the memory recognises by the file name and the bytes must be the declared one, else invalid_argument. In the call itself — a file of up to 3 MiB; larger, or without content_base64 — the answer is a one-time upload link (c2.upload_link); up to 16 links of a connection wait at a time, and the files are uploaded one after another. The size limit is the inner one (limits.upload_max_bytes) under edge.calls_body_max_mib",
       "input": {
         "set": {
           "/required": [
@@ -2125,8 +2125,8 @@
     ],
     "meaning": {
       "note": "memory_remember: a note or an event into a space of the open class",
-      "text_file": "memory_upload of text/markdown and text/plain",
-      "document": "memory_upload of PDF and of the formats the document converter accepts when one is connected",
+      "text_file": "memory_upload of a file declared text/markdown, text/x-markdown or text/plain",
+      "document": "memory_upload of a file declared with any other type: PDF, CSV and the office formats, each where the installation accepts it",
       "correct_own": "memory_correct of a record whose author is the caller: applied at once",
       "suggest_correction": "memory_correct of another person's record: always a proposal the author or the space owner decides in the workplace",
       "delete_own": "memory_delete of a record whose author is the caller (to the trash)",

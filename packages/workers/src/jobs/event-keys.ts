@@ -1,5 +1,6 @@
 // The key is the stable event name, not a model field; the job's own algorithm, not a reference port.
 import { pipelineText } from "@memory/shared";
+import { cmp } from "@memory/shared";
 
 export interface KeyCandidate {
   id: string; event_key: string; kind: string; title: string | null; quote: string | null;
@@ -49,7 +50,7 @@ export function inheritEventKeys(prev: readonly KeyCandidate[], next: readonly K
     }
     if (best) pairs.push({ key, target, ...best });
   }
-  pairs.sort((a, b) => b.score - a.score || b.created - a.created || a.key.localeCompare(b.key) || a.target - b.target);
+  pairs.sort((a, b) => b.score - a.score || b.created - a.created || cmp(a.key, b.key) || a.target - b.target);
   const assigned = next.map((): string | null => null), used = new Set<string>();
   for (const pair of pairs) if (!used.has(pair.key) && assigned[pair.target] === null) {
     assigned[pair.target] = pair.key; used.add(pair.key);

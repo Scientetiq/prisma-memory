@@ -1,6 +1,6 @@
 # Login-check request and answer (edge ↔ memory-authcheck)
 
-The contract of the sealed request that the external server (`edge-auth`) puts into `login.checks`, that the bridge carries inside as an opaque `blob`, and that `memory-authcheck` opens with its private key. The sections of later stages are headed `## [stage]`.
+The contract of the sealed request that the external server (`edge-auth`) puts into `login.checks`, that the bridge carries inside as an opaque `blob`, and that `memory-authcheck` opens with its private key. A section headed `## [label]` bears the label of the stage it belongs to.
 
 The registries below are the only source. `@memory/wire/common/login-kinds.ts` is generated from them, and `contracts/schema/enums.json` repeats their values (`login.checks.kind`, `mfa_level`). The three places hold the same values: every request kind and factor level has **a row here and a value in `enums.json`**.
 
@@ -291,8 +291,9 @@ Every external route lives under a secret link (`links.md`). The requests of the
 - Counting and freezing (`links.md`, section 8): a wrong password that reached the directory through a personal link
   is counted on the link; at the person's day budget the link is frozen and the person gets the notice `link_frozen`.
   Through a team link every refusal the caller's input caused is counted (unknown login, no access, wrong password,
-  spent budget, an account the directory refuses, a decoy account, an administrator without a security key); over `edge.team_link_failures_per_hour` or
-  `edge.team_link_failures_per_day` the link is paused for `edge.team_link_pause_min` minutes (new sign-ins
+  spent budget, an account the directory refuses, a wrong or locked code, a decoy account, an administrator without a
+  security key; a code the method could not check is not counted); over the hourly or the daily threshold in force
+  (`links.md`, section 8) the link is paused for `edge.team_link_pause_min` minutes (new sign-ins
   refused, connections keep working) and the alert `team_link_paused` goes to the administrators. Only the database
   function `login_link_failure` counts, freezes and pauses, and `login_link_pause_expire` ends pauses whose time is
   over; the service can neither read a code hash nor unfreeze.

@@ -1,13 +1,14 @@
 {
   "name": "@memory/converter",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "private": true,
   "license": "LicenseRef-Prisma-Memory",
   "type": "module",
   "description": "PDF text extraction in a single-use child process: two modified pdf.js files, the unmodified character maps, a Flate wrapper over fflate and a typed result",
   "engines": { "node": ">=22.13.0" },
   "exports": {
-    "./pdf": { "types": "./types/pdf.d.ts", "default": "./src/pdf/extract.ts" }
+    "./pdf": { "types": "./types/pdf.d.ts", "default": "./src/pdf/extract.ts" },
+    "./office": { "types": "./types/office.d.ts", "default": "./src/office/extract.ts" }
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

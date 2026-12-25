@@ -126,7 +126,7 @@ export async function undoCarryOrgReview(q: QueryLike, prevId: string, nextId: s
 }
 
 export interface DigestConfig { enabled: boolean; weekday: number; time: string; tz: string }
-/** tz UTC: the stored setting has no tz since and follows the installation (digestConfigOf). */
+/** tz UTC only completes the constant: the seeded setting has no tz and follows the installation (digestConfigOf). */
 export const DEFAULT_DIGEST: DigestConfig = { enabled: true, weekday: 1, time: "09:00", tz: "UTC" };
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const tzOk = (tz: string): boolean => { try { new Intl.DateTimeFormat("en-GB", { timeZone: tz }); return true; } catch { return false; } };

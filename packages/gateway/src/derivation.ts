@@ -19,6 +19,7 @@ import { heldIds, orgSpace, orgUnitsOf, seesHeld } from "./org-hold.ts";
 import { isUuidParam } from "./paging.ts";
 import { byIdVisible, type ByIdRow } from "./visibility.ts";
 import { isHumanSession, requireHuman, workplaceUrl, workplaceWhere } from "./workplace.ts";
+import { cmp } from "@memory/shared";
 
 type Reason = "derived_class_wider" | "derived_scope_wider" | "derived_basis_missing" | "derived_sources_unreadable";
 type Queryable = Pick<pg.Pool, "query">;
@@ -494,7 +495,7 @@ export const DERIVATION_SOURCES_OP = "derivation_sources";
 
 const push = (m: Map<string, Set<string>>, k: string, v: string): void => { const s = m.get(k); if (s) s.add(v); else m.set(k, new Set([v])); };
 const isoOf = (v: Date | string): string => new Date(v).toISOString();
-const newestFirst = (a: ByIdRow, b: ByIdRow): number => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime() || a.id.localeCompare(b.id);
+const newestFirst = (a: ByIdRow, b: ByIdRow): number => new Date(b.occurred_at).getTime() - new Date(a.occurred_at).getTime() || cmp(a.id, b.id);
 
 /**
  * Sources held "Wrong / not for everyone" in org — as for a read by id (heldFromReader): a person in the workplace

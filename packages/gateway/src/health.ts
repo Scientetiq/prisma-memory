@@ -140,7 +140,7 @@ async function compute(app: App, force: boolean, locale: Locale): Promise<Health
   const origins = app.settings.get<string[]>("access.origin_allowlist", []);
   if (origins.includes("*")) { checks.origin_allowlist = { ok: false, detail: tr(H.accessOriginAllowlistContainsAnyBrowser) }; soft = true; }
   else checks.origin_allowlist = { ok: true, detail: origins.length ? tr(H.allowedOriginValues, { originsCount: origins.length }) : tr(H.browserOriginHeadersAreRejectedRequests) };
-  // the T1 gate is always shown: a closed gate is the default, not a fault. Since
+  // the T1 gate is always shown: a closed gate is the default, not a fault.
   // access.t1_providers means only the service keys of tier T1; which model may receive records is the data policy on the
   // pair (models.allow_closed, models.allow_open), reported by the models check, not here
   const t1 = app.settings.get<string[]>("access.t1_providers", []);
@@ -386,16 +386,16 @@ export function adminPlaneHealth(app: Pick<App, "settings">): { listener: "separ
   return { listener: separate ? "separate" : "legacy", strict: adminStrictMode((p) => app.settings.get<unknown>(p, undefined)) };
 }
 
-/**
- * Advice for accepted model addresses (an address on 0.0.0.0 —, lead); [] for a platform
- * object without that view.
- */
 /** The money budget of the platform for the `models` check; null for a stand-in platform without one. */
 export function modelBudgetState(platform: unknown): BudgetState | null {
   const f = (platform as { budgetState?: () => BudgetState | null } | null)?.budgetState;
   return typeof f === "function" ? f.call(platform) : null;
 }
 
+/**
+ * Advice for model addresses that are accepted but better written otherwise (an address on 0.0.0.0); [] for a platform
+ * object without that view.
+ */
 export function modelAddressHints(platform: unknown): string[] {
   const f = (platform as { addressHints?: () => string[] } | null)?.addressHints;
   return typeof f === "function" ? f.call(platform) : [];

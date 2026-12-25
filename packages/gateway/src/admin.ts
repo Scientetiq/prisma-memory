@@ -1,6 +1,7 @@
 import { summaryEn } from "./admin-plane/approval-summary.ts";
 import { rememberSsoLoginState, ssoLoginDefault, type SsoChange } from "./admin-plane/sso-login-watch.ts";
 import { registerModelsAdmin } from "./models-admin.ts";
+import { registerSearchLanguageAdmin } from "./search-language.ts";
 import { converterConfigured, orgTableSource, logText, notReaderRecordSql, passwordFormOpen, retiredRefusals } from "@memory/shared";
 import { describedSettings } from "./setting-rows.ts";
 import { fmtDateTime, t } from "@memory/i18n";
@@ -96,6 +97,7 @@ import { tr } from "@memory/i18n/context";
 import { ADMIN_REQUEST } from "./messages/admin-requests.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { ADMIN_IMPORT } from "./messages/admin-import.ts";
+import { cmp } from "@memory/shared";
 
 type Env = { Variables: { caller: Caller; admin: string; breakglassNarrowOnly?: boolean } };
 
@@ -2086,7 +2088,7 @@ export function adminRoutes(app: App): Hono<Env> {
     const last = pageRows[pageRows.length - 1];
     const waitingConverter = await waitingConverterGroup(app, (cls as "open" | "closed" | undefined) ?? null, converterConfigured(app.settings));
     return c.json({ counts, items, next_cursor: found.length > limit && last ? encodeKeyset(last.row.at_key, last.row.id) : null,
-                    reasons: [...reasons.values()].sort((a, b) => b.count - a.count || a.stage.localeCompare(b.stage) || a.code.localeCompare(b.code)), failed_terminal: failedTerminal,
+                    reasons: [...reasons.values()].sort((a, b) => b.count - a.count || cmp(a.stage, b.stage) || cmp(a.code, b.code)), failed_terminal: failedTerminal,
                     waiting_converter: waitingConverter });
   });
 
@@ -2221,7 +2223,7 @@ export function adminRoutes(app: App): Hono<Env> {
     const login = decodeURIComponent(c.req.param("login")).trim().toLowerCase();
     const p = (await ctl.query("SELECT id, login, display_name, department, role, active, attrs, updated_at FROM people WHERE login = $1 AND instance_id = $2", [login, app.instanceId])).rows[0];
     if (!p) throw notFound();
-    const spaces = [...(await readableSpaces(app, { person: p } as unknown as Caller, { archived: true })).values()].sort((a, b) => a.slug.localeCompare(b.slug));
+    const spaces = [...(await readableSpaces(app, { person: p } as unknown as Caller, { archived: true })).values()].sort((a, b) => cmp(a.slug, b.slug));
     const grants = (await ctl.query(
       `SELECT g.id, g.role_code, r.name, r.memory_effect, g.actions, g.scope_kind, g.scope_ref, g.basis_source, g.basis_ref, g.approved_by, g.valid_from, g.valid_to
        FROM role_grants g JOIN roles r ON r.code = g.role_code WHERE g.person_id = $1 AND g.revoked_at IS NULL AND (g.valid_to IS NULL OR g.valid_to > now()) ORDER BY g.created_at`, [p.id])).rows;
@@ -2706,6 +2708,7 @@ export function adminRoutes(app: App): Hono<Env> {
   registerStatusAdmin(r, app);
   registerLlmGateRoutes(r, app, adminAudit);
   registerModelsAdmin(r, app, adminAudit);
+  registerSearchLanguageAdmin(r, app, actorOf);
   registerConverterAdmin(r, app, adminAudit, resetHealthCache);
   registerDeletionAdmin(r, app, adminAudit);
   registerOrgReviewAdmin(r, app, adminAudit);

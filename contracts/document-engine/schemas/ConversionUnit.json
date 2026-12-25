@@ -66,6 +66,7 @@
       "oneOf": [
         { "const": "pdf_text", "description": "Text taken from the PDF text layer. Not recognition." },
         { "const": "ooxml", "description": "Text taken from the structure of an office document (OOXML, including legacy formats converted to OOXML first). Not recognition." },
+        { "const": "csv", "description": "Text taken from the records of a CSV file. Not recognition." },
         { "const": "ocr_local", "description": "Page or slide recognised by a local OCR engine. Recognition (planned: not in today's recognition set)." },
         { "const": "ocr_model", "description": "Page or slide recognised by a model. Recognition (planned: not in today's recognition set)." },
         { "const": "ocr_unavailable", "description": "Recognition was needed but no recogniser is configured or available. Recognition." },

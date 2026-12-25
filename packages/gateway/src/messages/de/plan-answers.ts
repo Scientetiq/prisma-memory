@@ -18,5 +18,5 @@ export default overlay<typeof PLAN_ANSWER>()({
   no_meeting_events: "Es gibt keine Ereignisse der Besprechung mit dieser verantwortlichen Person, die Sie korrigieren können. Es wurde nichts geändert.",
   applied: "Angewendet: {done}; übersprungen: {skipped}; ausgeschlossen: {excluded}; verbleibend: {remaining}.{trash}",
   applied_trash: " Papierkorb: {url}",
-  assignee_effect: "Verantwortlich „{was}“ → „{now}“",
+  assignee_effect: "Name „{was}“ → „{now}“",
 });

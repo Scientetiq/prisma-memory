@@ -223,19 +223,22 @@ names the `--hold` value to give:
 
 The core restarts with Docker. The link services of the external part (`deploy/compose/setup edge-link up`) and the
 external part's edge-mcp, edge-auth and edge-logpump restart only after a failure, so that a process that refuses its
-keys does not loop; after a clean stop of Docker or a reboot they stay stopped. Block `boot` installs a oneshot unit
-that runs, after Docker and the guard and again with every start of Docker, the boot command of each installation you
-name, as the account that installed it:
+keys does not loop; after a clean stop of Docker or a reboot the ones that do not run wait for their boot command. Block
+`boot` installs a oneshot unit that runs, after Docker and the guard and again with every start of Docker, the boot
+command of each installation you name, as the account that installed it:
 
     sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-inner /home/user/prisma-memory/deploy/compose
     sudo bash deploy/host/prepare-host.sh --only boot --boot-user user --boot-edge /home/user/prisma-memory-edge
 
-Each boot command brings back only what stopped because Docker restarted, never what a person stopped: it waits up to
-180 seconds for what Docker starts by itself (the core; on the external part edge-pg and the front) and starts nothing
-when that does not run.
+Each boot command tries to start eligible existing containers: it waits up to 180 seconds for what Docker starts by
+itself (the core; on the external part edge-pg and the front) and starts nothing when that does not run.
 
-- `--boot-inner DIR`: `deploy/compose` of an installation; the unit runs `DIR/setup edge-link boot`. It starts the link
-  services whose containers exist and do not run, only while the core runs, and nothing after `setup edge-link down`.
+- `--boot-inner DIR`: `deploy/compose` of an installation; the unit runs `DIR/setup edge-link boot`. Once boot has seen
+  the core running, it requests starts for eligible services its snapshots show as present and not running. On two
+  servers it requests `link-egress` first, then the relay, then the remaining services. While the mark left by
+  `setup edge-link down` is present, the internal boot command starts nothing. The internal command can also attempt the
+  address repair described in
+  [the external-server guide](../../docs/external-server.md#when-the-relay-does-not-run-after-a-restart).
 - `--boot-edge HOME`: the home of an external part on this host; the unit runs `setup boot --home HOME` with the setup
   of the kit in use (`EDGE_KIT_DIR` of `HOME/.env`). It starts edge-mcp, edge-auth and edge-logpump, only while
   edge-pg and the front run.

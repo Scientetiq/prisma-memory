@@ -18,7 +18,8 @@
 // chunks only (the backfill sweep adds the vectors later). The candidate is embedded after the active row; any stop or
 // failure of it is one log line `index_candidate_left` and never changes the stage — the sweep fills it. The vectors of
 // both go into the one vectors transaction.
-import { CONVERSION_ROUTE_READER, LLM_GATE_DEFAULTS, logText } from "@memory/shared";
+import { CONVERSION_ROUTE_OFFICE, CONVERSION_ROUTE_READER, LLM_GATE_DEFAULTS, logText } from "@memory/shared";
+import { officePassageBounds, officePassageSizes } from "@memory/shared/doc-render";
 import { createHash } from "node:crypto";
 import { StageFault, StageWait, STORE_LOCKED_KIND } from "../stages.ts";
 import { MODEL_BUDGET_TEXT } from "../retry-policy.ts";
@@ -26,8 +27,9 @@ import type pg from "pg";
 import { embedderFor, embedderSql, estimateTokens, log, newId, PlatformError, tx, type DataClass, type EmbedderRow } from "@memory/shared";
 import { recordsDb, type Ctx } from "../ctx.ts";
 import { StageClaimLost, type StageClaim, type StageJob } from "../stages.ts";
-import { chunkMarkdown, chunkParams, chunkShort, chunkTranscript, embeddingInput, parseTranscriptText, type Chunk } from "../pipeline/index.ts";
+import { chunkMarkdown, chunkParams, chunkShort, chunkTranscript, embeddingInput, parseTranscriptText, pytext, type Chunk } from "../pipeline/index.ts";
 import { dateLabel, loadRecord, MOVE_WAIT_SEC, TYPE_LABEL, type Rec } from "./common.ts";
+import { settleFtsLanguage } from "./fts-config.ts";
 import { heldBack, SourceChanged, SourceLocked, sourceFence, SOURCE_WAIT_CODES } from "./embed-source.ts";
 import { legacyModelMoved, unfollowedAfterLook } from "./embedders.ts";
 import { embeddingIndexReady, ensureEmbeddingIndex, INDEX_BUSY_CODE, INDEX_BUSY_WAIT_MS } from "./embedding-index.ts";
@@ -63,24 +65,45 @@ export const SUPERSEDED_CHUNKS_SQL = `WITH RECURSIVE d AS (SELECT id, is_current
     UNION SELECT r.id, r.supersedes_id, r.is_current FROM records r JOIN versions v ON r.id = v.supersedes_id)
   DELETE FROM chunks WHERE record_id = $1 OR record_id IN (SELECT id FROM d WHERE NOT is_current)`;
 
+/** The stored conversion mark of a record; empty when it has none. */
+function conversionOf(attrs: unknown): Record<string, unknown> {
+  const conv = (attrs as { conversion?: unknown } | null | undefined)?.conversion;
+  return conv && typeof conv === "object" && !Array.isArray(conv) ? conv as Record<string, unknown> : {};
+}
+
 /**
  * A record of the built-in PDF reader (`conversion.route: "pdf_text"`) whose extraction state is `unavailable`: its
  * stored text is the page anchors alone. Every other record is indexed as always.
  */
 function anchorsOnly(attrs: unknown): boolean {
-  const conv = (attrs as { conversion?: unknown } | null | undefined)?.conversion;
-  if (!conv || typeof conv !== "object" || Array.isArray(conv)) return false;
-  const c = conv as Record<string, unknown>;
+  const c = conversionOf(attrs);
   return c.route === CONVERSION_ROUTE_READER && c.extraction_state === "unavailable";
 }
 
-type InputRecord = Pick<Rec, "title" | "type" | "occurred_at">;
+/** A record of the built-in office reader (`conversion.route: "office_text"`): its stored text is a rendered table. */
+const renderedTable = (attrs: unknown): boolean => conversionOf(attrs).route === CONVERSION_ROUTE_OFFICE;
+
+type InputRecord = Pick<Rec, "title" | "type" | "occurred_at"> & { attrs?: unknown };
 type InputChunk = Pick<Chunk, "text" | "timeFromSec" | "sectionPath" | "pageFrom">;
 
 /** One input builder for indexing, warm-up and backfill. Stored chunks are never split again. */
 export function planIndex(settings: Ctx["settings"], rec: InputRecord, text: string | readonly InputChunk[]): { chunks: Chunk[]; inputs: string[] } {
   const chunks = typeof text === "string" ? splitIndex(settings, rec, text) : text.map((c, ordinal) => ({ ordinal, tokenCount: 0, pageTo: null, timeToSec: null, speakers: [], overlapTokens: 0, ...c }));
+  if (typeof text === "string" && renderedTable(rec.attrs)) checkPassageBounds(chunks, text);
   return { chunks, inputs: chunks.map((c) => chunkInput(rec, c)) };
+}
+
+/**
+ * The passages of a rendered table against the bounds for a text of its length, in code points. The lines that name a
+ * row are repeated in every piece of it, so a fault of the cutting could multiply the text: it stops here, before an
+ * input is built or a passage is written.
+ */
+function checkPassageBounds(chunks: readonly Chunk[], text: string): void {
+  const bounds = officePassageBounds(pytext.pyLen(text));
+  const codePoints = chunks.reduce((n, c) => n + pytext.pyLen(c.text), 0);
+  if (chunks.length > bounds.passages || codePoints > bounds.codePoints)
+    throw new StageFault("office_index_bound",
+      `the passages of the document exceed the bound of its text: ${chunks.length} passages, ${codePoints} code points`);
 }
 
 /**
@@ -95,13 +118,20 @@ export function inputHash(input: string, source: string): Buffer {
   return createHash("sha256").update(`\u0000vector-source:${source}\u0000`).update(input).digest();
 }
 
+/** The passage sizes of the setting less the tokens of the header line. */
+function passageSizes(cfg: { target: number; maximum: number; minimum: number }, reserve: number): { target: number; maximum: number; minimum: number } {
+  const maximum = Math.max(cfg.minimum, cfg.maximum - reserve), target = Math.min(cfg.target, maximum);
+  return { target, maximum, minimum: Math.min(cfg.minimum, target) };
+}
+
 function splitIndex(settings: Ctx["settings"], rec: InputRecord, text: string): Chunk[] {
   const cfg = settings.get<{ target: number; maximum: number; minimum: number; overlap_max: number }>("processing.chunk", { target: 380, maximum: 480, minimum: 60, overlap_max: 120 });
   // the chunk budget minus the embedder header (title · type · date): else the embedder input would pass processing.chunk.maximum
   const typeLabel = TYPE_LABEL[rec.type] ?? rec.type, date = dateLabel(rec.occurred_at);
   const reserve = estimateTokens([rec.title ?? "", typeLabel, date].filter(Boolean).join(" · ")) + 2;
-  const maximum = Math.max(cfg.minimum, cfg.maximum - reserve), target = Math.min(cfg.target, maximum);
-  const params = chunkParams({ target, maximum, minimum: Math.min(cfg.minimum, target), overlapMax: Math.min(cfg.overlap_max, target) });
+  // a rendered table has a floor of its own under all three sizes: room for the lines that name a row beside its text
+  const { target, maximum, minimum } = renderedTable(rec.attrs) ? officePassageSizes(cfg, reserve) : passageSizes(cfg, reserve);
+  const params = chunkParams({ target, maximum, minimum, overlapMax: Math.min(cfg.overlap_max, target) });
   const body = rec.type === "note" || rec.type === "event" || rec.type === "profile" ? [rec.title, text].filter(Boolean).join("\n") : text;
   const chunks: Chunk[] = !body.trim() ? [] : rec.type === "transcript" ? chunkTranscript(parseTranscriptText(text), undefined, params)
     : rec.type === "document" || rec.type === "summary" ? chunkMarkdown(body, undefined, params) : chunkShort(body, undefined, params);
@@ -127,6 +157,8 @@ export async function loadReuse(c: Pick<pg.PoolClient, "query">, rec: Pick<Rec, 
 }
 
 export async function indexRecord(ctx: Ctx, job: StageJob, claim?: StageClaim): Promise<"done" | "skipped"> {
+  // while no records database holds a passage, one run that applies the wanted search language is waited for
+  await settleFtsLanguage(ctx);
   const loaded = await loadRecord(ctx, job.class, job.record_id);
   if (!loaded) return "skipped";
   const { rec, text } = loaded;

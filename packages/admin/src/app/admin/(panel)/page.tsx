@@ -28,6 +28,7 @@ import type { ModelRoleView } from "./models/view";
 import { closeSetupModeAction } from "./security-mode/setup-mode-actions";
 import { withoutRetired } from "@/lib/retired-settings";
 import type { SetupModeState } from "./security-mode/setup-mode-view";
+import { cmp } from "@/lib/nf";
 
 export function generateMetadata(): Metadata { return { title: TEXT.overview }; }
 
@@ -184,7 +185,7 @@ export default async function OverviewPage() {
           <table className="board">
             <thead><tr><th>{TEXT.type2}</th><th className="num">{TEXT.received2}</th><th className="num">{TEXT.processed2}</th><th className="num">{TEXT.failed2}</th><th className="num">{TEXT.queued2}</th></tr></thead>
             <tbody>
-              {Object.entries(report.data.by_type).sort(([a], [b]) => a.localeCompare(b)).map(([type, t]) => (
+              {Object.entries(report.data.by_type).sort(([a], [b]) => cmp(a, b)).map(([type, t]) => (
                 <tr key={type}>
                   <td data-label={TEXT.type}>{RECORD_TYPE_TITLES[type] ?? type}</td>
                   <td className="num" data-label={TEXT.received}>{t.accepted}</td>

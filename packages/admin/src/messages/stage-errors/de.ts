@@ -6,18 +6,19 @@ import { CONVERSION_ERROR_TITLES } from "../labels/de";
 const RETRY = "Klicken Sie beim Eintrag auf „Erneut versuchen“ oder wiederholen Sie alle fehlgeschlagenen Schritte.";
 const DEV = "Hilft eine Wiederholung nicht, geben Sie den Code an die Entwicklung weiter.";
 export const STAGE_ERROR_INFO: Messages<typeof en.STAGE_ERROR_INFO> = {
-    converter_rejected: { title: CONVERSION_ERROR_TITLES.converter_rejected!, advice: "Eine Wiederholung schlägt erneut fehl. Bitten Sie die verfassende Person, die Datei in einem anderen Format zu speichern und erneut hochzuladen." },
+    converter_rejected: { title: "Das Dokument wurde nicht verarbeitet", advice: "Der Grund ist je Eintrag verschieden. Klicken Sie auf „diese Einträge anzeigen“ und fahren Sie mit der Maus über einen Grund, um ihn ganz zu lesen." },
     converter_too_large: { title: CONVERSION_ERROR_TITLES.converter_too_large!, advice: "Mögliche Ursachen: die Größe der Datei, die Anzahl ihrer Seiten, die Menge ihres Textes, die Datenmenge nach dem Entpacken, die Größe des Ergebnisses oder zu wenig Arbeitsspeicher. Ein Aufteilen der Datei kann helfen. Wenn dieses Dokument an einen externen Konverter ging, kann dessen Administration das Größenlimit prüfen." },
     converter_unsupported: { title: CONVERSION_ERROR_TITLES.converter_unsupported!, advice: "Eine Wiederholung schlägt erneut fehl. Bitten Sie die verfassende Person, die Datei als PDF oder DOCX zu speichern." },
-    converter_no_text: { title: "In der Datei wurde kein Text gefunden – es scheint ein Scan zu sein", advice: "Eine Wiederholung schlägt erneut fehl. Laden Sie eine Fassung des Scans mit erkanntem Text hoch." },
+    converter_no_text: { title: "In der Datei wurde kein Text gefunden", advice: "Laden Sie eine Datei hoch, die Text enthält, bei einem Scan eine Fassung mit erkanntem Text." },
+    office_index_bound: { title: "Die Vorbereitung der Suche wurde abgebrochen: Die Abschnitte des Dokuments überschreiten die Grenze für ihre Anzahl oder Gesamtlänge", advice: `Das Dokument lässt sich lesen, aber die Suche findet seinen Text vielleicht nicht. ${DEV}` },
     converter_auth: { title: CONVERSION_ERROR_TITLES.converter_auth!, advice: "Prüfen Sie den Schlüssel des Konverters unter „Einstellungen“ und wiederholen Sie dann." },
     converter_timeout: { title: CONVERSION_ERROR_TITLES.converter_timeout!, advice: `Der Konverter war ausgelastet oder die Datei ist groß. ${RETRY}` },
     converter_network: { title: "Der Konverter ist über das Netzwerk nicht erreichbar", advice: `Prüfen Sie, ob der Konverter läuft, und wiederholen Sie dann. ${RETRY}` },
     converter_http: { title: "Die Umwandlung endete mit einem Fehler", advice: `${RETRY} ${DEV}` },
-    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Bitten Sie die verfassende Person, die Datei erneut hochzuladen." },
+    converter_run_gone: { title: CONVERSION_ERROR_TITLES.converter_run_gone!, advice: "Bitten Sie die verfassende Person, die Datei unter einem anderen Dateinamen erneut hochzuladen." },
     converter_assurance_conflict: { title: "Der Konverter hat für diesen Lauf keinen Export geliefert", advice: `${RETRY} Bleibt der Fehler bestehen, geben Sie den Code an die Entwicklung weiter: Auch der schnelle Weg hat keinen Text geliefert.` },
     converter_wait: { title: "Warten auf den Dokumentkonverter", advice: "Es ist nichts zu tun: Versuche werden nicht verbraucht, und die Verarbeitung wird automatisch fortgesetzt, sobald der Konverter das Dokument annimmt." },
-    open_check: { title: "Der Text hat die Prüfung für einen gemeinsamen Bereich nicht bestanden", advice: "Eine Wiederholung schlägt erneut fehl. Laden Sie das Dokument in einen geschlossenen Teambereich hoch." },
+    open_check: { title: "Das Dokument hat die Prüfung für Daten, die Agenten offenstehen, nicht bestanden", advice: "Eine Wiederholung schlägt erneut fehl. Den Grund finden Sie auf der Eintragsseite." },
     open_check_fallback_failed: { title: "Das Verschieben in den geschlossenen Zugriff nach der Prüfung ist fehlgeschlagen", advice: "Wiederholen Sie das Verschieben unten unter „Klassenwechsel“ – die Verarbeitung wird automatisch mit geschlossenem Zugriff fortgesetzt." },
     model_busy: { title: "Das Modell war ausgelastet", advice: "Es ist nichts zu tun: Der Schritt wird automatisch wiederholt, sobald das Modell verfügbar ist." },
     model_slow: { title: "Das Modell hat nicht rechtzeitig geantwortet", advice: "Es ist nichts zu tun: Der Schritt wird automatisch wiederholt." },

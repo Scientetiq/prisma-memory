@@ -23,6 +23,7 @@
 // gateway delivery logs and the test kit use separate redaction paths.
 import { safeLogFields } from "./sdk/ctx.ts";
 import type { LogFields } from "./sdk/types.ts";
+import { nf } from "./sdk/nf.ts";
 
 export const REDACTED = "[secret]";
 /** Shorter values are not searched for: they would redact ordinary words and prove nothing. */
@@ -170,7 +171,7 @@ function jsonForms(s: Form): Form[] {
 }
 
 function* formsOf(secret: string): Generator<Form> {
-  for (const text of new Set([secret, secret.normalize("NFC"), secret.normalize("NFD")])) {
+  for (const text of new Set([secret, nf(secret, "NFC"), nf(secret, "NFD")])) {
     const s = literalForm(text), percent = percentForms(s), json = jsonForms(s);
     const forms = unique([s, ...percent, ...json]);
     // Encode concrete serializer bytes, percent/form first (OAuth Basic), then JSON, then the original value.
@@ -236,7 +237,7 @@ export function prepareRedactor(secrets: Iterable<string | null | undefined>): (
       try {
         let t = replace(text);
         // Find a decomposed secret inside composed text (or the other way round) in the NFC form.
-        const n = t.normalize("NFC");
+        const n = nf(t, "NFC");
         if (n !== t) {
           const m = replace(n);
           if (m !== n) t = m;

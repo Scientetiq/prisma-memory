@@ -24,6 +24,7 @@ import { types as utilTypes } from "node:util";
 import type { ValidateFunction } from "ajv/dist/2020.js";
 import { ajvProblems, contractSchema } from "./contract.ts";
 import { ENTITY_KINDS, ITEM_TYPES, type Item, type ItemType, type Problem } from "./types.ts";
+import { nf } from "./nf.ts";
 
 /** The names of the five variants of a pull event (PullEvent). */
 export const PULL_EVENT_KEYS = ["item", "cursor", "deleted", "complete", "skipped"] as const;
@@ -397,12 +398,12 @@ function enc(v: unknown): string {
       if (!Number.isFinite(v)) throw new TypeError("canonical JSON: a number must be finite");
       return JSON.stringify(Object.is(v, -0) ? 0 : v);
     case "string":
-      return JSON.stringify(v.normalize("NFC"));
+      return JSON.stringify(nf(v, "NFC"));
     case "object": {
       if (Array.isArray(v)) return `[${v.map((x) => (x === undefined ? "null" : enc(x))).join(",")}]`;
       if (ArrayBuffer.isView(v)) throw new TypeError("canonical JSON: bytes have no JSON form (canonicalItem hashes them)");
       const keys = Object.keys(v as object).filter((k) => (v as Record<string, unknown>)[k] !== undefined);
-      const named = keys.map((k) => [k.normalize("NFC"), k] as const).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+      const named = keys.map((k) => [nf(k, "NFC"), k] as const).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
       for (let i = 1; i < named.length; i++) {
         if (named[i]![0] === named[i - 1]![0]) throw new TypeError("canonical JSON: two keys with one NFC form");
       }
@@ -531,13 +532,13 @@ const wellFormed = (s: string): string => s.replace(LONE_SURROGATE, "\ufffd");
 
 /** A one-line field: NFC, no control or direction characters, single spaces, trimmed, capped. */
 export function cleanLine(s: string, max: number): string {
-  const t = wellFormed(s).normalize("NFC").replace(DIRECTION, "").replace(CTL_ALL, " ").replace(/ {2,}/g, " ").trim();
+  const t = nf(wellFormed(s), "NFC").replace(DIRECTION, "").replace(CTL_ALL, " ").replace(/ {2,}/g, " ").trim();
   return cap(t, max).trim();
 }
 
 /** A body: NFC, no NUL, no lone surrogates; line breaks and tabs kept. */
 export function cleanBody(s: string): string {
-  return wellFormed(s).replace(/\u0000/g, "").normalize("NFC");
+  return nf(wellFormed(s).replace(/\u0000/g, ""), "NFC");
 }
 
 /** A file name capped with its extension kept. */

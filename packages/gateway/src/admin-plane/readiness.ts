@@ -394,7 +394,7 @@ export async function readinessChecks(app: App, caller: Caller | null, o: { over
   // mail goes only to admin.alert_recipients (smtp.admin_email is no fallback address); the last one — delivered
   // (mail_outbox, status sent), not queued. The gates of sign-in and of writes from outside
   // count only a high mail via the current mail transport (the transport_fp fingerprint); mail from before the update (no
-  // a fingerprint) and through the former server — a warning with an explanation, not "goes out"
+  // fingerprint) and through the former server — a warning with an explanation, not "goes out"
   const mailOff = alertMailOff(s);
   const lastMail = mailOff ? null : await lastAlertMailDelivered(app, { highOnly: false });
   const viaNow = lastMail ? await lastAlertMailDelivered(app, { transportFp: alertTransportFp(app, (p) => s.get<unknown>(p, null)) }) : null;

@@ -320,7 +320,7 @@ async function noteLongWait(ctx: Ctx, job: StageJob, claim: StageClaim | undefin
 
 /**
  * Pass of stage `converted` (worker HANDLERS). First the record's stored route (selectRoute), handed to the caller in
- * `info.route`: no row — "skipped" at once, nothing read or written; the built-in PDF reader — readerPass; else the
+ * `info.route`: no row — "skipped" at once, nothing read or written; a built-in reader — readerPass; else the
  * external converter: breaker and pause → convertDocument → error classes. Outcomes — as in convertDocument; a wait —
  * StageWait (runStage: pending with a term, the attempt returned), with it — the soft wait term check.
  */
@@ -341,9 +341,9 @@ export async function convertPass(ctx: Ctx, job: StageJob, claim?: StageClaim, i
 }
 
 /**
- * A pass of the built-in PDF reader: no breaker, no window, no long-wait marks. The administrator's pause (either value,
- * `all` or `new`) holds the record for 5 min before anything starts; then convertDocument on the reader route, whose
- * errors reach runStage as they are (it raises its own waits).
+ * A pass of a built-in reader (a PDF or a CSV): no breaker, no window, no long-wait marks. The administrator's pause
+ * (either value, `all` or `new`) holds the record for 5 min before anything starts; then convertDocument on the reader
+ * route, whose errors reach runStage as they are (it raises its own waits).
  */
 async function readerPass(ctx: Ctx, job: StageJob, claim?: StageClaim): Promise<ConvertOutcome> {
   const holds = await readConverterHolds(ctx.db.control, ctx.instanceId, ctx.settings.get<unknown>("processing.converter_holds", null));

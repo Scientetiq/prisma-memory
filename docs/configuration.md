@@ -32,7 +32,7 @@ from data the panel already reads; nothing is stored for the list itself:
 | Set the address of memory | `access.workplace_url` is set |
 | Turn on mail | `smtp.enabled` is on and the health check `smtp` passes |
 | Add a second step to the panel sign-in | never ticked. While the health answer has a `local_admin_factor` entry (an enabled local administrator has no second factor), the step says so; otherwise it is a plain link to the page that lists the factors. A missing entry is no positive fact: it also means that local sign-in is off, that no factor can be set up, or that the coverage could not be read |
-| Connect a document converter (optional) | `integrations.converter_url`, `converter_login` and `converter_password` are set and the health check `converter` passes. Without a converter the memory accepts Markdown, plain text and PDF and reads the text layer of a PDF itself; recognising scans and reading office files need a converter, and no such service is publicly available in this release (see [Document formats](#document-formats)) |
+| Connect a document converter (optional) | `integrations.converter_url`, `converter_login` and `converter_password` are set and the health check `converter` passes. Without a converter the memory accepts Markdown, plain text, PDF and CSV and reads the text layer of a PDF and the table of a CSV itself; recognising scans and reading Word, PowerPoint and Excel files need a converter, and no such service is publicly available in this release (see [Document formats](#document-formats)) |
 | Finish setup | setup mode is closed |
 
 A step is ticked only on a positive fact. When the data it needs did not load (the models answer, the settings, the
@@ -246,7 +246,7 @@ both languages.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `locale.language` | `"en"` | Language of the installation: e-mails, alerts, the panel and other texts people see; accepts `en`, `ru`, `de`, `es` or `fr` |
+| `locale.language` | `"en"` | Language of the installation: e-mails, alerts, the panel and other texts people see; accepts `en`, `ru`, `de`, `es` or `fr`. While the memory holds no passages and `search.fts_configs` is empty, it also chooses the language of keyword search: see [Keyword search languages](#keyword-search-languages) |
 | `locale.languages` | `[]` | Interface languages offered in the language switch, such as `["en", "de"]`; empty offers every language. English cannot be removed, and the installation language is always offered |
 | `locale.timezone` | `"UTC"` | Time zone of the installation, an IANA name such as `Europe/Berlin` |
 | `locale.mcp_language` | `"en"` | The agent language: what agents and programs with a key read over MCP and the REST API; accepts `en` or `ru` |
@@ -266,17 +266,20 @@ Who reads which language:
 | The system key, the command line (also through an administrator's tool session), a request before sign-in | `locale.language` |
 | The provisioning run (`memory-admin provision`) and `memory-admin edge on` | English, like the rest of the installer's output |
 | A "View as" preview key | Over the REST API, as a person signed in through the web app (the panel's "View as" shows its answers); over `/mcp`, `locale.mcp_language` (what the agent would be told) |
-| E-mail, alerts, notices and texts the server stores | `locale.language` |
+| E-mail, alerts, notices and stored texts, with exceptions below for people and meetings | `locale.language` |
 
 A text that has no translation in that language is shown in English, and so are server messages that are not yet in
 the language tables.
 Times in notices and security e-mails read `YYYY-MM-DD HH:MM UTC`.
 
-Due dates written in words in meeting records ("tomorrow", "next Friday", "end of the month") are read in the
-language of the meeting or document they come from, when the pipeline recorded it, and otherwise in the language of
-the installation, `locale.language`. One language is used for a phrase, never several, because a date such as `5/12`
-reads differently from language to language. English, Russian, German, Spanish and French phrases are understood; any
-other language reads English phrases. In English the words are dates in the form `YYYY-MM-DD`, today, tonight,
+Due dates written in words in meeting records ("tomorrow", "next Friday", "end of the month") are read, for the
+list of what is due this week, with the phrases of one language, never several, because a date such as `5/12` reads
+differently from language to language. English, Russian, German, Spanish and French phrases are understood. The
+language stored with the meeting or document a phrase comes from (where none is stored, the language the meeting's
+summary names) is used when it is one of these five. When it is not, or no language is known, the first of two
+settings that names one of the five is used: a value `processing.output_language`, where the settings of an
+installation hold one (the product defines no such setting), then the language of the installation, `locale.language`.
+With neither, English is used. In English the words are dates in the form `YYYY-MM-DD`, today, tonight,
 tomorrow, the day after tomorrow, yesterday, this or next week or month, the end of the week or month, in N days or
 weeks, and weekday names with this, next or last. German, Spanish and French also read a day with a month name
 ("5. Dezember", "5 de diciembre", "1er décembre"), a day and month in figures, day first ("5.12.", "5/12"), the end of
@@ -284,6 +287,21 @@ a named month ("Ende Dezember", "a finales de diciembre", "fin décembre"), the 
 usual words around them ("bis", "spätestens", "para el", "antes del", "d'ici", "au plus tard"); German also reads a
 calendar week ("KW 50"). Accents may be left out ("naechste Woche", "manana", "apres-demain"). Other phrases give no
 date.
+
+The summary of a meeting and its cards (decisions, actions, questions and risks, facts) carry their headings and
+labels ("Summary", "Decisions", "due date") in one of five languages: English, Russian, German, Spanish or French.
+This is the exception for meetings in the last row of the table above: the words are chosen when the record is
+written and are stored with it. A summary takes the first of these that names one of the five: the language the
+model names for the meeting, the language stored with the meeting, a value `processing.output_language` where the
+settings of an installation hold one, the language of the installation, `locale.language`; with none, English. Cards
+take first the heading language stored with the current summary of their meeting or, when that summary stores none
+that names one of the five, the language the model named for it; then the same order from the language stored with
+the meeting on. The language is not promised to be the one the content is written in. A summary or a card keeps the
+words it was written with; records written by version 0.4.5 or earlier keep their English headings and labels and
+are not converted. A meeting received without a title gets the word for a meeting and the day it started, by UTC,
+as the title ("Besprechung 2026-10-05"): the word follows the language stored with the meeting when that names one
+of the five, else the same two settings, then English. The meeting title is chosen when the meeting is received.
+The summary is written later and can have a heading in another language.
 
 Days and hours in searches, plans and e-mails are counted in `locale.timezone`. When it is empty or not valid, an
 older `processing.night_window.tz` is used, and then UTC. The night window follows `locale.timezone` unless it has a
@@ -349,43 +367,156 @@ the policy file.
 
 ## Keyword search languages
 
-**What it provides.** Keyword search finds a word in its other forms ("Vertrag" also finds "Verträge") with the
-PostgreSQL text search configurations named in `search.fts_configs`. A new installation uses `english`.
+**What it provides.** Keyword search finds a word in its other forms ("Vertrag" also finds "Verträge") with PostgreSQL
+text search configurations. While the memory holds no passages and `search.fts_configs` is empty, the configurations
+follow the language of the installation:
+
+| `locale.language` | Configurations |
+| --- | --- |
+| `en` | `english` |
+| `ru` | `russian` |
+| `de` | `german`, `english` |
+| `es` | `spanish`, `english` |
+| `fr` | `french`, `english` |
+
+A list in `search.fts_configs` wins over the language of the installation:
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `search.fts_configs` | `[]` | 1 to 3 PostgreSQL text search configuration names, such as `["english"]`, `["german","english"]` or `["simple"]` (no stemming); `[]` keeps what is applied |
+| `search.fts_configs` | `[]` | 1 to 3 PostgreSQL text search configuration names, such as `["english"]`, `["german","english"]` or `["simple"]` (no stemming); `[]` follows `locale.language` while the memory holds no passages and then keeps what is applied |
 
 A name is lower-case letters and `_`. The database must know it: PostgreSQL has `simple` and a Snowball configuration
 for each of its built-in languages, among them `english`, `german`, `spanish`, `french` and `russian`, and the
 product's database image is the standard PostgreSQL with pgvector. A name the database does not know changes nothing;
 the health check `fts_index` names it.
 
-**Example: a German-speaking installation.** German text with English terms mixed in reads best with both:
+**Example: a list of your own.** Set one when the table does not make your choice: another pair, `["simple"]`, or a
+language outside the five. An installation whose documents are in Italian with English terms mixed in uses both,
+`["italian","english"]`. Save the list as `search.fts_configs` on the Settings page, tab Search, or send this body as
+[Change a value without the panel](#change-a-value-without-the-panel) describes:
 
 ```json
-{"items":[{"category":"search","key":"fts_configs","value":["german","english"]}]}
+{"items":[{"category":"search","key":"fts_configs","value":["italian","english"]}]}
 ```
 
-or, with the repository helper, `python3 tools/admin/set_setting.py search fts_configs '["german","english"]'`. A
-word that is a stop word in either language (such as "die" or "the") is not searched by keyword; meaning search is not
-affected. Spanish and French installations use `["spanish","english"]` and `["french","english"]` the same way.
+With two configurations, a word that is a stop word in either language (such as "il" or "the") is not searched by
+keyword; meaning search is not affected.
 
-**When the change applies.** The worker compares the setting with what each records database applies when it starts
-and after every settings change:
+**When the change applies.** The block **Keyword search language** on the Settings page, tab Search, shows whether the
+list is applied; where it is not, an administrator starts the change there. While no change is open, the workers compare
+the list with what each records database applies when they start and when they reload the settings, about once a minute:
 
-- while neither records database holds passages (a new installation before the first upload), both take the new list
-  at once; only the title index of each new configuration is built, which takes seconds;
-- once passages exist, a new list means re-indexing: the full-text form of every passage in both records databases is
-  computed again and the title index of each new configuration is built over all records, so the work grows with the
-  size of the memory. This version does not start that rebuild on its own. Both databases keep their applied language,
-  search goes on in it, and the health check `fts_index` warns that `search.fts_configs` is not applied because the
-  database has passages.
+- while neither records database holds passages, both can take the list;
+- once passages exist, neither a change of `locale.language` nor a new list in `search.fts_configs` changes the index;
+  only a records database without passages can take a saved list by itself, when the other one already applies it.
+  Otherwise both databases keep their applied language, and search goes on in it.
 
-So set the languages before the first documents and meetings are uploaded.
+On a new installation, before the first documents, notes and meetings, those of **View as** included, save the list and
+reload the page until the block shows it as applied in both databases. If it still does not after a few minutes, start
+the change in the block; when it refuses, it gives the reason.
+
+**Changing the language of a filled installation.** An administrator starts the change in the panel: Settings, tab
+Search, block **Keyword search language**. The block first shows what a change would do now, with the estimates it
+has, and starts the change after a confirmation; the start reads the state again, so the work can differ from what was
+shown. On the server, `deploy/bin/memory-admin search-language status` shows the same state and
+`deploy/bin/memory-admin search-language set <name> [<name> …] --check` the same preview; without `--check` it starts
+the change, in the security mode `basic` only. One change runs at a time. A change that has started cannot be stopped or
+turned back: the way back is a second change. Finish a change of the search language before an upgrade you may want to
+roll back: the rollback returns the database to its copy from before the upgrade.
+
+The service keeps working meanwhile. The workers prepare the search of record titles for each new configuration, go
+through every passage of a database that does not use the new list yet and rewrite its search data where it differs,
+switch both databases to the new list and examine every passage once more. The block shows the step a database has
+reached and, where known, about how many passages were examined, as they were when the page was loaded.
+
+**What people may notice.** No document is lost. Saving a document, a meeting or a note can wait behind a short step
+of the change. A search that waits too long fails and can be repeated. While the change runs, keyword search can
+answer differently than before or after it: a word may find more or fewer of its other forms.
+
+**How long it takes** grows with the number of records and passages. On a test database, preparing the title search of
+one configuration took about 0.4 seconds for 100 000 records, and one step that rewrote 500 passages of about 1 200
+characters took about a third of a second with three configurations and less with fewer. This describes one test; it
+is no promise for another installation.
+
+**After an upgrade.** An installation without passages whose `search.fts_configs` is empty takes the list of its
+`locale.language` when the new workers start. An installation with passages keeps its index; where `search.fts_configs`
+is empty and the index does not follow the list of `locale.language`, the health check `fts_index` shows a warning, with
+search working as before, until an administrator changes the search language or saves the applied list as
+`search.fts_configs`.
+
+**The external server.** The copy on the external server keeps a search language of its own: see
+[Search language of the copy](./external-server.md#search-language-of-the-copy).
 
 **How to check.** The health check `fts_index` lists the applied configurations of each records database, for example
 `open: german + english; closed: german + english`.
+
+### A change that keeps ending unchanged
+
+A change ends without changing the language when the search of record titles could not be prepared for a new
+configuration: its build, which gets three seconds, was cancelled three times. Search goes on in the applied language.
+The owner of the databases of the internal server (the one that stores the documents) can build the title indexes by
+hand, while the block shows no open change.
+
+1. On the Settings page, save the list you want as `search.fts_configs`.
+2. If link services of an external server run (`deploy/compose/setup edge-link status` lists them, except the optional
+   [probe](./external-server.md#the-probe-and-its-synthetic-sign-in)), note whether they were started with `--probe`
+   and stop them: `deploy/compose/setup edge-link down`. Stop the installation
+   ([Stop and start](./installation.md#stop-and-start)), run no one-off job, and start the database service alone:
+
+   ```bash
+   docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml \
+     --env-file deploy/compose/.env start db
+   ```
+
+3. Open a session of the database superuser,
+
+   ```bash
+   docker compose --project-directory deploy/compose -f deploy/compose/compose.yaml \
+     --env-file deploy/compose/.env exec -u postgres db psql -X -d memory_control
+   ```
+
+   and wait until no session of the product is left: this query returns no row.
+
+   ```sql
+   SELECT datname, usename, state FROM pg_stat_activity WHERE datname LIKE 'memory%' AND pid <> pg_backend_pid();
+   ```
+
+4. With the same command and `-d memory_open`, then `-d memory_closed`, open each records database, read the list it
+   applies, `SELECT fts_configs FROM retrieval_config;`, and run `SELECT memory_fts_title_index_ensure('german');` for
+   every name of that list and of the list you want. Each call answers the name of an index.
+5. Run all calls of step 4 again. When each answers the same name as in the round before, all the indexes stand;
+   otherwise repeat this step.
+6. Start the installation, then the link services if you stopped them in step 2: `deploy/compose/setup edge-link up`,
+   with `--probe` if the probe ran. Reload the block **Keyword search language** and start the change to this list in
+   it.
+
+### A passage that cannot be rewritten
+
+The block says that a passage could not be rewritten within its time in five attempts. There can be more than one
+cause: look at the load and the disk of the database and at its long statements. Nothing needs a restart: the workers
+try again about once a minute, and the change goes on by itself once an attempt gets through.
+
+### When the search language needs a repair
+
+The block and the health check `fts_index` say so, and name the reason, when the stored facts about the search
+language do not agree. The workers then decide no further step and no new change starts; a step already begun may still
+finish. Search goes on. When a settings row is missing, see [A missing settings row](#a-missing-settings-row) first.
+In every other case first wait a few minutes, with no uploads, no notes and no meetings in that time, and reload the
+block: the workers can set right by themselves what stands in a database without passages. Only if the block still says
+it, restore the installation from a backup: with an external server, follow
+[After restoring the internal database](./external-server.md#after-restoring-the-internal-database) from its first
+step, which comes before the restore; without one, [Bring a copy back](./backup.md#bring-a-copy-back). A restore
+returns the installation to the moment of the backup: what was saved since is not in it.
+
+### A missing settings row
+
+Each records database keeps its search language in the one row of the table `retrieval_config`. When it is missing,
+the block shows a dash for the list of that database, and the health check `fts_index` names the database. The workers
+can write the row again by themselves in a database without passages; a database that has passages does not get its row
+back by itself. Wait a few minutes, with no uploads, no notes and no meetings in that time, and reload the block. If
+the row is still missing, restore the installation from a backup: with an external server, follow
+[After restoring the internal database](./external-server.md#after-restoring-the-internal-database) from its first
+step, which comes before the restore; without one, [Bring a copy back](./backup.md#bring-a-copy-back).
 
 ## Uploads
 
@@ -396,48 +527,48 @@ least. The same limit holds for a file that an agent uploads over MCP with `memo
 least eight lines of named speakers, at least two speakers, at least 60 % of its lines) or that the describe stage
 takes for minutes gets a mark, and its page offers its owner **Make it a meeting**. The owner gives the date and time,
 the title and the participants, may mark it with a project, and confirms the consent; the workplace makes a closed
-meeting from the stored text, in the owner's personal space, seen by the owner and the participants, with a summary,
-decisions and tasks like any meeting. The document stays where it is, with a link to the meeting. **No, it is a
-document** hides the offer for that version of the document. Only the owner does this, in the workplace; agents do
-not. Documents processed by an earlier version get the mark once, in the background, after the upgrade.
+meeting from the stored text, in the owner's personal space, seen by the owner and the participants. As for any closed
+meeting, the summary, decisions and tasks need a chat model listed in `models.allow_closed`; until then they wait. The
+document stays where it is, with a link to the meeting. **No, it is a document** hides the offer for that version of the
+document. Only the owner does this, in the workplace; agents do not. Documents processed by an earlier version get the
+mark once, in the background, after the upgrade.
 
 ## Document formats
 
-Out of the box the memory accepts Markdown (`.md`, `.markdown`), plain text (`.txt`) and PDF documents; text that
-is not UTF-8 is read in the code page of `locale.legacy_charset`.
+Out of the box the memory accepts Markdown (`.md`, `.markdown`), plain text (`.txt`), PDF and CSV documents; text
+that is neither UTF-8 nor UTF-16 with a byte-order mark is read in the code page of `locale.legacy_charset`, unless
+very few of its letters are outside ASCII: then it is taken for UTF-8 and loses them.
 
-**Without a converter.** The memory reads the text layer of a PDF itself, with its built-in PDF reader. The reader
-does not recognise pages that are pictures; a scan that already carries a text layer can give text. Office files
-(`docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`, `odp`, `xlsx`, `ods`, `csv`) are refused. A converter counts as
-connected only when all three settings `integrations.converter_url`, `integrations.converter_login` and
-`integrations.converter_password` are set; a partly filled configuration counts as none. The converter is optional:
-setup and the launch list complete without one.
+**Without a converter.** The memory reads the text layer of a PDF and the table of a CSV itself, with two built-in
+readers. The PDF reader does not recognise pages that are pictures; a scan that already carries a text layer can give
+text. Word, PowerPoint and Excel files and the like (`docx`, `doc`, `odt`, `rtf`, `pptx`, `ppt`, `odp`, `xlsx`, `ods`)
+are refused; a sheet of a workbook can be saved as `.csv` and uploaded. A converter counts as connected only when all
+three settings `integrations.converter_url`, `integrations.converter_login` and `integrations.converter_password` are
+set; a partly filled configuration counts as none. The converter is optional: setup and the launch list complete
+without one.
 
-**With a converter.** Recognising scans and reading office files need a document converter service, addressed by
-those three settings. No such converter is publicly available in this release. The open document engine contract in
-`contracts/document-engine/` describes an interface for a converter; no code speaks it yet. With a converter
-connected, PDF is still accepted, and the office formats listed in `integrations.converter_formats` (default
-`["pdf"]`) are accepted only when the converter reports that it can convert them; this list of enabled formats
-concerns office files only. Office files with macros or a password and legacy `.xls` spreadsheets are never accepted.
-Intake does not check whether a PDF needs a password; the built-in reader reports password protection, with its own
-reason, when it detects it.
+**With a converter.** Recognising scans and reading Word, PowerPoint and Excel files need a document converter
+service, addressed by those three settings. No such converter is publicly available in this release. The open document
+engine contract in `contracts/document-engine/` describes an interface for a converter; no code speaks it yet.
+With a converter connected, PDF is still accepted; the other formats, CSV among them, are accepted when
+`integrations.converter_formats` (default `["pdf"]`) lists them and the converter offers its fast mode (the panel page
+**Processing** says **Fast mode is available**). So after a converter is connected a new CSV is refused until `csv` is
+added to that list; it then goes to the converter. The fast mode is one sign for all formats: upload a test file of
+each format you add. Office files with macros or a password and legacy `.xls` spreadsheets are never accepted. Intake
+does not check whether a PDF needs a password; the built-in reader reports password protection, with its own reason,
+when it detects it.
 
 ### The route of a document
 
-The route of a document is fixed when it is uploaded. A PDF uploaded while no converter is connected is read by the
-memory itself, also after a converter is connected. A new PDF or accepted office-file version uploaded while a
-converter is connected takes the external conversion route. Markdown and plain text are read directly.
+The route of a document is fixed when it is uploaded. A PDF or CSV uploaded while no converter is connected is read by
+the memory itself, also after a converter is connected. A new PDF or another accepted document uploaded while a
+converter is connected goes to the converter. Markdown and plain text are read directly.
 
-- Documents that were waiting for the converter when it was disconnected are not read by the built-in reader. They
+- Documents that were waiting for the converter when it was disconnected are not read by a built-in reader. They
   wait until a converter is connected again, and a new version is not accepted while the current one is waiting.
-- A PDF from which no readable text was obtained is not processed again by itself when a converter is connected
-  later. To have such a file processed anew, upload a separate copy and choose a new file name for it. An upload
-  that finds an existing record keeps that record's route; in a shared space the record found can be another
-  person's document with the same bytes and name. A new record takes the route of the configuration at that moment.
-  So does a new version, when the current version is a finished one that accepts a version and the person may
-  upload one; an upload with the same bytes and file name can return the current version or a matching version
-  already being processed. Whether text is then recognised in the file depends on the external converter's
-  capabilities and configuration.
+- A PDF that gave no readable text is not processed again by itself when a converter is connected later. To have it
+  processed by the converter, upload a separate copy under a new file name; the answer of the upload says whether it
+  made a new record or found an existing one. Whether text is then recognised depends on the converter.
 
 ### The built-in PDF reader
 
@@ -503,6 +634,76 @@ then follows the ordinary rules). Installations that read large PDFs can raise `
 of the workers container) and `MEMORY_HEAP_WORKERS` (the heap of the workers service, in MiB) in
 `deploy/compose/.env` and run `setup` again: `setup` and `setup upgrade` add a key to `.env` only when it is missing,
 so a value written there stays.
+
+### The built-in CSV reader
+
+**Sending a CSV.** Send the file under its `.csv` name with the type `text/csv`. Sent as plain text (`text/plain`,
+`text/markdown`), or in a multipart request as a part without a type header, it is stored as plain text: it can be
+found and read, but its values do not stand beside column names and row numbers.
+
+**The encoding.** UTF-8, and UTF-16 with a byte-order mark, are recognised. A file in a single-byte encoding is read in
+the code page that `locale.legacy_charset` names at the upload (`windows-1252` by default); when its own code page is a
+different one, the text gets wrong letters. When very few letters of such a file are outside ASCII, it is taken for
+UTF-8 and loses them, whatever the setting. Save a CSV in any other encoding as UTF-8 before the upload.
+
+**Columns and names.** Columns are separated by commas, semicolons, tabs or vertical bars: the reader takes the
+separator that gives the most rows of one width, two columns or more, in the first 20 rows with text. On a tie the
+comma gives way to the others, as in a table with semicolons and a decimal comma in each row. With one row, or no two
+rows of one width, the CSV is read as one column, separators left in the text. A first line such as `sep=;` names the
+separator and is not counted as a row. The names come from the first row of the usual width, even a row of data, when
+its cells are all filled, all different, at most 64 characters long as stored (a `|` takes two) and none reads like
+`Column 3`; otherwise the columns are called `Column 1`, `Column 2` and so on.
+
+**Rows.** Every row keeps its number in the file: the row of names counts, and so does an empty row, which is not
+written. A cell with line breaks inside quotation marks stays in one row. In the stored text each value stands beside
+the name of its column, up to and including the row of names beside `Column 1` and so on, under headings such as
+`Rows 101-200`; a search result leads to such a group. The words `Rows`, `Row` and `Column` are English in every
+installation. A CSV has no pages.
+
+| Limit | Value |
+| --- | --- |
+| Stored text | 1 MiB, measured on the stored form as JSON |
+| Original | 4 MiB |
+| Rows and columns | 100 000 rows, empty ones included; 256 columns: a wider table is refused, read as one column, or split wrongly at another sign it holds, such as a decimal comma; with a first line such as `sep=;` it is always refused. Divide such a table by columns into several files |
+| One cell | 65 536 UTF-16 code units: most characters take one, an emoji two or more |
+| Time | 120 seconds for the reading of one file |
+| The reader's process | a heap of 192 MiB of old space and 16 MiB of semi-space (V8); a result of 8 MiB |
+| At once | one document in each worker process, a PDF or a CSV |
+
+**How large a CSV can be.** Every value is stored with the name of its column, so the stored text is usually larger
+than the file: 1.2 to 5 times in the tables measured. A table with many empty cells can take less, as they are not
+stored. In every table measured the limit of the stored text was reached first: a file of 0.2 to 0.8 MiB, by its shape,
+can already be too large. The largest tables that were read, in plain Latin letters, with column names of 10
+characters:
+
+| Columns | Cells of 5 characters | Cells of 20 characters | Cells of 60 characters |
+| --- | --- | --- | --- |
+| 3 | 12 169 rows, 214 KiB | 8 005 rows, 493 KiB | 4 178 rows, 747 KiB |
+| 10 | 4 639 rows, 272 KiB | 2 789 rows, 572 KiB | 1 352 rows, 806 KiB |
+| 30 | 1 675 rows, 295 KiB | 974 rows, 600 KiB | 460 rows, 822 KiB |
+| 100 | 516 rows, 303 KiB | 296 rows, 608 KiB | 139 rows, 829 KiB |
+
+Longer names, and letters outside ASCII, leave room for fewer rows. Split a larger table into several files, each with
+the row of names.
+
+**When a CSV was not read.** The record's page gives the reason. For an empty table, a table over a limit or a damaged
+file, upload a corrected file: it makes a new record. The unchanged file under the same name normally gives the failed
+record. After a timeout or a crash the reader tries again while attempts remain; then **Process now** on the record's
+page starts it again.
+
+**The open check.** For a CSV the memory read itself, the open check looks at the title, the file name, the prepared
+text and the file as it was sent: agents can get the file of a CSV in open data, and it can hold what the prepared
+text does not show.
+
+**What limits one file.** Each CSV is read in a short-lived process of its own, under the same restrictions as a PDF;
+its job folder is named `pm-office-*`. The decoding of the file, the check of the result and the writing of the stored
+text run in the workers service itself. What the section on the PDF reader says under "What limits one document",
+"What this is not", "The job folder" and "Memory" holds here with the numbers of this section, apart from what it says
+of pictures, hidden parts and decompression.
+
+**After an upgrade.** The reader is new in 0.4.7. Restart agent sessions that were open during the upgrade: a session
+that keeps the older tool list can reject an answer with the new route `office_text`. A CSV stored earlier as plain
+text stays as it is; to have it read as a table, upload it under another name with the type `text/csv`.
 
 ## Meeting accounts
 

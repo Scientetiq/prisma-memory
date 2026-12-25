@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { connectionExpiryWarning } from "./oauth.ts";
 // Writing: memory_remember, memory_upload, memory_process_now and memory_me.
 // A write without a space goes into the personal one, never into a shared one.
-import { acceptedFormatsList, archivedDenied, binder, classDenied, CLOUD_AGENT_BASE_SETTING, CONVERTER_FAST_PROFILE, CONVERTER_OFFICE_TEST_HOOK, converterConfigured as converterConfiguredBySettings, converterFormatsNeedCaps, convertibleFormats, convertibleMime, decodeVariants, legacyScanCharsetsOf, legacyCharsetOf,
+import { acceptedFormatsList, archivedDenied, binder, classDenied, CLOUD_AGENT_BASE_SETTING, CONVERSION_ROUTE_OFFICE, CONVERTER_FAST_PROFILE, CONVERTER_OFFICE_TEST_HOOK, converterConfigured as converterConfiguredBySettings, converterFormatsNeedCaps, convertibleFormats, convertibleMime, decodeVariants, legacyScanCharsetsOf, legacyCharsetOf,
          declaredTextLooksLikeDocument, CHAIN_HEAD, isShowcaseLogin, isTestDomainLogin, readConverterGate, recordText, sniffDocument, sniffRefusalText, textCharset, type ConverterCaps, type ConverterFormat, type UploadFormat, inProgress, invalid, jsonTextVariants, log, MemoryError, notFound, openCheckAdvice, openCheckSentence, openCheckWhy, visibleSql,
-         newId, parseOpenCheckFallback, pendingConversionMark, publicBaseUrl, tooLarge, recordPath, checkDerivation, instanceTz, showAnywayPath, showAnywayWhere, type DataClass, type Derivation, type DerivedKind, type OpenCheckFallback,
+         newId, parseOpenCheckFallback, pendingConversionMark, publicBaseUrl, tooLarge, recordPath, checkDerivation, instanceTz, showAnywayPath, showAnywayWhere, versionPendingOf, type DataClass, type Derivation, type DerivedKind, type OpenCheckFallback,
          type OpenCheckView, logText, uploadAction, documentDayInstant, dayNotAfter, frontMatterDay, type DateSource } from "@memory/shared";
 import type { App, Caller, PersonRow } from "./context.ts";
 import { archivedWithRecords, canWrite, locate, readableSpaces, resolveSpace, serviceWriteSpace, spaceArchived, type SpaceAccess, type SpaceKind } from "./access.ts";
@@ -36,6 +37,7 @@ import { originalPut } from "./original-storage.ts";
 import { originalNote, originalRefusal } from "./original-storage.messages.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp, nf } from "@memory/shared";
 
 const TEXT_MIME = new Set(["text/markdown", "text/plain", "text/x-markdown"]);
 
@@ -452,20 +454,23 @@ async function derivedRepeat(app: App, caller: Caller, rec: { id: string; path: 
 /** The person turned agents' writes off in the personal space: who turns them on and where. */
 export const OFF_HINT = "the person has turned off agent writes to the personal space, so they are saved closed without the open check; the person turns them back on in the same place";
 
+/** The name of a built-in reader in the answers: the format it reads. */
+const READER_NAME: Readonly<Partial<Record<ConverterFormat, string>>> = { pdf: "PDF", csv: "CSV" };
+
 /**
  * The personal open answer: passed — "Saved to open" and who sees it; a finding — "Saved closed",
  * the reason (kind, field, position — without the match), what to do. A document before conversion — "accepted to open",
- * text later: `pdf` for the external converter, `reader` for a PDF that the built-in reader takes (the open check of its
- * text can be switched off, so it is named conditionally).
+ * text later: `pdf` for the external converter, `reader` for a document that a built-in reader takes, `readerName` being
+ * the format this reader reads (the open check of its text can be switched off, so it is named conditionally).
  */
 function personalOpenText(path: string, fallback: OpenCheckFallback | null, what: "note" | "document" | "pdf" | "reader", profile?: string, advice: { tool?: boolean } = {},
-                          describe: string = DESCRIBE_AT_NIGHT): string {
+                          describe: string = DESCRIBE_AT_NIGHT, readerName: string | null = null): string {
   if (fallback) return `Saved as closed: ${path} · ${openCheckSentence(fallback, advice)}${what === "pdf" ? ` · the document will be converted in the closed class (profile ${profile})`
-                                                                                         : what === "reader" ? " · the built-in PDF reader will read its text in the closed class" : ""}`;
+                                                                                         : what === "reader" ? ` · the built-in ${readerName} reader will read its text in the closed class` : ""}`;
   // an open record: the person decides whether to keep it open — an offer to close it in every answer ("If it should be
   // closed — say so"); the agent closes it on their word (memory_close, rule 7 of SKILL.md)
   if (what === "pdf") return `Document accepted as open: ${path} · it will be converted to markdown (profile ${profile}); its text is checked after that: if anything resembling personal data or a secret turns up, the document becomes closed (memory_read shows the reason). Until the check there is no link to the original. ${CLOSE_OFFER}`;
-  if (what === "reader") return `Document accepted as open: ${path} · its text will be read by the built-in PDF reader; if the open check is enabled, it runs after extraction: if anything resembling personal data or a secret turns up, the document becomes closed (memory_read shows the reason). A link to the original of an open document can be provided only after conversion finishes. ${CLOSE_OFFER}`;
+  if (what === "reader") return `Document accepted as open: ${path} · its text will be read by the built-in ${readerName} reader; if the open check is enabled, it runs after extraction: if anything resembling personal data or a secret turns up, the document becomes closed (memory_read shows the reason). A link to the original of an open document can be provided only after conversion finishes. ${CLOSE_OFFER}`;
   // after the person leaves, the custodian reads the personal space — the manager, in the workplace, without agents
   const who = "visible to you and your agents (including agents of other programs); not to colleagues; if you leave the company, to your manager, in person and without agents";
   return what === "document"
@@ -494,7 +499,7 @@ const CLOSE_OFFER = "If it should be closed, say so (memory_close)";
 const firstLine = (text: string): string => { const l = text.trim().split("\n")[0]!.replace(/^#+\s*/, "").trim(); return l.length > 120 ? l.slice(0, 117) + "…" : l; };
 
 export interface UploadArgs { filename: string; mime: string; bytes: Buffer; space?: string; title?: string; occurred_at?: string; entities?: string[]; domains?: string[]; sourceRef?: string;
-                             /** id of the document this file is a new version of (REST now; memory_upload after the contract change). */
+                             /** id of the document this file is a new version of (REST only: memory_upload has no such argument). */
                              replaces?: string }
 
 /** How long the gateway remembers the converter fast-lane sign from the switch row, ms (the worker refreshes it every 10 min). */
@@ -522,10 +527,11 @@ async function converterCaps(app: App): Promise<ConverterCaps | null> {
  * The one decision about document formats for a request: which converter formats are accepted now, which of them only
  * by the test hook (`viaTestHook` — into the upload log, no file name), and the reading of "a converter is configured"
  * (address, login and password filled) that made them. The three converter settings are read once, at the start, and
- * the captured value is handed to every format calculation. Without a converter PDF is accepted (the built-in reader
- * takes it) and the office test hook is not asked; with one, PDF always and the others from `integrations.converter_formats`
- * only with the converter fast lane (the switch row is read only if the setting holds something besides PDF). The
- * acceptance, the refusal, the capability list and the pending mark of the request all use this one value.
+ * the captured value is handed to every format calculation. Without a converter the formats of BUILT_IN_FORMATS are
+ * accepted (the built-in readers take them) and the office test hook is not asked; with one, PDF always and the others
+ * from `integrations.converter_formats` only with the converter fast lane (the switch row is read only if the setting
+ * holds something besides PDF). The acceptance, the refusal, the capability list and the pending mark of the request all
+ * use this one value.
  */
 export interface FormatDecision { formats: ConverterFormat[]; viaTestHook: ConverterFormat[]; converterConfigured: boolean }
 
@@ -560,12 +566,13 @@ async function officeTestCaller(app: App, caller: Caller | undefined): Promise<b
 
 /**
  * What exactly a document upload accepts — one source of truth for the check in upload(), the refusal text and the
- * `upload` field in memory_me: markdown, text and PDF always (without a converter the built-in reader takes PDF), office
- * formats by the setting and the fast-lane sign. `converter_configured` — the captured sign of the same decision
- * (converterFormatsFor): address, login and password are filled. The function reads no converter setting itself: upload()
- * hands it the decision it already has, and a caller without one makes one call of converterFormatsFor. There is no
- * sign-in to the converter here and must not be: a sign-in on every memory_me with a wrong password would lock the
- * account. An open converter breaker does not close intake — the document is accepted and waits.
+ * `upload` field in memory_me: markdown, text and PDF always; without a converter the formats of BUILT_IN_FORMATS, which
+ * the built-in readers take, and no other document; with one, office formats by the setting and the fast-lane sign.
+ * `converter_configured` — the captured sign of the same decision (converterFormatsFor): address, login and password are
+ * filled. The function reads no converter setting itself: upload() hands it the decision it already has, and a caller
+ * without one makes one call of converterFormatsFor. There is no sign-in to the converter here and must not be: a sign-in
+ * on every memory_me with a wrong password would lock the account. An open converter breaker does not close intake — the
+ * document is accepted and waits.
  */
 export async function uploadCapabilities(app: App, decision?: Pick<FormatDecision, "formats" | "converterConfigured">, caller?: Caller):
   Promise<{ accepted_mime: string[]; accepted_formats: UploadFormat[]; max_bytes: number; converter_configured: boolean }> {
@@ -593,8 +600,15 @@ interface OwnLive { own: OwnCandidate; cls: DataClass; db: ReturnType<typeof own
 const OWN_PAGE = 50;
 const OWN_ROW_SQL = "SELECT id, occurred_at, attrs -> 'conversion' ->> 'status' AS conv, attrs -> 'conversion' ->> 'error_kind' AS conv_error, attrs ->> 'process_now_at' AS process_now_at, attrs ->> 'process_now_by' AS process_now_by, attrs ->> 'deferred_reason' AS deferred_reason, version, supersedes_id, is_current, source_hash,"
   + " jsonb_build_object('version_pending', attrs -> 'version_pending', 'conversion', attrs -> 'conversion') AS attrs FROM records WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL";
-/** A dead record — a document the worker refused by a check after conversion: not "the same file"; and a version the worker refused. */
-const deadOwn = (r: OwnRow): boolean => r.conv === "failed" && (r.conv_error === "open_check" || r.conv_error === "version_refused");
+/**
+ * A dead record by its attributes — a document the worker refused by a check after conversion: not "the same file"; and a version the worker refused.
+ * A version refused for good is known by its own mark too: another failure may have taken the place of the refusal in the conversion mark.
+ */
+const deadRecord = (attrs: unknown): boolean => {
+  const conv = (attrs as { conversion?: { status?: unknown; error_kind?: unknown } | null } | null | undefined)?.conversion;
+  return (conv?.status === "failed" && (conv.error_kind === "open_check" || conv.error_kind === "version_refused")) || versionPendingOf(attrs)?.final === true;
+};
+const deadOwn = (r: OwnRow): boolean => deadRecord(r.attrs);
 /** The class database for one's own record: a class the key reads — the ordinary context, otherwise — for writing (own record metadata). */
 const ownDb = (app: App, caller: Caller, cls: DataClass) => caller.scope.classes.includes(cls) ? app.db.records(cls, caller.scope) : app.db.recordsForWrite(cls, caller.scope);
 const ownRows = async (app: App, caller: Caller, cls: DataClass, ids: readonly string[]): Promise<OwnRow[]> =>
@@ -641,27 +655,27 @@ async function ownHead(app: App, caller: Caller, cls: DataClass, own: OwnCandida
 
 /**
  * The first own live record of "the same file": the owner's locators with this fingerprint (`onlyHere` — only
- * in this space; otherwise this space first), in order, in pages of OWN_PAGE — the rows of each page in one
+ * in this space; otherwise this space first; `only` — only of this class), in order, in pages of OWN_PAGE — the rows of each page in one
  * query per class. Dead ones are skipped; a full page does not mean "no live one" (ten old
  * refusals hid the saved copy, and every repeat made one more document) — then the next page by
  * key (other space, updated_at, id). The key time — as text from the database: Date loses microseconds.
  */
-async function firstLiveOwn(app: App, caller: Caller, a: { hashes: Buffer[]; spaceId: string; onlyHere: boolean; openOnly?: boolean }): Promise<OwnLive | null> {
+async function firstLiveOwn(app: App, caller: Caller, a: { hashes: Buffer[]; spaceId: string; onlyHere: boolean; only?: DataClass | undefined }): Promise<OwnLive | null> {
   let after: OwnCandidate | null = null;
   for (;;) {
     const page = (await app.db.control.query(
       `SELECT record_id, space_id, class, CASE WHEN class = 'closed' THEN open_check END AS open_check, space_id <> $3 AS other, updated_at::text AS at
          FROM record_locations
-        WHERE owner_id = $1 AND source_hash = ANY($2::bytea[]) AND type = 'document' AND NOT deleted${a.onlyHere ? " AND space_id = $3" : ""}${a.openOnly ? " AND class = 'open'" : ""}
+        WHERE owner_id = $1 AND source_hash = ANY($2::bytea[]) AND type = 'document' AND NOT deleted${a.onlyHere ? " AND space_id = $3" : ""}${a.only ? " AND class = $7" : ""}
           AND ($4::boolean IS NULL OR (space_id <> $3, updated_at, record_id) > ($4::boolean, $5::timestamptz, $6::uuid))
         ORDER BY space_id <> $3, updated_at, record_id LIMIT ${OWN_PAGE}`,
-      [caller.person!.id, a.hashes, a.spaceId, after ? after.other : null, after?.at ?? null, after?.record_id ?? null])).rows as OwnCandidate[];
+      [caller.person!.id, a.hashes, a.spaceId, after ? after.other : null, after?.at ?? null, after?.record_id ?? null, ...(a.only ? [a.only] : [])])).rows as OwnCandidate[];
     const found = new Map<string, { cls: DataClass; rec: OwnRow }>();
     for (const cls of ["open", "closed"] as const)
       for (const rec of await ownRows(app, caller, cls, page.filter((c) => c.class === cls).map((c) => c.record_id))) found.set(String(rec.id), { cls, rec });
     for (const own of page) {
       const hit = found.get(own.record_id) ?? await movedOwn(app, caller, own);
-      if (!hit || deadOwn(hit.rec) || (a.openOnly && hit.cls !== "open")) continue;   // mid-move into closed — not "the same" either
+      if (!hit || deadOwn(hit.rec) || (a.only && hit.cls !== a.only)) continue;   // mid-move into another class — not "the same" either
       // the bytes of an older version of a document answer with its current version (the locator knows no versions)
       if (hit.rec.is_current === false) { const head = await ownHead(app, caller, hit.cls, own, hit.rec, a.hashes); if (head) return head; continue; }
       return { own, cls: hit.cls, db: ownDb(app, caller, hit.cls), rec: hit.rec };
@@ -724,16 +738,16 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   // "résumé", and the name in the key and download got "_" mid-word. It is the common entry of MCP, REST and the workplace; the
   // fingerprint below — by the NFC name, and "the same file" is also sought by the name as sent (uploadHashes)
   const sentName = a.filename;
-  a = { ...a, filename: a.filename.normalize("NFC"), ...(typeof a.title === "string" ? { title: a.title.normalize("NFC") } : {}) };
+  a = { ...a, filename: nf(a.filename, "NFC"), ...(typeof a.title === "string" ? { title: nf(a.title, "NFC") } : {}) };
   // a stop on space: the database or storage disk is low on space or the path is unreadable — the file is not
   // accepted at all, before parsing and the "same file" search; reading and search are not affected
   await checkDiskForUpload(app);
   const entityKeys = checkEntityList(a.entities);
   let mime = a.mime.split(";")[0]!.trim().toLowerCase();
   // Text goes into the record as is; any other file takes the format path. A document format gets the `converted` stage
-  // and has no text before it: a PDF uploaded while no converter is configured is read by the built-in reader, every other
-  // accepted document by the external converter (the route is stored in the pending mark, once, from the same decision
-  // that accepted the format). A PDF is never indexed as "text".
+  // and has no text before it: a document of BUILT_IN_FORMATS uploaded while no converter is configured is read by the
+  // built-in reader of its format, every other accepted document by the external converter (the route is stored in the
+  // pending mark, once, from the same decision that accepted the format). A PDF is never indexed as "text".
   // The format is decided by the name and bytes (sniffDocument), the type is only a hint; intake — by
   // the list accepted now (the setting and the converter fast lane), a refusal — in plain words listing what is allowed.
   // `original_mime` holds the normalized type of the recognized format, not the one the browser sent.
@@ -758,7 +772,8 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
       }
       if (!formats.includes(sniff.format)) {
         log.info("upload_format_refused", { refusal: "not_enabled", format: sniff.format });
-        throw invalid(sniffRefusalText({ refusal: "unsupported" }, formats), { accepted, refusal: "not_enabled" });
+        // the format that was recognised goes along only without a converter: with one its settings decide what is accepted
+        throw invalid(sniffRefusalText({ refusal: "unsupported", ...(converterConfigured ? {} : { format: sniff.format }) }, formats), { accepted, refusal: "not_enabled" });
       }
       // accepted only by the test hook: a trace in the log — the format, without the file name and content
       if (viaTestHook.includes(sniff.format)) log.info("upload_office_test_hook", { format: sniff.format });
@@ -810,7 +825,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
     // already_known. So there are several candidates, and the first live one is taken — among all, page by page;
     // a record mid-move — in_progress, not a second document
     // the external agents' address does not look for its own closed file as "the same" — the answer does not tell if it exists
-    const hit = await firstLiveOwn(app, caller, { hashes, spaceId: space.id, onlyHere: false, openOnly: closedRepeatsHidden(caller) });
+    const hit = await firstLiveOwn(app, caller, { hashes, spaceId: space.id, onlyHere: false, only: closedRepeatsHidden(caller) ? "open" : undefined });
     if (hit) {
       const { own, cls: ownCls, db, rec } = hit;
       const slug = spaces.get(own.space_id)?.slug ?? (await app.db.control.query("SELECT slug FROM spaces WHERE id = $1", [own.space_id])).rows[0]?.slug ?? space.slug;
@@ -836,9 +851,8 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
     let placeMark: ExtendedMark | null = null;
     for (const rec of (await db.query("SELECT * FROM records_live WHERE source_hash = ANY($1::bytea[]) AND type = 'document'", [hashes])).rows) {
       if (!(await recordVisible(db, caller, rec, spaces))) continue;
-      // a document the worker refused by the open check (busy, too slow, a check failure) is not "the same file", as in the
-      // personal branch above: otherwise the repeat the refusal asks for hit already_known with an empty card
-      if (rec.attrs?.conversion?.status === "failed" && ["open_check", "version_refused"].includes(rec.attrs?.conversion?.error_kind)) continue;
+      // not "the same file", as in the personal branch above: otherwise the repeat the refusal asks for hit already_known with an empty card
+      if (deadRecord(rec.attrs)) continue;
       if (rec.space_id !== space.id) {
         if (!canWrite(space)) throw classDenied(tr(WORKPLACE_REQUEST.space_read_only));
         // a document of an archived space is not placed into another: its reader circle only narrows. One already
@@ -898,45 +912,35 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   } else if (!closedRepeatsHidden(caller)) {
     // the space class is unavailable to the key (a T2 key → closed): "the same file" is sought by locator among OWN records
     // (the external agents' address does not look: the document lands as a new record)
-    // (owner = the caller) — the closed database is not read. The contract's already_known promise is kept;
-    // a placement into another closed space is not made without reading the closed database — the answer text says so honestly.
-    const own = (await app.db.control.query(
-      "SELECT record_id, space_id FROM record_locations WHERE owner_id = $1 AND source_hash = ANY($2::bytea[]) AND class = $3 AND type = 'document' AND NOT deleted ORDER BY (space_id = $4) DESC, updated_at LIMIT 1",
-      [caller.person!.id, hashes, cls, space.id])).rows[0];
-    if (own) {
-      const db = app.db.recordsForWrite(cls, caller.scope);   // own record metadata (date, stages) — as for memory_remember into closed
-      let rec = (await db.query("SELECT id, occurred_at, version, supersedes_id, is_current, attrs ->> 'process_now_at' AS process_now_at, attrs ->> 'process_now_by' AS process_now_by, attrs ->> 'deferred_reason' AS deferred_reason FROM records WHERE id = $1 AND deleted_at IS NULL", [own.record_id])).rows[0];
-      // the bytes of an older version of an own document — the answer is its current version (own chain ids only)
-      if (rec && rec.is_current === false) {
-        const headId = (await db.query(CHAIN_HEAD, [rec.id])).rows[0]?.id;
-        const head = headId && headId !== rec.id
-          ? (await db.query("SELECT id, occurred_at, version, supersedes_id, is_current, source_hash, attrs ->> 'process_now_at' AS process_now_at, attrs ->> 'process_now_by' AS process_now_by, attrs ->> 'deferred_reason' AS deferred_reason FROM records WHERE id = $1 AND deleted_at IS NULL AND is_current", [headId])).rows[0] : undefined;
-        // after a revert the head carries these very bytes again: just the current version, no note
-        rec = head ? (sameBytes(hashes, head.source_hash) ? head : { ...head, older: rec.version }) : undefined;
-      }
-      if (rec) {
-        const slug = spaces.get(own.space_id)?.slug ?? (await app.db.control.query("SELECT slug FROM spaces WHERE id = $1", [own.space_id])).rows[0]?.slug ?? space.slug;
-        // no placement into the requested space was made — we say so in both MCP and REST:
-        // otherwise the client gets 200 and a link to ANOTHER space, and nobody knows the request was not done
-        const placeNote = own.space_id !== space.id
-          ? `a personal key cannot place a closed record in ${space.slug}. Promote the record with memory_promote or upload through a T0 service` : null;
-        // the key does not read this class: the note sends it to the workspace, not to "replaces" (which would answer not_found)
-        const note = [placeNote, olderVersionNote(rec, false)].filter(Boolean).join(" · ") || null;
-        const result = { id: rec.id, path: recordPath(slug, "document", rec.occurred_at, rec.id), type: "document", space: slug, class: cls, already_known: true, bytes: a.bytes.length,
-                         placed: placeNote === null, note, stages: await stagesOf(db, rec.id), queue: await queueOf(app, rec) };
-        // the bytes of an older version — the English template of the session branch
-        const text = rec.older !== undefined && note ? docVersionText("known_older", { path: result.path, note }) : `This file is already in memory: ${result.path}${note ? ` · ${note}` : ""}`;
-        return { result, text, chain: chainFacts(rec) };
-      }
+    // (owner = the caller). Of the closed database only the metadata of the caller's own records is read: the date, the version,
+    // the file's fingerprint, the conversion, version and queue marks, the stages; no text and no file. The contract's already_known
+    // promise is kept; a placement into another closed space is not made for a key that does not read the class — the answer text says so honestly.
+    // Dead ones are passed over and the next candidate is taken, and the bytes of an older version of an own document answer
+    // with its current version, as in the branches above
+    const hit = await firstLiveOwn(app, caller, { hashes, spaceId: space.id, onlyHere: false, only: cls });
+    if (hit) {
+      const { own, db, rec } = hit;   // db — own record metadata (date, stages), as for memory_remember into closed
+      const slug = spaces.get(own.space_id)?.slug ?? (await app.db.control.query("SELECT slug FROM spaces WHERE id = $1", [own.space_id])).rows[0]?.slug ?? space.slug;
+      // no placement into the requested space was made — we say so in both MCP and REST:
+      // otherwise the client gets 200 and a link to ANOTHER space, and nobody knows the request was not done
+      const placeNote = own.space_id !== space.id
+        ? `a personal key cannot place a closed record in ${space.slug}. Promote the record with memory_promote or upload through a T0 service` : null;
+      // the key does not read this class: the note sends it to the workspace, not to "replaces" (which would answer not_found)
+      const note = [placeNote, olderVersionNote(rec, false)].filter(Boolean).join(" · ") || null;
+      const result = { id: rec.id, path: recordPath(slug, "document", rec.occurred_at, rec.id), type: "document", space: slug, class: cls, already_known: true, bytes: a.bytes.length,
+                       placed: placeNote === null, note, stages: await stagesOf(db, rec.id), queue: await queueOf(app, rec) };
+      // the bytes of an older version — the English template of the session branch
+      const text = rec.older !== undefined && note ? docVersionText("known_older", { path: result.path, note }) : `This file is already in memory: ${result.path}${note ? ` · ${note}` : ""}`;
+      return { result, text, chain: chainFacts(rec) };
     }
   }
   // A file for conversion has no text yet: the `converted` stage brings the markdown and fills record_content.text.
   // A text file in UTF-16 or in the configured legacy code page (locale.legacy_charset) is read as such, not as "\uFFFD"
   const profile = CONVERTER_FAST_PROFILE;   // memory works with the converter in fast mode only
-  // the pending mark with the route of this record, chosen from the captured decision; a reader record is a PDF that the
-  // built-in reader takes (no converter was configured when its format was accepted)
+  // the pending mark with the route of this record, chosen from the captured decision; a reader record is a document of
+  // BUILT_IN_FORMATS that a built-in reader takes (no converter was configured when its format was accepted)
   const pending = converting ? pendingConversionMark({ profile, format, converterConfigured }) : null;
-  const reader = pending?.route !== undefined;
+  const reader = pending?.route !== undefined && format ? READER_NAME[format] ?? null : null;
   // a UTF-8 file with broken bytes is checked in both readings: the first is stored. JSON text with non-Latin
   // letters as "\uXXXX" codes — decoded as well: the agent reads the codes, the rules would not
   // the record text — in NFC with LF: a Mac file in NFD, with CRLF or only CR is found by a "résumé" search, and the outline and
@@ -959,7 +963,11 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
     // closed in the same space, not as a final refusal (convert.ts)
     // the text original's encoding — for charset on output (originals.ts): the parameter is not written into original_mime —
     // the type goes to the edge too, where the bridge accepts only "type/subtype" (x-mime in bridge-api.yaml)
+    // an office document of a built-in reader: the charset its bytes are read in, and the digest of the bytes as stored — the
+    // first read compares the original with it, so an object exchanged since the upload is not taken for the original
     attrs: { filename: a.filename, ...(pending ? { conversion: pending } : { original_charset: textCharset(a.bytes, legacy) }),
+             ...(pending?.route === CONVERSION_ROUTE_OFFICE
+               ? { original_charset: textCharset(a.bytes, legacy), source_sha256: createHash("sha256").update(a.bytes).digest("hex") } : {}),
              ...(keep && converting ? { keep_closed_on_findings: true } : {}), ...lane, ...(dateSource ? { date_source: dateSource } : {}) },
     openCheckExtra: [...otherReadings, ...jsonReadings].map((value) => ({ field: "text", value })),
     // personal open: a document into one's own personal space — open after the check, a finding — closed with a mark
@@ -997,7 +1005,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   // a call from outside whose file a finding saved closed in its own personal space: the answer of calls.md 11
   if (mode === "open" && caller.edgeCall && created.fallback) { const r = redirectedAnswer(app, caller, created, result); return { result: r.result as typeof result, text: r.text }; }
   // personal open: open, a PDF before the text check, or closed with the reason. The REST answer (IngestResult) carries no text
-  if (mode === "open") return { result, text: `${personalOpenText(created.path, created.fallback, reader ? "reader" : converting ? "pdf" : "document", profile, adviceFor(caller), describeWhen(lane))}${unresolved}` };
+  if (mode === "open") return { result, text: `${personalOpenText(created.path, created.fallback, reader ? "reader" : converting ? "pdf" : "document", profile, adviceFor(caller), describeWhen(lane), reader)}${unresolved}` };
   if (humanOpen)
     return { result, text: `${uploadDefaultText(created.fallback ? "saved_hidden_by_check" : converting && created.class === "open" ? "saved_open_pending_conversion" : "saved_open", created.path)}${unresolved}` };
   // saved closed in a team or project — the reason (this is the author and their own file) and where to show it to agents
@@ -1007,7 +1015,7 @@ export async function upload(app: App, caller: Caller, a: UploadArgs, headCaller
   // to a script key and with agents' writes off, the MCP answer says why the document in the personal space is closed
   const hint = `${mode === "script" && created.class === "closed" ? ` · ${SCRIPT_HINT}` : ""}${closedHint(app, caller, created.class, created.id)}${mode === "off" ? ` · ${OFF_HINT}: ${workplaceWhere(app, "/keys", "Keys and agents")}` : ""}`;
   return { result, text: converting
-    ? `Document accepted: ${created.path} · class ${created.class} · ${reader ? "its text will be read by the built-in PDF reader" : `it will be converted to markdown (profile ${profile})`}, then indexed and described — follow the stage converted${hint}${unresolved}${marked}`
+    ? `Document accepted: ${created.path} · class ${created.class} · ${reader ? `its text will be read by the built-in ${reader} reader` : `it will be converted to markdown (profile ${profile})`}, then indexed and described — follow the stage converted${hint}${unresolved}${marked}`
     : `Document accepted: ${created.path} · class ${created.class} · indexing has started, ${describeWhen(lane)}${hint}${unresolved}${marked}` };
   });
 }
@@ -1177,7 +1185,7 @@ export async function me(app: App, caller: Caller, tools: string[], o: { mcp?: {
     notebook: caller.person.notebook !== false,
     // "what to write here" — trimmed: the answer at the start of every agent session stays lean;
     // in full — memory_list of the space and the card GET /me/spaces/{slug}
-    spaces: spaces.sort((a, b) => a.slug.localeCompare(b.slug)).map((s) => ({ slug: s.slug, kind: s.kind, name: s.name, description: shortDescription(s.description),
+    spaces: spaces.sort((a, b) => cmp(a.slug, b.slug)).map((s) => ({ slug: s.slug, kind: s.kind, name: s.name, description: shortDescription(s.description),
       role: s.role, default_class: s.default_class, counts: counts.get(s.id) ?? { records: 0, unprocessed: 0 }, hidden_closed: hidden.get(s.id) ?? 0,
       ...(s.org_unit_id && unitCode.has(s.org_unit_id) ? { org_unit: unitCode.get(s.org_unit_id)! } : {}),
       ...(guides ? { guide_path: guides.get(s.id)?.path ?? null } : {}) })),

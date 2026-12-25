@@ -83,9 +83,9 @@ export default overlay<typeof M>()({
   password_failures_per_day:
     "Falsche Passwörter von außen pro Konto an einem Tag – höchstens (1–20); danach wird die Anmeldung von außen für das Konto bis zum Ende des Tages ausgesetzt",
   team_link_failures_per_hour:
-    "Abgelehnte Anmeldungen über einen Team-Link pro Stunde – höchstens (3–1000); darüber wird der Link für neue Anmeldungen pausiert und die Administratoren werden alarmiert",
+    "Abgelehnte Anmeldungen über einen Team-Link pro Stunde – höchstens. 0 – aus der Zahl der Personen mit Zugriff von außen berechnet: eine je fünf Personen, mindestens 20, höchstens 1000. 3–1000 – diese Zahl. Darüber wird der Link für neue Anmeldungen pausiert und die Administratoren werden alarmiert",
   team_link_failures_per_day:
-    "Abgelehnte Anmeldungen über einen Team-Link pro Tag – höchstens (3–10000); darüber wird der Link für neue Anmeldungen pausiert und die Administratoren werden alarmiert",
+    "Abgelehnte Anmeldungen über einen Team-Link pro Tag – höchstens. 0 – aus der Zahl der Personen mit Zugriff von außen berechnet: das Dreifache der für eine Stunde berechneten Zahl, mindestens 60, höchstens 3000. 3–10000 – diese Zahl. Darüber wird der Link für neue Anmeldungen pausiert und die Administratoren werden alarmiert",
   team_link_pause_min:
     "Dauer einer automatischen Pause eines Team-Links, in Minuten (5–1440): Neue Anmeldungen darüber werden abgelehnt, bestehende Verbindungen arbeiten weiter; die Administration kann die Pause früher aufheben",
   personal_links:

@@ -7,6 +7,7 @@ import { judgeAll, type JudgeWorld, type Kind, type Loc, type Person, type Space
 import { deleteLocators, purgeLinks, type HeldLocator } from "./links.ts";
 import { purgeRetrying, PurgeStop, type PurgeCtx } from "./maintenance.ts";
 import { CLASSES, liveHashes, movingHashes, purgedTombsByHash, STORAGE_MAX, unreferencedObjects } from "./storage-orphans.ts";
+import { cmp } from "@memory/shared";
 
 export const TEST_PURGE_BATCH = 500;
 const RECORDS_BATCH = 1000;
@@ -658,7 +659,7 @@ async function buildPlan(inst: string, dbs: Dbs, o: BuildOpts, settingsGet: (k: 
 
   const planRec = { open: [] as string[], closed: [] as string[] };
   for (const r of R) for (const t of treeOf(r)) planRec[t.cls].push(t.id);
-  const meetingsPlan = [...meetingOk].map((r) => { const info = meetingInfo.get(r) ?? markedMeetings.get(r)!; return { root: r, cls: info.cls, fp: info.fp, ids: [...info.ids].sort() }; }).sort((a, b) => a.root.localeCompare(b.root));
+  const meetingsPlan = [...meetingOk].map((r) => { const info = meetingInfo.get(r) ?? markedMeetings.get(r)!; return { root: r, cls: info.cls, fp: info.fp, ids: [...info.ids].sort() }; }).sort((a, b) => cmp(a.root, b.root));
   const allRec = [...planRec.open, ...planRec.closed, ...meetingsPlan.flatMap((m) => m.ids), ...orphanLoc];
   const links = allRec.length ? (await c.query("SELECT id FROM record_links WHERE src_id = ANY($1::uuid[]) OR dst_id = ANY($1::uuid[])", [allRec])).rows.map((r) => r.id as string) : [];
   const derivedKeep = allRec.length ? (await c.query(
@@ -692,7 +693,7 @@ async function buildPlan(inst: string, dbs: Dbs, o: BuildOpts, settingsGet: (k: 
     records: { open: sorted(planRec.open), closed: sorted(planRec.closed) },
     meetings: meetingsPlan,
     tickets: sorted([...ticketsPlan]), keys: sorted(K), oauth: sorted(oauth.filter((x) => K.has(x.id)).map((x) => x.id)), sessions: sorted([...sessionsPlan]),
-    grants: sorted(grantsPlan), members: membersPlan.sort((a, b) => `${a[0]}:${a[1]}`.localeCompare(`${b[0]}:${b[1]}`)),
+    grants: sorted(grantsPlan), members: membersPlan.sort((a, b) => cmp(`${a[0]}:${a[1]}`, `${b[0]}:${b[1]}`)),
     person_attrs: sorted([...P].filter((id) => identities.some((i) => i.person_id === id) || orgLinks.some((l) => l.person_id === id) || dgm.some((d) => d.person_id === id))),
     services: sorted(V), org_units: sorted(U), marks: planMarks,
     entities: { person: sorted(Epers), project: sorted(Eproj) },

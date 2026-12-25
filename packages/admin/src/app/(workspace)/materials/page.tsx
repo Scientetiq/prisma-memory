@@ -25,7 +25,7 @@ import type { ListEntry, ListResult, MeSpace, SearchResult, StatusBatch } from "
 import { deleteAction, openAction, processNowAction, rememberAction } from "../actions";
 import { BackLink } from "../browse/space-parts";
 import { SaveTo, type TargetSpace } from "./save-to";
-import { MeetingOfferMark, ProcessNowGate, StageChips, StagesLive, type ConversionsMap, type OffersMap, type QueuesMap, type StagesMap } from "./stage-chips";
+import { MeetingOfferMark, ProcessNowGate, StageChips, StagesLive, type ConversionsMap, type OffersMap, type QueuesMap, type StagesMap, type VersionsMap } from "./stage-chips";
 import { AddFold } from "./add-fold";
 import { UploadZone } from "./upload-zone";
 import { VersionBadge } from "../records/[id]/versions-block";
@@ -76,7 +76,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
 
   const statusIds = rows.filter((r) => !r.hidden && r.id).map((r) => r.id).slice(0, PAGE_SIZE);
   const batch = statusIds.length ? await meGw<StatusBatch>(session.key, "/api/v1/records/status", { query: { ids: statusIds.join(","), derived: false, with: "version,meeting" }, timeoutMs: 20_000 }) : null;
-  const initialStages: StagesMap = {}, initialQueues: QueuesMap = {}, initialConversions: ConversionsMap = {}, initialOffers: OffersMap = {};
+  const initialStages: StagesMap = {}, initialQueues: QueuesMap = {}, initialConversions: ConversionsMap = {}, initialOffers: OffersMap = {}, initialVersions: VersionsMap = {};
   // a document with earlier versions, or a new version still being processed — a badge on its row (with=version:
   // the gateway gives the version facts only on request, to the workspace session, and only for an uploaded document)
   const versionBadges = new Map<string, NonNullable<ReturnType<typeof versionBadge>>>();
@@ -86,6 +86,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
     initialOffers[it.id] = it.meeting_offer ?? null;
     const b = versionBadge(it);
     if (b) versionBadges.set(it.id, b);
+    if (it.version_pending) initialVersions[it.id] = true;
   }
   const snapshotAt = Date.now();
 
@@ -186,7 +187,7 @@ export default async function MaterialsPage({ searchParams }: { searchParams: Pr
               </div>
             )
           ) : (
-            <StagesLive key={statusIds.join(",")} initial={initialStages} queues={initialQueues} conversions={initialConversions} offers={initialOffers} meeting now={snapshotAt}>
+            <StagesLive key={statusIds.join(",")} initial={initialStages} queues={initialQueues} conversions={initialConversions} offers={initialOffers} versions={initialVersions} meeting now={snapshotAt}>
               <ul className="mt-list">
                 {rows.map((r) => r.hidden ? (
                   <RecordRow key={r.id || r.path} hiddenTitle={M.closedRecordTitleHidden} type={r.type} date={r.occurred_at}

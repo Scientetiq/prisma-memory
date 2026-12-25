@@ -10,16 +10,18 @@
 // Under the record locks of the whole chain (the gateway's owner operations and the class move take the same `record:<id>`
 // locks), against the CURRENT head: another version that landed meanwhile makes this one head.version + 1.
 // When the worker refuses the supersede — the head was deleted or purged (`head_gone`), moved to another space or class
-// (`head_moved`), got another owner or audience (`head_changed`), or a newer version landed after this file had failed to
-// convert and was retried (`head_newer`) — the converted text is NOT published: the transaction is rolled back, the stage
-// ends as a terminal refusal (no text, no chunks, `conversion.status = failed`, `error_kind = version_refused`), and the
-// record is narrowed to its author and uploader (audience `people`). Otherwise the new content would stay visible to the
-// audience the document had before the owner's restrictive action (hide from agents, narrow the audience, move away).
+// (`head_moved`), got another owner or audience (`head_changed`), or a newer version landed (`head_newer`: for a PDF and a
+// document of the external converter, any other head after this file had failed to convert and was retried; for a CSV of the
+// built-in office reader, `route: "office_text"`, a head created after this file, on every pass) — the converted text is
+// NOT published: the transaction is rolled back, the stage ends as a terminal refusal (no text, no chunks,
+// `conversion.status = failed`, `error_kind = version_refused`), and the record is narrowed to its author and uploader
+// (audience `people`). Otherwise the new content would stay visible to the audience the document had before the owner's
+// restrictive action (hide from agents, narrow the audience, move away).
 // The mark `version_pending.final` with the reason stays; a retried conversion of such a record refuses again.
 // A chain therefore never spans two spaces, classes or audiences. A failed conversion or a refusal of the open check
 // never reaches this point: the old version simply stays current (versionPendingOf shows the state).
-import { CHAIN_HEAD, CHAIN_MEMBERS, carryOrgReview, CONVERSION_ROUTE_READER, log, supersedeInTx, tx, undoCarryOrgReview, versionPendingOf, versionRetried, watchLock, type DataClass, type OrgReviewState,
-         SUPERSEDED_STAGE_NOTE, type VersionPendingReason, logText } from "@memory/shared";
+import { CHAIN_HEAD, CHAIN_MEMBERS, carryOrgReview, CONVERSION_ROUTE_OFFICE, CONVERSION_ROUTE_READER, log, supersedeInTx, tx, undoCarryOrgReview, versionPendingOf, versionRetried, watchLock, type DataClass, type OrgReviewState,
+         SUPERSEDED_STAGE_NOTE, type VersionPending, type VersionPendingReason, logText } from "@memory/shared";
 import type pg from "pg";
 import { CYCLE_END_DROP, CYCLE_MARK } from "../conversion-rules.ts";
 import { auditWorker, recordsDb, type Ctx } from "../ctx.ts";
@@ -38,11 +40,11 @@ const REFUSED_WHY: Record<VersionPendingReason, string> = {
   head_gone: "The document was deleted while this file was being processed as its new version",
   head_moved: "The document was moved, or hidden from or shown to agents, while this file was processed as its new version",
   head_changed: "The document's owner or audience changed while this file was being processed as its new version",
-  head_newer: "A newer version of the document was added after this file failed to process",
+  head_newer: "A newer version of the document was added before this file was processed",
   conversion_failed: "This file could not be converted",
   open_check: "This file did not pass the secrets check",
 };
-const refusedText = (reason: VersionPendingReason): string => `${REFUSED_WHY[reason]}: it was not added, only you can see it. Upload it again or delete it`;
+const refusedText = (reason: VersionPendingReason): string => `${REFUSED_WHY[reason]}: it was not added. Upload it again or delete it`;
 
 /** Called inside the transaction that completes `converted`: replaces the head, or refuses (the transaction is then rolled back). */
 export type FinishVersion = (c: pg.PoolClient) => Promise<void>;
@@ -113,12 +115,17 @@ async function audienceOf(c: Pick<pg.PoolClient, "query">, id: string, mode: str
  * marks `version_pending.retried` when the stage had failed (versionRetried): a stage failed by the scheduler's sweep of a
  * stuck pass, or one whose failure mark was lost, leaves `conversion` as it was. A record of the built-in PDF reader
  * (`route: "pdf_text"`) counts its passes in `reader_pass`: more than one counted pass is a retried conversion too.
+ * For a record of the built-in office reader (`route: "office_text"`) the answer is not used (decide).
  */
 const conversionRetried = (attrs: unknown): boolean => {
   const conv = (attrs as { conversion?: Record<string, unknown> } | null | undefined)?.conversion;
   return versionRetried(attrs) || (!!conv && typeof conv === "object" && (conv.status === "failed" || typeof conv[CYCLE_MARK] === "string"
     || (conv.route === CONVERSION_ROUTE_READER && Number(conv.reader_pass) > 1)));
 };
+
+/** The record waits for the built-in office reader, or was read by it (`route: "office_text"`). */
+const officeRoute = (attrs: unknown): boolean =>
+  (attrs as { conversion?: { route?: unknown } | null } | null | undefined)?.conversion?.route === CONVERSION_ROUTE_OFFICE;
 
 interface Outcome { kind: "superseded"; head: string; version: number; space: string | null }
 interface Refusal { kind: "failed"; reason: VersionPendingReason; space: string | null }
@@ -147,7 +154,8 @@ export async function withDocVersionFinish<T>(ctx: Ctx, cls: DataClass, recordId
     try { return await fn(async () => { throw new VersionRefusal(reason, null); }); }
     catch (e) { if (e instanceof VersionRefusal) return refuse(ctx, cls, recordId, { of: pending.of, reason, space: null, claim: o.claim, drop: o.drop, journal: false }); throw e; }
   }
-  const retried = conversionRetried(attrs);
+  // both from the mark as it was before the transaction of the stage replaces it
+  const retried = conversionRetried(attrs), office = officeRoute(attrs);
   // the chain of the head as it is now: its locks, then everything is read again inside the transaction
   const ofHere = (await db.query("SELECT id FROM records WHERE id = $1", [pending.of])).rowCount;
   const head = ofHere ? String((await db.query(CHAIN_HEAD, [pending.of])).rows[0]?.id ?? pending.of) : null;
@@ -160,7 +168,7 @@ export async function withDocVersionFinish<T>(ctx: Ctx, cls: DataClass, recordId
     if (ids.length && (await ctx.db.control.query(MOVES_IN_FLIGHT, [ids])).rowCount) throw wait("moving");
     const finish: FinishVersion = async (c) => {
       if (locks.alive) await locks.alive();
-      const d = await decide(ctx, c, cls, recordId, new Set(ids), retried);
+      const d = await decide(ctx, c, cls, recordId, new Set(ids), retried, office);
       if (d.kind === "failed") throw new VersionRefusal(d.reason, d.space);
       if (d.kind === "none") return;
       decided = d;
@@ -250,12 +258,24 @@ async function refuse(ctx: Ctx, cls: DataClass, recordId: string,
 }
 
 /**
+ * The refusal of a version refused for good (`pending.final`), before its file is read or sent again: no pass can publish
+ * its text (withDocVersionFinish), and a failure of another kind would take the place of the refusal in the mark. It goes
+ * through `refuse`, so a mark such a failure has already replaced says `version_refused` again.
+ */
+export const refuseFinalVersion = (ctx: Ctx, cls: DataClass, recordId: string, pending: VersionPending, o: { claim?: StageClaim | undefined; drop?: readonly string[] | undefined } = {}): Promise<never> =>
+  refuse(ctx, cls, recordId, { of: pending.of, reason: pending.reason ?? "head_gone", space: null, claim: o.claim, drop: o.drop, journal: false });
+
+/**
  * Inside the transaction (`c`, the class database of the pending record), under the chain's locks: supersede the current
  * head, or say why not (nothing is written then: the caller rolls the transaction back). `locked` — the ids whose locks
  * are held: a head outside them (a version landed between the lookup and the locks) makes the stage wait and come back.
- * `retried` — the conversion had failed once and was retried: a version that landed meanwhile is newer than this file.
+ * When the head is another version than the one this file was uploaded on top of, the route says which rule holds.
+ * `office` — a CSV of the built-in office reader: the version sent later wins, on the first pass and on every later one. A
+ * head created after this record is newer; any other is an earlier pending version that finished first, and is superseded.
+ * Otherwise `retried` decides — the conversion had failed once and was retried: a version that landed meanwhile is newer
+ * than this file; a first pass supersedes whatever head it finds.
  */
-async function decide(ctx: Ctx, c: pg.PoolClient, cls: DataClass, recordId: string, locked: Set<string>, retried: boolean): Promise<Outcome | Refusal | Nothing> {
+async function decide(ctx: Ctx, c: pg.PoolClient, cls: DataClass, recordId: string, locked: Set<string>, retried: boolean, office: boolean): Promise<Outcome | Refusal | Nothing> {
   const me = (await c.query("SELECT id, space_id, owner_id, audience, attrs FROM records WHERE id = $1 FOR UPDATE", [recordId])).rows[0];
   const pending = versionPendingOf(me?.attrs);
   if (!me || !pending || pending.final) return { kind: "none" };
@@ -275,8 +295,15 @@ async function decide(ctx: Ctx, c: pg.PoolClient, cls: DataClass, recordId: stri
   if (loc.class !== cls || String(head.space_id) !== space || String(loc.space_id) !== space) return refusal("head_moved");
   if (String(head.owner_id) !== String(me.owner_id)
       || await audienceOf(c, headId, String(head.audience)) !== await audienceOf(c, recordId, String(me.audience))) return refusal("head_changed");
-  // a file whose conversion failed and was retried later must not push out a version added in the meantime
-  if (retried && headId !== pending.of) return refusal("head_newer");
+  if (headId !== pending.of) {
+    // a file whose conversion failed and was retried later must not push out a version added in the meantime; a CSV of the
+    // office reader must not push out one that was sent after it. The database compares the two instants of the rows locked
+    // above: the column has microseconds, a JavaScript date has not. Equal is not after
+    const newer = office
+      ? (await c.query("SELECT head.created_at > me.created_at AS newer FROM records head, records me WHERE head.id = $1 AND me.id = $2", [headId, recordId])).rows[0]?.newer === true
+      : retried;
+    if (newer) return refusal("head_newer");
+  }
   const version = Number(head.version) + 1;
   await supersedeInTx(c, { id: recordId, prevId: headId, staleNote: SUPERSEDED_NOTE });
   await c.query("UPDATE records SET version = $2, supersedes_id = $3, attrs = attrs - 'version_pending' WHERE id = $1", [recordId, version, headId]);

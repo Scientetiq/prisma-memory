@@ -155,7 +155,7 @@ export const reportText: Messages<typeof en.reportText> = {
   wrong: "Incorrecto",
   notForEveryone: "No es para todo el mundo",
   openCheck: "Comprobación previa a la apertura",
-  recordsRefusedAsOpenInTheSelected: "Registros cuya apertura se rechazó en el periodo seleccionado al guardar, subir o mover un registro, al usar «Mostrar a los agentes», al convertir un PDF a texto o cuando un worker cambió la visibilidad. Se muestran aparte los registros que los agentes escribieron en espacios personales y que se guardaron como cerrados en lugar de rechazarse. El historial de auditoría solo proporciona tipos, reglas, espacios y personas. Aquí nunca se muestra el contenido de los registros.",
+  recordsRefusedAsOpenInTheSelected: "Registros cuya apertura se rechazó en el periodo seleccionado al guardar, subir o mover un registro, al usar «Mostrar a los agentes», tras extraer el texto de un documento o cuando un worker cambió la visibilidad. Se muestran aparte los registros que los agentes escribieron en espacios personales y que se guardaron como cerrados en lugar de rechazarse. El historial de auditoría solo proporciona tipos, reglas, espacios y personas. Aquí nunca se muestra el contenido de los registros.",
   kinds: " ({value1}). Tipos: {value2}.",
   savedAsClosedByTheOpenCheck: "Registros guardados como cerrados por la comprobación previa a la apertura (registros personales y archivos subidos desde el portal a equipos y proyectos) en {value1} h: {value2}{value3}",
   openedOnAPersonSInstructionIn: "Registros abiertos por indicación de una persona en {value1} h: mediante un agente ({value2}) o en el portal pese a una detección ({value3}). Movimientos rechazados tras volver a comprobar: {value4}.",

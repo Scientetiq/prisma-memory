@@ -6,6 +6,7 @@ import { t, type Locale, type Message } from "@memory/i18n";
 import { instanceLocale, productName } from "@memory/i18n/context";
 import { MORNING_NOTE } from "./messages/morning-note.ts";
 import { countsTotal, type MorningNoteCounts } from "./morning-note.ts";
+import { nf } from "./nf.ts";
 
 export type MorningNoteMessageId =
   | "subject.meetings" | "subject.documents" | "subject.failed" | "subject.waiting" | "greeting.name" | "greeting.plain" | "since"
@@ -50,7 +51,7 @@ const LATIN = /^[\p{Script=Latin}'\u2019\-\s,.]+$/u;
 /** Titles and honorifics that may open a display name ("Dr. Anna Weber"): then the name is not guessed. */
 const TITLES = new Set(["dr", "mr", "mrs", "ms", "mx", "miss", "prof", "sir", "dame", "herr", "frau", "mme", "mlle", "dott", "ing", "mag"]);
 /** One line of a name, NFC (a decomposed "Jose\u0301" reads as "Jos\u00e9"), without control and format characters. */
-const oneLine = (s: string | null | undefined): string => String(s ?? "").normalize("NFC").replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim();
+const oneLine = (s: string | null | undefined): string => nf(String(s ?? ""), "NFC").replace(/[\p{Cc}\p{Cf}]+/gu, " ").replace(/\s+/g, " ").trim();
 /** Up to three words of a name, 40 characters at most. */
 const nameWords = (s: string): string | null => {
   const words = s.split(" ");

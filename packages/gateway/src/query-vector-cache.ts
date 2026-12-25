@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { nf } from "@memory/shared";
 
 export interface QueryCacheConfig { size: number; ttl_sec: number }
 const positive = (n: number): number => Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
@@ -9,7 +10,7 @@ export class QueryVectorCache {
   constructor(private readonly now: () => number = Date.now) {}
 
   private key(embedder: string, source: string, query: string): string {
-    return JSON.stringify([embedder, source, createHash("sha256").update(query.normalize("NFC")).digest("hex")]);
+    return JSON.stringify([embedder, source, createHash("sha256").update(nf(query, "NFC")).digest("hex")]);
   }
   private trim(cfg: QueryCacheConfig): boolean {
     const size = positive(cfg.size), ttl = positive(cfg.ttl_sec) * 1000;

@@ -16,6 +16,7 @@ import { listingSpec } from "./visibility.ts";
 import { requireHuman } from "./workplace.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 type Q = Pick<pg.PoolClient, "query">;
 
@@ -196,8 +197,8 @@ export async function listMySpaces(app: App, caller: Caller, o: { archived: bool
   if (o.archived) {
     const a = await archivedWithRecords(app, all.filter((s) => s.archived_at).map((s) => s.id));
     picked = all.filter((s) => a.has(s.id))
-      .sort((x, y) => new Date(y.archived_at!).getTime() - new Date(x.archived_at!).getTime() || x.slug.localeCompare(y.slug));
-  } else picked = all.filter((s) => !s.archived_at).sort((x, y) => x.slug.localeCompare(y.slug));
+      .sort((x, y) => new Date(y.archived_at!).getTime() - new Date(x.archived_at!).getTime() || cmp(x.slug, y.slug));
+  } else picked = all.filter((s) => !s.archived_at).sort((x, y) => cmp(x.slug, y.slug));
   const page = picked.slice(offset, offset + o.limit);
   const items = [];
   for (const s of page) items.push({ ...(await spaceCard(app, s)), counts: { records: await visibleRecords(app, caller, s.id) } });

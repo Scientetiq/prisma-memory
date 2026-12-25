@@ -30,6 +30,7 @@ import { PLAN_REFUSAL } from "./messages/plan-refusals.ts";
 import { PLAN_ANSWER } from "./messages/plan-answers.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { APPLY_CHUNK_MAX } from "./edge-calls/limits.ts";
+import { cmp } from "@memory/shared";
 
 /**
  * The words of a plan's criteria in `doc` (SQL expression; `query` — its bound parameter): matched in the full-text
@@ -923,10 +924,10 @@ export async function openPreview(app: App, planId: string, spaces: Map<string, 
     const r = await spaceReaders(app, s);
     out.push({ slug: s.slug, name: s.name, kind: s.kind, records: g.n, readers: r.kind === "list" ? { kind: "list", count: r.ids.length } : r.kind === "self" ? { kind: "self", count: 1 } : { kind: "all", count: null } });
   }
-  return { spaces: out.sort((a, b) => b.records - a.records || a.slug.localeCompare(b.slug)) };
+  return { spaces: out.sort((a, b) => b.records - a.records || cmp(a.slug, b.slug)) };
 }
 /**
- * The consequence of a correct_bulk item on the plan page: before applying — "Assignee 'was' → 'became'" by the draft and
+ * The consequence of a correct_bulk item on the plan page: before applying — "Name 'was' → 'became'" by the draft and
  * the current event (compared after normalization, several — joined by ", "); an unavailable item, a put-out draft or
  * an empty difference — without names. After applying — the item's result.
  */

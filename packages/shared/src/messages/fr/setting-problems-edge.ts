@@ -45,6 +45,7 @@ export default overlay<typeof SP_EDGE>()({
   networkRefused: "{value} : {why} (utilisez un réseau tel que 192.0.2.0/24, pas plus large que /{ipv4}, ou 2001:db8::/48, pas plus large que /{ipv6})",
   nullValue: "une valeur vide n’est pas autorisée. Remettez la valeur par défaut pour réinitialiser le champ",
   orOffDisabled: " ou {off} (désactivé)",
+  orOffCounted: " ou {off} (calculé d’après le nombre de personnes)",
   aLine: "une ligne",
   objectWhat: "objet : {what}",
   whatQuotaDaily: "champs entiers search, read, list, text_tokens, originals, originals_mib, c2_items et c2_mib, plus tz pour le fuseau horaire",

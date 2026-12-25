@@ -8,6 +8,7 @@ import {
   LATE_LINK_MS, markFlags, mergeSnapshot, OUTCOMES_ALGO, prevOf, sessionize, SESSION_TYPES, TEXT_KNOWN_MS, textKnownOf,
   type Ctl, type Ev, type Locator, type OutcomeRow, type PrevSearch, type SessionState, type TestReason, type Who,
 } from "./outcomes-core.ts";
+import { cmp } from "@memory/shared";
 
 export const OUTCOMES_PASS = Object.freeze({ batch: 1000, batches: 20, budgetMs: 60_000, unsettled: 500, statementTimeout: "30s", weeksPerPass: 60,
                                              queryTimeout: "60s", weeksBudgetMs: 60_000 });
@@ -89,7 +90,7 @@ export function foldSlice(dim: SliceDim, values: SliceValue[], minGroup: number)
     { rows: Array<Omit<SliceValue, "person_ids">>; other: Omit<SliceValue, "person_ids" | "value"> | null } {
   const rows: Array<Omit<SliceValue, "person_ids">> = [], people = new Set<string>();
   const other = { people: 0, searches: 0, zero: 0, read3: 0, no_read: 0 };
-  for (const v of [...values].sort((a, b) => b.searches - a.searches || a.value.localeCompare(b.value))) {
+  for (const v of [...values].sort((a, b) => b.searches - a.searches || cmp(a.value, b.value))) {
     const { person_ids, ...row } = v;
     if (v.people >= minGroup || (dim === "key_kind" && v.value === "service")) { rows.push(row); continue; }
     for (const id of person_ids) people.add(id);

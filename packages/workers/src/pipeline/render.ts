@@ -68,66 +68,117 @@ function req<T extends object, K extends keyof T & string>(obj: T, key: K): NonN
   return obj[key] as NonNullable<T[K]>;
 }
 
-// The fixed words of the rendered summary.
-const NOTHING = "- nothing recorded";
-const MENTION_KINDS: Readonly<Record<string, string>> = Object.freeze({
-  company: "companies", deal: "deals", person: "people", project: "projects", document: "documents", other: "other",
+const LINE_BREAK = /[\r\n\v\f\x1c-\x1e\u0085\u2028\u2029]/;
+/**
+ * A field that stands on one line of the summary. Every run of line breaks recognised by the summary chunker, with
+ * adjacent spaces and tabs, becomes one space. A line break left in a field would begin a line of the summary, and that
+ * line could be a heading.
+ */
+const oneLine = (text: string): string => !LINE_BREAK.test(text) ? text
+  : text.replace(/[ \t\r\n\v\f\x1c-\x1e\u0085\u2028\u2029]+/g, (run) => (LINE_BREAK.test(run) ? " " : run));
+/** The same for a field whose white space at both ends is dropped. */
+const lineOf = (text: string): string => oneLine(pyStrip(text));
+
+// A time mark as the page of a meeting without times takes it out of a line of the summary before it reads the line.
+const TIME_MARK = String.raw`[ \t]*\[(?:\d{1,2}:)?\d{1,3}:\d{2}\](?:\(#t-\d{1,6}\))?(?:–(?:\d{1,2}:)?\d{1,3}:\d{2})?`;
+const TIME_MARKS = new RegExp(TIME_MARK, "g");
+// The white space of either reader of a record, the chunker's and the page's, that a folded line can hold.
+const SPACE = String.raw`[\s\x1f]`;
+// The marks that make a line a heading, at its very start, or open a block of code, also behind white space.
+const OPENING = new RegExp(`^(?:#{1,6}(?=${SPACE})|${SPACE}*(?:\`{3,}|~{3,}))`);
+// The white space and time marks at the start of a line, then its first mark.
+const LEAD = new RegExp(`^((?:${SPACE}|${TIME_MARK})*)([#\`~])`);
+// The search for "<!--" passes over all from the first back-tick to the last and over a "<" behind a backslash.
+const COMMENT = new RegExp(
+  `\`.*\`|\\\\(?:${TIME_MARK})*<|<(?=(?:${TIME_MARK})*!(?:${TIME_MARK})*-(?:${TIME_MARK})*-)`, "g");
+const references = (marks: string): string => marks.replace(/[#`~]/g, (mark) => `&#${mark.charCodeAt(0)};`);
+/**
+ * The outcome, which has a line to itself. The line must not become a heading, open a block of code or be a page
+ * marker for a reader of the record as written or for the page, which may first take the time marks out. The marks
+ * that would open it as written are stored as character references; when it would open only without its time
+ * marks, its first mark alone. The "<" of a "<!--", also of one that time marks part, is stored so too, but not
+ * between the first back-tick of the line and the last, nor behind a backslash, also with time marks after it: there
+ * the page may show a reference as it is written.
+ */
+const outcomeLine = (text: string): string => {
+  const line = lineOf(text).replace(COMMENT, (found) => (found === "<" ? "&#60;" : found));
+  if (OPENING.test(line)) return line.replace(OPENING, references);
+  if (!OPENING.test(line.replace(TIME_MARKS, ""))) return line;
+  return line.replace(LEAD, (_lead, before: string, mark: string) => before + references(mark));
+};
+
+// The fixed words come from a frame table (FrameTexts); without one the renderers write English.
+export const { ENGLISH_FRAME } = pipelineText;
+export type FrameTexts = pipelineText.FrameTexts;
+const { frameLabelled, frameSourceLine } = pipelineText;
+
+/** The word of each kind of mention in the table; a kind outside this list is printed as it is. */
+const MENTION_KINDS: Readonly<Record<string, keyof FrameTexts>> = Object.freeze({
+  company: "mentionCompany", deal: "mentionDeal", person: "mentionPerson", project: "mentionProject",
+  document: "mentionDocument", other: "mentionOther",
 });
-export const ACTIONS_HEADING = "## Actions and agreements";
+/** The English heading of the actions section. */
+export const ACTIONS_HEADING = `## ${ENGLISH_FRAME.actions}`;
 
-/** Markdown of a `summary` record. An empty section says "nothing recorded", so an agent sees there is nothing to look for. */
-export function renderSummary(data: SummaryData, options: RenderSummaryOptions): string {
-  const { title, dateLabel, transcriptPath } = options;
-  const lines: string[] = [`# Summary: ${title} (${dateLabel})`, ""];
-  if (transcriptPath) lines.push(`Source: transcript \`${transcriptPath}\`; the time marks link to its fragments.`, "");
-  lines.push("## Outcome", "", pyStrip(req(data, "headline")), "");
+/**
+ * Markdown of a `summary` record in the words of `texts`. An empty section holds the line `nothing` of the table
+ * ("nothing recorded"), so an agent sees there is nothing to look for.
+ */
+export function renderSummary(
+  data: SummaryData, options: RenderSummaryOptions, texts: FrameTexts = ENGLISH_FRAME,
+): string {
+  const { title, dateLabel, transcriptPath } = options, nothing = `- ${texts.nothing}`;
+  const lines: string[] = [`# ${frameLabelled(texts, texts.summary, `${title} (${dateLabel})`)}`, ""];
+  if (transcriptPath) lines.push(frameSourceLine(texts, transcriptPath), "");
+  lines.push(`## ${texts.outcome}`, "", outcomeLine(req(data, "headline")), "");
 
-  lines.push("## Topics discussed", "");
+  lines.push(`## ${texts.topics}`, "");
   if (pyTruthy(data.topics)) {
     for (const tp of data.topics as SummaryTopic[]) {
       const span = timeLink(req(tp, "time_from")) + (tp.time_to ? `–${tp.time_to}` : "");
-      lines.push(`- **${pyStrip(req(tp, "title"))}** ${span}: ${pyStrip(req(tp, "summary"))}`);
+      lines.push(`- **${lineOf(req(tp, "title"))}** ${span}: ${lineOf(req(tp, "summary"))}`);
     }
   } else {
-    lines.push(NOTHING);
+    lines.push(nothing);
   }
   lines.push("");
 
   const points = (items: SummaryPoint[] | undefined): string[] => {
-    const out = (items ?? []).map((d) => `- ${pyStrip(req(d, "text"))} ${timeLink(req(d, "time_from"))}`);
-    return out.length ? out : [NOTHING];
+    const out = (items ?? []).map((d) => `- ${lineOf(req(d, "text"))} ${timeLink(req(d, "time_from"))}`);
+    return out.length ? out : [nothing];
   };
 
-  lines.push("## Decisions", "", ...points(data.decisions), "");
+  lines.push(`## ${texts.decisions}`, "", ...points(data.decisions), "");
 
-  lines.push(ACTIONS_HEADING, "");
+  lines.push(`## ${texts.actions}`, "");
   const acts = (data.actions ?? []).map((a) => {
-    const who = a.owner ? ` — ${a.owner}` : "";
-    const due = a.due ? `, due date: ${a.due}` : "";
-    return `- ${pyStrip(req(a, "text"))}${who}${due} ${timeLink(req(a, "time_from"))}`;
+    const who = a.owner ? ` — ${oneLine(a.owner)}` : "";
+    const due = a.due ? `, ${frameLabelled(texts, texts.dueInline, oneLine(a.due))}` : "";
+    return `- ${lineOf(req(a, "text"))}${who}${due} ${timeLink(req(a, "time_from"))}`;
   });
-  lines.push(...(acts.length ? acts : [NOTHING]), "");
+  lines.push(...(acts.length ? acts : [nothing]), "");
 
-  lines.push("## Open questions and risks", "", ...points(data.questions_risks), "");
+  lines.push(`## ${texts.questions}`, "", ...points(data.questions_risks), "");
 
-  lines.push("## Companies, projects and documents mentioned", "");
+  lines.push(`## ${texts.mentions}`, "");
   if (pyTruthy(data.mentions)) {
     const byKind = new Map<string, string[]>();
     for (const m of data.mentions as SummaryMention[]) {
-      const kind = req(m, "kind");
-      const text = req(m, "text");
+      const kind = oneLine(req(m, "kind"));
+      const text = oneLine(req(m, "text"));
       let items = byKind.get(kind);
       if (!items) byKind.set(kind, (items = []));
       if (!items.includes(text)) items.push(text);
     }
     for (const [kind, items] of byKind) {
-      lines.push(`- ${Object.hasOwn(MENTION_KINDS, kind) ? MENTION_KINDS[kind] : kind}: ${items.join(", ")}`);
+      const word = Object.hasOwn(MENTION_KINDS, kind) ? texts[MENTION_KINDS[kind]!] : kind;
+      lines.push(`- ${frameLabelled(texts, word, items.join(", "))}`);
     }
   } else {
-    lines.push(NOTHING);
+    lines.push(nothing);
   }
   lines.push("");
-  if (data.notes) lines.push("## Notes on the source", "", pyStrip(data.notes), "");
+  if (data.notes) lines.push(`## ${texts.notes}`, "", pyStrip(data.notes), "");
   return pyRstrip(lines.join("\n")) + "\n";
 }
 
@@ -139,11 +190,11 @@ export const { renderEvent, eventTimeLabel, actorsLabel } = pipelineText;
 export interface ActionCard { title: string | null; actors?: readonly unknown[] | null; due?: unknown; time_from?: number | null }
 
 /**
- * Lines of the summary's actions section from the action cards of a meeting, written as in renderSummary:
- * "- text — who, due date: … [mm:ss](#t-sec)". Ordered by time, cards without a time last, equal times as given; no lines —
- * "nothing recorded".
+ * Lines of the summary's actions section from the action cards of a meeting, written as in renderSummary, in the words
+ * of `texts`: "- text — who, due date: … [mm:ss](#t-sec)". Ordered by time, cards without a time last, equal times as
+ * given; no lines — "nothing recorded".
  */
-export function summaryActionLines(cards: readonly ActionCard[]): string[] {
+export function summaryActionLines(cards: readonly ActionCard[], texts: FrameTexts = ENGLISH_FRAME): string[] {
   const order = cards.map((c, i) => ({ c, i })).sort((a, b) => {
     const ta = a.c.time_from ?? null, tb = b.c.time_from ?? null;
     if ((ta === null) !== (tb === null)) return ta === null ? 1 : -1;
@@ -151,20 +202,26 @@ export function summaryActionLines(cards: readonly ActionCard[]): string[] {
   });
   const out: string[] = [];
   for (const { c } of order) {
-    const title = pyStrip(c.title ?? "");
+    const title = lineOf(c.title ?? "");
     if (!title) continue;
-    const actors = (c.actors ?? []).map((a) => pyStrip(String(a))).filter(Boolean);
+    const actors = (c.actors ?? []).map((a) => lineOf(String(a))).filter(Boolean);
     const who = actors.length ? ` — ${actors.join(", ")}` : "";
-    const due = typeof c.due === "string" && pyStrip(c.due) ? `, due date: ${pyStrip(c.due)}` : "";
+    const dueText = typeof c.due === "string" ? lineOf(c.due) : "";
+    const due = dueText ? `, ${frameLabelled(texts, texts.dueInline, dueText)}` : "";
     const mark = typeof c.time_from === "number" ? ` [${eventTimeLabel(c.time_from)}](#t-${Math.trunc(c.time_from)})` : "";
     out.push(`- ${title}${who}${due}${mark}`);
   }
-  return out.length ? out : [NOTHING];
+  return out.length ? out : [`- ${texts.nothing}`];
 }
 
-/** The summary with its actions section (the heading at the start of a line) replaced by `lines`; without it, unchanged. */
-export function replaceActionsSection(md: string, lines: readonly string[]): string {
-  const marker = `${ACTIONS_HEADING}\n`;
+/**
+ * The summary with `lines` in place of what follows the first line that is the actions heading of `texts`, up to the
+ * next line break followed by "## " (or to the end). Without such a line, or a line break after it, unchanged.
+ */
+export function replaceActionsSection(
+  md: string, lines: readonly string[], texts: FrameTexts = ENGLISH_FRAME,
+): string {
+  const marker = `## ${texts.actions}\n`;
   let head = md.indexOf(marker);
   if (head > 0 && md[head - 1] !== "\n") {
     const lineBreak = md.indexOf(`\n${marker}`, head);

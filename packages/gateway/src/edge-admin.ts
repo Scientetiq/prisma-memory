@@ -130,12 +130,21 @@ export function registerEdgeAdmin(r: Hono<any>, app: App, adminAudit: AdminAudit
     // the second factor of the sign-in from outside is read through the database (the gateway reads nothing of mfa_factors)
     const factor = new Set(page.length ? (await app.db.control.query<{ id: string }>("SELECT mfa_factor_set($1, $2::uuid[]) AS id",
                                                                                     [app.instanceId, page.map((x) => x.person_id)])).rows.map((x) => x.id) : []);
+    // the live personal link of each person of the page (at most one; active or frozen) and the live connections made through
+    // it: an administrator's off leaves the link alive, so a row that is off may have one too
+    const links = new Map(page.length ? (await app.db.control.query<{ person_id: string; state: string; connections_active: number }>(
+      `SELECT l.person_id, l.state,
+              (SELECT count(*)::int FROM oauth_connections oc JOIN api_keys k ON k.id = oc.id
+                WHERE oc.link_id = l.id AND oc.origin = 'edge' AND k.revoked_at IS NULL AND k.expires_at > now()) AS connections_active
+         FROM login_links l
+        WHERE l.instance_id = $1 AND l.person_id = ANY($2::uuid[]) AND l.revoked_at IS NULL`,
+      [app.instanceId, page.map((x) => x.person_id)])).rows.map((x) => [x.person_id, { state: x.state, connections_active: Number(x.connections_active) }] as const) : []);
     return c.json({
       items: page.map((x) => ({ person_id: x.person_id, display_name: x.display_name, enabled: !!x.enabled_at && !x.disabled_at, enabled_at: iso(x.enabled_at),
         disabled_at: iso(x.disabled_at), disabled_code: x.disabled_code, disabled_by: x.disabled_by, last_external_login_at: iso(x.last_external_login_at),
         ad_checked_at: iso(x.ad_checked_at), ad_ok: x.ad_ok, connections_active: Number(x.connections_active),
         admitted_by: x.first_confirm, agent_password: x.agent_password === true, inside_seen_at: iso(x.inside_seen_at),
-        factor: factor.has(x.person_id) ? "set" as const : "none" as const })),
+        factor: factor.has(x.person_id) ? "set" as const : "none" as const, personal_link: links.get(x.person_id) ?? null })),
       next_cursor: rows.length > limit ? encodeKeyset(page.at(-1)!.at_key, page.at(-1)!.person_id) : null,
     });
   });

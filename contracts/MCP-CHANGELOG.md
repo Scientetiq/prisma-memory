@@ -7,6 +7,69 @@ up to 300 s, or until a long agent session restarts, and a client holding an old
 new fields. A version that adds output fields therefore says "restart agent sessions". The note of the current
 version is also in `server.protocol.notes` of `contracts/mcp-tools.json`.
 
+## 0.57.0
+
+CSV without a document converter. One new value of an answer field and corrected descriptions; no tool, argument or
+answer field of MCP is added or removed. REST has the same new value, three new administrator routes and two new
+answer fields.
+Tool outputs are strict, so restart agent sessions after the upgrade: a session that holds the older tool listing can
+reject an answer that carries the new value. The REST answers named below are closed schemas too: a client that checks
+them against an earlier copy of `contracts/openapi-ingest.yaml` needs the new one. Both servers report the version
+0.57.0 in `serverInfo.version` of `initialize`.
+
+- `memory_read` can answer the value `office_text` in `metadata.conversion.route`: the memory's built-in CSV reader
+  gives the text of the document. The route is fixed when the document is uploaded: a CSV uploaded while no document
+  converter is configured keeps the built-in reader after a converter is connected. The value does not say whether any
+  text has been obtained: a waiting or a failed document carries it too. A document read by the converter has no
+  `route`. In REST the record status (`conversion.route` of `RecordStatus`) and the custodian's two record answers
+  (`CustodyRecord.route`, `CustodyRecordText.route`) carry the same value. The server on the external host gives no
+  `conversion`, as before.
+- Without a document converter `memory_me` and `GET /api/v1/me` list CSV among the accepted formats: `text/csv` in
+  `upload.accepted_mime`, `csv` with the kind `excel` in `upload.accepted_formats`. A CSV sent as `text/csv` goes to
+  the built-in reader; the text it gives has numbered rows in row groups and no pages. A CSV sent as plain text or
+  markdown is stored as text. An upload answered with `already_known: true` leaves the stored record and its route as
+  they are, whatever type it declares. With a configured converter CSV is accepted like the office formats: by the
+  administrator's list and the converter's fast mode. The external server does not list the accepted formats, as before.
+- The descriptions of `conversion` and the help of `memory_read` speak of a built-in reader where they named the PDF
+  reader alone. `failed` means that the current processing cycle ended without text, and `error_kind` says why:
+  `converter_no_text` is also a CSV whose table is empty, `converter_gave_up` is processing that did not finish in its
+  attempts, `open_check` is a check after extraction that found something or could not check the document.
+- The descriptions of the field `actors` of `memory_correct`, of `memory_plan` and of its argument `correct` say
+  "people" and "a person" where they said "assignees" and "an assignee". An `effect` of `correct_bulk` that shows the
+  change of a name reads `Name “…” → “…”` in English.
+- A meeting received without a title, over REST, through `memory_meeting_upload` or from a connector, gets the word for
+  a meeting and the UTC day it started (in English `Meeting <date>`). The word follows the language stored with the
+  meeting when that names one of the five interface languages, otherwise the settings of the installation.
+- Texts of tools are corrected: `memory_upload` with its help and its answer fields `already_known`, `placed` and
+  `note`, the two links to the original (valid for a limited time; `null` also when the file is not given to this key
+  now), `agent_file`, the error code `open_check`; some Russian descriptions say the same in fewer words.
+- The external server's tool list carries the corrected texts of the tools it serves. Its action `text_file` covers a
+  file declared `text/markdown`, `text/x-markdown` or `text/plain`, its action `document` a file declared with any
+  other type.
+- The skill section of the server instructions names the usage skill 2.3.3.
+- REST, the language of the keyword search: `GET /api/v1/admin/search-language` gives what both records databases
+  apply, a rebuild that is accepted, running or stopped, a defect in the stored facts and the last result.
+  `POST /api/v1/admin/search-language/rebuild` takes `configs` (one to three names of text search configurations) and
+  the optional `check`. It saves the list and, when a records database does not apply it, starts a rebuild; with
+  `check: true` it says what a start would do and writes nothing. The answer's `result` is `running` (a rebuild is open
+  already, and this call saves nothing), `nothing_to_rebuild` or `rebuild_needed`. A `400` and a `409` with the code
+  `conflict` name the reason.
+- REST, stale vectors: `GET /api/v1/admin/models/vectors` gives the embedders that are `rebuilding` or `adopted` with
+  the counts stored for them, whether a recomputation is requested, and the last stored progress. It writes nothing.
+  When the state cannot be read, it answers `503` with the reason `vectors_unavailable`.
+- REST, access from outside: each person of `GET /api/v1/admin/external/people` has the required field
+  `personal_link`, the state of the person's live personal sign-in link and the number of live connections made
+  through it, or `null` when there is none; the link itself is never given. `GET /api/v1/admin/external/team-links`
+  has the optional field `limits`: the hourly and the daily threshold that pause a team link, the length of the pause
+  in minutes, whether each threshold is counted from the number of people with access from outside, and that number
+  (`null` when neither is counted). `limits` is left out when the thresholds cannot be read.
+- REST descriptions and examples say what the server answers now: the accepted types and the examples of a refused
+  upload (they name CSV), the open check of a document and the move to closed it can order (`open_check_fallback`),
+  `placed`, `converter_configured` (address, login and password are all set), the file of a document for agents, the
+  due dates of the space overview, the people and the due date of a meeting's decisions, the participants an organizer
+  sees as not invited, the report on the open check, what a bulk retry leaves out, and the archived space in
+  `details.archived`.
+
 ## 0.56.0
 
 REST only: a person connects their own account at a meeting provider on "My sources". No MCP tool, argument,

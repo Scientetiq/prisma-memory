@@ -42,7 +42,7 @@ export const converterState: Messages<typeof en.converterState> = {
   noOrphans: "Das Protokoll konnte nicht gelesen werden: Ungenutzte Kopien beim Konverter sind nicht verfügbar",
   reruns: (n: number) => `Wiederholungen der Texterkennung: ${n}`,
   newRuns: (n: number) => `neue Läufe: ${n}`,
-  terminal: (state: string) => `${state} – eine Wiederholung führt zur selben Ablehnung`,
+  terminal: (state: string) => `${state} – automatische Wiederholungen wurden eingestellt`,
   other: "andere",
   missingRoles: (roles: string) => `Dem Konto des Gedächtnisses fehlen Berechtigungen beim Konverter: ${roles}`,
   woken: (n: number) => `Wartende Dokumente werden jetzt fortgesetzt: ${n}`,

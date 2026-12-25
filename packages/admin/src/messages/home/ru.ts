@@ -8,6 +8,7 @@ export const text: Messages<typeof en.text> = {
   andMoreAreConnected: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} и ещё ${value1} подключены`,
   text: "текст",
   images: "картинки",
+  csvTables: "таблицы CSV",
   upToMb: (value0: string | number | null | undefined, value1: string | number | null | undefined): string => `${value0} · до ${value1} МБ`,
   materialsLead: (t: { name: string; personal: boolean; defaultClass: "open" | "closed"; org?: boolean } | null, show: string): string => { const head = "Загружайте документы и записывайте заметки"; if (!t) return `${head}.`; if (t.personal) return t.defaultClass === "closed" ? `${head}. Новые видите только вы; показать запись ИИ-агентам можно на её странице — «${show}».` : `${head}. Новые видите вы и ваши ИИ-агенты.`; const who = t.org ? "все сотрудники компании" : `участники «${t.name}»`; return t.defaultClass === "closed" ? `${head} — их увидят ${who}, ИИ-агенты — нет.` : `${head} — их увидят ${who} и их ИИ-агенты.`; },
 };

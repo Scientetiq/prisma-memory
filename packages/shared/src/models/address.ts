@@ -11,7 +11,7 @@
 // Locality is a hint, never a permission: trust is bound to an explicit "base URL + model" pair confirmed by the
 // administrator. A private address is often a proxy to a cloud service.
 //
-// One exception to the kinds of `oidcAddressKind` (lead): the IPv4 address 0.0.0.0 is read as "this
+// One exception to the kinds of `oidcAddressKind`: the IPv4 address 0.0.0.0 is read as "this
 // host" — the class of 127.0.0.1 — so an install that stored `http://0.0.0.0:<port>` keeps working. It gives no trust (the
 // pair stays explicit), and `baseUrlHints` advises 127.0.0.1 or the service name. Every other unspecified address (`::`,
 // the rest of 0.0.0.0/8, 0.0.0.0 inside IPv6) stays refused.

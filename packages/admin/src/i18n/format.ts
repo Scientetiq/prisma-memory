@@ -4,6 +4,7 @@
 import type { Locale } from "./core";
 import { LANGUAGES } from "./languages";
 import { currentLocale } from "./runtime";
+import { cmp } from "../lib/nf";
 
 const TAGS: ReadonlyMap<string, string> = new Map(LANGUAGES.map((l) => [l.code, l.intl]));
 
@@ -83,7 +84,9 @@ const COLLATORS = new Map<Locale, Intl.Collator>();
 
 /**
  * Order of two texts for display in the current locale. The collator takes the locale code itself, so under Russian it
- * orders exactly like a.localeCompare(b, "ru") does today.
+ * orders as a.localeCompare(b, "ru") does, but for two cases: runs of more than 30 combining marks after canonical
+ * decomposition are compared in pieces of 30, and text with supplementary-plane characters or unpaired surrogates is
+ * compared in canonical decomposition, with the same rule for long runs.
  */
 export function compareText(a: string, b: string): number {
   const locale = currentLocale();
@@ -92,7 +95,7 @@ export function compareText(a: string, b: string): number {
     c = new Intl.Collator(locale);
     COLLATORS.set(locale, c);
   }
-  return c.compare(a, b);
+  return cmp(a, b, c);
 }
 
 /** The time zone ID as supplied by the caller. */

@@ -2,6 +2,7 @@
 // program name, the rights and the record class do not depend on it. admin.ts selects the log rows (clientMismatchReport);
 // here only the pure assembly of the report by the rule mismatchOf (@memory/shared).
 import { clientKindOf, mismatchOf, type ClaimedClient, type ClaimedKind, type ClientKind } from "@memory/shared";
+import { cmp } from "@memory/shared";
 
 /** A log row: the key, the sent name and its source, how many events in the window. */
 export interface ClientSeenRow { key_id: string; name: string; source: string; version: string | null; ua: string | null; n: number; last_at: string | Date }
@@ -48,7 +49,7 @@ export function buildClientMismatch(rows: ClientSeenRow[], keys: ReadonlyMap<str
                  sent: { name: r.name, ...(r.version ? { version: r.version } : {}), source, ...(r.ua ? { ua: r.ua } : {}) },
                  sent_kind: sentKind, severity, events: r.n, last_at: last.toISOString() });
   }
-  items.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "warn" ? -1 : 1) || b.events - a.events || b.last_at.localeCompare(a.last_at));
+  items.sort((a, b) => (a.severity === b.severity ? 0 : a.severity === "warn" ? -1 : 1) || b.events - a.events || cmp(b.last_at, a.last_at));
   const warn = items.filter((i) => i.severity === "warn").length;
   return {
     checked_keys: checked.size, count: items.length, warn, info: items.length - warn,

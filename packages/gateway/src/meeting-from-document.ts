@@ -253,7 +253,8 @@ export async function documentAsMeeting(app: App, caller: Caller, id: string, ra
       if (!markOf(row.attrs).kind && !body.force) throw reject("not_meeting_like", "not_meeting_like");
       const consent = checkConsent(app, body.consent);
       if (body.project && !(await callerProject(app, caller, body.project))) throw new MemoryError("invalid_argument", tr(WORKPLACE_REQUEST.this_project_is_not_among), { reason: "project" });
-      // no title — the document's; neither — the intake's own default ("Meeting <date>")
+      // Take the first non-null value among the parsed request title, document title and filename. The intake uses
+      // its default if that value is empty after normalisation.
       const title = body.title ?? rec.title ?? (typeof rec.attrs?.filename === "string" ? rec.attrs.filename : null);
       const input: FrozenInput = { consent_version: consent.version, title, started_at: body.started_at, participants: body.participants, project: body.project, force: body.force };
       envelopeOf(id, text, input);            // the intake's parser and its length check refuse before anything is written

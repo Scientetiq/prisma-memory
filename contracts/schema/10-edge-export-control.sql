@@ -2069,12 +2069,65 @@ BEGIN
     RETURN 'ok';
 END $$;
 
+-- The two helpers of the team link thresholds are created, closed to PUBLIC and granted to the gateway in one statement
+-- (a DO block runs in one transaction): no moment exists in which PUBLIC may call one of them, also when this file
+-- runs outside a single transaction. The gateway calls login_link_team_limits for the panel's list of team links; it
+-- runs with the caller's rights, so the gateway also calls login_link_team_counted (pure, it reads nothing).
+DO $login_link_team_fns$
+BEGIN
+-- The thresholds of a team link counted from the number of people with access from outside (links.md, section 8): one
+-- refused sign-in an hour for every five people, at least 20 and at most 1000; three times that a day. A missing or
+-- negative number counts as no people.
+CREATE OR REPLACE FUNCTION login_link_team_counted(p_people int, OUT per_hour int, OUT per_day int)
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+    SELECT h, 3 * h FROM (SELECT LEAST(GREATEST(ceil(GREATEST(COALESCE(p_people, 0), 0)::numeric / 5)::int, 20), 1000) AS h) x
+$$;
+
+-- The thresholds of the team links of an installation in force (links.md, section 8): per hour and per day, the pause
+-- in minutes, the people counted and whether each threshold is counted. A threshold setting that holds 0, has no row,
+-- holds no value and no default, or holds something that is not a number is counted; any other number is floored and
+-- limited to the setting's range. People are counted only when at least one threshold is counted (else NULL).
+CREATE OR REPLACE FUNCTION login_link_team_limits(p_instance text, OUT per_hour int, OUT per_day int, OUT pause_min int, OUT people int,
+                                                  OUT hour_counted boolean, OUT day_counted boolean)
+LANGUAGE plpgsql STABLE SET search_path = public, pg_temp AS $$
+DECLARE
+    cfg jsonb;
+    h   jsonb;
+    d   jsonb;
+    ch  int;
+    cd  int;
+BEGIN
+    SELECT COALESCE(jsonb_object_agg(s.key, COALESCE(s.value, s.default_value)), '{}'::jsonb) INTO cfg
+      FROM settings s
+     WHERE s.instance_id = p_instance AND s.category = 'edge'
+       AND s.key IN ('team_link_failures_per_hour', 'team_link_failures_per_day', 'team_link_pause_min');
+    h := cfg->'team_link_failures_per_hour';
+    d := cfg->'team_link_failures_per_day';
+    hour_counted := CASE WHEN jsonb_typeof(h) = 'number' THEN (h#>>'{}')::numeric = 0 ELSE true END;
+    day_counted := CASE WHEN jsonb_typeof(d) = 'number' THEN (d#>>'{}')::numeric = 0 ELSE true END;
+    IF hour_counted OR day_counted THEN
+        -- counted as bigint and held to the int range, so that no number of rows overflows before the caps apply
+        SELECT LEAST(count(*), 2147483647)::int INTO people FROM external_access e
+         WHERE e.instance_id = p_instance AND e.enabled_at IS NOT NULL AND e.disabled_at IS NULL;
+        SELECT c.per_hour, c.per_day INTO ch, cd FROM login_link_team_counted(people) c;
+    END IF;
+    per_hour := CASE WHEN hour_counted THEN ch ELSE login_link_num(h, 20, 3, 1000) END;
+    per_day := CASE WHEN day_counted THEN cd ELSE login_link_num(d, 60, 3, 10000) END;
+    pause_min := login_link_num(cfg->'team_link_pause_min', 60, 5, 1440);
+END $$;
+
+REVOKE ALL ON FUNCTION login_link_team_counted(int), login_link_team_limits(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION login_link_team_limits(text), login_link_team_counted(int) TO memory_gateway;
+END $login_link_team_fns$;
+
 -- The sign-in check service: a refused sign-in through a link (links.md, section 8). The answer: 'counted';
 -- 'inactive' (the link is not active: nothing counted); or the rule by which this call stopped it — 'frozen_day' (a
 -- personal link reached the person's day budget), 'frozen_total' (a personal link reached
 -- edge.link_failures_before_freeze wrong passwords since its last successful sign-in), 'paused_hour' or 'paused_day'
--- (a team link went over its per-hour or per-day threshold: it is paused for edge.team_link_pause_min, never frozen —
--- one holder of the link must not cut the whole organisation off). The thresholds are read here, from the settings.
+-- (a team link went over its per-hour or per-day threshold in force: it is paused for edge.team_link_pause_min, never
+-- frozen — one holder of the link must not cut the whole organisation off). The row of the link is locked first; the
+-- thresholds are read at each counted refusal — of a personal link from the settings, of a team link from
+-- login_link_team_limits — so a change of the settings or of the people counted pauses nothing until the next refusal.
 CREATE OR REPLACE FUNCTION login_link_failure(p_id uuid) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
@@ -2086,26 +2139,26 @@ DECLARE
     t      int;
     rule   text;
     cfg    jsonb;
+    lim    record;
 BEGIN
     SELECT * INTO l FROM login_links WHERE id = p_id FOR UPDATE;
     IF NOT FOUND OR l.state <> 'active' THEN RETURN 'inactive'; END IF;
-    SELECT COALESCE(jsonb_object_agg(s.key, COALESCE(s.value, s.default_value)), '{}'::jsonb) INTO cfg
-      FROM settings s
-     WHERE s.instance_id = l.instance_id AND s.category = 'edge'
-       AND s.key IN ('password_failures_per_day', 'link_failures_before_freeze', 'team_link_failures_per_hour', 'team_link_failures_per_day',
-                     'team_link_pause_min');
     d := CASE WHEN l.fail_day = v_day THEN l.fail_day_count ELSE 0 END + 1;
     h := CASE WHEN l.fail_hour = v_hour THEN l.fail_hour_count ELSE 0 END + 1;
     t := l.fail_total + 1;
     UPDATE login_links SET fail_day = v_day, fail_day_count = d, fail_hour = v_hour, fail_hour_count = h, fail_total = t WHERE id = p_id;
     IF l.kind = 'personal' THEN
+        SELECT COALESCE(jsonb_object_agg(s.key, COALESCE(s.value, s.default_value)), '{}'::jsonb) INTO cfg
+          FROM settings s
+         WHERE s.instance_id = l.instance_id AND s.category = 'edge' AND s.key IN ('password_failures_per_day', 'link_failures_before_freeze');
         rule := CASE WHEN d >= login_link_num(cfg->'password_failures_per_day', 10, 1, 20) THEN 'frozen_day'
                      WHEN t >= login_link_num(cfg->'link_failures_before_freeze', 20, 5, 100) THEN 'frozen_total' END;
         IF rule IS NOT NULL AND login_link_freeze_do(p_id, 'authcheck') THEN RETURN rule; END IF;
     ELSE
-        rule := CASE WHEN h > login_link_num(cfg->'team_link_failures_per_hour', 20, 3, 1000) THEN 'paused_hour'
-                     WHEN d > login_link_num(cfg->'team_link_failures_per_day', 60, 3, 10000) THEN 'paused_day' END;
-        IF rule IS NOT NULL AND login_link_pause_do(p_id, login_link_num(cfg->'team_link_pause_min', 60, 5, 1440)) THEN RETURN rule; END IF;
+        SELECT * INTO lim FROM login_link_team_limits(l.instance_id);
+        rule := CASE WHEN h > lim.per_hour THEN 'paused_hour'
+                     WHEN d > lim.per_day THEN 'paused_day' END;
+        IF rule IS NOT NULL AND login_link_pause_do(p_id, lim.pause_min) THEN RETURN rule; END IF;
     END IF;
     RETURN 'counted';
 END $$;
@@ -2155,7 +2208,8 @@ REVOKE ALL ON FUNCTION login_link_hash_ok(bytea), login_link_networks(text[]), l
                        login_link_staff_free(text, text, uuid), login_link_sealed_ok(jsonb, text),
                        login_link_failure(uuid), login_link_used(uuid, text), login_link_person_kill(uuid, text),
                        login_links_person_inactive(), login_links_access_off(), login_link_person_revoke(uuid, text, text),
-                       login_link_pause_do(uuid, int), login_link_pause_expire() FROM PUBLIC;
+                       login_link_pause_do(uuid, int), login_link_pause_expire(), login_link_team_counted(int),
+                       login_link_team_limits(text) FROM PUBLIC;
 -- The privileges on the table and the view are set whole on every apply, in one transaction (a DO block): first
 -- everything is revoked from PUBLIC and the service roles — also what a repeated GRANT … ON ALL TABLES of 01 gave the
 -- gateway and the workers (the hash, INSERT, UPDATE) — then the reviewed grants. A running process sees the old or the
@@ -2188,6 +2242,9 @@ GRANT EXECUTE ON FUNCTION login_link_team_create(text, text, text, text[], bytea
                           login_link_team_reissue(uuid, text, bytea, text, boolean, jsonb, text), login_link_team_set(uuid, text, text, text),
                           login_link_person_revoke(uuid, text, text) TO memory_admin_plane;
 GRANT EXECUTE ON FUNCTION login_link_failure(uuid), login_link_used(uuid, text), login_link_pause_expire() TO memory_authcheck;
+-- login_link_team_limits (granted to the gateway where it is created) runs with the caller's rights, so the gateway
+-- also calls the pure helper login_link_num (it reads nothing)
+GRANT EXECUTE ON FUNCTION login_link_num(jsonb, int, int, int) TO memory_gateway;
 
 -- [1f]
 

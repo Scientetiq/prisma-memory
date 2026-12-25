@@ -1,11 +1,11 @@
 "use server";
 import { refresh } from "next/cache";
-import { failState, okState, type ActionState } from "@/lib/action-state";
+import { confirmationShown, failState, okState, type ActionState } from "@/lib/action-state";
 import { approvalPendingOf, approvalPendingState } from "@/lib/admin-form";
 import { denyAuditor } from "@/lib/admin-guard";
 import { gw, tryGw } from "@/lib/api";
 import { PANEL_LOGIN_RE, passwordSource, personalAdminMissing } from "@/lib/external-access";
-import { allowPersonAgain, disablePerson, externalStatusNow, localRuleRefusal } from "@/lib/external-api";
+import { allowPersonAgain, disablePerson, externalStatusNow, localRuleRefusal, revokePersonLink, type PersonLinkRevokeAnswer } from "@/lib/external-api";
 import { GatewayError } from "@/lib/gateway";
 import { isLinkUrl, kindClientId, MAX_SOURCE_NETWORKS, parseNetworks, TEAM_LINK_NAME_MAX, type IssuedTeamLink } from "@/lib/links";
 import { createTeamLink, freezeTeamLink, listTeamLinks, reissueTeamLink, removeTeamLink, unfreezeTeamLink, updateTeamLink } from "@/lib/links-api";
@@ -67,6 +67,35 @@ export async function allowPersonAgainAction(_prev: ActionState, formData: FormD
   return passwordSource(await externalStatusNow()) === "agents"
     ? failState(PANEL_EXTERNAL_MESSAGES.notAllowedAgain, { lines: [PANEL_EXTERNAL_MESSAGES.enableBarred] })
     : okState(PANEL_EXTERNAL_MESSAGES.nothingToAllowAgain);
+}
+
+/** Revokes a colleague's live personal link with every connection made through it (personal administrator session only; the
+ *  gateway decides). Not found — the link is already gone. The row's short form shows the message alone, so everything the
+ *  person must read is in it. Three outcomes, each with the list read again: revoked, refused, and unknown — the gateway
+ *  revokes before it answers, so a lost, failed or unreadable answer says nothing about the link. */
+export async function revokePersonLinkAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const denied = await denyAuditor(); if (denied) return denied;
+  if (!confirmationShown(formData)) return failState(UI_TEXT.confirmationNotShown);
+  const id = String(formData.get("person_id") ?? "");
+  if (!UUID_RE.test(id)) return failState(PANEL_EXTERNAL_MESSAGES.noColleagueSelected);
+  let data: PersonLinkRevokeAnswer;
+  try {
+    data = await revokePersonLink(id);
+  } catch (e) {
+    if (!(e instanceof GatewayError)) throw e;
+    refresh();
+    // refused before anything was done: a 4xx, or no admin plane; any other 5xx (an interrupted answer too) may follow the revocation
+    if (e.status >= 500 && e.code !== "admin_plane_required") return failState(PANEL_EXTERNAL_MESSAGES.personalLinkRevokeUnknown);
+    if (e.code === "human_session_required") {
+      // under the rule "local" the core's own words; otherwise the page's sentence
+      return failState(PANEL_EXTERNAL_MESSAGES.personalLinkNotRevokedBecause((await localRuleRefusal(e.message)) ?? PANEL_EXTERNAL_MESSAGES.personalLinkRevokeHumanOnly));
+    }
+    return failed(PANEL_EXTERNAL_MESSAGES.personalLinkNotRevoked, e);
+  }
+  refresh();
+  if (data?.revoked !== true) return failState(PANEL_EXTERNAL_MESSAGES.personalLinkRevokeUnknown);
+  const n = data.revoked_connections;
+  return okState(PANEL_EXTERNAL_MESSAGES.personalLinkRevoked(typeof n === "number" && Number.isFinite(n) ? n : 0));
 }
 
 /** Admits a colleague who has no admission yet (an installation with the password for agents; personal administrator

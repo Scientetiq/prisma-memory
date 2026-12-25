@@ -8,13 +8,22 @@ import { EVENT_KEY_WINDOW_SEC, inheritEventKeys, type KeyCandidate } from "./eve
 
 export interface Rec { id: string; type: string; class: DataClass; space_id: string; audience: "space" | "people"; owner_id: string; title: string | null; occurred_at: Date; attrs: Record<string, any>; token_count: number | null; source_ref: string | null; supersedes_id: string | null }
 
+/** A record as a stage reads it; `language` — the language stored with the text, as the source gave it. */
+interface LoadedRecord {
+  rec: Rec; text: string; language: string | null;
+  original: { key: string | null; mime: string | null; pages: number | null };
+}
+
 /** Record for a stage; null → stage skipped. A superseded version is not processed: its fragments left the index, new ones are not needed. */
-export async function loadRecord(ctx: Ctx, cls: DataClass, id: string): Promise<{ rec: Rec; text: string; original: { key: string | null; mime: string | null; pages: number | null } } | null> {
+export async function loadRecord(ctx: Ctx, cls: DataClass, id: string): Promise<LoadedRecord | null> {
   const db = recordsDb(ctx, cls);
   const rec = (await db.query("SELECT id, type, class, space_id, audience, owner_id, title, occurred_at, attrs, token_count, source_ref, supersedes_id FROM records WHERE id = $1 AND deleted_at IS NULL AND is_current", [id])).rows[0];
   if (!rec) return null;
-  const c = (await db.query("SELECT text, original_key, original_mime, pages FROM record_content WHERE record_id = $1", [id])).rows[0];
-  return { rec, text: c?.text ?? "", original: { key: c?.original_key ?? null, mime: c?.original_mime ?? null, pages: c?.pages ?? null } };
+  const c = (await db.query(
+    "SELECT text, original_key, original_mime, pages, language FROM record_content WHERE record_id = $1",
+    [id])).rows[0];
+  return { rec, text: c?.text ?? "", language: c?.language ?? null,
+           original: { key: c?.original_key ?? null, mime: c?.original_mime ?? null, pages: c?.pages ?? null } };
 }
 
 /**
@@ -134,8 +143,7 @@ export interface Derived { type: "summary" | "event"; title: string; text: strin
  * Derived records: class, space, scope (with the list of people) and owner are inherited from the parent by code —
  * the model sets none of them. Older derived records of that kind stop being current and leave the index (their
  * fragments are deleted, embeddings by cascade) but stay readable by id. This happens on any repeated run of the
- * stage (memory_process_now, a retry after a failure); there is no separate recount for a new prompt version —
- * backfill_per_night is not used yet.
+ * stage.
  */
 const numberFromDb = (v: unknown): number | null => v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : null;
 const numOrNull = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? Math.floor(v) : null);
@@ -183,7 +191,7 @@ export const CORRECTED_KEYS_SQL = `SELECT DISTINCT ON (event_key) event_key, id 
 
 /**
  * Is suppression on: `processing.events.suppress_corrected`, yes by default — a deliberate exception to the rule
- * "everything new is off". Raised databases where the setting has no field yet — also yes.
+ * "everything new is off". A stored value without this field — also yes.
  */
 export const suppressCorrected = (settings: Pick<Ctx["settings"], "get">): boolean =>
   settings.get<{ suppress_corrected?: unknown }>("processing.events", {}).suppress_corrected !== false;

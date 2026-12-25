@@ -2,6 +2,8 @@
 // company, a deal or another kind that the registry does not know is looked up in the active instance-scope connectors
 // whose kind can look it up (`capabilities.entity_lookup`), in creation order; their hits are concatenated, and the stage
 // links only when the total is exactly one.
+// A lookup sends the mention as one line of at most 200 characters and the hit limit, to the connector's configured
+// URL; no id, class, title or text of the record. The stage calls it for open and closed records alike.
 //
 // Default deny: no active connector — status "none", no client is built, no socket opens. The
 // only way to the network is ConnectorCtx.http, built in exactly one function, lookupCtx() below, with the unchanged

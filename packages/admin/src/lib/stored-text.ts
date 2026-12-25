@@ -111,10 +111,18 @@ function whole(s: string, depth: number): string | null {
 const PREFIX = /^([a-z][a-z0-9_]{2,40}(?::gate=[a-z_]+)?:) ?/;
 
 /**
- * Names of the panel that older releases wrote under another name: “Class transfers” is the tab “Data class moves”. An
- * old record is read as if it carried today's name, so every reader (English too) is pointed at the tab on screen.
+ * What older releases wrote in other words: “Class transfers” is the tab “Data class moves”; a version refused because a
+ * newer one stands was “added after this file failed to process”; a version that was not added was one “only you can see”;
+ * a document the check refused was said to have failed it with “its text” and “document text”. An old record is read as
+ * if it carried today's words, so every reader (English too) is pointed at the tab on screen and reads today's sentence.
  */
-const RENAMED: ReadonlyArray<readonly [string, string]> = [["“Class transfers”", "“Data class moves”"]];
+const RENAMED: ReadonlyArray<readonly [string, string]> = [
+  ["“Class transfers”", "“Data class moves”"],
+  ["was added after this file failed to process", "was added before this file was processed"],
+  [": it was not added, only you can see it. Upload", ": it was not added. Upload"],
+  ["because its text was not checked or failed the check", "because it was not checked or failed the check"],
+  ["document text did not pass the open check", "the document did not pass the open check"],
+];
 // (never inside an administrator's never-open reason: a text that carries one is not renamed)
 
 /**

@@ -14,6 +14,7 @@ import { gateSnapshot } from "./llm-gate-admin.ts";
 import { nightCapped } from "./night-cap.ts";
 import { WORKPLACE_REQUEST } from "./messages/workplace-requests.ts";
 import { tr } from "@memory/i18n/context";
+import { cmp } from "@memory/shared";
 
 const NEW_DAYS = 30;
 const WHERE = { path: "/meetings", section: "Meetings with me" };
@@ -221,7 +222,7 @@ export async function listMyMeetings(app: App, caller: Caller, limit: number, of
     items: page.map((r) => {
       const st = stages.get(r.id) ?? {};
       const why = queueReason(r.process_now_at ? null : r.deferred_reason, waits.get(r.id) ?? [], gate, { lane: r.process_now_at ? "now" : "night", now, win, nightCapped: capped });
-      const names = (partOf.get(r.id) ?? []).flatMap((id) => named.get(id) ?? []).sort((a, b) => nameKey(a).localeCompare(nameKey(b), currentLocale())).slice(0, NAMES_SHOWN);
+      const names = (partOf.get(r.id) ?? []).flatMap((id) => named.get(id) ?? []).sort((a, b) => cmp(nameKey(a), nameKey(b), currentLocale())).slice(0, NAMES_SHOWN);
       return {
         id: r.id, title: r.title, occurred_at: iso(r.occurred_at), ingested_at: iso(r.ingested_at),
         role: r.owner_id === me.id ? "owner" as const : "participant" as const, owner: named.get(r.owner_id) ?? { login: "—", display_name: null },
@@ -338,7 +339,7 @@ export async function participantsView(app: App, caller: Caller, id: string, o: 
     participants: people.filter((p) => p.id !== rec.owner_id && ids.includes(p.id))
       .map((p) => ({ login: p.login as string, display_name: (p.display_name ?? null) as string | null, department: (p.department ?? null) as string | null,
                      ...(p.active === false ? { gone: true as const } : {}) }))
-      .sort((a, b) => (a.display_name ?? a.login).localeCompare(b.display_name ?? b.login, currentLocale())),
+      .sort((a, b) => cmp(a.display_name ?? a.login, b.display_name ?? b.login, currentLocale())),
     pending,
     unresolved: Array.isArray(attrs.participants_unresolved) ? attrs.participants_unresolved.map(String) : [],
     can_edit: canEdit,

@@ -47,6 +47,11 @@ export const UPLOAD_REFUSAL = defineMessages("shared.upload-refusals", {
     en: "Older Excel spreadsheets (.xls) are not accepted. Save the spreadsheet as {format} and upload it again.",
     ru: "Старые таблицы Excel (.xls) не принимаются. Сохраните таблицу как {format} и загрузите её снова.",
   },
+  /** Shown only where a CSV is accepted and a workbook is not. */
+  xlsx: {
+    en: "Excel workbooks (.xlsx) are not accepted. Save the sheet as CSV and upload it again.",
+    ru: "Книги Excel (.xlsx) не принимаются. Сохраните лист как CSV и загрузите его снова.",
+  },
   /** {ext} — the extension the uploader named, without the dot. */
   mismatch_pdf: {
     en: "The filename ends in .{ext}, but its content is not a PDF. Check the file and upload it again.",

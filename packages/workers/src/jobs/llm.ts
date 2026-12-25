@@ -1,4 +1,5 @@
 import { estimateTokens, log, pipelineText, type DataClass, logText } from "@memory/shared";
+import { FRAME_LANGUAGE_ATTR, frameLabelled, frameLanguage, frameTexts } from "@memory/shared";
 import { recordsDb, type Ctx, type DbCtx } from "../ctx.ts";
 import type { StageJob } from "../stages.ts";
 import { buildMessages, defang, eventLocator, loadOutputSchema, loadPromptVersion, parseTranscriptText, renderEvent, renderSummary, QUOTE_CHECK_BUDGET_MS, sourceBlock, splitFrontMatter, splitToFit, verifyEvents, verifyParams,
@@ -6,7 +7,7 @@ import { buildMessages, defang, eventLocator, loadOutputSchema, loadPromptVersio
 import { dateLabel, loadRecordForModel, modelDispatchFence, modelRecheck, openDerivedRefused, peopleOf, replaceDerived, untilHandoff, type Rec } from "./common.ts";
 import { linkMeetingChildren } from "./named.ts";
 import { contentDateAfterDescribe } from "./document-dates.ts";
-import { rebuildSummaryActions, withCardActions } from "./summary-actions.ts";
+import { currentSummary, rebuildSummaryActions, withCardActions } from "./summary-actions.ts";
 
 async function linkChildrenSafe(ctx: DbCtx, cls: DataClass, recordId: string): Promise<void> {
   try { await linkMeetingChildren(ctx, cls, recordId); }
@@ -110,16 +111,22 @@ export async function summarize(ctx: Ctx, job: StageJob): Promise<"done" | "skip
       const parts = splitParts(segments, b.part_tokens, b.part_overlap_tokens, rec.id), partial: string[] = [];
       for (let i = 0; i < parts.length; i++) {
         const r = await call(parts[i]!.map(segLine).join("\n"), texts.summaryPart(i + 1, parts.length));
+        // the summaries of the parts go back to the model: their headings stay English, like the prompt around them
         partial.push(renderSummary(r.data, { title: `${oneLineText(rec.title)} — part ${i + 1}`, dateLabel: base.meeting_date }));
       }
       out = await call(partial.join("\n\n"), texts.combine(parts.length));
     }
-    const md = await withCardActions(ctx, job.class, rec, renderSummary(out.data, { title: oneLineText(rec.title ?? texts.meetingTitle), dateLabel: base.meeting_date }));
+    const language = frameLanguage([out.data.language, loaded.language], ctx.settings), words = frameTexts(language);
+    const title = oneLineText(rec.title ?? words.meeting);
+    const written = renderSummary(out.data, { title, dateLabel: base.meeting_date }, words);
+    const md = await withCardActions(ctx, job.class, rec, written, words);
     // a close requested while the text was on the way — the answer is not written (handoff)
     await recheck();
     await replaceDerived(ctx, rec, "summary", [{
-      type: "summary", title: `Summary: ${oneLineText(rec.title ?? "meeting")}`, text: md, summaryLine: String(out.data.headline ?? "").slice(0, 160),
-      processor: { model: out.servedModel, prompt: prompt.version }, attrs: { language: out.data.language, mentions: out.data.mentions ?? [] },
+      type: "summary", title: frameLabelled(words, words.summary, title), text: md,
+      summaryLine: String(out.data.headline ?? "").slice(0, 160),
+      processor: { model: out.servedModel, prompt: prompt.version },
+      attrs: { language: out.data.language, mentions: out.data.mentions ?? [], [FRAME_LANGUAGE_ATTR]: language },
     }]);
     await recordsDb(ctx, job.class).query(
       "UPDATE records SET attrs = attrs || jsonb_build_object('pipeline_mentions', COALESCE(attrs->'pipeline_mentions', '{}'::jsonb) || jsonb_build_object('summary', $2::jsonb)) WHERE id = $1",
@@ -161,14 +168,20 @@ export async function extractEvents(ctx: Ctx, job: StageJob): Promise<"done" | "
                                 { budgetMs: QUOTE_CHECK_BUDGET_MS });
     if (report.stats.quote_check_timeout) log.warn("quote_check_timeout", { record_id: rec.id, quotes: report.stats.quote_check_timeout, events: raw.length, budget_ms: QUOTE_CHECK_BUDGET_MS });
     const actorsRole = prompt.meta.actors_role === "assignee" ? "assignee" : null;
+    // labels: first supported language of the current summary as found here, the transcript, the settings, then English
+    const summary = (await currentSummary(ctx, job.class, rec.id))?.attrs;
+    const language = frameLanguage([summary?.[FRAME_LANGUAGE_ATTR], summary?.language, loaded.language], ctx.settings);
+    const words = frameTexts(language);
     // a close requested while the text was on the way — the answer is not written (handoff)
     await recheck();
     const derived = await replaceDerived(ctx, rec, "event", report.kept.map((e) => ({
       type: "event" as const, eventKind: e.kind, title: e.title, summaryLine: e.statement.slice(0, 160),
-      text: renderEvent({ kind: e.kind, title: e.title, statement: e.statement, quote: e.quote, timeFrom: e.timeFrom, rationale: e.rationale, alternatives: e.alternatives, due: e.due, actors: e.actors, actorsRole }),
+      text: renderEvent({ kind: e.kind, title: e.title, statement: e.statement, quote: e.quote, timeFrom: e.timeFrom,
+                          rationale: e.rationale, alternatives: e.alternatives, due: e.due, actors: e.actors,
+                          actorsRole }, words),
       locator: eventLocator(e), processor: { model: served, prompt: prompt.version },
       attrs: { certainty: e.certainty, confidence: e.confidence, match: e.match, quote: e.quote, statement: e.statement, actors: e.actors, rationale: e.rationale, alternatives: e.alternatives, due: e.due, mentions: e.mentions,
-               ...(actorsRole ? { actors_role: actorsRole } : {}) },
+               ...(actorsRole ? { actors_role: actorsRole } : {}), [FRAME_LANGUAGE_ATTR]: language },
     })));
     await recordsDb(ctx, job.class).query(
       "UPDATE records SET attrs = attrs || jsonb_build_object('extraction', $2::jsonb) || jsonb_build_object('pipeline_mentions', COALESCE(attrs->'pipeline_mentions', '{}'::jsonb) || jsonb_build_object('events', $3::jsonb)) WHERE id = $1",
@@ -223,7 +236,16 @@ export async function describe(ctx: Ctx, job: StageJob): Promise<"done" | "skipp
   });
 }
 
-// The service phrases that the stages put into the placeholders of a prompt; the records they write carry English headings and labels.
+// The service phrases that the stages put into the placeholders of a prompt: always English, like the prompts. The
+// headings and labels of a summary and of cards written from an answer of the model are in the language
+// frameLanguage chooses (record-frame.ts). A cards stage whose prompt header has `summary_actions: events` can write
+// the current summary anew (summary-actions.ts): only when the lines built from the action cards change its text, and
+// not when the open check refuses the new record. The new record carries on what is stored: the title when one is
+// stored (a row stored without a title gets the English word "Summary"), the summary line, the processor with a mark
+// and the attributes. In the stored text it replaces what follows the first line that is the heading of the actions, up
+// to the next line break followed by "## " (or to the end), and keeps the rest. The heading and the words of the new
+// lines are those of the stored frame language when it is the code of an interface language, else English: a summary
+// that stores none stays without one, and the cards of a later run start from the language it records.
 export type EnglishPromptTexts = Readonly<{
   meetingTitle: string;
   noParticipants: string;

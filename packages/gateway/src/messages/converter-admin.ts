@@ -5,8 +5,8 @@ import { defineMessages } from "./define.ts";
 
 export const CONV = defineMessages("gateway.converter-admin", {
   theConverterIsNotConfiguredIn: {
-    en: "No converter is connected: memory reads the text of PDF files itself. Recognising scans and reading office files need a document converter service of the kind this release supports, which is not publicly available in this release. If you have one, provide its address, account and password in “Settings”, under integrations.",
-    ru: "Конвертер не подключён: текст PDF-файлов память читает сама. Для распознавания сканов и чтения офисных файлов нужен сервис-конвертер документов того вида, который поддерживает этот выпуск; в открытом доступе такого сервиса в этом выпуске нет. Если он у вас есть, укажите его адрес, учётную запись и пароль в «Настройках», в разделе интеграций.",
+    en: "No converter is connected: memory reads the text of PDF and CSV files itself. Recognising scans and reading Word, PowerPoint and Excel files need a document converter service of the kind this release supports, which is not publicly available in this release. If you have one, provide its address, account and password in “Settings”, under integrations.",
+    ru: "Конвертер не подключён: текст файлов PDF и CSV память читает сама. Для распознавания сканов и чтения файлов Word, PowerPoint и Excel нужен сервис-конвертер документов того вида, который поддерживает этот выпуск; в открытом доступе такого сервиса в этом выпуске нет. Если он у вас есть, укажите его адрес, учётную запись и пароль в «Настройках», в разделе интеграций.",
   },
   theConverterAccountChangedTheNew: {
     en: "The converter account changed. The new account cannot see documents sent by the old one, so new copies are not created. If the change was intentional, select “account changed intentionally” and choose “Check connection” to resend the documents.",
@@ -41,32 +41,32 @@ export const CONV = defineMessages("gateway.converter-admin", {
     ru: "Конвертер не отвечает{value}. Документы ждут и продолжатся сами{value2}.",
   },
   anAdministratorPausedAllConversionSelect: {
-    en: "An administrator paused all conversion, including the built-in reading of PDF files. Select “Resume” to continue.",
-    ru: "Администратор приостановил всю конвертацию, в том числе встроенное чтение PDF-файлов. Чтобы продолжить, нажмите «Возобновить».",
+    en: "An administrator paused all conversion, including the built-in reading of PDF and CSV files. Select “Resume” to continue.",
+    ru: "Администратор приостановил всю конвертацию, в том числе встроенное чтение файлов PDF и CSV. Чтобы продолжить, нажмите «Возобновить».",
   },
   anAdministratorPausedNewDocumentsDocuments: {
-    en: "An administrator paused new documents. Documents already sent to the converter will finish processing; the built-in reading of PDF files is paused too. Select “Resume” to lift the pause.",
-    ru: "Администратор приостановил новые документы. Документы, уже отправленные конвертеру, дообработаются; встроенное чтение PDF-файлов тоже приостановлено. Чтобы снять паузу, нажмите «Возобновить».",
+    en: "An administrator paused new documents. Documents already sent to the converter will finish processing; the built-in reading of PDF and CSV files is paused too. Select “Resume” to lift the pause.",
+    ru: "Администратор приостановил новые документы. Документы, уже отправленные конвертеру, дообработаются; встроенное чтение файлов PDF и CSV тоже приостановлено. Чтобы снять паузу, нажмите «Возобновить».",
   },
   anAdministratorPausedNewDocumentsNoConverter: {
-    en: "An administrator paused new documents; the built-in reading of PDF files is paused too. Select “Resume” to lift the pause.",
-    ru: "Администратор приостановил новые документы; встроенное чтение PDF-файлов тоже приостановлено. Чтобы снять паузу, нажмите «Возобновить».",
+    en: "An administrator paused new documents; the built-in reading of PDF and CSV files is paused too. Select “Resume” to lift the pause.",
+    ru: "Администратор приостановил новые документы; встроенное чтение файлов PDF и CSV тоже приостановлено. Чтобы снять паузу, нажмите «Возобновить».",
   },
   newDocumentsArePausedBecauseThe: {
-    en: "New documents are paused because the converter returned unexpected responses several times in a row. It may have been updated. Documents already sent will finish processing. Check the converter and select “Resume”.",
-    ru: "Новые документы приостановлены: конвертер несколько раз подряд дал неожиданные ответы. Возможно, его обновили. Уже отправленные документы дообработаются. Проверьте конвертер и нажмите «Возобновить».",
+    en: "New documents are not being sent to the converter: it returned unexpected responses several times in a row. It may have been updated. Documents already sent will finish processing. Check the converter and select “Resume”.",
+    ru: "Новые документы не отправляются в конвертер: он несколько раз подряд дал неожиданные ответы. Возможно, его обновили. Уже отправленные документы дообработаются. Проверьте конвертер и нажмите «Возобновить».",
   },
   newDocumentsArePausedBecauseThe2: {
-    en: "New documents are paused because the converter has returned no results for more than 3 hours. Select “Resume” to lift the pause for 3 hours.",
-    ru: "Новые документы приостановлены: конвертер больше 3 часов не отдаёт результатов. Нажмите «Возобновить», чтобы снять паузу на 3 часа.",
+    en: "New documents are not being sent to the converter: it has returned no results for more than 3 hours. Select “Resume” to send them again for 3 hours.",
+    ru: "Новые документы не отправляются в конвертер: он больше 3 часов не отдаёт результатов. Нажмите «Возобновить», чтобы отправлять их снова в течение 3 часов.",
   },
   runningAgainTheConverterIsResponding: {
     en: "Running again. The converter is responding and will receive documents one at a time until the first is ready.",
     ru: "Работа возобновлена. Конвертер отвечает и будет получать документы по одному, пока не будет готов первый.",
   },
   theDocumentConverterIsNotConfigured: {
-    en: "no converter is connected; the memory reads the text of PDF files itself; recognising scans and reading office files need a converter",
-    ru: "конвертер не подключён; текст PDF-файлов память читает сама; для распознавания сканов и чтения офисных файлов нужен конвертер",
+    en: "no converter is connected; the memory reads the text of PDF and CSV files itself; recognising scans and reading Word, PowerPoint and Excel files need a converter",
+    ru: "конвертер не подключён; текст файлов PDF и CSV память читает сама; для распознавания сканов и чтения файлов Word, PowerPoint и Excel нужен конвертер",
   },
   theConverterAccountChangedAndNeeds: {
     en: "the converter account changed and needs administrator confirmation (“Processing”, “Check connection”){waitTail}",
@@ -81,8 +81,8 @@ export const CONV = defineMessages("gateway.converter-admin", {
     ru: "конвертер заблокировал учётную запись памяти{value}{waitTail}",
   },
   newDocumentsAreOnHoldBecause: {
-    en: "new documents are on hold because the converter returned an unexpected response. Check it and select “Resume”{waitTail}",
-    ru: "новые документы приостановлены: конвертер дал неожиданный ответ. Проверьте его и нажмите «Возобновить»{waitTail}",
+    en: "new documents are not being sent to the converter: it returned an unexpected response. Check it and select “Resume”{waitTail}",
+    ru: "новые документы не отправляются в конвертер: он дал неожиданный ответ. Проверьте его и нажмите «Возобновить»{waitTail}",
   },
   theConverterHasBeenUnresponsiveFor: {
     en: "the converter has been unresponsive for more than {GATE_ALERT_AFTER_HOURS} hours (since {hhmm}){waitTail}",
@@ -113,12 +113,12 @@ export const CONV = defineMessages("gateway.converter-admin", {
     ru: "документы приняты конвертером, но слишком долго не начинаются: {suspect}{waitTail}",
   },
   anAdministratorPausedConversion: {
-    en: "an administrator paused conversion, including the built-in reading of PDF files",
-    ru: "администратор приостановил конвертацию, в том числе встроенное чтение PDF-файлов",
+    en: "an administrator paused conversion, including the built-in reading of PDF and CSV files",
+    ru: "администратор приостановил конвертацию, в том числе встроенное чтение файлов PDF и CSV",
   },
   anAdministratorPausedNewDocuments: {
-    en: "an administrator paused new documents and the built-in reading of PDF files",
-    ru: "администратор приостановил новые документы и встроенное чтение PDF-файлов",
+    en: "an administrator paused new documents and the built-in reading of PDF and CSV files",
+    ru: "администратор приостановил новые документы и встроенное чтение файлов PDF и CSV",
   },
   runningWaiting: {
     en: "running; waiting: {waiting}",

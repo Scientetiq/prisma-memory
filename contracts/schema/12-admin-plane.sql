@@ -1086,8 +1086,8 @@ ON CONFLICT (instance_id) DO NOTHING;
 -- hold INSERT on anchors_applied and could write such a row past the loader, which refuses it (checkAnchors). Refused: a row
 -- whose security_mode_min would raise the floor (anything but NULL and basic — the rule of security_mode_floor), on INSERT and
 -- on an UPDATE that changes security_mode_min; errcode object_not_in_prerequisite_state, the text of roles_split_refusal().
--- Rows written before stay and keep acting (an effective floor is never lowered). The column is read through to_jsonb: the
--- its rollback drops it. removes this trigger with roles_split_refusal().
+-- Rows written before stay and keep acting (an effective floor is never lowered). The column is read through to_jsonb:
+-- a rollback of the schema can drop it, and the trigger then still lets rows in.
 CREATE OR REPLACE FUNCTION anchors_applied_advanced_closed() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE

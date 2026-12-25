@@ -8,7 +8,8 @@
  *      the best word window with similarity ≥ threshold (0.9) → `fuzzy` (speech recognition slips; certainty
  *      drops to `inferred`); not found → the event is dropped;
  *   3. takes the event time from the found place in the transcript, not the model;
- *   4. checks enums and lengths, collapses duplicates (same kind, similar title, close time), cuts at the limit.
+ *   4. checks enums and lengths, collapses duplicates (same kind, similar title, close time), cuts at the limit by
+ *      kind, certainty and time.
  *
  * The result — events ready to become `event` records, and drop statistics for `record_stages` /
  * `records.attrs.extraction` (what was dropped and why — visible to the admin, not lost silently).
@@ -236,9 +237,10 @@ export function verifyEvents(
     if (winner === ev) deduped[dupAt] = ev;
   }
 
-  // limit: by falling certainty, then by time; output in time order
+  // limit: by kind in the order of KINDS, then by falling certainty, then by time; output in time order
   if (deduped.length > params.maxEvents) {
     const ranked = [...deduped].sort((x, y) =>
+      cmpNumber(KINDS.indexOf(x.kind), KINDS.indexOf(y.kind)) ||
       cmpNumber(-CERTAINTY_RANK[x.certainty], -CERTAINTY_RANK[y.certainty]) || cmpNumber(timeKey(x), timeKey(y)));
     const cut = ranked.slice(params.maxEvents);
     for (const e of cut) {

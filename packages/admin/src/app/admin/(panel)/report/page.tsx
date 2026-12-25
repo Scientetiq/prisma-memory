@@ -27,6 +27,7 @@ import { countedText, groupStateText, reportGroupsStatus, sectionAvailability, s
 import { custodyDay, DISMISSED_REPORT as DR } from "@/lib/custody-view";
 import type { Health, OboReport, Report, SettingsResponse } from "@/lib/types";
 import { withoutRetired } from "@/lib/retired-settings";
+import { cmp } from "@/lib/nf";
 
 const SPACE_ROWS = 25;
 
@@ -86,7 +87,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
     auditor ? Promise.resolve(null) : tryGw<Health>("/api/v1/health"),
     auditor ? Promise.resolve(null) : loadAttentionExtras(),
   ]);
-  const rows = res.ok ? Object.entries(res.data.by_type).sort(([a], [b]) => a.localeCompare(b)) : [];
+  const rows = res.ok ? Object.entries(res.data.by_type).sort(([a], [b]) => cmp(a, b)) : [];
   const keep = { hours: hours === 24 ? "" : String(hours), ...hook };
   const d = res.ok ? res.data : null;
   const newSpaces = d?.new_spaces ? slicePage(d.new_spaces.items, param(sp, "nsp"), SPACE_ROWS) : null;

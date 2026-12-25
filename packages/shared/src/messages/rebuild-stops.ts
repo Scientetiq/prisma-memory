@@ -1,7 +1,8 @@
 // Texts the background jobs store for people about a rebuild: why the re-embedding stopped (the `stop` of the
 // progress of rebuild:embed), what the disk gate of a rebuild found, and why the full-text language of a records
-// database was not applied (maintenance_state `fts_config_reconcile`). The health answer shows them as stored, so the
-// worker renders them in the installation language (trInstance); its log lines stay English. Embedder ids, data
+// database was not applied (maintenance_state `fts_config_reconcile`), with the stops and defects of a change of that
+// language (their ids name these entries). The health answer shows them as stored, so the worker renders them in the
+// installation language (trInstance); its log lines stay English. Embedder ids, data
 // classes, setting keys, sizes and codes in the placeholders stay as written. Entries whose ru equals en are not
 // translated yet.
 import { defineMessages } from "./define.ts";
@@ -49,8 +50,8 @@ export const REBUILD_STOP = defineMessages("shared.rebuild-stops", {
   },
   /** {max} — the limit of parked chunks. */
   stalled: {
-    en: "more than {max} chunks are rejected by the embeddings model of {id}",
-    ru: "модель эмбеддингов {id} отклоняет больше {max} фрагментов",
+    en: "more than {max} chunks had an input rejected (counted for all models together); the last one by the embeddings model of {id}",
+    ru: "больше {max} фрагментов с отклонённым входным текстом (счёт общий для всех моделей); последний отклонила модель эмбеддингов {id}",
   },
   other_embedder: {
     en: "the facade answered for another embedder than {id}",
@@ -110,5 +111,52 @@ export const REBUILD_STOP = defineMessages("shared.rebuild-stops", {
   fts_held: {
     en: "not applied: the {cls} records database cannot take it yet; both records databases change their language together",
     ru: "не применено: база записей класса {cls} пока не может принять смену языка; языки обеих баз записей меняются вместе",
+  },
+  /**
+   * The stops and defects of a change of the language of a filled installation (fts-rebuild.ts). {cls} — the records
+   * database (open, closed); {sec} — the statement limit of a page in seconds.
+   */
+  fts_passage_limit: {
+    en: "one passage in the {cls} database could not be rewritten within {sec} s in five attempts. Look at the load and the disk of the database; the worker tries again about once a minute",
+    ru: "один фрагмент в базе записей класса {cls} не удалось переписать за {sec} с в пяти попытках. Проверьте нагрузку и диск базы данных; воркер повторяет попытку примерно раз в минуту",
+  },
+  fts_lock_waits: {
+    en: "other work holds the {cls} database; the worker tries again about once a minute",
+    ru: "базу записей класса {cls} занимает другая работа; воркер повторяет попытку примерно раз в минуту",
+  },
+  fts_vector_unstable: {
+    en: "a passage in the {cls} database still differs from its new keyword index after it was rewritten; the worker tries again about once a minute",
+    ru: "фрагмент в базе записей класса {cls} после перезаписи всё ещё расходится со своим новым индексом поиска по словам; воркер повторяет попытку примерно раз в минуту",
+  },
+  /** The copy of the setting that the change keeps, to put it back at an unchanged end, cannot be read. */
+  fts_preference_damaged: {
+    en: "the copy of search.fts_configs kept with the change cannot be read, so the change cannot end; restore the installation from a backup",
+    ru: "копия search.fts_configs, сохранённая вместе со сменой языка, не читается, поэтому смену нельзя завершить; восстановите установку из резервной копии",
+  },
+  /** {config} — the text search configuration whose title index was to be built. */
+  fts_cancel_count_damaged: {
+    en: "the recorded count of cancelled title index builds of {config} in the {cls} database cannot be read, so the change cannot go on; restore the installation from a backup",
+    ru: "записанное число отменённых построений индекса заголовков {config} в базе записей класса {cls} не читается, поэтому смену языка нельзя продолжить; восстановите установку из резервной копии",
+  },
+  fts_lists_conflict: {
+    en: "the language lists stored for the {cls} database do not agree with the change under way",
+    ru: "списки языков, сохранённые для базы записей класса {cls}, не согласуются с идущей сменой языка",
+  },
+  fts_lists_invalid: {
+    en: "a language list stored for the {cls} database is not valid, or names a language the database does not know",
+    ru: "сохранённый для базы записей класса {cls} список языков недопустим или называет язык, которого база не знает",
+  },
+  fts_step_mismatch: {
+    en: "the {cls} database is not at the step the change has recorded",
+    ru: "база записей класса {cls} находится не на том шаге, который записан для смены языка",
+  },
+  fts_progress_mismatch: {
+    en: "the progress of an earlier change stands in the place of the current one, so the change cannot go on; restore the installation from a backup",
+    ru: "на месте прогресса текущей смены языка стоит прогресс более ранней, поэтому смену языка нельзя продолжить; восстановите установку из резервной копии",
+  },
+  /** Without an operation under way; the texts that depend on the state of a change are rendered where read. */
+  fts_row_missing: {
+    en: "the settings row of the {cls} database is missing; see “A missing settings row” in docs/configuration.md",
+    ru: "строки настроек базы записей класса {cls} нет; см. «A missing settings row» в docs/configuration.md",
   },
 });

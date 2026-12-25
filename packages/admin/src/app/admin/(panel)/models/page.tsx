@@ -7,7 +7,8 @@ import { param, slicePage, type SearchParams } from "@/lib/paging";
 import { formatNumber } from "@/i18n/format";
 import { models as t } from "@/messages/m-models";
 import { ModelForm } from "./model-form";
-import { ROLES, machineCode, roleSnapshot, type ModelRoleView, type Preset, type UsageResponse } from "./view";
+import { VectorsBlock } from "./vectors-block";
+import { ROLES, machineCode, roleSnapshot, type ModelRoleView, type Preset, type StaleVectors, type UsageResponse } from "./view";
 import styles from "./models.module.css";
 
 export function generateMetadata(): Metadata { return { title: t.title }; }
@@ -17,10 +18,11 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const group = (["day", "role", "model", "stage"] as const).find((g) => g === param(sp, "group")) ?? "day";
   const now = Date.now(), from = new Date(now - 29 * 86400000).toISOString().slice(0, 10), to = new Date(now).toISOString().slice(0, 10);
-  const [connections, catalog, usage] = await Promise.all([
+  const [connections, catalog, usage, vectors] = await Promise.all([
     tryGw<{ roles: ModelRoleView[] }>("/api/v1/admin/models"),
     tryGw<{ presets: Preset[] }>("/api/v1/admin/models/presets"),
     tryGw<UsageResponse>("/api/v1/admin/models/usage", { query: { from, to, group } }),
+    tryGw<StaleVectors>("/api/v1/admin/models/vectors"),
   ]);
   const paged = slicePage(usage.ok ? usage.data.rows : [], param(sp, "page"), 10);
   const num = (value: string) => formatNumber(Number(value));
@@ -38,6 +40,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
           : <section key={role} id={`model-${role}`} className={`sec ${styles.card}`} aria-labelledby={`model-${role}-title`}>
             <h2 className="sec-title" id={`model-${role}-title`}>{t.roles[role]}</h2><Notice tone="danger">{t.loadFailed}</Notice></section>;
       })}</div>}
+    <VectorsBlock result={vectors} />
     <Section title={t.usage} id="models-usage" hint={<>{t.period(from, to)}<br />{t.usageHint}</>}>
       <form className="filter-form" method="get">
         <Field label={t.group}>

@@ -1,11 +1,11 @@
 -- ============================================================================
 -- Prisma Memory · external server · edge-pg: schema login — sign-in
--- Order of application: e00 → e01 → e02 (name order). With a separate sign-in host this file is applied to its database
--- memory_login (the roles come from e00 of the same cluster). The sign-in tables (tx, checks, sessions, codes, devices, ip_counters) are
+-- Order of application: e00 → e01 → e02 → e03 (name order). With a separate sign-in host this file is applied to its database
+-- memory_login (the roles come from e00 of the same cluster). The sign-in tables (tx, checks, sessions, codes) are
 -- in the sign-in part; edge_mcp has no USAGE on the schema.
--- Section rules: a stage writes only into its own section; one section creates a table, the others use ADD COLUMN
--- IF NOT EXISTS; GRANTs, foreign keys, views and SQL functions refer only backwards in file order; the values of
--- CHECK … IN (…) are set only by the helper memory_check_extend from the registry contracts/schema/enums.json.
+-- The sections -- [P0] … -- [5] are headed by the labels of the stages; some are empty. A table is created in one section
+-- and extended elsewhere by ADD COLUMN IF NOT EXISTS; GRANTs, foreign keys, views and SQL functions refer only backwards
+-- in file order; the helper memory_check_extend sets the values of CHECK … IN (…) (registry contracts/schema/enums.json).
 -- ============================================================================
 
 -- [P0]

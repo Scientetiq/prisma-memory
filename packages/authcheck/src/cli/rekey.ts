@@ -11,7 +11,7 @@
 import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import pg from "pg";
-import { pgTls, PgTlsConfigError } from "@memory/shared";
+import { pgTls, PgTlsConfigError, TOOL_POOLS } from "@memory/shared";
 import { credentialsDir } from "@memory/shared/credentials";
 import { readServiceEnv, type ServiceEnv } from "@memory/shared/service-env";
 import { readCredentials } from "../credentials.ts";
@@ -88,7 +88,7 @@ export async function rekeyMain(argv: readonly string[], deps: RekeyMainDeps = {
       if (e instanceof PgTlsConfigError) { err(`rekey: ${e.message}`); return EX_CONFIG; }
       throw e;
     }
-    own = new pg.Pool({ host: env.pgHost, port: env.pgPort, database: "memory_control", user: "memory_authcheck", password, max: 2,
+    own = new pg.Pool({ host: env.pgHost, port: env.pgPort, database: "memory_control", user: "memory_authcheck", password, max: TOOL_POOLS.authcheck_rekey,
       application_name: "memory-authcheck-rekey", ssl });
     own.on("error", () => undefined);
     pool = own;
@@ -97,7 +97,8 @@ export async function rekeyMain(argv: readonly string[], deps: RekeyMainDeps = {
     err(`rekey: ${args.apply ? "write" : "dry run"}; keys: ${JSON.stringify(keysSummary(keys))}`);
     if (args.apply) {
       err(`rekey: rows move to ${MFA_KEY_PREFIX}${keys.secret.current}; the memory-authcheck service must already be restarted with this key`
-        + " (rotation procedure, step 2), otherwise code checks answer \"try again later\" (factor_key_ahead in its log)");
+        + " (docs/external-server.md, \"Rotation\"), otherwise"
+        + " code checks answer \"try again later\" (factor_key_ahead in its log)");
     }
     const report = await rekeyFactors(pool, keys, { dryRun: !args.apply, batch: args.batch });
     out(JSON.stringify(report));

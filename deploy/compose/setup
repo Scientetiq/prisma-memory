@@ -365,7 +365,7 @@ check_env_keys() {
     case "$key" in
       MEMORY_INSTANCE_ID|MEMORY_HOME|MEMORY_UID|MEMORY_GID|MEMORY_VERSION|MEMORY_COMMIT|MEMORY_DEPLOY_PROFILE|MEMORY_INSTANCE_NAME|MEMORY_PUBLISH_ADDR|GATEWAY_PORT|WEB_PORT|ADMIN_PORT|MEMORY_PANEL_URL|MEMORY_WEB_ADMIN_URL|\
       MEMORY_MEM_DB|MEMORY_MEM_MIGRATE|MEMORY_MEM_GATEWAY|MEMORY_MEM_WORKERS|MEMORY_MEM_WEB|MEMORY_MEM_S3|MEMORY_MEM_DEMO_MODELS|\
-      MEMORY_HEAP_GATEWAY|MEMORY_HEAP_WORKERS|MEMORY_HEAP_WEB|MEMORY_PG_SHARED_BUFFERS|MEMORY_PG_EFFECTIVE_CACHE_SIZE|MEMORY_PG_WORK_MEM|MEMORY_PG_SHM_SIZE|MEMORY_SCRYPT_PARALLEL|\
+      MEMORY_HEAP_GATEWAY|MEMORY_HEAP_WORKERS|MEMORY_HEAP_WEB|MEMORY_PG_SHARED_BUFFERS|MEMORY_PG_EFFECTIVE_CACHE_SIZE|MEMORY_PG_WORK_MEM|MEMORY_PG_SHM_SIZE|MEMORY_PG_MAX_CONNECTIONS|MEMORY_SCRYPT_PARALLEL|\
       MEMORY_SITE_DIR|MEMORY_SERVERS) ;;
       *) refuse "$ENVF: unknown key $key; only keys listed in .env.example are allowed" ;;
     esac
@@ -1556,7 +1556,7 @@ restart_line() {
     && systemctl cat "$unit" 2>/dev/null | grep -q "^ExecStart=.* inner $D\( \|\$\)"; then
     printf 'Restart: the core restarts with Docker; %s starts the link services again whenever Docker starts\n' "$unit"
   else
-    printf 'Restart: the core restarts with Docker; the link services stay stopped after a restart of Docker or of the host until deploy/compose/setup edge-link boot runs; to have that done at every start of Docker: %sbash deploy/host/prepare-host.sh --only boot --boot-user %s --boot-inner %s\n' \
+    printf 'Restart: the core restarts with Docker; after a restart of Docker or of the host, link services that do not run wait for deploy/compose/setup edge-link boot; to have that done at every start of Docker: %sbash deploy/host/prepare-host.sh --only boot --boot-user %s --boot-inner %s\n' \
       "${elevate:-}" "$(account_name)" "$D"
   fi
 }
@@ -1852,19 +1852,21 @@ cmd_upgrade() {
   detect_demo
   [ -z "$OPT_KIT" ] || check_kit
   if [ -n "$LINK_F" ]; then
-    # the relay writes the edge schema version of this tree into the external server's database as soon as it runs:
-    # an external server of an earlier version then answers edge_off until it runs the kit of this version
-    say "external server: upgrade it in the same window. From the restart of the link services in this upgrade until the"
-    say "  external server runs the kit of $TREE_VERSION, it refuses every call (edge_off): agents connected from outside"
+    # people already work while this upgrade can still go back by itself to its copy of the database: what they close in
+    # between is open again then and would go outside. A stopped external server gets none of it; setup never stops it
+    say "external server: before you go on, stop it on its own host (docker compose -p prisma-edge stop), so that an upgrade"
+    say "  that goes back by itself leaves nothing open; --yes does not wait for that: stop it before you run the command."
+    say "  While it is stopped, agents connected from outside cannot read and nobody signs in from outside. Its own upgrade"
     if [ "$LINK_MODE" = network ]; then
       # one server: one command does the four steps of the two-server path on this host
-      say "  cannot read and nobody signs in from outside. Then, on this server, one command: deploy/compose/setup edge-link"
-      say "  one-server-upgrade (the images, the anchors, a new kit in a temporary folder and, from it,"
-      say "  DIR/compose-edge/setup upgrade --kit DIR; it opens and closes nothing). docs/external-server.md, \"Upgrading\"."
+      say "  starts it again. Once this upgrade is done, on this server, one command: deploy/compose/setup edge-link"
+      say "  one-server-upgrade (--edge-home DIR where its home is not the default one): the images, the anchors, a new kit in"
+      say "  a temporary folder and, from it, DIR/compose-edge/setup upgrade --kit DIR; it opens and closes nothing."
+      say "  docs/external-server.md, \"Upgrading\"."
     else
-      say "  cannot read and nobody signs in from outside. Then, in this order: setup edge-link images, setup edge-link"
-      say "  sign-anchors, setup edge-link kit --out DIR, and on the external server DIR/compose-edge/setup upgrade --kit DIR"
-      say "  (the setup of the NEW kit). docs/external-server.md, \"Upgrading\"."
+      say "  starts it again. Once this upgrade is done, in this order: setup edge-link images, setup edge-link sign-anchors,"
+      say "  setup edge-link kit --out DIR, and on the external server DIR/compose-edge/setup upgrade --kit DIR (the setup of"
+      say "  the NEW kit; --home DIR where its home is not the default one). docs/external-server.md, \"Upgrading\"."
     fi
   fi
   confirm "Upgrade the installation from $UP_OLD_V ($UP_OLD_C) to $TREE_VERSION ($TREE_COMMIT)? Every service stops while the database is copied and the new version starts."
@@ -1928,7 +1930,9 @@ cmd_upgrade() {
   provision
   check_isolation
   # the link's services and the gateway once more, with the full list: the site record of this run goes with the lock
-  [ -z "$LINK_F" ] || EDGE_LINK_SITE_RUN="$SITE_RUN" /bin/sh "$D/edge-link" resume || say "warning: the external-server link did not come back: run deploy/compose/setup edge-link up (docs/external-server.md)"
+  [ -z "$LINK_F" ] || EDGE_LINK_SITE_RUN="$SITE_RUN" /bin/sh "$D/edge-link" resume \
+    || say "warning: the link step did not finish: its lines above say what is left" \
+      "(docs/external-server.md, \"When a link command stops part-way\")"
 
   # 7.
   UP_STAGE=done
@@ -1953,8 +1957,18 @@ cmd_rollback() {
   UP_OLD_V="$(env_get MEMORY_VERSION)"; UP_OLD_C="$(env_get MEMORY_COMMIT)"
   # anchors that carry the calls lane are refused by a version before it (its link services, and its own sign-anchors):
   # with the link set up, they are signed without the lane first, before anything here is touched
-  if [ -f "$D/.env.edge-link" ] && grep -q '"call_keys"' "$H/secrets/edge-link/etc/anchors/trust-anchors.json" 2>/dev/null; then
-    refuse "the anchors of the external-server link carry the calls from outside, which the earlier version refuses: run deploy/compose/setup edge-link sign-anchors --without-calls first, then this rollback (docs/external-server.md, \"Rolling back\")"
+  f="$H/secrets/edge-link/etc/anchors/trust-anchors.json"
+  if [ -f "$D/.env.edge-link" ]; then
+    rc=0; why="$(grep -Eq '"call_keys"[[:space:]]*:' "$f" 2>&1)" || rc=$?
+    # only a read that failed asks whether there is a document: an init that never signed left none
+    if [ "$rc" -gt 1 ] && { [ -e "$f" ] || [ -L "$f" ]; }; then
+      printf '%s\n' "$why" >&2
+      refuse "the anchors of the external-server link ($f) could not be read, so it is not known" \
+        "whether the earlier version accepts them; nothing was rolled back"
+    fi
+    [ "$rc" != 0 ] || refuse "the anchors of the external-server link carry the calls from outside, which the earlier" \
+      "version refuses: run deploy/compose/setup edge-link sign-anchors --without-calls first, then this rollback" \
+      "(docs/external-server.md, \"Rolling back\")"
   fi
   [ -d "$H/upgrade" ] && [ ! -L "$H/upgrade" ] || refuse "nothing to roll back: $H/upgrade does not exist"
   check_path "$H/upgrade" dir

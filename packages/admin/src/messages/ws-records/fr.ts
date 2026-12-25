@@ -241,7 +241,7 @@ export const pageText: Messages<typeof en.pageText> = {
   you: (value0: string | number | null | undefined): string => `vous ${value0}`,
   origin: "Origine",
   sourceRecord: "fiche source",
-  retryingWillReceiveTheSameRefusal: " · une nouvelle tentative recevra le même refus",
+  retryingWillReceiveTheSameRefusal: " · les nouvelles tentatives automatiques sont arrêtées",
   access: "Accès",
   limitedByTheSystemTheRecord: "limité par le système dont la fiche provient",
   recorded: "Enregistrée",
